@@ -223,6 +223,7 @@ config COMP_TDFB_ZTEST
 
 config RUST_HELLO_ZTEST
 	bool "Rust hello-world ZTest"
+	depends on ZTEST
 	default n
 	help
 	  Build the Rust hello-world ZTest into the SOF firmware ZTest
@@ -234,6 +235,7 @@ config RUST_HELLO_ZTEST
 
 config RUST_TEMPLATE_ZTEST
 	bool "Rust template module ZTest"
+	depends on ZTEST
 	default n
 	help
 	  Build a ZTest that exercises the all-Rust SOF audio module
