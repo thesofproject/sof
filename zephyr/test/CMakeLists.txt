@@ -72,6 +72,8 @@ if(CONFIG_RUST_TEMPLATE_ZTEST)
   # Out-of-line wrappers for mod_alloc()/mod_free(), used by the
   # sof_module global allocator.
   zephyr_library_sources(${_sof_root}/rust/sof_module/c_shim/sof_rust_mod_alloc.c)
+  # Accessors for struct bind_info, used by sof_module::BindData.
+  zephyr_library_sources(${_sof_root}/rust/sof_module/c_shim/sof_rust_bind.c)
   # LOG shims for the sof_rust_template_log_*() calls in the crate.
   zephyr_library_sources(${_sof_root}/src/audio/rust_template/rust_template_log.c)
   zephyr_library_link_libraries(rust_template_rust)
