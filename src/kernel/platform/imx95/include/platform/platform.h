@@ -13,6 +13,8 @@
 
 #define HOST_PAGE_SIZE 4096
 
+#define DMA_TRACE_LOCAL_SIZE	HOST_PAGE_SIZE
+
 #define PLATFORM_PAGE_TABLE_SIZE 256
 
 /* WAKEUP domain MU7 side B */
