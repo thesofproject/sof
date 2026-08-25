@@ -11,10 +11,11 @@
 #define __PLATFORM_LIB_MEMORY_H__
 
 #include <rtos/cache.h>
+#include <zephyr/devicetree.h>
 
 /* physical DSP addresses */
 
-#define SDRAM1_SIZE	0x800000
+#define SDRAM1_SIZE	DT_REG_SIZE(DT_NODELABEL(sram1))
 
 #define XSHAL_MU13_SIDEB_BYPASS_PADDR 0x5D310000
 #define MU_BASE		XSHAL_MU13_SIDEB_BYPASS_PADDR
@@ -42,10 +43,6 @@
  */
 
 #include <platform/lib/mailbox_layout.h>
-
-#define SOF_MAILBOX_SIZE	(SRAM_INBOX_SIZE + SRAM_OUTBOX_SIZE \
-				+ SRAM_DEBUG_SIZE + SRAM_EXCEPT_SIZE \
-				+ SRAM_STREAM_SIZE + SRAM_TRACE_SIZE)
 
 /* Heap section sizes for module pool */
 #define HEAP_RT_COUNT8		0
