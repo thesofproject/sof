@@ -242,6 +242,7 @@ endif # Cadence
 	config INTEL_MODULES
 	bool "Intel modules"
 	depends on LIBRARY_MANAGER
+	select THREAD_CUSTOM_DATA
 	help
 		Select for a Intel modules API implementation.
 		This will cause module adapter component to include IADK module

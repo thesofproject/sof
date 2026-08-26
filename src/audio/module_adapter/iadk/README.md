@@ -56,6 +56,14 @@ extends the detector interface with `WritePattern()`, adds
 entry to the system service table. The existing table and vtable slots
 keep their API 4.5.0 layout.
 
+The system agent packs the module ID (high 16 bits) and instance ID (low 16 bits)
+into a resource ID for module creation. The adapter caches the same ID at
+construction for subsequent callbacks. Each call temporarily stores the ID in
+Zephyr's thread custom data slot and restores the previous value on return. This keeps
+nested calls and callbacks in different threads independent. Only the IADK
+notification wrapper fills the originating ID in module-event payloads. Native
+notification creation does not use this context.
+
 1. The OS host driver sends an IPC `INIT_INSTANCE` command for the module.
 2. The `system_agent_start()` function intercepts this, invokes the dynamic module's `create_instance` entry point (which invokes a `ModuleFactory`).
 3. If the entry point provides a null module placeholder, the `SystemAgent`

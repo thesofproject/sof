@@ -112,6 +112,7 @@ namespace dsp_fw
 	private:
 
 		intel_adsp::ProcessingModuleInterface &processing_module_;
+		const uint32_t resource_id_;
 	};
 
 STATIC_ASSERT(sizeof(IadkModuleAdapter) <= IADK_MODULE_PASS_BUFFER_SIZE, IadkModuleAdapter_too_big);
