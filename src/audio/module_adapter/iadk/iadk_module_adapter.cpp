@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
+#include <sof/audio/module_adapter/iadk/iadk_execution_context.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -19,18 +20,23 @@ typedef intel_adsp::ProcessingModuleInterface::ErrorCode::Type IntelErrorCode;
 namespace dsp_fw
 {
 
-  IadkModuleAdapter::IadkModuleAdapter(intel_adsp::ProcessingModuleInterface& processing_module,
-				       void *comp_dev_instance,
-				       uint32_t module_id,
-				       uint32_t instance_id,
-				       uint32_t core_id,
-				       size_t module_size)
-				       :processing_module_(processing_module)
+using intel_adsp::system::IadkExecutionContext;
+
+IadkModuleAdapter::IadkModuleAdapter(intel_adsp::ProcessingModuleInterface &processing_module,
+				     void *comp_dev_instance,
+				     uint32_t module_id,
+				     uint32_t instance_id,
+				     uint32_t core_id,
+				     size_t module_size)
+	: processing_module_(processing_module),
+	  resource_id_(IadkExecutionContext::PackResourceId(module_id, instance_id))
 {
 }
 
 int IadkModuleAdapter::IadkModuleAdapter_Init(void)
 {
+	IadkExecutionContext context(resource_id_);
+
 	return processing_module_.Init();
 }
 
@@ -44,6 +50,7 @@ int IadkModuleAdapter::IadkModuleAdapter_Process(struct sof_source **sources,
 						 struct sof_sink **sinks,
 						 int num_of_sinks)
 {
+	IadkExecutionContext context(resource_id_);
 	int ret = 0;
 
 	if (num_of_sources > 0) {
@@ -115,6 +122,7 @@ IadkModuleAdapter::IadkModuleAdapter_SetConfiguration(uint32_t config_id,
 						      uint8_t *response,
 						      size_t &response_size)
 {
+	IadkExecutionContext context(resource_id_);
 	intel_adsp::ConfigurationFragmentPosition fragment_position =
 			(intel_adsp::ConfigurationFragmentPosition::Enum) pos;
 
@@ -130,6 +138,7 @@ IadkModuleAdapter::IadkModuleAdapter_GetConfiguration(uint32_t config_id,
 						      uint8_t *fragment_buffer,
 						      size_t &fragment_size)
 {
+	IadkExecutionContext context(resource_id_);
 	intel_adsp::ConfigurationFragmentPosition fragment_position =
 			(intel_adsp::ConfigurationFragmentPosition::Enum) pos;
 
@@ -141,6 +150,7 @@ IadkModuleAdapter::IadkModuleAdapter_GetConfiguration(uint32_t config_id,
 
 void IadkModuleAdapter::IadkModuleAdapter_SetProcessingMode(enum module_processing_mode sof_mode)
 {
+	IadkExecutionContext context(resource_id_);
 	intel_adsp::ProcessingMode mode;
 	sof_mode == MODULE_PROCESSING_NORMAL ?
 		(mode = intel_adsp::ProcessingMode::NORMAL) :
@@ -151,11 +161,14 @@ void IadkModuleAdapter::IadkModuleAdapter_SetProcessingMode(enum module_processi
 
 void IadkModuleAdapter::IadkModuleAdapter_Reset(void)
 {
+	IadkExecutionContext context(resource_id_);
+
 	processing_module_.Reset();
 }
 
 enum module_processing_mode IadkModuleAdapter::IadkModuleAdapter_GetProcessingMode(void)
 {
+	IadkExecutionContext context(resource_id_);
 	enum module_processing_mode sof_mode;
 	intel_adsp::ProcessingMode mode = processing_module_.GetProcessingMode();
 	mode == intel_adsp::ProcessingMode::NORMAL ?
@@ -166,6 +179,8 @@ enum module_processing_mode IadkModuleAdapter::IadkModuleAdapter_GetProcessingMo
 /* C wrappers for C++  ProcessingModuleInterface() methods. */
 int IadkModuleAdapter::IadkModuleAdapter_Free(void)
 {
+	IadkExecutionContext context(resource_id_);
+
 	return processing_module_.Delete();
 }
 
