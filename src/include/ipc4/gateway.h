@@ -152,6 +152,8 @@ struct sof_ipc4_imx_host_config {
 	uint32_t host_period_bytes;
 } __attribute__((packed, aligned(4)));
 
+#define GTW_IMX_DAI_CONFIG_ID 0x2000
+
 /**
  * \brief Generic gateway configuration blob container.
  * \ingroup ipc4_gateway_api
