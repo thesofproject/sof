@@ -8,6 +8,7 @@
 #ifndef __SOF_TLV_H__
 #define __SOF_TLV_H__
 
+#include <errno.h>
 #include <stdint.h>
 #include <string.h>
 #include <rtos/string.h>
@@ -101,6 +102,44 @@ static inline void tlv_value_get(const void *data,
 
 		tlv = tlv_next(tlv);
 	}
+}
+
+/**
+ * @brief Bounds-checked variant of tlv_value_get().
+ *
+ * @param data Pointer to the beginning of the TLV sequence.
+ * @param size The size of the data block containing the TLV sequence.
+ * @param type The type of the searched value.
+ * @param value A pointer that will point to the found value.
+ * @param length The size of the found value.
+ * @return 0 if found, -ENOENT if not present, -EINVAL if the sequence is malformed.
+ */
+static inline int tlv_value_get_checked(const void *data, uint32_t size, uint32_t type,
+					void **value, uint32_t *length)
+{
+	const uint8_t *pos = data;
+	uint32_t left = size;
+
+	while (left >= sizeof(struct sof_tlv)) {
+		const struct sof_tlv *tlv = (const struct sof_tlv *)pos;
+		uint32_t step;
+
+		if (tlv->length % sizeof(uint32_t) ||
+		    tlv->length > left - sizeof(struct sof_tlv))
+			return -EINVAL;
+
+		if (tlv->type == type) {
+			*value = (void *)tlv->value;
+			*length = tlv->length;
+			return 0;
+		}
+
+		step = sizeof(struct sof_tlv) + tlv->length;
+		pos += step;
+		left -= step;
+	}
+
+	return left ? -EINVAL : -ENOENT;
 }
 
 /**
