@@ -26,17 +26,61 @@ struct dai_mtk_afe_data {
 	struct dai_config cfg;
 	struct dai_properties tx_props;
 	struct dai_properties rx_props;
+	/** True once this DAI holds its reference on the shared AFE. */
+	bool afe_probed;
 };
+
+/**
+ * @brief Take this DAI's reference on the shared AFE, at most once.
+ *
+ * afe_probe() is reference counted and takes a reference on every call.
+ * Both probe() and config_set() run repeatedly for the same DAI (on every
+ * dai_get() and every DAI_CONFIG IPC), so latch per device to take at most
+ * one reference each.
+ *
+ * The reference is never dropped.  The AFE holds the DAI configuration
+ * (rate, channels, format) that the MEMIF driver reads back when a stream
+ * is set up, and dai_put() -> remove() runs in between, whenever a DAI
+ * component is freed.  Releasing the last reference there would free that
+ * configuration and the next afe_probe() would recreate it zeroed.  The
+ * legacy driver likewise held the AFE for the lifetime of the firmware.
+ *
+ * @param dev DAI device.
+ * @return 0 on success (including when already probed), or a negative
+ *	   error code from afe_probe().
+ */
+static int dai_mtk_afe_ensure_probed(const struct device *dev)
+{
+	struct dai_mtk_afe_data *data = dev->data;
+	int ret;
+
+	if (data->afe_probed) {
+		return 0;
+	}
+
+	ret = afe_probe(afe_get());
+	if (ret < 0) {
+		LOG_ERR("%s: afe_probe failed: %d", dev->name, ret);
+		return ret;
+	}
+
+	data->afe_probed = true;
+
+	return 0;
+}
 
 static int dai_mtk_afe_probe(const struct device *dev)
 {
 	LOG_DBG("%s: probe", dev->name);
-	return 0;
+
+	return dai_mtk_afe_ensure_probed(dev);
 }
 
 static int dai_mtk_afe_remove(const struct device *dev)
 {
+	/* Keep the AFE reference, see dai_mtk_afe_ensure_probed() */
 	LOG_DBG("%s: remove", dev->name);
+
 	return 0;
 }
 
@@ -58,14 +102,12 @@ static int dai_mtk_afe_config_set(const struct device *dev,
 	}
 
 	if (afe_cfg) {
-		int probe_ret;
+		ret = dai_mtk_afe_ensure_probed(dev);
+		if (ret < 0) {
+			return ret;
+		}
 
 		afe = afe_get();
-		probe_ret = afe_probe(afe);
-		if (probe_ret < 0) {
-			LOG_ERR("%s: afe_probe failed: %d", dev->name, probe_ret);
-			return probe_ret;
-		}
 		ret = afe_dai_set_config(afe, dev_cfg->dai_index,
 					 afe_cfg->dai_channels,
 					 afe_cfg->dai_rate,
