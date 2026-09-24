@@ -118,6 +118,29 @@ static int dai_mtk_afe_config_set(const struct device *dev,
 			return ret;
 		}
 
+		/* Report the parameters the AFE was actually programmed with.
+		 * The generic layer leaves dai_config::channels unset for AFE
+		 * DAIs, so without this config_get() would report zero channels
+		 * and the PCM-versus-hardware channel check would be skipped.
+		 * Reading back through the HAL mirrors what the legacy driver
+		 * reported from its get_hw_params() op.
+		 *
+		 * Note format is deliberately not taken from here: the AFE
+		 * format is a sample format, whereas dai_config::format carries
+		 * the DAI protocol/clock format.
+		 */
+		unsigned int hw_channels, hw_rate, hw_format;
+
+		ret = afe_dai_get_config(afe, dev_cfg->dai_index, &hw_channels, &hw_rate,
+					 &hw_format);
+		if (ret < 0) {
+			LOG_ERR("%s: afe_dai_get_config failed: %d", dev->name, ret);
+			return ret;
+		}
+
+		data->cfg.channels = hw_channels;
+		data->cfg.rate = hw_rate;
+
 		LOG_DBG("%s: config_set dai=%u ch=%u rate=%u fmt=%u",
 			dev->name, dev_cfg->dai_index,
 			afe_cfg->dai_channels,
