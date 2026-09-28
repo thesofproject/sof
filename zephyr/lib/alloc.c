@@ -123,7 +123,7 @@ static uint8_t __aligned(HOST_PAGE_SIZE) heapmem[HEAPMEM_SIZE - SHARED_BUFFER_HE
 #define HEAPMEM_SIZE (256 * 1024)
 char __aligned(8) heapmem[HEAPMEM_SIZE];
 
-#elif defined(CONFIG_SOC_FAMILY_MTK)
+#elif defined(CONFIG_SOC_FAMILY_MT8XXX)
 
 extern char _mtk_adsp_sram_end;
 #if defined(CONFIG_SOC_MT8365)

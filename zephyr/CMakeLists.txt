@@ -553,7 +553,7 @@ if (CONFIG_SOC_ACP_7_X)
 	set(PLATFORM "acp_7_x")
 endif()
 
-if (CONFIG_SOC_FAMILY_MTK)
+if (CONFIG_SOC_FAMILY_MT8XXX)
 	set(PLATFORM "mtk")
 
 	zephyr_library_sources(
