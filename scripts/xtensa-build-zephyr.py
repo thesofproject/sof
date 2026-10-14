@@ -267,6 +267,16 @@ class validate_platforms_arguments(argparse.Action):
 			for value in values:
 				if value not in platform_configs:
 					raise argparse.ArgumentError(self, f"Unsupported platform: {value}")
+			# Each platform installs sof-<name>.ri for its own name and for every
+			# alias, so two platforms sharing a name would overwrite each other.
+			fw_names = {}
+			for value in values:
+				for name in [value] + platform_configs[value].aliases:
+					if fw_names.get(name, value) != value:
+						raise argparse.ArgumentError(self,
+							f"{fw_names[name]} and {value} both produce sof-{name}.ri,"
+							" build them separately")
+					fw_names[name] = value
 		setattr(namespace, "platforms", values)
 
 args = None
