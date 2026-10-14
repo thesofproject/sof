@@ -131,6 +131,14 @@ extra_platform_configs = {
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
 		"hifi4_8195_PROD",
 	),
+	# MT8195 ADSP on the Genio 1200 EVK, whose host DMA pool sits directly
+	# above dram0.  The kernel loads it under the MT8195 firmware name.
+	"mt8395" : PlatformConfig(
+		"mtk", "mt8395_genio_1200_evk/mt8195/adsp",
+		f"RJ-2024.3{xtensa_tools_version_postfix}",
+		"hifi4_8195_PROD",
+		aliases = ["mt8195"]
+	),
 	"mt8186" : PlatformConfig(
 		"mtk", "mt8186/mt8186/adsp",
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
@@ -1362,7 +1370,7 @@ RI_INFO_UNSUPPORTED = []
 
 RI_INFO_UNSUPPORTED += ['imx8', 'imx8x', 'imx8m', 'imx8m_cm7', 'imx8ulp', 'imx95']
 RI_INFO_UNSUPPORTED += ['rn', 'acp_6_0', 'acp_7_0', 'acp_7_x']
-RI_INFO_UNSUPPORTED += ['mt8186', 'mt8188', 'mt8195', 'mt8196', 'mt8365']
+RI_INFO_UNSUPPORTED += ['mt8186', 'mt8188', 'mt8195', 'mt8196', 'mt8365', 'mt8395']
 RI_INFO_UNSUPPORTED += ['qemu_xtensa', 'qemu_xtensa_mmu', 'native_sim']
 
 
