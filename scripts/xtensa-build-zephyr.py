@@ -149,6 +149,21 @@ extra_platform_configs = {
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
 		"hifi5_7stg_I64D128",
 	),
+	# MT8188 ADSP on the Genio 700 and Genio 510 EVKs, whose host DMA pool
+	# sits directly above dram0.  The kernel loads it under the MT8188
+	# firmware name.
+	"mt8390" : PlatformConfig(
+		"mtk", "mt8390_genio_700_evk/mt8188/adsp",
+		f"RJ-2024.3{xtensa_tools_version_postfix}",
+		"hifi5_7stg_I64D128",
+		aliases = ["mt8188"]
+	),
+	"mt8370" : PlatformConfig(
+		"mtk", "mt8370_genio_510_evk/mt8188/adsp",
+		f"RJ-2024.3{xtensa_tools_version_postfix}",
+		"hifi5_7stg_I64D128",
+		aliases = ["mt8188"]
+	),
 	"mt8196" : PlatformConfig(
 		"mtk", "mt8196/mt8196/adsp",
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
@@ -1371,6 +1386,7 @@ RI_INFO_UNSUPPORTED = []
 RI_INFO_UNSUPPORTED += ['imx8', 'imx8x', 'imx8m', 'imx8m_cm7', 'imx8ulp', 'imx95']
 RI_INFO_UNSUPPORTED += ['rn', 'acp_6_0', 'acp_7_0', 'acp_7_x']
 RI_INFO_UNSUPPORTED += ['mt8186', 'mt8188', 'mt8195', 'mt8196', 'mt8365', 'mt8395']
+RI_INFO_UNSUPPORTED += ['mt8370', 'mt8390']
 RI_INFO_UNSUPPORTED += ['qemu_xtensa', 'qemu_xtensa_mmu', 'native_sim']
 
 
