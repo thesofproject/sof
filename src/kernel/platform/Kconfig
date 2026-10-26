@@ -245,9 +245,11 @@ if !ZEPHYR_SOF_MODULE
 
 config MP_MAX_NUM_CPUS
 	int
+	prompt "Maximum number of cores" if LIBRARY
 	default 1
 	help
-	  Maximum number of cores per configuration
+	  Maximum number of cores per configuration. Host builds (the
+	  testbench) can raise it to simulate multi-core pipelines.
 
 endif # !ZEPHYR_SOF_MODULE
 

@@ -246,6 +246,9 @@ __syscall void scheduler_dp_tel_sample(void);
 
 #include <zephyr/syscalls/dp_schedule.h>
 #else
+/* host builds (testbench): implemented by the host DP scheduler */
+void scheduler_dp_ll_tick(void);
+
 static inline void scheduler_dp_check_deadline(uint16_t core, uint32_t deadline_clock_ticks)
 {
 	(void)core;
