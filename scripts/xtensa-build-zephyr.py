@@ -169,8 +169,9 @@ extra_platform_configs = {
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
 		"HiFi5_MPU_lock_2023_11",
 	),
+	# MT8365 ADSP on the Genio 350 EVK
 	"mt8365" : PlatformConfig(
-		"mtk", "mt8365/mt8365/adsp",
+		"mtk", "mt8365_genio_350_evk/mt8365/adsp",
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
 		"hifi4_Aquila_E2_PROD",
 	),
