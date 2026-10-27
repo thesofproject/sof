@@ -2,10 +2,11 @@
 /*
  * Copyright 2026 MediaTek. All rights reserved.
  *
- * SOF-specific DMA controllers for the MT8365 ADSP.  These are firmware
- * constructs, so they live in a SOF overlay rather than the Zephyr board
- * devicetree; see mt8188_mt8188_adsp.overlay.  Both node labels are
- * matched by name in sof/zephyr/lib/dma.c, so do not rename them.
+ * SOF-specific DMA controllers for the MT8365 ADSP on the Genio 350 EVK.
+ * These are firmware constructs, so they live in a SOF overlay rather than
+ * the Zephyr board devicetree; see mt8188_mt8188_adsp.overlay.  Both node
+ * labels are matched by name in sof/zephyr/lib/dma.c, so do not rename
+ * them.
  */
 
 / {
