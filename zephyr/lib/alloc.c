@@ -123,6 +123,16 @@ static uint8_t __aligned(HOST_PAGE_SIZE) heapmem[HEAPMEM_SIZE - SHARED_BUFFER_HE
 #define HEAPMEM_SIZE (256 * 1024)
 char __aligned(8) heapmem[HEAPMEM_SIZE];
 
+#elif defined(CONFIG_SOC_MT8188)
+
+/* The MT8188 AFE cannot access ADSP SRAM, so DAI DMA buffers allocated
+ * from a heap there are never read or filled by it.  Keep the heap in
+ * .bss, which the linker places in DRAM, as the XTOS firmware does.
+ * The size is the CONFIG_SYS_HEAP_SMALL_ONLY limit of 0x7fff chunk units.
+ */
+#define HEAPMEM_SIZE (0x7fff * 8)
+static uint8_t __aligned(PLATFORM_DCACHE_ALIGN) heapmem[HEAPMEM_SIZE];
+
 #elif defined(CONFIG_SOC_FAMILY_MT8XXX)
 
 extern char _mtk_adsp_sram_end;
