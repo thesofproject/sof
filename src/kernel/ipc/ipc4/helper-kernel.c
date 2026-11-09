@@ -49,7 +49,7 @@
 #include <ipc4/module.h>
 #include <ipc4/error_status.h>
 #include <sof/lib_manager.h>
-#include <sof/platform.h>
+#include <sof/kernel/platform.h>
 #include <sof/tlv.h>
 
 #include <errno.h>
