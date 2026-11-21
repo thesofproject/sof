@@ -52,9 +52,6 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/zephyr/lib/alloc.c
 	${SOF_ROOT}/src/audio/dai-zephyr.c
 	${SOF_ROOT}/src/lib/dai.c
-	# the group trigger
-	dai_group_notifier.c
-	${SOF_ROOT}/src/lib/notifier.c
 	# the DAI component driver registration, and its other operations, which
 	# the tests do not call
 	${SOF_ROOT}/src/audio/component.c
