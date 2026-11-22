@@ -104,9 +104,22 @@ __cold static void ring_buffer_free(struct sof_audio_buffer *audio_buffer)
 	struct ring_buffer *ring_buffer = container_of(audio_buffer,
 						       struct ring_buffer, audio_buffer);
 	struct mod_alloc_ctx *alloc = audio_buffer->alloc;
+#ifdef CONFIG_DP_TO_DP_BIND
+	struct vregion *vreg = alloc ? alloc->vreg : NULL;
+#endif
 
 	sof_ctx_free(alloc, (__sparse_force void *)ring_buffer->_data_buffer);
 	sof_ctx_free(alloc, ring_buffer);
+
+#ifdef CONFIG_DP_TO_DP_BIND
+	/*
+	 * When CONFIG_DP_TO_DP_BIND is enabled, ipc4_comp_connect() takes an extra vregion
+	 * reference for each ring_buffer created from a module vregion. The alloc ctx of a DP
+	 * module lives inside its vregion and is freed by the last vregion_put().
+	 */
+	if (vreg)
+		vregion_put(vreg);
+#endif
 }
 
 static void ring_buffer_reset(struct sof_audio_buffer *audio_buffer)
