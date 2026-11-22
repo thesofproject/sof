@@ -87,6 +87,14 @@ void vpage_release(void *ptr);
  */
 const struct sys_mm_drv_region *vpage_get_region(void);
 
+/**
+ * @brief Check whether memory is in the vpage region.
+ *
+ * @param[in] ptr Cached or uncached pointer to check.
+ * @return True if ptr is in the vpage region, false otherwise.
+ */
+bool vpage_is_ptr(void *ptr);
+
 /** @}*/
 
 #ifdef __cplusplus
