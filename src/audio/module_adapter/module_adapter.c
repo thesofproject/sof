@@ -130,9 +130,9 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 	if (!mod_vreg)
 		mod = sof_heap_alloc(mod_heap, flags, sizeof(*mod), 0);
 	else if (flags & SOF_MEM_FLAG_COHERENT)
-		mod = vregion_alloc_coherent(mod_vreg, sizeof(*mod));
+		mod = vregion_user_alloc_coherent_align(mod_vreg, sizeof(*mod), 0);
 	else
-		mod = vregion_alloc(mod_vreg, sizeof(*mod));
+		mod = vregion_user_alloc_align(mod_vreg, sizeof(*mod), 0);
 
 	if (!mod) {
 		comp_cl_err(drv, "failed to allocate memory for module");
@@ -150,9 +150,9 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 		if (!mod_vreg)
 			alloc = sof_heap_alloc(mod_heap, flags, sizeof(*alloc), 0);
 		else if (flags & SOF_MEM_FLAG_COHERENT)
-			alloc = vregion_alloc_coherent(mod_vreg, sizeof(*alloc));
+			alloc = vregion_user_alloc_coherent_align(mod_vreg, sizeof(*alloc), 0);
 		else
-			alloc = vregion_alloc(mod_vreg, sizeof(*alloc));
+			alloc = vregion_user_alloc_align(mod_vreg, sizeof(*alloc), 0);
 		if (!alloc)
 			goto ealloc;
 
@@ -171,7 +171,7 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 	 * single-core configurations.
 	 */
 	if (mod_vreg)
-		dev = vregion_alloc_coherent(mod_vreg, sizeof(*dev));
+		dev = vregion_user_alloc_coherent_align(mod_vreg, sizeof(*dev), 0);
 	else
 		dev = sof_heap_alloc(mod_heap, SOF_MEM_FLAG_COHERENT, sizeof(*dev), 0);
 
@@ -193,7 +193,7 @@ edev:
 		sof_heap_free(mod_heap, alloc);
 ealloc:
 	if (mod_vreg)
-		vregion_free(mod_vreg, mod);
+		vregion_user_free(mod_vreg, mod);
 	else
 		sof_heap_free(mod_heap, mod);
 emod:
