@@ -14,5 +14,6 @@ is_zephyr(zephyr)
 if(zephyr) ###  Zephyr ###
 
   add_local_sources(sof ${common_files})
+  add_local_sources_ifdef(CONFIG_SOF_VREGION_USER_HEAP sof vregion_user.c)
 
 endif()

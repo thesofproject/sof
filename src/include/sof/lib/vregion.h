@@ -53,6 +53,18 @@ enum vregion_mem_type {
  */
 #define VREGION_FLAG_USER_HEAP	(1U << 0)
 
+/**
+ * @brief Usage counters of a user-mode interim heap.
+ *
+ * At the start of the interim range of a region with VREGION_FLAG_USER_HEAP.
+ * Maintained by the user threads, so the kernel only copies them as numbers.
+ */
+struct vregion_user_heap_stats {
+	size_t allocated_bytes;		/**< usable bytes allocated now */
+	size_t max_allocated_bytes;	/**< peak of allocated_bytes */
+	unsigned int fail_count;	/**< failed allocations */
+};
+
 #if CONFIG_SOF_VREGIONS
 
 /**
@@ -237,6 +249,105 @@ bool vregion_pinned_get(struct vregion *vr);
  */
 int vregion_pinned_put(struct vregion *vr);
 
+#if CONFIG_SOF_VREGION_USER_HEAP
+
+/**
+ * @brief Set up the user-mode interim heap of a region.
+ *
+ * For a region with VREGION_FLAG_USER_HEAP, after vregion_set_interim(). In
+ * the LL or IPC user thread only: initialises the heap in the interim range
+ * and makes vregion_user_alloc_align() and the other vregion_user_*()
+ * functions use it in user mode.
+ *
+ * @param[in] vr Pointer to the virtual region instance.
+ * @return 0 on success or a negative error code.
+ */
+int vregion_user_heap_add(struct vregion *vr);
+
+/**
+ * @brief Stop using the user-mode interim heap of a region.
+ *
+ * Call before dropping the last reference that allocates from the region.
+ * Later frees of its interim memory go to the kernel, which refuses them.
+ *
+ * @param[in] vr Pointer to the virtual region instance.
+ */
+void vregion_user_heap_remove(struct vregion *vr);
+
+/**
+ * @brief Get the usage counters of the user-mode interim heap of a region.
+ *
+ * @param[in] vr Pointer to the virtual region instance.
+ * @param[out] stats Usage counters.
+ * @return 0 on success, -ENOENT if vr has no user-mode heap.
+ */
+int vregion_user_heap_stats_get(struct vregion *vr, struct vregion_user_heap_stats *stats);
+
+/**
+ * @brief Allocate aligned memory from a region.
+ *
+ * In user mode, from the user-mode interim heap of vr, if it has one. Else
+ * the same as vregion_alloc_align().
+ *
+ * @param[in] vr Pointer to the virtual region instance.
+ * @param[in] size Size of memory to allocate in bytes.
+ * @param[in] alignment Alignment of memory to allocate in bytes.
+ * @return Pointer to the allocated memory, or NULL on failure.
+ */
+void *vregion_user_alloc_align(struct vregion *vr, size_t size, size_t alignment);
+
+/**
+ * @brief Allocate aligned coherent (uncached) memory from a region.
+ *
+ * In user mode, from the user-mode interim heap of vr, if it has one. Else
+ * the same as vregion_alloc_coherent_align().
+ *
+ * @param[in] vr Pointer to the virtual region instance.
+ * @param[in] size Size of memory to allocate in bytes.
+ * @param[in] alignment Alignment of memory to allocate in bytes.
+ * @return Pointer to the allocated coherent memory, or NULL on failure.
+ */
+void *vregion_user_alloc_coherent_align(struct vregion *vr, size_t size, size_t alignment);
+
+/**
+ * @brief Free memory allocated from a region.
+ *
+ * In user mode, to the user-mode interim heap of vr, if ptr is in it. Else
+ * the same as vregion_free().
+ *
+ * @param[in] vr Pointer to the virtual region instance.
+ * @param[in] ptr Pointer to the memory to free.
+ */
+void vregion_user_free(struct vregion *vr, void *ptr);
+
+#else
+
+static inline int vregion_user_heap_add(struct vregion *vr)
+{
+	return 0;
+}
+static inline void vregion_user_heap_remove(struct vregion *vr) {}
+static inline int vregion_user_heap_stats_get(struct vregion *vr,
+					      struct vregion_user_heap_stats *stats)
+{
+	return -ENOENT;
+}
+static inline void *vregion_user_alloc_align(struct vregion *vr, size_t size, size_t alignment)
+{
+	return vregion_alloc_align(vr, size, alignment);
+}
+static inline void *vregion_user_alloc_coherent_align(struct vregion *vr, size_t size,
+						      size_t alignment)
+{
+	return vregion_alloc_coherent_align(vr, size, alignment);
+}
+static inline void vregion_user_free(struct vregion *vr, void *ptr)
+{
+	vregion_free(vr, ptr);
+}
+
+#endif /* CONFIG_SOF_VREGION_USER_HEAP */
+
 #include <zephyr/syscalls/vregion.h>
 
 #else
@@ -291,6 +402,26 @@ static inline void vregion_mem_info(struct vregion *vr, size_t *size, uintptr_t 
 	if (size)
 		*size = 0;
 }
+static inline int vregion_user_heap_add(struct vregion *vr)
+{
+	return 0;
+}
+static inline void vregion_user_heap_remove(struct vregion *vr) {}
+static inline int vregion_user_heap_stats_get(struct vregion *vr,
+					      struct vregion_user_heap_stats *stats)
+{
+	return -ENOENT;
+}
+static inline void *vregion_user_alloc_align(struct vregion *vr, size_t size, size_t alignment)
+{
+	return NULL;
+}
+static inline void *vregion_user_alloc_coherent_align(struct vregion *vr, size_t size,
+						      size_t alignment)
+{
+	return NULL;
+}
+static inline void vregion_user_free(struct vregion *vr, void *ptr) {}
 static inline bool vregion_verify_pin(struct vregion *vr) { return false; }
 static inline void vregion_unpin(struct vregion *vr) {}
 static inline bool vregion_pinned_get(struct vregion *vr) { return false; }
