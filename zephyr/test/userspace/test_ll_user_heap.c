@@ -15,11 +15,17 @@
  * without stale data, only the LL and IPC user threads may make the calls,
  * and kernel code does not release LL copies with fast_put(). LL modules
  * fall back to a private copy when the area is full.
+ *
+ * Tests for the user-mode interim heap of the pipeline regions: the IPC
+ * user thread allocates from it without system calls, kernel code refuses
+ * to use the interim range, only the LL and IPC user threads get the range,
+ * and a user thread that corrupts the heap metadata can only fault itself.
  */
 
 #include <sof/boot_test.h>
 #include <sof/audio/component.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/debug/telemetry/telemetry.h>
 #include <sof/lib/fast-get.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/userspace/syscall_caller.h>
@@ -535,6 +541,314 @@ ZTEST_SUITE(userspace_ll_fast_get, ll_fast_get_predicate, ll_fast_get_setup,
 
 #endif /* HAVE_LL_FAST_GET_COPIES */
 
+#if CONFIG_SOF_VREGION_USER_HEAP
+#define VREG_PAGES	3
+/* lifetime allocation made before the switch to interim allocations */
+#define VREG_LIFETIME	100
+
+K_APP_BMEM(ll_user_heap_test_part) static struct vregion *test_vreg;
+/* region base, for the kernel side of the tests */
+static uintptr_t test_vreg_base;
+K_APP_BMEM(ll_user_heap_test_part) static int vheap_ret;
+K_APP_BMEM(ll_user_heap_test_part) static struct vregion_user_heap_stats vheap_stats;
+
+enum vregion_heap_test_case {
+	/* set up the user-mode heap, result in vheap_ret */
+	VHEAP_ADD,
+	/* remove the user-mode heap */
+	VHEAP_REMOVE,
+	/* allocate, check and free memory */
+	VHEAP_ALLOC_FREE,
+	/* allocate and keep the memory in user_ptr */
+	VHEAP_ALLOC_KEEP,
+	/* free user_ptr */
+	VHEAP_FREE_KEPT,
+	/* get the usage counters into vheap_stats */
+	VHEAP_STATS,
+	/* overwrite the heap header with user_hdr_value */
+	VHEAP_CORRUPT,
+	/* allocate from the corrupted heap */
+	VHEAP_ALLOC_CORRUPTED,
+	/* get the interim range */
+	VHEAP_INTERIM_GET,
+};
+
+static void check_vheap_alloc(bool coherent, size_t bytes, size_t align)
+{
+	struct vregion_user_heap_stats before, after;
+	uintptr_t start, addr;
+	uint8_t *ptr;
+	size_t size;
+
+	zassert_ok(vregion_interim_get(test_vreg, &start, &size));
+	zassert_ok(vregion_user_heap_stats_get(test_vreg, &before));
+
+	if (coherent)
+		ptr = vregion_user_alloc_coherent_align(test_vreg, bytes, align);
+	else
+		ptr = vregion_user_alloc_align(test_vreg, bytes, align);
+	zassert_not_null(ptr);
+	zassert_equal((uintptr_t)ptr % MAX(align, PLATFORM_DCACHE_ALIGN), 0, "%p misaligned",
+		      ptr);
+	zassert_equal(sys_cache_is_ptr_cached(ptr), !coherent);
+
+	/* in the interim range */
+	addr = (uintptr_t)ptr;
+	if (coherent)
+		addr = (uintptr_t)sys_cache_cached_ptr_get(ptr);
+	zassert_true(addr >= start && addr + bytes <= start + size, "%p not in interim", ptr);
+	memset(ptr, 0x5a, bytes);
+
+	zassert_ok(vregion_user_heap_stats_get(test_vreg, &after));
+	zassert_true(after.allocated_bytes >= before.allocated_bytes + bytes);
+
+	vregion_user_free(test_vreg, ptr);
+
+	zassert_ok(vregion_user_heap_stats_get(test_vreg, &after));
+	zassert_equal(after.allocated_bytes, before.allocated_bytes);
+}
+
+static void vheap_user_function(void *p1, void *p2, void *p3)
+{
+	enum vregion_heap_test_case test_case = (enum vregion_heap_test_case)(uintptr_t)p1;
+	uintptr_t start;
+	size_t size;
+	int i;
+
+	zassert_true(k_is_user_context(), "isn't user");
+
+	switch (test_case) {
+	case VHEAP_ADD:
+		vheap_ret = vregion_user_heap_add(test_vreg);
+		return;
+	case VHEAP_REMOVE:
+		vregion_user_heap_remove(test_vreg);
+		return;
+	case VHEAP_ALLOC_FREE:
+		check_vheap_alloc(true, 100, 0);
+		check_vheap_alloc(false, 100, 256);
+		check_vheap_alloc(false, 3000, 4096);
+		return;
+	case VHEAP_ALLOC_KEEP:
+		user_ptr = vregion_user_alloc_align(test_vreg, 64, 0);
+		zassert_not_null(user_ptr);
+		return;
+	case VHEAP_FREE_KEPT:
+		vregion_user_free(test_vreg, user_ptr);
+		user_ptr = NULL;
+		return;
+	case VHEAP_STATS:
+		vheap_ret = vregion_user_heap_stats_get(test_vreg, &vheap_stats);
+		return;
+	case VHEAP_CORRUPT:
+		/* the heap metadata is user-writable by design */
+		for (i = 0; i < HDR_WORDS; i++)
+			user_hdr[i] = user_hdr_value;
+		return;
+	case VHEAP_ALLOC_CORRUPTED:
+		/* may fault, and may also return garbage */
+		(void)vregion_user_alloc_align(test_vreg, 64, 0);
+		return;
+	case VHEAP_INTERIM_GET:
+		(void)vregion_interim_get(test_vreg, &start, &size);
+		break;
+	default:
+		zassert_unreachable("unknown test case");
+	}
+
+	zassert_unreachable("user thread did not fault");
+}
+
+static void run_vheap_case(enum vregion_heap_test_case test_case, bool infra,
+			   bool fault_allowed)
+{
+	run_user(vheap_user_function, test_case, infra, fault_allowed);
+}
+
+/* a pipeline region with a lifetime allocation, mapped into the LL domain */
+static struct vregion *vheap_vreg_create(uint32_t flags, bool interim)
+{
+	size_t size = VREG_PAGES * CONFIG_MM_DRV_PAGE_SIZE;
+	struct vregion *vr;
+	uintptr_t start;
+
+	vr = z_impl_vregion_create_map(&start, &size, flags);
+	zassert_not_null(vr);
+	test_vreg_base = start;
+	zassert_not_null(vregion_alloc(vr, VREG_LIFETIME));
+
+	if (interim)
+		vregion_set_interim(vr);
+
+	return vr;
+}
+
+static void vheap_vreg_destroy(struct vregion *vr)
+{
+	zassert_is_null(vregion_put(vr));
+}
+
+ZTEST(userspace_vregion_user_heap, user_alloc_free)
+{
+	test_vreg = vheap_vreg_create(VREGION_FLAG_USER_HEAP, true);
+
+	run_vheap_case(VHEAP_ADD, true, false);
+	zassert_ok(vheap_ret);
+	run_vheap_case(VHEAP_ALLOC_FREE, true, false);
+
+	/* the heap is gone with the region */
+	run_vheap_case(VHEAP_REMOVE, true, false);
+	run_vheap_case(VHEAP_STATS, true, false);
+	zassert_equal(vheap_ret, -ENOENT);
+
+	vheap_vreg_destroy(test_vreg);
+}
+
+ZTEST(userspace_vregion_user_heap, lifetime_before_interim)
+{
+	uintptr_t start;
+	size_t size;
+
+	test_vreg = vheap_vreg_create(VREGION_FLAG_USER_HEAP, false);
+
+	/* lifetime allocations still go to the kernel */
+	zassert_equal(z_impl_vregion_interim_get(test_vreg, &start, &size), -EAGAIN);
+	run_vheap_case(VHEAP_ADD, true, false);
+	zassert_equal(vheap_ret, -EAGAIN);
+	run_vheap_case(VHEAP_ALLOC_KEEP, true, false);
+	run_vheap_case(VHEAP_FREE_KEPT, true, false);
+
+	vheap_vreg_destroy(test_vreg);
+
+	/* the kernel runs the interim heap of the other regions */
+	test_vreg = vheap_vreg_create(0, true);
+	zassert_equal(z_impl_vregion_interim_get(test_vreg, &start, &size), -EPERM);
+	run_vheap_case(VHEAP_ADD, true, false);
+	zassert_equal(vheap_ret, -EPERM);
+	run_vheap_case(VHEAP_ALLOC_KEEP, true, false);
+	run_vheap_case(VHEAP_FREE_KEPT, true, false);
+
+	vheap_vreg_destroy(test_vreg);
+}
+
+#if CONFIG_SOF_TELEMETRY_VREGION
+static struct sof_tel_vregion_section tel_vsec;
+
+/* the interim usage that telemetry reports for the test region */
+static uint32_t tel_interim_alloc_bytes(void)
+{
+	int i;
+
+	telemetry_collect_vregion_stats(&tel_vsec);
+	for (i = 0; i < SOF_TEL_MAX_VREGIONS; i++)
+		if (tel_vsec.vregions[i].base_va == test_vreg_base)
+			return tel_vsec.vregions[i].interim_alloc_bytes;
+
+	zassert_unreachable("region %p not in telemetry", (void *)test_vreg_base);
+	return 0;
+}
+#endif
+
+ZTEST(userspace_vregion_user_heap, kernel_use_refused)
+{
+	const struct vregion_user_heap_stats *stats;
+	size_t allocated;
+	uintptr_t start;
+	size_t size;
+
+	test_vreg = vheap_vreg_create(VREGION_FLAG_USER_HEAP, true);
+	run_vheap_case(VHEAP_ADD, true, false);
+	zassert_ok(vheap_ret);
+
+	zassert_ok(z_impl_vregion_interim_get(test_vreg, &start, &size));
+	stats = sys_cache_uncached_ptr_get((__sparse_force void __sparse_cache *)
+					   UINT_TO_POINTER(start));
+
+	run_vheap_case(VHEAP_ALLOC_KEEP, true, false);
+	allocated = stats->allocated_bytes;
+	zassert_true(allocated >= 64);
+#if CONFIG_SOF_TELEMETRY_VREGION
+	/* the allocation made no system call, telemetry reads it anyway */
+	zassert_equal(tel_interim_alloc_bytes(), allocated);
+#endif
+
+	/* kernel code does not run the allocator, and frees nothing */
+	zassert_is_null(vregion_alloc(test_vreg, 64));
+	zassert_is_null(vregion_alloc_coherent(test_vreg, 64));
+	vregion_free(test_vreg, user_ptr);
+	zassert_is_null(vregion_user_alloc_align(test_vreg, 64, 0));
+	vregion_user_free(test_vreg, user_ptr);
+	zassert_equal(stats->allocated_bytes, allocated);
+
+	run_vheap_case(VHEAP_FREE_KEPT, true, false);
+	zassert_equal(stats->allocated_bytes, 0);
+#if CONFIG_SOF_TELEMETRY_VREGION
+	zassert_equal(tel_interim_alloc_bytes(), 0);
+#endif
+
+	run_vheap_case(VHEAP_REMOVE, true, false);
+	vheap_vreg_destroy(test_vreg);
+}
+
+ZTEST(userspace_vregion_user_heap, interim_get_caller_check)
+{
+	test_vreg = vheap_vreg_create(VREGION_FLAG_USER_HEAP, true);
+
+	/* an LL domain thread that is not the LL or IPC user thread */
+	run_vheap_case(VHEAP_INTERIM_GET, false, true);
+
+	vheap_vreg_destroy(test_vreg);
+}
+
+ZTEST(userspace_vregion_user_heap, corrupted_metadata_faults_user_only)
+{
+	struct sys_mutex *lock;
+	struct sys_heap *sh;
+#ifdef CONFIG_SYS_MUTEX_IMPL_K_MUTEX
+	struct k_object *ko;
+#endif
+
+	test_vreg = vheap_vreg_create(VREGION_FLAG_USER_HEAP, true);
+	run_vheap_case(VHEAP_ADD, true, false);
+	zassert_ok(vheap_ret);
+	run_vheap_case(VHEAP_ALLOC_KEEP, true, false);
+
+	vregion_user_heap_test_get(test_vreg, &sh, &lock);
+	zassert_not_null(sh);
+	user_hdr = (uint32_t *)sh->heap;
+
+	/*
+	 * Make every chunk index in the header point at address 0x100, so
+	 * that following one faults instead of writing to LL memory.
+	 */
+	user_hdr_value = (uint32_t)((0x100 - (uintptr_t)user_hdr) / 8);
+
+	run_vheap_case(VHEAP_CORRUPT, true, false);
+	run_vheap_case(VHEAP_ALLOC_CORRUPTED, true, true);
+
+	/* the paths that used to run the allocator in the kernel */
+	zassert_is_null(vregion_alloc(test_vreg, 64));
+	vregion_free(test_vreg, user_ptr);
+
+	/* the faulting thread may have died holding the heap lock */
+#ifdef CONFIG_SYS_MUTEX_IMPL_K_MUTEX
+	ko = k_object_find(lock);
+	zassert_not_null(ko);
+	k_mutex_init(ko->data.mutex);
+#else
+	sys_mutex_init(lock);
+#endif
+
+	/* the kernel frees the region with the corrupted heap */
+	run_vheap_case(VHEAP_REMOVE, true, false);
+	vheap_vreg_destroy(test_vreg);
+	user_ptr = NULL;
+}
+
+ZTEST_SUITE(userspace_vregion_user_heap, sof_boot_test_standalone_predicate, ll_user_heap_setup,
+	    NULL, NULL, ll_user_heap_teardown);
+
+#endif /* CONFIG_SOF_VREGION_USER_HEAP */
 
 /**
  * SOF main has booted up and IPC handling is stopped.
@@ -545,6 +859,9 @@ static int run_tests(void)
 	ztest_run_test_suite(userspace_ll_user_heap, false, 1, 1, NULL);
 #if HAVE_LL_FAST_GET_COPIES && CONFIG_SOF_ZEPHYR_LL_FG_AREA_SIZE
 	ztest_run_test_suite(userspace_ll_fast_get, false, 1, 1, NULL);
+#endif
+#if CONFIG_SOF_VREGION_USER_HEAP
+	ztest_run_test_suite(userspace_vregion_user_heap, false, 1, 1, NULL);
 #endif
 	return 0;
 }
