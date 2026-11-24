@@ -115,7 +115,7 @@ syscall by subsystem:
 | Subsystem | Syscalls | Declared in | Validator (`z_vrfy_`) / logic (`z_impl_`) |
 |-----------|----------|-------------|-------------------------------------------|
 | IPC | `ipc_msg_send`, `ipc_msg_list_remove`, `ipc_msg_reply`, `ipc_compound_pre_start`, `ipc_compound_post_start`, `ipc_wait_for_compound_msg`, `send_resource_notif` | `sof/ipc/msg.h`, `sof/ipc/ipc_reply.h`, `ipc4/handler.h`, `ipc4/notification.h` | scattered: `ipc/ipc-common.c`, `kernel/ipc/ipc3/helper.c`, `kernel/ipc/ipc4/handler-kernel.c`, `kernel/ipc/ipc4/notification.c` |
-| Virtual regions | `vregion_create_map`, `vregion_set_interim`, `vregion_get`, `vregion_put`, `vregion_alloc_align`, `vregion_alloc_coherent_align`, `vregion_free` | `sof/lib/vregion.h` | `zephyr/syscall/vregion.c` / `zephyr/lib/vregion.c` |
+| Virtual regions | `vregion_create_map`, `vregion_set_interim`, `vregion_interim_get`, `vregion_get`, `vregion_put`, `vregion_alloc_align`, `vregion_alloc_coherent_align`, `vregion_free` | `sof/lib/vregion.h` | `zephyr/syscall/vregion.c` / `zephyr/lib/vregion.c` |
 | DMA | `sof_dma_get`, `sof_dma_put`, `sof_dma_get_attribute`, `sof_dma_request_channel`, `sof_dma_release_channel`, `sof_dma_config`, `sof_dma_start`, `sof_dma_stop`, `sof_dma_get_status`, `sof_dma_reload`, `sof_dma_suspend`, `sof_dma_resume` | `sof/lib/sof_dma.h` | `zephyr/syscall/sof_dma.c` / `kernel/lib/dma-kernel.c` (get/put); remaining 10 are `static inline z_impl_*` in `sof/lib/sof_dma.h` |
 | DAI | `dai_get_device` | `sof/lib/dai-zephyr.h` | `zephyr/syscall/dai.c` / `kernel/lib/dai-kernel.c` |
 | CPU | `cpu_get_id` | `sof/lib/cpu.h` | `zephyr/syscall/cpu.c` / `zephyr/lib/cpu.c` |
@@ -239,6 +239,24 @@ mode they call the allocator directly, with no system call, and kill the thread 
 heap. A user thread that corrupts the heap can only make LL and IPC user threads fault.
 `zephyr_ll_user_heap()` returns a kernel-only `struct k_heap` that is never initialised: its
 address only selects the LL user heap.
+
+Each pipeline also has a virtual region (vregion) for itself and its LL modules, mapped
+read-write into the LL memory domain. Allocations made before the pipeline is complete come
+from the lifetime allocator of the region, whose state is kernel-only, through the `vregion_*`
+syscalls. The interim heap, used after that, keeps its `sys_heap` metadata in the region, so it
+runs in user mode too ([`lib/vregion_user.c`](../../../lib/vregion_user.c)). The pipeline
+regions are created with `VREGION_FLAG_USER_HEAP`: `vregion_set_interim()` then only reserves
+the rest of the region for the interim heap, and kernel code, including the `vregion_*`
+syscalls, refuses to allocate from or free to that range and logs the caller. When the
+pipeline is complete, the IPC user thread gets the range with the `vregion_interim_get()`
+syscall, which only the LL and IPC user threads may call, and initialises the heap in it. The
+heap header at the start of the range holds the usage counters, which telemetry reads as
+numbers each time it collects the region data, and the `sys_heap` object. The user threads
+find the header of a region in a table in the system user partition, under a `sys_mutex`
+there, so `sof_ctx_alloc()`, `sof_ctx_free()` and the object pools allocate from the heap
+with no syscall, through `vregion_user_alloc_align()` and `vregion_user_free()`. The heap is
+removed when the pipeline is freed, after its modules. The kernel still runs the interim heap
+of the DP module regions, which are mapped into the LL memory domain too.
 
 The fast_get area holds the `fast_get()` copies of the LL modules, such as SRC coefficients.
 LL and IPC user threads get them with the `fast_get_ll()` and `fast_put_ll()` syscalls, and all

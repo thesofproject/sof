@@ -29,6 +29,10 @@ Available tests:
      without stale data, only the LL and IPC user threads may get
      copies of data they can read, and LL modules fall back to a
      private copy when the area is full.
+   - Also tests the user-mode interim heap of the pipeline regions:
+     the IPC user thread allocates from it, kernel code refuses to use
+     the interim range, only the LL and IPC user threads get the range,
+     and a user thread corrupting the heap metadata only faults itself.
 
 Building for Intel Panther Lake:
 ./scripts/xtensa-build-zephyr.py --cmake-args=-DCONFIG_SOF_BOOT_TEST_STANDALONE=y \
