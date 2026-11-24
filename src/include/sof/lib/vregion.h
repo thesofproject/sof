@@ -320,6 +320,20 @@ void *vregion_user_alloc_coherent_align(struct vregion *vr, size_t size, size_t 
  */
 void vregion_user_free(struct vregion *vr, void *ptr);
 
+#if CONFIG_SOF_BOOT_TEST_STANDALONE
+struct sys_heap;
+struct sys_mutex;
+
+/**
+ * @brief Get the allocator state of the user-mode heap of a region, for tests.
+ * @param[in] vr Pointer to the virtual region instance.
+ * @param[out] heap The heap, in the region memory, or NULL if vr has no heap.
+ * @param[out] lock The lock of all user-mode region heaps, in LL memory.
+ */
+void vregion_user_heap_test_get(struct vregion *vr, struct sys_heap **heap,
+				struct sys_mutex **lock);
+#endif
+
 #else
 
 static inline int vregion_user_heap_add(struct vregion *vr)

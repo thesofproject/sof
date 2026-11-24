@@ -322,6 +322,17 @@ static bool vregion_user_heap_free(struct vregion *vr, void *ptr)
 	return freed;
 }
 
+#if CONFIG_SOF_BOOT_TEST_STANDALONE
+void vregion_user_heap_test_get(struct vregion *vr, struct sys_heap **heap,
+				struct sys_mutex **lock)
+{
+	struct vregion_user_entry *entry = vregion_user_find(vr);
+
+	*heap = entry ? &entry->hdr->heap : NULL;
+	*lock = &vregion_user_lock;
+}
+#endif
+
 void vregion_user_free(struct vregion *vr, void *ptr)
 {
 	if (!vr || !ptr)
