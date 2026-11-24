@@ -200,13 +200,18 @@ __cold struct pipeline *pipeline_new(struct k_heap *heap, uint32_t pipeline_id, 
 	memset(alloc, 0, sizeof(*alloc));
 	alloc->heap = heap;
 
-	/* Create vregion for pipeline and its modules if size info is available */
+	/*
+	 * Create vregion for pipeline and its modules if size info is available.
+	 * With user-space LL, the IPC user threads run its interim heap.
+	 */
 	if (IS_ENABLED(CONFIG_SOF_VREGIONS) &&
 	    pparams && pparams->mem_data && pparams->mem_data->heap_bytes) {
+		uint32_t vreg_flags = IS_ENABLED(CONFIG_SOF_VREGION_USER_HEAP) ?
+			VREGION_FLAG_USER_HEAP : 0;
 		size_t buf_size = pparams->mem_data->heap_bytes;
 		uintptr_t vreg_start;
 
-		alloc->vreg = vregion_create_map(&vreg_start, &buf_size, 0);
+		alloc->vreg = vregion_create_map(&vreg_start, &buf_size, vreg_flags);
 		if (!alloc->vreg)
 			pipe_cl_err("Failed to create pipeline vregion of %u bytes, using heap",
 				    pparams->mem_data->heap_bytes);
@@ -378,7 +383,8 @@ __cold int pipeline_free(struct pipeline *p)
 	/* now free the pipeline */
 	sof_ctx_free(alloc, p);
 
-	/* free alloc context and vregion */
+	/* free alloc context and vregion, the modules are gone */
+	vregion_user_heap_remove(alloc->vreg);
 	if (vregion_put(alloc->vreg))
 		pipe_cl_warn("pipeline vregion still in use");
 	sof_heap_free(alloc->heap, alloc);
@@ -495,8 +501,13 @@ int pipeline_complete(struct pipeline *p, struct comp_dev *source,
 	p->source_comp = source;
 	p->sink_comp = sink;
 
-	if (p->alloc->vreg)
+	if (p->alloc->vreg) {
 		vregion_set_interim(p->alloc->vreg);
+
+		/* like a region too small for a kernel interim heap, not fatal here */
+		if (vregion_user_heap_add(p->alloc->vreg) < 0)
+			pipe_warn(p, "no interim heap");
+	}
 
 	p->status = COMP_STATE_READY;
 
