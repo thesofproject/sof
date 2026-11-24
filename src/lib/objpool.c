@@ -44,11 +44,11 @@ static int objpool_add(struct objpool_head *head, unsigned int n, size_t size, u
 		pobjpool = sof_heap_alloc(head->heap, flags,
 					  aligned_size + sizeof(*pobjpool), 0);
 	else if (flags & SOF_MEM_FLAG_COHERENT)
-		pobjpool = vregion_alloc_coherent(head->vreg,
-						  aligned_size + sizeof(*pobjpool));
+		pobjpool = vregion_user_alloc_coherent_align(head->vreg,
+							     aligned_size + sizeof(*pobjpool), 0);
 	else
-		pobjpool = vregion_alloc(head->vreg,
-					 aligned_size + sizeof(*pobjpool));
+		pobjpool = vregion_user_alloc_align(head->vreg,
+						    aligned_size + sizeof(*pobjpool), 0);
 
 	if (!pobjpool)
 		return -ENOMEM;
@@ -164,7 +164,7 @@ void objpool_prune(struct objpool_head *head)
 
 		list_item_del(next);
 		if (head->vreg)
-			vregion_free(head->vreg, pool);
+			vregion_user_free(head->vreg, pool);
 		else
 			sof_heap_free(head->heap, pool);
 	}
