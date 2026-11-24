@@ -396,6 +396,14 @@ config SOF_VREGION_USER_HEAP
 	  threads share, is run by those threads in user mode, and the kernel
 	  only reserves the interim range.
 
+config SOF_VREGION_USER_HEAP_COUNT
+	int "Number of user-mode region heaps"
+	default 32
+	depends on SOF_VREGION_USER_HEAP
+	help
+	  How many regions, one per pipeline, can have a user-mode interim
+	  heap at the same time. Each takes 8 bytes of LL memory.
+
 config VIRTUAL_HEAP
 	bool "Use virtual memory heap to allocate buffers"
 	default y if ACE

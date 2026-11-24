@@ -152,6 +152,16 @@ static void vregion_tel_fill_info(struct vregion *vr, struct sof_tel_vregion_inf
 	info->lifetime_size_bytes = (uint32_t)vr->lifetime.size;
 	info->lifetime_used_bytes = (uint32_t)MIN(vr->lifetime.used, vr->lifetime.size);
 	info->lifetime_free_count = (uint16_t)MIN(vr->lifetime.free_count, UINT16_MAX);
+	if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_FLAG_USER_HEAP) {
+		/* user-writable counters at the start of the range, only copied as numbers */
+		const volatile struct vregion_user_heap_stats *stats =
+			sys_cache_uncached_ptr_get((__sparse_force void __sparse_cache *)
+						   vr->interim_base);
+		size_t allocated = MIN(stats->allocated_bytes, vr->interim_size);
+
+		info->interim_alloc_bytes = (uint32_t)allocated;
+		info->interim_free_kb = (uint16_t)((vr->interim_size - allocated) >> 10);
+	}
 #if CONFIG_SYS_HEAP_RUNTIME_STATS
 	if (vr->type == VREGION_MEM_TYPE_INTERIM && !(vr->flags & VREGION_FLAG_USER_HEAP) &&
 	    vr->interim.heap.heap.heap) {
@@ -929,12 +939,34 @@ int vregion_pinned_put(struct vregion *vr)
 #endif
 
 #ifdef CONFIG_SOF_TELEMETRY_VREGION
+/*
+ * The user threads run the user-mode heaps without system calls, so read
+ * their counters when telemetry is collected. The list lock keeps the
+ * listed regions, and so their memory, from being freed meanwhile.
+ */
+static void vregion_tel_sync_user_heaps(void)
+{
+	struct vregion *vr;
+
+	k_mutex_lock(&vregion_list_lock, K_FOREVER);
+	SYS_DLIST_FOR_EACH_CONTAINER(&vregion_list, vr, node) {
+		k_mutex_lock(&vr->lock, K_FOREVER);
+		if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_FLAG_USER_HEAP)
+			vregion_tel_sync_locked(vr);
+		k_mutex_unlock(&vr->lock);
+	}
+	k_mutex_unlock(&vregion_list_lock);
+}
+
 void telemetry_collect_vregion_stats(struct sof_tel_vregion_section *vsec)
 {
 	uint16_t active_cnt = 0;
 
 	if (!vsec)
 		return;
+
+	if (IS_ENABLED(CONFIG_SOF_VREGION_USER_HEAP))
+		vregion_tel_sync_user_heaps();
 
 	for (int i = 0; i < SOF_TEL_MAX_VREGIONS; i++) {
 		if (!tel_vregions[i]) {
