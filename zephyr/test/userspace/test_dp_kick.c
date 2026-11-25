@@ -7,9 +7,12 @@
  * Tests for scheduler_dp_kick(): the DP thread objects are taken from the
  * kernel-only DP task records, never from the caller, and only the LL user
  * thread may call it.
+ *
+ * Also tests the fast_get() references that the DP task records keep.
  */
 
 #include <sof/boot_test.h>
+#include <sof/audio/module_adapter/module/generic.h>
 #include <sof/lib/cpu.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
@@ -132,9 +135,9 @@ static void *dp_kick_setup(void)
 			dp_thread_fn, NULL, NULL, NULL, 0, 0, K_FOREVER);
 
 	zassert_equal(scheduler_dp_test_record_add(&task_here, &dp_event, &dp_thread,
-						   cpu_get_id()), 0);
+						   cpu_get_id(), NULL), 0);
 	zassert_equal(scheduler_dp_test_record_add(&task_other_core, &dp_event, &dp_thread,
-						   other_core), 0);
+						   other_core, NULL), 0);
 
 	return NULL;
 }
@@ -196,6 +199,41 @@ ZTEST(userspace_dp_kick, too_many_entries_rejected)
 ZTEST(userspace_dp_kick, kernel_array_rejected)
 {
 	run_case(KICK_KERNEL_ARRAY, true, true);
+}
+
+ZTEST(userspace_dp_kick, fast_get_record)
+{
+	/* only the addresses are used, as record keys and copy pointers */
+	static struct task task_fg;
+	static struct processing_module fg_mod, other_mod;
+	static uint8_t copy[2];
+	struct k_heap *heap_key = (struct k_heap *)&copy[1];
+	struct k_mem_domain *mdom;
+	struct vregion *vreg;
+	struct k_heap *heap;
+
+	zassert_ok(scheduler_dp_test_record_add(&task_fg, &dp_event, &dp_thread, cpu_get_id(),
+						&fg_mod));
+
+	zassert_ok(scheduler_dp_fast_get_add(&fg_mod, copy, heap_key));
+	/* the same copy twice, two references */
+	zassert_ok(scheduler_dp_fast_get_add(&fg_mod, copy, heap_key));
+	zassert_equal(scheduler_dp_fast_get_add(&other_mod, copy, heap_key), -ENOENT);
+
+	/* only references the task holds, with the objects from the record */
+	zassert_equal(scheduler_dp_fast_get_del(&fg_mod, &copy[1], &mdom, &vreg, &heap), -EINVAL);
+	zassert_equal(scheduler_dp_fast_get_del(&other_mod, copy, &mdom, &vreg, &heap), -ENOENT);
+	zassert_ok(scheduler_dp_fast_get_del(&fg_mod, copy, &mdom, &vreg, &heap));
+	zassert_equal(heap, heap_key);
+	zassert_is_null(vreg);
+	zassert_is_null(mdom);
+	zassert_ok(scheduler_dp_fast_get_del(&fg_mod, copy, &mdom, &vreg, &heap));
+	zassert_equal(scheduler_dp_fast_get_del(&fg_mod, copy, &mdom, &vreg, &heap), -EINVAL);
+
+	/* references left are released with the record */
+	zassert_ok(scheduler_dp_fast_get_add(&fg_mod, copy, heap_key));
+	scheduler_dp_test_record_del(&task_fg);
+	zassert_equal(scheduler_dp_fast_get_del(&fg_mod, copy, &mdom, &vreg, &heap), -ENOENT);
 }
 
 ZTEST_SUITE(userspace_dp_kick, sof_boot_test_standalone_predicate, dp_kick_setup,

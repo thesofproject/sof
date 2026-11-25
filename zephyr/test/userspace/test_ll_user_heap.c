@@ -939,7 +939,15 @@ ZTEST(userspace_vregion_user_heap, owner_lifetime_only)
 	vregion_set_interim(test_vreg);
 	run_vheap_case(VHEAP_SYSCALL_ALLOC_REFUSED, false, false);
 
-	/* the IPC user thread may */
+	/*
+	 * nor any other thread while a DP thread owns the region: here the
+	 * IPC user thread, while the owner is another thread, as the user
+	 * thread of the test is the same thread object in both roles
+	 */
+	vregion_owner_set(test_vreg, (struct k_thread *)kernel_only_words);
+	run_vheap_case(VHEAP_SYSCALL_ALLOC_REFUSED, true, false);
+
+	/* the IPC user thread may once there is no owner */
 	vregion_owner_set(test_vreg, NULL);
 	run_vheap_case(VHEAP_SYSCALL_ALLOC_FREE, true, false);
 

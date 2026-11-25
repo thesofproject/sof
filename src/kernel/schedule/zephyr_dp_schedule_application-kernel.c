@@ -812,7 +812,8 @@ unsigned int scheduler_dp_task_count(unsigned int core)
 #if CONFIG_SOF_BOOT_TEST_STANDALONE
 /* Add a DP task record for zephyr/test/userspace/test_dp_kick.c */
 int scheduler_dp_test_record_add(struct task *task, struct k_event *event,
-				 struct k_thread *thread, uint16_t core)
+				 struct k_thread *thread, uint16_t core,
+				 struct processing_module *mod)
 {
 	struct scheduler_dp_task_kobj *kobj = rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT,
 						      sizeof(*kobj));
@@ -824,6 +825,8 @@ int scheduler_dp_test_record_add(struct task *task, struct k_event *event,
 	kobj->event = event;
 	kobj->thread = thread;
 	kobj->core = core;
+	kobj->mod = mod;
+	sys_slist_init(&kobj->fast_get_refs);
 	dp_task_kobj_add(kobj);
 
 	return 0;
@@ -831,7 +834,17 @@ int scheduler_dp_test_record_add(struct task *task, struct k_event *event,
 
 void scheduler_dp_test_record_del(struct task *task)
 {
-	rfree(dp_task_kobj_take(task, NULL));
+	struct scheduler_dp_task_kobj *kobj = dp_task_kobj_take(task, NULL);
+	sys_snode_t *node;
+
+	if (!kobj)
+		return;
+
+	/* the test references are not real copies */
+	while ((node = sys_slist_get(&kobj->fast_get_refs)))
+		rfree(CONTAINER_OF(node, struct dp_fast_get_ref, node));
+
+	rfree(kobj);
 }
 #endif
 
