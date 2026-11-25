@@ -114,6 +114,7 @@ struct vregion {
 	unsigned int use_count;		/* references held by kernel and user code */
 	unsigned int pins;		/* system calls in progress, see vregion_verify_pin() */
 	struct k_mem_domain *domain;
+	struct k_thread *owner;		/* DP thread of the module, see vregion_owner_set() */
 
 	/* current allocation mode */
 	enum vregion_mem_type type;	/* LIFETIME at creation, switch to INTERIM */
@@ -305,6 +306,7 @@ __cold struct vregion *vregion_create(size_t memsize)
 	vr->size = total_size;
 	vr->pages = pages;
 	vr->domain = NULL;
+	vr->owner = NULL;
 
 	/* lifetime linear allocator starts at the beginning of the vregion memory */
 	vr->lifetime.base = vregion_base;
@@ -566,6 +568,16 @@ static void interim_heap_init(struct vregion *vr)
 	/* Update lifetime heap with the interim heap usage. */
 	vr->lifetime.ptr = (void *)(interim_base + interim_size);
 	vr->lifetime.used = (uint8_t *)vr->lifetime.ptr - (uint8_t *)vr->lifetime.base;
+}
+
+void vregion_owner_set(struct vregion *vr, struct k_thread *thread)
+{
+	if (!vr)
+		return;
+
+	k_mutex_lock(&vr->lock, K_FOREVER);
+	vr->owner = thread;
+	k_mutex_unlock(&vr->lock);
 }
 
 void z_impl_vregion_set_interim(struct vregion *vr)

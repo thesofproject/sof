@@ -27,6 +27,7 @@ extern "C" {
  * @brief Virtual region descriptor managing lifetime and interim heap partitions.
  */
 struct vregion;
+struct k_thread;
 
 /**
  * @brief Memory allocation modes within a virtual memory region.
@@ -102,6 +103,18 @@ __syscall struct vregion *vregion_create_map(uintptr_t *vreg_start, size_t *vreg
  * @param[in] vr Pointer to the virtual region instance.
  */
 __syscall void vregion_set_interim(struct vregion *vr);
+
+/**
+ * @brief Record the user thread that owns a virtual region.
+ *
+ * Kernel code only. The owner is the DP thread of the module that the region
+ * belongs to. It may use the region through the vregion system calls, see
+ * vregion_owner_check(). The owner is kept in the kernel-only struct vregion.
+ *
+ * @param[in] vr Pointer to the virtual region instance, may be NULL.
+ * @param[in] thread The owner thread, or NULL to clear the owner.
+ */
+void vregion_owner_set(struct vregion *vr, struct k_thread *thread);
 
 /**
  * @brief Get the interim range of a virtual region with VREGION_FLAG_USER_HEAP.
@@ -380,6 +393,7 @@ static inline struct vregion *vregion_create_map(uintptr_t *vreg_start, size_t *
 	return NULL;
 }
 static inline void vregion_set_interim(struct vregion *vr) {}
+static inline void vregion_owner_set(struct vregion *vr, struct k_thread *thread) {}
 static inline int vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *size)
 {
 	return -EPERM;
