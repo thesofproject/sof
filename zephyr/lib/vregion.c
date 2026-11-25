@@ -1118,6 +1118,15 @@ void telemetry_sample_vregion_user_heaps(void)
 }
 #endif
 
+void vregion_tel_sample(struct vregion *vr)
+{
+	if (!vr || k_mutex_lock(&vr->lock, K_NO_WAIT))
+		return;
+
+	vregion_tel_sync_locked(vr);
+	k_mutex_unlock(&vr->lock);
+}
+
 void telemetry_collect_vregion_stats(struct sof_tel_vregion_section *vsec)
 {
 	uint16_t active_cnt = 0;

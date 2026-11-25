@@ -791,6 +791,31 @@ int scheduler_dp_task_ipc_params(const struct processing_module *mod, struct k_e
 	return 0;
 }
 
+void z_impl_scheduler_dp_tel_sample(void)
+{
+	struct scheduler_dp_task_kobj *kobj;
+	struct vregion *vreg = NULL;
+	struct list_item *item;
+	k_spinlock_key_t key;
+
+	if (!SCHEDULER_DP_TEL_SAMPLE)
+		return;
+
+	key = k_spin_lock(&dp_task_kobj_lock);
+	list_for_item(item, &dp_task_kobj_list) {
+		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
+		if (kobj->thread == k_current_get()) {
+			vreg = kobj->vreg;
+			break;
+		}
+	}
+
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	/* the record and its region outlive the calling DP thread */
+	vregion_tel_sample(vreg);
+}
+
 int z_impl_scheduler_dp_kick(const struct scheduler_dp_kick *kicks, uint32_t count)
 {
 	struct scheduler_dp_task_kobj *kobj;
@@ -953,6 +978,13 @@ void z_vrfy_scheduler_dp_internal_free(struct task *task)
 	K_OOPS(!scheduler_dp_internal_free_kobj(task, &kobj));
 }
 #include <zephyr/syscalls/scheduler_dp_internal_free_mrsh.c>
+
+/* no arguments, a caller without a DP task record samples nothing */
+void z_vrfy_scheduler_dp_tel_sample(void)
+{
+	z_impl_scheduler_dp_tel_sample();
+}
+#include <zephyr/syscalls/scheduler_dp_tel_sample_mrsh.c>
 
 int z_vrfy_scheduler_dp_kick(const struct scheduler_dp_kick *kicks, uint32_t count)
 {
