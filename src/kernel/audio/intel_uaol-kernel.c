@@ -30,7 +30,6 @@ struct ipc4_uaol_capabilities {
 	struct ipc4_uaol_link_capabilities link_caps[];
 } __packed __aligned(4);
 
-#if !CONFIG_SOF_OS_LINUX_COMPAT_PRIORITY
 __cold void tlv_value_set_uaol_caps(struct sof_tlv *tuple, uint32_t type)
 {
 	const size_t dev_count = ARRAY_SIZE(uaol_devs);
@@ -59,7 +58,6 @@ __cold void tlv_value_set_uaol_caps(struct sof_tlv *tuple, uint32_t type)
 
 	tlv_value_set(tuple, type, caps_size, caps);
 }
-#endif /* !CONFIG_SOF_OS_LINUX_COMPAT_PRIORITY */
 
 __cold int uaol_stream_id_to_hda_link_stream_id(int uaol_stream_id)
 {
