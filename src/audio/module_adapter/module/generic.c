@@ -237,7 +237,9 @@ __cold int module_init(struct processing_module *mod)
 
 	if (ret) {
 		comp_err(dev, "error %d: module specific init failed", ret);
-		mod_free_all(mod);
+		/* the DP thread already did, see ipc_thread_unflatten_run() */
+		if (!module_is_user_dp(mod))
+			mod_free_all(mod);
 		return ret;
 	}
 
@@ -701,6 +703,23 @@ static bool mod_res_user_listed(const struct processing_module *mod)
  * only checked first, so that DP threads, which have no access to the list,
  * use the system calls for their own module.
  */
+#if CONFIG_SOF_USERSPACE_APPLICATION
+bool module_is_user_dp(const struct processing_module *mod)
+{
+	if (k_is_user_context()) {
+#if CONFIG_SOF_USERSPACE_LL
+		/* the LL and IPC user threads list their modules */
+		return !mod_res_user_listed(mod);
+#else
+		/* only DP threads run in user mode */
+		return true;
+#endif
+	}
+
+	return scheduler_dp_task_of(mod);
+}
+#endif
+
 static bool mod_res_user(struct processing_module *mod)
 {
 #if CONFIG_SOF_USERSPACE_LL
@@ -1184,38 +1203,50 @@ __cold int module_free(struct processing_module *mod)
 {
 	const struct module_interface *const ops = mod->dev->drv->adapter_ops;
 	struct module_data *md = &mod->priv;
+	/* once, before the DP thread runs the module's .free() */
+	bool user_dp = module_is_user_dp(mod);
 	int ret = 0;
 
 	assert_can_be_cold();
 
-	if (ops->free) {
-		if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_LL ||
-		    !IS_ENABLED(CONFIG_SOF_USERSPACE_APPLICATION)) {
-			ret = ops->free(mod);
-			if (ret)
-				comp_warn(mod->dev, "error: %d", ret);
+	if (user_dp) {
 #if CONFIG_SOF_USERSPACE_APPLICATION
-		} else {
-			/*
-			 * Run DP module's .free() method in its thread context.
-			 * Unlike with other IPCs we first run module's .free()
-			 * in thread context, then cancel the thread, and then
-			 * execute final clean up
-			 */
-			scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_DELETE_INSTANCE, NULL);
+		/*
+		 * Run DP module's .free() method in its thread context, which
+		 * then releases all the module resources: the IPC thread must
+		 * not use the resource pool, which the DP thread can write.
+		 * Unlike with other IPCs we first run module's .free() in
+		 * thread context, then cancel the thread, and then execute
+		 * final clean up. If the DP thread does not respond, the
+		 * memory goes with the module region and the kernel releases
+		 * the rest when the task is freed.
+		 */
+		ret = scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_DELETE_INSTANCE, NULL);
 #endif
-		}
+	} else if (ops->free) {
+		ret = ops->free(mod);
+		if (ret)
+			comp_warn(mod->dev, "error: %d", ret);
 	}
 
 	/* Free all memory shared by module_adapter & module */
 	md->cfg.avail = false;
 	md->cfg.size = 0;
-	module_cfg_buf_free(mod, &md->cfg.data, &mod->cfg_data_size);
-	if (md->runtime_params) {
-		module_cfg_staging_put(mod, md->runtime_params);
+	if (user_dp) {
+		/* released by the DP thread with the other module resources */
+		md->cfg.data = NULL;
+		mod->cfg_data_size = 0;
 		md->runtime_params = NULL;
+		mod->cfg_staging = NULL;
+		mod->cfg_staging_size = 0;
+	} else {
+		module_cfg_buf_free(mod, &md->cfg.data, &mod->cfg_data_size);
+		if (md->runtime_params) {
+			module_cfg_staging_put(mod, md->runtime_params);
+			md->runtime_params = NULL;
+		}
+		module_cfg_buf_free(mod, &mod->cfg_staging, &mod->cfg_staging_size);
 	}
-	module_cfg_buf_free(mod, &mod->cfg_staging, &mod->cfg_staging_size);
 #if CONFIG_IPC_MAJOR_3
 	md->state = MODULE_DISABLED;
 #endif
