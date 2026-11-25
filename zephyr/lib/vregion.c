@@ -746,6 +746,21 @@ static void lifetime_free(struct vlinear_heap *heap, void *ptr)
  * @param vr Pointer to the virtual region instance.
  * @param ptr Pointer to the memory to free.
  */
+/*
+ * The interim heap of a region with an owner, the DP thread of a module, is
+ * only for the owner. Refuse and log the other users, for which the kernel
+ * would run the heap on the owner's memory. Call with vr->lock held.
+ */
+static bool vregion_interim_user_ok(struct vregion *vr, const char *op, const void *ptr)
+{
+	if (!vr->owner || vr->owner == k_current_get())
+		return true;
+
+	LOG_ERR("error: interim %s %p in %p of DP thread %p by another thread refused",
+		op, ptr, (void *)vr, (void *)vr->owner);
+	return false;
+}
+
 /* With @lifetime_only, refuse to free to the interim heap */
 static void vregion_free_mode(struct vregion *vr, void *ptr, bool lifetime_only)
 {
@@ -764,8 +779,10 @@ static void vregion_free_mode(struct vregion *vr, void *ptr, bool lifetime_only)
 		/* the users run this heap, see vregion_user_free() */
 		LOG_ERR("error: interim free %p from user heap of %p refused",
 			ptr, (void *)vr);
-	else if (vregion_in_interim(vr, ptr))
-		interim_free(&vr->interim, ptr);
+	else if (vregion_in_interim(vr, ptr)) {
+		if (vregion_interim_user_ok(vr, "free", ptr))
+			interim_free(&vr->interim, ptr);
+	}
 	else if (ptr >= (void *)vr->lifetime.base &&
 		   ptr < (void *)(vr->lifetime.base + vr->lifetime.size))
 		/* pointer is in lifetime area - no-op free */
@@ -820,6 +837,13 @@ static void *vregion_alloc_mode(struct vregion *vr, size_t size, size_t alignmen
 		k_mutex_unlock(&vr->lock);
 		LOG_ERR("error: interim alloc of %zu from %p by its owner refused",
 			size, (void *)vr);
+		return NULL;
+	}
+
+	/* and the threads other than the owner, see vregion_interim_user_ok() */
+	if ((vr->interim_pending || vr->type == VREGION_MEM_TYPE_INTERIM) &&
+	    !vregion_interim_user_ok(vr, "alloc", NULL)) {
+		k_mutex_unlock(&vr->lock);
 		return NULL;
 	}
 
