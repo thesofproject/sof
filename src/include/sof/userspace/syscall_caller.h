@@ -22,6 +22,7 @@
 #define __SOF_USERSPACE_SYSCALL_CALLER_H__
 
 #include <stdbool.h>
+#include <stdint.h>
 
 struct k_thread;
 
@@ -69,5 +70,43 @@ static inline void sof_sysuser_thread_set(unsigned int role, unsigned int core,
 #define SOF_SYSCALL_CALLER_CHECK(roles) do { } while (0)
 
 #endif /* CONFIG_SOF_USERSPACE_SYSCALL_CALLER_CHECK */
+
+#ifdef CONFIG_SOF_USERSPACE_LL
+bool zephyr_ll_stack_contains(uintptr_t addr);
+bool ipc_user_stack_contains(uintptr_t addr);
+#if CONFIG_SOF_BOOT_TEST_STANDALONE
+bool sof_boot_test_infra_stack_contains(uintptr_t addr);
+#else
+static inline bool sof_boot_test_infra_stack_contains(uintptr_t addr)
+{
+	return false;
+}
+#endif
+
+/**
+ * Check in user mode whether the current thread is the LL or the IPC user
+ * thread, without a system call or a memory access.
+ *
+ * Those threads run on their own stacks, which are static arrays, so the
+ * address of the current stack frame tells them from other user threads,
+ * such as DP threads, which cannot read LL memory. A user thread that moves
+ * its stack pointer into one of those arrays only passes the check for
+ * itself, and then fails to access LL memory.
+ *
+ * @return true for the LL and IPC user threads
+ */
+static inline bool sof_user_thread_is_infra(void)
+{
+	uintptr_t sp = (uintptr_t)__builtin_frame_address(0);
+
+	return ipc_user_stack_contains(sp) || zephyr_ll_stack_contains(sp) ||
+	       sof_boot_test_infra_stack_contains(sp);
+}
+#else
+static inline bool sof_user_thread_is_infra(void)
+{
+	return false;
+}
+#endif
 
 #endif /* __SOF_USERSPACE_SYSCALL_CALLER_H__ */
