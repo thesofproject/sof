@@ -159,6 +159,7 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 
 		alloc->heap = mod_heap;
 		alloc->vreg = mod_vreg;
+		alloc->uheap = NULL;
 	}
 
 	memset(mod, 0, sizeof(*mod));

@@ -885,6 +885,7 @@ __cold int ipc_init(struct sof *sof)
 	}
 	ipc->ll_alloc->heap = heap;
 	ipc->ll_alloc->vreg = NULL;
+	ipc->ll_alloc->uheap = NULL;
 #else
 	heap = NULL;
 
