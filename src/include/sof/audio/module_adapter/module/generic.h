@@ -129,6 +129,7 @@ struct module_resources {
 	size_t heap_usage;
 	size_t heap_high_water_mark;
 	struct mod_alloc_ctx *alloc;
+	bool interim;	/* the pipeline is complete, the region only has its interim heap */
 };
 
 enum mod_resource_type {

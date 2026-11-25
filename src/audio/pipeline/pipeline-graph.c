@@ -455,8 +455,10 @@ static int pipeline_comp_complete(struct comp_dev *current,
 	} else {
 		struct processing_module *mod = comp_mod(current);
 
-		if (mod && mod->priv.resources.alloc)
+		if (mod && mod->priv.resources.alloc) {
 			vregion_set_interim(mod->priv.resources.alloc->vreg);
+			mod->priv.resources.interim = true;
+		}
 	}
 
 	current->priority = ppl_data->p->priority;

@@ -789,6 +789,21 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 		dp = NULL;
 
 	alloc = dp && dp->mod ? dp->mod->priv.resources.alloc : NULL;
+
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	/*
+	 * The buffers of a DP module come from its region. Once its pipeline is
+	 * complete, only the interim heap of the region is left, which only the
+	 * DP thread uses: refuse binds to a DP module in a completed pipeline.
+	 * This can run on another core than the pipeline, so do not read its
+	 * cached state but the flag in the coherent module memory.
+	 */
+	if (dp && dp->mod && dp->mod->priv.resources.interim) {
+		tr_err(&ipc_tr, "can't bind %x to %x: DP module pipeline %u already complete",
+		       src_id, sink_id, dp->ipc_config.pipeline_id);
+		return IPC4_INVALID_REQUEST;
+	}
+#endif
 #else /* CONFIG_ZEPHYR_DP_SCHEDULER */
 	alloc = NULL;
 #endif /* CONFIG_ZEPHYR_DP_SCHEDULER */
