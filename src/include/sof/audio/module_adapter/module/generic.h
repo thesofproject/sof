@@ -216,6 +216,34 @@ void *z_impl_mod_balloc_align(struct processing_module *mod, size_t size, size_t
  */
 void mod_resource_init(struct processing_module *mod);
 
+#if CONFIG_SOF_USERSPACE_LL
+/**
+ * @brief Let the LL and IPC user threads use the resources of an LL module.
+ *
+ * In user mode only, for a module whose memory and resource pool are in LL
+ * memory. The module resource functions then run in user mode for @p mod,
+ * see mod_res_user() in generic.c, and use the system calls for any other
+ * module.
+ *
+ * @param mod Pointer to processing module.
+ * @return 0 on success or a negative error code.
+ */
+int mod_res_user_add(struct processing_module *mod);
+
+/**
+ * @brief Undo mod_res_user_add(), before the module memory is freed.
+ * @param mod Pointer to processing module.
+ */
+void mod_res_user_remove(struct processing_module *mod);
+#else
+static inline int mod_res_user_add(struct processing_module *mod)
+{
+	return 0;
+}
+
+static inline void mod_res_user_remove(struct processing_module *mod) {}
+#endif
+
 /**
  * @brief Query module memory heap boundary and size.
  * @param mod Pointer to processing module.
