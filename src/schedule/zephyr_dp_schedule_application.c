@@ -372,6 +372,7 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 	struct processing_module *pmod = task_pdata->mod;
 	unsigned int lock_key;
 	enum task_state state;
+	unsigned int runs = 0;
 	bool task_stop;
 
 	ARG_UNUSED(p2);
@@ -390,6 +391,9 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 			/* handle IPC */
 			tr_dbg(&dp_tr, "got IPC wake up for %p state %d", pmod, task->state);
 			ipc_thread_unflatten_run(pmod, task_pdata->flat);
+			/* the IPCs allocate and free most of the module memory */
+			if (SCHEDULER_DP_TEL_SAMPLE)
+				scheduler_dp_tel_sample();
 			k_sem_give(&dp_sync[task->core]);
 		}
 
@@ -417,6 +421,10 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 				}
 
 				state = task_run(task);
+
+				/* like the LL user heap counters, every 1024 runs */
+				if (SCHEDULER_DP_TEL_SAMPLE && !(++runs & 0x3ff))
+					scheduler_dp_tel_sample();
 			}
 
 			lock_key = scheduler_dp_lock(task->core);

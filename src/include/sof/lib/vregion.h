@@ -135,6 +135,20 @@ __syscall void vregion_set_interim(struct vregion *vr);
 void vregion_owner_set(struct vregion *vr, struct k_thread *thread);
 
 /**
+ * @brief Copy the telemetry counters of the user-mode interim heap of a region.
+ *
+ * Only in a system call of a user thread that maps the region, as kernel
+ * threads must not access the region memory. Skipped if the region is busy.
+ *
+ * @param[in] vr Pointer to the virtual region instance, may be NULL.
+ */
+#if CONFIG_SOF_TELEMETRY_VREGION
+void vregion_tel_sample(struct vregion *vr);
+#else
+static inline void vregion_tel_sample(struct vregion *vr) {}
+#endif
+
+/**
  * @brief Get the interim range of a virtual region with VREGION_FLAG_USER_HEAP
  *	  or VREGION_FLAG_OWNER_HEAP.
  *
@@ -469,6 +483,7 @@ static inline struct vregion *vregion_create_map(uintptr_t *vreg_start, size_t *
 }
 static inline void vregion_set_interim(struct vregion *vr) {}
 static inline void vregion_owner_set(struct vregion *vr, struct k_thread *thread) {}
+static inline void vregion_tel_sample(struct vregion *vr) {}
 static inline int vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *size)
 {
 	return -EPERM;
