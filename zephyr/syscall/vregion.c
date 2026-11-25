@@ -19,12 +19,24 @@
  * user threads only.
  */
 
+/*
+ * For the calls of the LL and IPC user threads. SOF_SYSCALL_CALLER_CHECK()
+ * uses the caller registry of user-space LL. Without user-space LL there are
+ * no such user threads, but the owner heap of the DP regions enables these
+ * system calls for the DP threads, so no user thread may make them.
+ */
+#if CONFIG_SOF_USERSPACE_LL
+#define VREGION_CALLER_INFRA_CHECK() SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA)
+#else
+#define VREGION_CALLER_INFRA_CHECK() K_OOPS(true)
+#endif
+
 static inline void *z_vrfy_vregion_alloc_align(struct vregion *vr, size_t size, size_t alignment)
 {
 	void *ptr;
 
 	if (!vregion_verify_pin(vr)) {
-		SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+		VREGION_CALLER_INFRA_CHECK();
 		return NULL;
 	}
 
@@ -45,7 +57,7 @@ static inline void *z_vrfy_vregion_alloc_coherent_align(struct vregion *vr,
 	void *ptr;
 
 	if (!vregion_verify_pin(vr)) {
-		SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+		VREGION_CALLER_INFRA_CHECK();
 		return NULL;
 	}
 
@@ -63,7 +75,7 @@ static inline void *z_vrfy_vregion_alloc_coherent_align(struct vregion *vr,
 static inline void z_vrfy_vregion_free(struct vregion *vr, void *ptr)
 {
 	if (!vregion_verify_pin(vr)) {
-		SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+		VREGION_CALLER_INFRA_CHECK();
 		return;
 	}
 
@@ -80,7 +92,7 @@ struct vregion *z_vrfy_vregion_get(struct vregion *vr)
 {
 	bool ok;
 
-	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+	VREGION_CALLER_INFRA_CHECK();
 
 	if (!vregion_verify_pin(vr))
 		return NULL;
@@ -96,7 +108,7 @@ struct vregion *z_vrfy_vregion_put(struct vregion *vr)
 {
 	int ret;
 
-	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+	VREGION_CALLER_INFRA_CHECK();
 
 	if (!vregion_verify_pin(vr))
 		return NULL;
@@ -115,7 +127,7 @@ struct vregion *z_vrfy_vregion_put(struct vregion *vr)
 struct vregion *z_vrfy_vregion_create_map(uintptr_t *vreg_start, size_t *vreg_size,
 					  uint32_t flags)
 {
-	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+	VREGION_CALLER_INFRA_CHECK();
 
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(vreg_start, sizeof(*vreg_start)));
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(vreg_size, sizeof(*vreg_size)));
@@ -125,7 +137,7 @@ struct vregion *z_vrfy_vregion_create_map(uintptr_t *vreg_start, size_t *vreg_si
 
 void z_vrfy_vregion_set_interim(struct vregion *vr)
 {
-	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+	VREGION_CALLER_INFRA_CHECK();
 
 	if (vregion_verify_pin(vr)) {
 		z_impl_vregion_set_interim(vr);
@@ -138,15 +150,17 @@ int z_vrfy_vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *siz
 {
 	int ret;
 
-	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
-
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(start, sizeof(*start)));
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(size, sizeof(*size)));
 
-	if (!vregion_verify_pin(vr))
+	if (!vregion_verify_pin(vr)) {
+		VREGION_CALLER_INFRA_CHECK();
 		return -EINVAL;
+	}
 
-	ret = z_impl_vregion_interim_get(vr, start, size);
+	ret = vregion_interim_get_caller(vr, start, size,
+					 vregion_owner_check(vr) ? VREGION_CALLER_INFRA :
+								   VREGION_CALLER_OWNER);
 	vregion_unpin(vr);
 
 	return ret;
