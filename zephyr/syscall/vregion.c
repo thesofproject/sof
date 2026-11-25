@@ -13,18 +13,27 @@
  * cannot free the vregion while the implementation uses it. The pin is
  * counted separately from references, so such a vregion_put() can not
  * consume it either.
+ *
+ * The allocation calls are also open to the owner DP thread of a region,
+ * for its lifetime allocator only. The other calls are for the LL and IPC
+ * user threads only.
  */
 
 static inline void *z_vrfy_vregion_alloc_align(struct vregion *vr, size_t size, size_t alignment)
 {
-	void *ptr = NULL;
+	void *ptr;
 
-	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
-
-	if (vregion_verify_pin(vr)) {
-		ptr = z_impl_vregion_alloc_align(vr, size, alignment);
-		vregion_unpin(vr);
+	if (!vregion_verify_pin(vr)) {
+		SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+		return NULL;
 	}
+
+	if (vregion_owner_check(vr))
+		ptr = z_impl_vregion_alloc_align(vr, size, alignment);
+	else
+		ptr = vregion_lifetime_alloc_align(vr, size, alignment, false);
+
+	vregion_unpin(vr);
 
 	return ptr;
 }
@@ -33,14 +42,19 @@ static inline void *z_vrfy_vregion_alloc_align(struct vregion *vr, size_t size, 
 static inline void *z_vrfy_vregion_alloc_coherent_align(struct vregion *vr,
 							size_t size, size_t alignment)
 {
-	void *ptr = NULL;
+	void *ptr;
 
-	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
-
-	if (vregion_verify_pin(vr)) {
-		ptr = z_impl_vregion_alloc_coherent_align(vr, size, alignment);
-		vregion_unpin(vr);
+	if (!vregion_verify_pin(vr)) {
+		SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+		return NULL;
 	}
+
+	if (vregion_owner_check(vr))
+		ptr = z_impl_vregion_alloc_coherent_align(vr, size, alignment);
+	else
+		ptr = vregion_lifetime_alloc_align(vr, size, alignment, true);
+
+	vregion_unpin(vr);
 
 	return ptr;
 }
@@ -48,12 +62,17 @@ static inline void *z_vrfy_vregion_alloc_coherent_align(struct vregion *vr,
 
 static inline void z_vrfy_vregion_free(struct vregion *vr, void *ptr)
 {
-	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
-
-	if (vregion_verify_pin(vr)) {
-		z_impl_vregion_free(vr, ptr);
-		vregion_unpin(vr);
+	if (!vregion_verify_pin(vr)) {
+		SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+		return;
 	}
+
+	if (vregion_owner_check(vr))
+		z_impl_vregion_free(vr, ptr);
+	else
+		vregion_lifetime_free(vr, ptr);
+
+	vregion_unpin(vr);
 }
 #include <zephyr/syscalls/vregion_free_mrsh.c>
 
