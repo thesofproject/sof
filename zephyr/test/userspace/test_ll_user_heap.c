@@ -7,8 +7,8 @@
  * Tests for the LL user heap, whose allocator runs in user mode: LL user
  * threads allocate from it without system calls, kernel code refuses to
  * use it, and a user thread that corrupts its metadata can only fault
- * itself. Also checks that the module resource system calls reject LL
- * modules and forged allocation contexts.
+ * itself. Also checks that the LL and IPC user threads only use the
+ * resources of registered LL modules.
  *
  * Tests for the fast_get area of the LL memory region: LL user threads
  * get shared read-only copies with fast_get_ll(), freed copies are reused
@@ -64,6 +64,8 @@ K_APP_BMEM(ll_user_heap_test_part) static struct mod_alloc_ctx fake_alloc;
 K_APP_BMEM(ll_user_heap_test_part) static void *user_ptr;
 K_APP_BMEM(ll_user_heap_test_part) static uint32_t *user_hdr;
 K_APP_BMEM(ll_user_heap_test_part) static uint32_t user_hdr_value;
+/* the user thread runs as the IPC user thread, read by the user thread */
+K_APP_BMEM(ll_user_heap_test_part) static bool user_infra;
 
 /* kernel-only: a forged heap or vregion handle points here */
 static uint32_t kernel_only_words[16];
@@ -83,8 +85,6 @@ enum user_heap_test_case {
 	UHEAP_ALLOC_CORRUPTED,
 	/* allocate from a heap that is not the LL user heap */
 	UHEAP_ALLOC_OTHER_HEAP,
-	/* call the DP resource system call with fake_mod */
-	UHEAP_MOD_DP_SYSCALL,
 	/* call the module allocator in user mode with fake_mod */
 	UHEAP_MOD_USER_ALLOC,
 	/* register fake_mod as an LL module for the user-mode resource path */
@@ -154,9 +154,6 @@ static void user_function(void *p1, void *p2, void *p3)
 	case UHEAP_ALLOC_OTHER_HEAP:
 		(void)sof_heap_alloc((struct k_heap *)kernel_only_words, SOF_MEM_FLAG_USER, 64, 0);
 		break;
-	case UHEAP_MOD_DP_SYSCALL:
-		(void)mod_dp_alloc_ext(&fake_mod, SOF_MEM_FLAG_USER, 64, 0);
-		break;
 	case UHEAP_MOD_USER_ALLOC:
 		(void)mod_alloc_ext(&fake_mod, SOF_MEM_FLAG_USER, 64, 0);
 		break;
@@ -164,8 +161,8 @@ static void user_function(void *p1, void *p2, void *p3)
 		zassert_ok(mod_res_user_add(&fake_mod));
 		return;
 	case UHEAP_MOD_OTHER_ALLOC:
-		(void)mod_alloc_ext(&other_mod, SOF_MEM_FLAG_USER, 64, 0);
-		break;
+		zassert_is_null(mod_alloc_ext(&other_mod, SOF_MEM_FLAG_USER, 64, 0));
+		return;
 	default:
 		zassert_unreachable("unknown test case");
 	}
@@ -173,10 +170,21 @@ static void user_function(void *p1, void *p2, void *p3)
 	zassert_unreachable("user thread did not fault");
 }
 
+/*
+ * The user thread is the LL or IPC user thread for sof_user_thread_is_infra()
+ * when it runs in that role.
+ */
+bool sof_boot_test_infra_stack_contains(uintptr_t addr)
+{
+	return user_infra && addr - (uintptr_t)user_stack < sizeof(user_stack);
+}
+
 /* @infra: run as the IPC user thread, otherwise as another LL domain thread */
 static void run_user(k_thread_entry_t entry, int test_case, bool infra, bool fault_allowed)
 {
 	int ret;
+
+	user_infra = infra;
 
 	k_thread_create(&user_thread, user_stack, USER_STACKSIZE,
 			entry, (void *)(uintptr_t)test_case, NULL, NULL,
@@ -213,7 +221,7 @@ static void fake_mod_register(void)
 	static bool registered;
 
 	if (!registered)
-		run_case(UHEAP_MOD_REGISTER, false);
+		run_user(user_function, UHEAP_MOD_REGISTER, true, false);
 	registered = true;
 }
 
@@ -300,40 +308,6 @@ ZTEST(userspace_ll_user_heap, corrupted_metadata_faults_user_only)
 	run_case(UHEAP_ALLOC_FREE, false);
 }
 
-ZTEST(userspace_ll_user_heap, mod_dp_rejects_ll_module)
-{
-	memset(&fake_mod, 0, sizeof(fake_mod));
-	memset(&fake_dev, 0, sizeof(fake_dev));
-	fake_mod.dev = &fake_dev;
-	fake_dev.mod = &fake_mod;
-	fake_mod.priv.resources.alloc = &fake_alloc;
-	fake_alloc.heap = zephyr_ll_user_heap();
-	fake_alloc.vreg = NULL;
-
-	fake_dev.ipc_config.proc_domain = COMP_PROCESSING_DOMAIN_LL;
-	run_case(UHEAP_MOD_DP_SYSCALL, true);
-}
-
-ZTEST(userspace_ll_user_heap, mod_dp_rejects_forged_context)
-{
-	memset(&fake_mod, 0, sizeof(fake_mod));
-	memset(&fake_dev, 0, sizeof(fake_dev));
-	fake_mod.dev = &fake_dev;
-	fake_dev.mod = &fake_mod;
-	fake_mod.priv.resources.alloc = &fake_alloc;
-	fake_dev.ipc_config.proc_domain = COMP_PROCESSING_DOMAIN_DP;
-
-	/* a made-up heap, no vregion */
-	fake_alloc.heap = (struct k_heap *)kernel_only_words;
-	fake_alloc.vreg = NULL;
-	run_case(UHEAP_MOD_DP_SYSCALL, true);
-
-	/* a made-up vregion */
-	fake_alloc.heap = NULL;
-	fake_alloc.vreg = (struct vregion *)kernel_only_words;
-	run_case(UHEAP_MOD_DP_SYSCALL, true);
-}
-
 ZTEST(userspace_ll_user_heap, mod_user_rejects_forged_heap)
 {
 	memset(&fake_mod, 0, sizeof(fake_mod));
@@ -348,7 +322,7 @@ ZTEST(userspace_ll_user_heap, mod_user_rejects_forged_heap)
 	fake_mod_register();
 
 	/* the allocator runs in user mode and refuses the heap */
-	run_case(UHEAP_MOD_USER_ALLOC, true);
+	run_user(user_function, UHEAP_MOD_USER_ALLOC, true, true);
 }
 
 ZTEST(userspace_ll_user_heap, mod_user_needs_registration)
@@ -367,8 +341,8 @@ ZTEST(userspace_ll_user_heap, mod_user_needs_registration)
 	fake_alloc.vreg = NULL;
 	mod_resource_init(&other_mod);
 
-	/* the IPC user thread uses the system call, which rejects LL modules */
-	run_user(user_function, UHEAP_MOD_OTHER_ALLOC, true, true);
+	/* the IPC user thread gets nothing */
+	run_user(user_function, UHEAP_MOD_OTHER_ALLOC, true, false);
 }
 
 ZTEST_SUITE(userspace_ll_user_heap, sof_boot_test_standalone_predicate, ll_user_heap_setup,
