@@ -591,7 +591,7 @@ static enum task_state dp_task_run(void *data)
 	return SOF_TASK_STATE_RESCHEDULE;
 }
 
-int pipeline_comp_dp_task_init(struct comp_dev *comp)
+int pipeline_comp_dp_task_init(struct comp_dev *comp, struct vregion *vreg)
 {
 	/* DP tasks are guaranteed to have a module_adapter */
 	struct processing_module *mod = comp_mod(comp);
@@ -620,7 +620,7 @@ int pipeline_comp_dp_task_init(struct comp_dev *comp)
 			  CONFIG_ZEPHYR_DP_SCHEDULER_MIN_STACK_SIZE);
 	}
 
-	return scheduler_dp_task_init(&comp->task, SOF_UUID(dp_task_uuid), &ops, mod,
+	return scheduler_dp_task_init(&comp->task, SOF_UUID(dp_task_uuid), &ops, mod, vreg,
 				      comp->ipc_config.core, stack_size, flags);
 }
 #endif /* CONFIG_ZEPHYR_DP_SCHEDULER */
