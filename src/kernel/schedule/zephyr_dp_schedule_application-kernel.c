@@ -220,6 +220,46 @@ static void dp_task_kobj_fast_put_all(struct scheduler_dp_task_kobj *kobj)
 		tr_info(&dp_tr, "released %u fast_get references of %#x", n, kobj->comp_id);
 }
 
+#if CONFIG_FAST_GET && CONFIG_SOF_VREGION_OWNER_HEAP && FAST_GET_STAGED
+static bool dp_task_kobj_peek_mod(const struct processing_module *mod,
+				  struct scheduler_dp_task_kobj *copy);
+
+const void *z_impl_fast_get_dp(struct processing_module *mod, const void *dram_ptr, size_t size)
+{
+	struct scheduler_dp_task_kobj copy;
+	struct mod_alloc_ctx kctx = { 0 };
+	const void *ptr;
+
+	/* the DP thread makes small copies itself */
+	if (size <= FAST_GET_MAX_COPY_SIZE || !dp_task_kobj_peek_mod(mod, &copy))
+		return NULL;
+
+	/* not the allocation context in module memory */
+	kctx.vreg = copy.vreg;
+
+	ptr = fast_get(&kctx, dram_ptr, size);
+	if (ptr && scheduler_dp_fast_get_add(mod, ptr, NULL) < 0) {
+		fast_put(&kctx, copy.mdom, ptr);
+		ptr = NULL;
+	}
+
+	return ptr;
+}
+
+int z_impl_fast_put_dp(struct processing_module *mod, const void *sram_ptr)
+{
+	struct mod_alloc_ctx kctx = { 0 };
+	struct k_mem_domain *mdom;
+	int ret;
+
+	ret = scheduler_dp_fast_get_del(mod, sram_ptr, &mdom, &kctx.vreg, &kctx.heap);
+	if (!ret)
+		fast_put(&kctx, mdom, sram_ptr);
+
+	return ret;
+}
+#endif
+
 /* Copy the record for @mod to @copy */
 static bool dp_task_kobj_peek_mod(const struct processing_module *mod,
 				  struct scheduler_dp_task_kobj *copy)
@@ -928,4 +968,31 @@ int z_vrfy_scheduler_dp_kick(const struct scheduler_dp_kick *kicks, uint32_t cou
 	return z_impl_scheduler_dp_kick(kkicks, count);
 }
 #include <zephyr/syscalls/scheduler_dp_kick_mrsh.c>
+
+#if CONFIG_FAST_GET && CONFIG_SOF_VREGION_OWNER_HEAP && FAST_GET_STAGED
+/* Kill the caller unless it is the DP thread of @mod, by the kernel-only record */
+static void fast_get_dp_caller_check(struct processing_module *mod)
+{
+	struct scheduler_dp_task_kobj copy;
+
+	K_OOPS(!dp_task_kobj_peek_mod(mod, &copy) || copy.thread != k_current_get());
+}
+
+const void *z_vrfy_fast_get_dp(struct processing_module *mod, const void *dram_ptr, size_t size)
+{
+	fast_get_dp_caller_check(mod);
+	K_OOPS(K_SYSCALL_MEMORY_READ(dram_ptr, size));
+
+	return z_impl_fast_get_dp(mod, dram_ptr, size);
+}
+#include <zephyr/syscalls/fast_get_dp_mrsh.c>
+
+int z_vrfy_fast_put_dp(struct processing_module *mod, const void *sram_ptr)
+{
+	fast_get_dp_caller_check(mod);
+
+	return z_impl_fast_put_dp(mod, sram_ptr);
+}
+#include <zephyr/syscalls/fast_put_dp_mrsh.c>
+#endif
 #endif /* CONFIG_USERSPACE */

@@ -110,7 +110,7 @@ static bool fast_get_find_entry(void *data, void *arg)
 
 #if CONFIG_MM_DRV
 #define PAGE_SZ CONFIG_MM_DRV_PAGE_SIZE
-#define FAST_GET_MAX_COPY_SIZE (PAGE_SZ / 2)
+/* FAST_GET_MAX_COPY_SIZE is in fast-get.h */
 #else
 #include <sof/kernel/platform.h>
 #define PAGE_SZ HOST_PAGE_SIZE
