@@ -236,6 +236,45 @@ void vregion_mem_info(struct vregion *vr, size_t *size, uintptr_t *start);
 bool vregion_verify_pin(struct vregion *vr);
 
 /**
+ * @brief Check the caller of a vregion system call.
+ *
+ * For system call validators, on a vregion pinned with vregion_verify_pin().
+ * Passes for the LL and IPC user threads and for the owner thread of vr, see
+ * vregion_owner_set(). Unpins vr and kills any other caller.
+ *
+ * @param[in] vr Pinned virtual region instance.
+ * @return True for the LL and IPC user threads, false for the owner, which
+ *	   may only use the lifetime allocator.
+ */
+bool vregion_owner_check(struct vregion *vr);
+
+/**
+ * @brief Allocate from the lifetime allocator of a virtual region only.
+ *
+ * Kernel code only, for the owner thread of the region. Never allocates from
+ * the interim heap, which the kernel may run on the region memory.
+ *
+ * @param[in] vr Pointer to the virtual region instance.
+ * @param[in] size Size of memory to allocate in bytes.
+ * @param[in] alignment Alignment of memory to allocate in bytes.
+ * @param[in] coherent Return the uncached alias, as vregion_alloc_coherent_align().
+ * @return Pointer to the allocated memory, or NULL on failure.
+ */
+void *vregion_lifetime_alloc_align(struct vregion *vr, size_t size, size_t alignment,
+				   bool coherent);
+
+/**
+ * @brief Free to the lifetime allocator of a virtual region only.
+ *
+ * Kernel code only, for the owner thread of the region. Refuses pointers in
+ * the interim range.
+ *
+ * @param[in] vr Pointer to the virtual region instance.
+ * @param[in] ptr Pointer to the memory to free.
+ */
+void vregion_lifetime_free(struct vregion *vr, void *ptr);
+
+/**
  * @brief Release a pin taken with vregion_verify_pin().
  *
  * Frees vr if this was the last pin and no references are left.
@@ -451,6 +490,13 @@ static inline void *vregion_user_alloc_coherent_align(struct vregion *vr, size_t
 }
 static inline void vregion_user_free(struct vregion *vr, void *ptr) {}
 static inline bool vregion_verify_pin(struct vregion *vr) { return false; }
+static inline bool vregion_owner_check(struct vregion *vr) { return false; }
+static inline void *vregion_lifetime_alloc_align(struct vregion *vr, size_t size,
+						 size_t alignment, bool coherent)
+{
+	return NULL;
+}
+static inline void vregion_lifetime_free(struct vregion *vr, void *ptr) {}
 static inline void vregion_unpin(struct vregion *vr) {}
 static inline bool vregion_pinned_get(struct vregion *vr) { return false; }
 static inline int vregion_pinned_put(struct vregion *vr) { return -EINVAL; }

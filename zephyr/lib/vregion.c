@@ -746,7 +746,8 @@ static void lifetime_free(struct vlinear_heap *heap, void *ptr)
  * @param vr Pointer to the virtual region instance.
  * @param ptr Pointer to the memory to free.
  */
-void z_impl_vregion_free(struct vregion *vr, void *ptr)
+/* With @lifetime_only, refuse to free to the interim heap */
+static void vregion_free_mode(struct vregion *vr, void *ptr, bool lifetime_only)
 {
 	if (!vr || !ptr)
 		return;
@@ -757,7 +758,9 @@ void z_impl_vregion_free(struct vregion *vr, void *ptr)
 		ptr = sys_cache_cached_ptr_get(ptr);
 
 	/* Check if pointer is in interim heap (if initialized) */
-	if (vregion_in_interim(vr, ptr) && vr->flags & VREGION_FLAG_USER_HEAP)
+	if (vregion_in_interim(vr, ptr) && lifetime_only)
+		LOG_ERR("error: interim free %p from %p by its owner refused", ptr, (void *)vr);
+	else if (vregion_in_interim(vr, ptr) && vr->flags & VREGION_FLAG_USER_HEAP)
 		/* the users run this heap, see vregion_user_free() */
 		LOG_ERR("error: interim free %p from user heap of %p refused",
 			ptr, (void *)vr);
@@ -773,7 +776,17 @@ void z_impl_vregion_free(struct vregion *vr, void *ptr)
 	vregion_tel_sync_locked(vr);
 	k_mutex_unlock(&vr->lock);
 }
+
+void z_impl_vregion_free(struct vregion *vr, void *ptr)
+{
+	vregion_free_mode(vr, ptr, false);
+}
 EXPORT_SYMBOL(z_impl_vregion_free);
+
+void vregion_lifetime_free(struct vregion *vr, void *ptr)
+{
+	vregion_free_mode(vr, ptr, true);
+}
 
 /**
  * @brief Allocate memory from the virtual region.
@@ -781,11 +794,12 @@ EXPORT_SYMBOL(z_impl_vregion_free);
  * @param[in] vr Pointer to the virtual region instance.
  * @param[in] size Size of the allocation.
  * @param[in] alignment Alignment of the allocation.
+ * @param[in] lifetime_only Refuse to allocate from the interim heap.
  *
  * @return void* Pointer to the allocated memory, or NULL on failure.
  */
-void *z_impl_vregion_alloc_align(struct vregion *vr,
-				 size_t size, size_t alignment)
+static void *vregion_alloc_mode(struct vregion *vr, size_t size, size_t alignment,
+				bool lifetime_only)
 {
 	void *p;
 
@@ -796,6 +810,18 @@ void *z_impl_vregion_alloc_align(struct vregion *vr,
 		alignment = PLATFORM_DCACHE_ALIGN;
 
 	k_mutex_lock(&vr->lock, K_FOREVER);
+
+	/*
+	 * The kernel does not run a heap for the owner thread: once the region
+	 * switches to interim allocations, refuse before the heap is set up or
+	 * its statistics are read.
+	 */
+	if (lifetime_only && (vr->interim_pending || vr->type != VREGION_MEM_TYPE_LIFETIME)) {
+		k_mutex_unlock(&vr->lock);
+		LOG_ERR("error: interim alloc of %zu from %p by its owner refused",
+			size, (void *)vr);
+		return NULL;
+	}
 
 	if (vr->interim_pending) {
 		vr->interim_pending = false;
@@ -842,15 +868,21 @@ void *z_impl_vregion_alloc_align(struct vregion *vr,
 
 	return p;
 }
+
+void *z_impl_vregion_alloc_align(struct vregion *vr, size_t size, size_t alignment)
+{
+	return vregion_alloc_mode(vr, size, alignment, false);
+}
 EXPORT_SYMBOL(z_impl_vregion_alloc_align);
 
-void *z_impl_vregion_alloc_coherent_align(struct vregion *vr, size_t size, size_t alignment)
+static void *vregion_alloc_coherent_mode(struct vregion *vr, size_t size, size_t alignment,
+					 bool lifetime_only)
 {
 	if (alignment < CONFIG_DCACHE_LINE_SIZE)
 		alignment = CONFIG_DCACHE_LINE_SIZE;
 	size = ALIGN_UP(size, CONFIG_DCACHE_LINE_SIZE);
 
-	void *p = z_impl_vregion_alloc_align(vr, size, alignment);
+	void *p = vregion_alloc_mode(vr, size, alignment, lifetime_only);
 
 	if (!p)
 		return NULL;
@@ -859,7 +891,21 @@ void *z_impl_vregion_alloc_coherent_align(struct vregion *vr, size_t size, size_
 
 	return sys_cache_uncached_ptr_get(p);
 }
+
+void *z_impl_vregion_alloc_coherent_align(struct vregion *vr, size_t size, size_t alignment)
+{
+	return vregion_alloc_coherent_mode(vr, size, alignment, false);
+}
 EXPORT_SYMBOL(z_impl_vregion_alloc_coherent_align);
+
+void *vregion_lifetime_alloc_align(struct vregion *vr, size_t size, size_t alignment,
+				   bool coherent)
+{
+	if (coherent)
+		return vregion_alloc_coherent_mode(vr, size, alignment, true);
+
+	return vregion_alloc_mode(vr, size, alignment, true);
+}
 
 /**
  * @brief Log virtual region memory usage.
@@ -888,6 +934,7 @@ void vregion_mem_info(struct vregion *vr, size_t *size, uintptr_t *start)
 
 #if CONFIG_SOF_VREGIONS && CONFIG_USERSPACE
 #include <zephyr/internal/syscall_handler.h>
+#include <sof/userspace/syscall_caller.h>
 
 bool vregion_verify_pin(struct vregion *vr)
 {
@@ -930,6 +977,31 @@ bool vregion_verify_pin(struct vregion *vr)
 	}
 
 	return true;
+}
+
+bool vregion_owner_check(struct vregion *vr)
+{
+	bool owner;
+
+	k_mutex_lock(&vr->lock, K_FOREVER);
+	owner = vr->owner && vr->owner == k_current_get();
+	k_mutex_unlock(&vr->lock);
+
+#ifdef CONFIG_SOF_USERSPACE_SYSCALL_CALLER_CHECK
+	if (sof_syscall_caller_allowed(SOF_SYSUSER_INFRA))
+		return true;
+
+	if (!owner) {
+		/* another DP thread, or a thread that is no SOF infrastructure */
+		vregion_unpin(vr);
+		K_OOPS(true);
+	}
+
+	return false;
+#else
+	/* no registry of the infrastructure threads, trust all but the owner */
+	return !owner;
+#endif
 }
 
 void vregion_unpin(struct vregion *vr)
