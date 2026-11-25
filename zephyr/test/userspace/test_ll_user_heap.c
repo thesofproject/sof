@@ -20,6 +20,10 @@
  * user thread allocates from it without system calls, kernel code refuses
  * to use the interim range, only the LL and IPC user threads get the range,
  * and a user thread that corrupts the heap metadata can only fault itself.
+ *
+ * Tests for the owner of a region, the DP thread of a module: it may use the
+ * lifetime allocator of its own region through the system calls, never the
+ * kernel interim heap, and other DP threads may not use the region at all.
  */
 
 #include <sof/boot_test.h>
@@ -54,6 +58,7 @@ K_APPMEM_PARTITION_DEFINE(ll_user_heap_test_part);
 
 /* test objects that user threads write, so in a user partition */
 K_APP_BMEM(ll_user_heap_test_part) static struct processing_module fake_mod;
+K_APP_BMEM(ll_user_heap_test_part) static struct processing_module other_mod;
 K_APP_BMEM(ll_user_heap_test_part) static struct comp_dev fake_dev;
 K_APP_BMEM(ll_user_heap_test_part) static struct mod_alloc_ctx fake_alloc;
 K_APP_BMEM(ll_user_heap_test_part) static void *user_ptr;
@@ -82,6 +87,10 @@ enum user_heap_test_case {
 	UHEAP_MOD_DP_SYSCALL,
 	/* call the module allocator in user mode with fake_mod */
 	UHEAP_MOD_USER_ALLOC,
+	/* register fake_mod as an LL module for the user-mode resource path */
+	UHEAP_MOD_REGISTER,
+	/* call the module allocator in user mode with other_mod */
+	UHEAP_MOD_OTHER_ALLOC,
 };
 
 static void check_alloc(uint32_t flags, size_t bytes, size_t align)
@@ -151,6 +160,12 @@ static void user_function(void *p1, void *p2, void *p3)
 	case UHEAP_MOD_USER_ALLOC:
 		(void)mod_alloc_ext(&fake_mod, SOF_MEM_FLAG_USER, 64, 0);
 		break;
+	case UHEAP_MOD_REGISTER:
+		zassert_ok(mod_res_user_add(&fake_mod));
+		return;
+	case UHEAP_MOD_OTHER_ALLOC:
+		(void)mod_alloc_ext(&other_mod, SOF_MEM_FLAG_USER, 64, 0);
+		break;
 	default:
 		zassert_unreachable("unknown test case");
 	}
@@ -186,6 +201,20 @@ static void run_user(k_thread_entry_t entry, int test_case, bool infra, bool fau
 static void run_case(enum user_heap_test_case test_case, bool fault_allowed)
 {
 	run_user(user_function, test_case, false, fault_allowed);
+}
+
+/*
+ * Register fake_mod as an LL module once, as LL modules are when they are
+ * created. It stays registered: a case may leave the resource lock with a
+ * faulted thread.
+ */
+static void fake_mod_register(void)
+{
+	static bool registered;
+
+	if (!registered)
+		run_case(UHEAP_MOD_REGISTER, false);
+	registered = true;
 }
 
 static void *ll_user_heap_setup(void)
@@ -316,9 +345,30 @@ ZTEST(userspace_ll_user_heap, mod_user_rejects_forged_heap)
 	fake_alloc.heap = (struct k_heap *)kernel_only_words;
 	fake_alloc.vreg = NULL;
 	mod_resource_init(&fake_mod);
+	fake_mod_register();
 
 	/* the allocator runs in user mode and refuses the heap */
 	run_case(UHEAP_MOD_USER_ALLOC, true);
+}
+
+ZTEST(userspace_ll_user_heap, mod_user_needs_registration)
+{
+	/*
+	 * A module that claims to be an LL module, as a DP thread could make
+	 * its own module look, but was not registered when it was created.
+	 */
+	memset(&other_mod, 0, sizeof(other_mod));
+	memset(&fake_dev, 0, sizeof(fake_dev));
+	other_mod.dev = &fake_dev;
+	fake_dev.mod = &other_mod;
+	other_mod.priv.resources.alloc = &fake_alloc;
+	fake_dev.ipc_config.proc_domain = COMP_PROCESSING_DOMAIN_LL;
+	fake_alloc.heap = zephyr_ll_user_heap();
+	fake_alloc.vreg = NULL;
+	mod_resource_init(&other_mod);
+
+	/* the IPC user thread uses the system call, which rejects LL modules */
+	run_user(user_function, UHEAP_MOD_OTHER_ALLOC, true, true);
 }
 
 ZTEST_SUITE(userspace_ll_user_heap, sof_boot_test_standalone_predicate, ll_user_heap_setup,
@@ -506,6 +556,7 @@ ZTEST(userspace_ll_fast_get, mod_fast_get_falls_back)
 	fake_alloc.heap = zephyr_ll_user_heap();
 	fake_alloc.vreg = NULL;
 	mod_resource_init(&fake_mod);
+	fake_mod_register();
 
 	run_fg_case(FG_MOD_GET, true, false);
 	zassert_true(zephyr_ll_fg_contains(fg_ptr[0], DATA_SIZE));
@@ -573,6 +624,12 @@ enum vregion_heap_test_case {
 	VHEAP_INTERIM_GET,
 	/* copy the counters for telemetry */
 	VHEAP_TEL_SYNC,
+	/* allocate and free with the system calls */
+	VHEAP_SYSCALL_ALLOC_FREE,
+	/* allocate with the system calls, expect a refusal */
+	VHEAP_SYSCALL_ALLOC_REFUSED,
+	/* allocate with the system call */
+	VHEAP_SYSCALL_ALLOC,
 };
 
 static void check_vheap_alloc(bool coherent, size_t bytes, size_t align)
@@ -657,6 +714,22 @@ static void vheap_user_function(void *p1, void *p2, void *p3)
 	case VHEAP_TEL_SYNC:
 		telemetry_sync_user();
 		return;
+	case VHEAP_SYSCALL_ALLOC_FREE:
+		user_ptr = vregion_alloc(test_vreg, 64);
+		zassert_not_null(user_ptr);
+		vregion_free(test_vreg, user_ptr);
+		user_ptr = vregion_alloc_coherent(test_vreg, 64);
+		zassert_not_null(user_ptr);
+		zassert_false(sys_cache_is_ptr_cached(user_ptr));
+		vregion_free(test_vreg, user_ptr);
+		return;
+	case VHEAP_SYSCALL_ALLOC_REFUSED:
+		zassert_is_null(vregion_alloc(test_vreg, 64));
+		zassert_is_null(vregion_alloc_coherent(test_vreg, 64));
+		return;
+	case VHEAP_SYSCALL_ALLOC:
+		(void)vregion_alloc(test_vreg, 64);
+		break;
 	default:
 		zassert_unreachable("unknown test case");
 	}
@@ -850,6 +923,46 @@ ZTEST(userspace_vregion_user_heap, corrupted_metadata_faults_user_only)
 	run_vheap_case(VHEAP_REMOVE, true, false);
 	vheap_vreg_destroy(test_vreg);
 	user_ptr = NULL;
+}
+
+ZTEST(userspace_vregion_user_heap, owner_lifetime_only)
+{
+	/* a DP module region, the kernel runs its interim heap */
+	test_vreg = vheap_vreg_create(0, false);
+
+	/* the DP thread of the module, not an LL or IPC user thread */
+	vregion_owner_set(test_vreg, &user_thread);
+
+	run_vheap_case(VHEAP_SYSCALL_ALLOC_FREE, false, false);
+
+	/* never the kernel interim heap */
+	vregion_set_interim(test_vreg);
+	run_vheap_case(VHEAP_SYSCALL_ALLOC_REFUSED, false, false);
+
+	/* the IPC user thread may */
+	vregion_owner_set(test_vreg, NULL);
+	run_vheap_case(VHEAP_SYSCALL_ALLOC_FREE, true, false);
+
+	vheap_vreg_destroy(test_vreg);
+}
+
+ZTEST(userspace_vregion_user_heap, other_dp_thread_killed)
+{
+	struct vregion *own_vreg = vheap_vreg_create(0, false);
+
+	/* the region of another module, also mapped for the caller */
+	test_vreg = vheap_vreg_create(0, false);
+	vregion_owner_set(own_vreg, &user_thread);
+
+	run_vheap_case(VHEAP_SYSCALL_ALLOC, false, true);
+
+	/* no owner at all */
+	vregion_owner_set(own_vreg, NULL);
+	run_vheap_case(VHEAP_SYSCALL_ALLOC, false, true);
+
+	/* the pins of the killed calls are released */
+	vheap_vreg_destroy(test_vreg);
+	vheap_vreg_destroy(own_vreg);
 }
 
 ZTEST_SUITE(userspace_vregion_user_heap, sof_boot_test_standalone_predicate, ll_user_heap_setup,
