@@ -259,6 +259,47 @@ __cold static void module_adapter_mem_free(struct processing_module *mod)
 	}
 }
 
+#if CONFIG_IPC_MAJOR_4
+/*
+ * Set the stream parameters of a DP module that has a region. The kernel
+ * creates DP modules after their DP thread has started, and the resource pool
+ * and the module object are in memory that the DP thread can write. So take
+ * the memory from the lifetime allocator of the region directly, not with
+ * mod_alloc(), and fill it before publishing it. It is released with the
+ * region: neither reset nor free release it, and the parameters, which only
+ * depend on the base configuration, are never set again.
+ */
+__cold static int module_adapter_dp_params(struct processing_module *mod, struct vregion *vreg,
+					   struct sof_ipc_stream_params *params)
+{
+	struct sof_ipc_stream_params *stream_params;
+
+	assert_can_be_cold();
+
+	module_adapter_set_params(mod, params);
+
+	/* IPC4 has no extended data here */
+	if (params->ext_data_length)
+		return -EINVAL;
+
+	stream_params = vregion_lifetime_alloc_align(vreg, sizeof(*stream_params), 0, false);
+	if (!stream_params)
+		return -ENOMEM;
+
+	*stream_params = *params;
+	mod->stream_params = stream_params;
+
+	return 0;
+}
+#endif
+
+/* The stream parameters of DP modules are set once, see module_adapter_dp_params() */
+static bool module_adapter_params_kept(struct processing_module *mod)
+{
+	return IS_ENABLED(CONFIG_SOF_USERSPACE_APPLICATION) &&
+	       mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP;
+}
+
 /*
  * \brief Create a module adapter component.
  * \param[in] drv - component driver pointer.
@@ -403,7 +444,10 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 	 * retrieve the stream params based on the module base cfg. There's no need to initialize
 	 * params here because it will be filled in based on the module base_cfg.
 	 */
-	ret = module_adapter_params(dev, &params);
+	if (dp_vreg)
+		ret = module_adapter_dp_params(mod, dp_vreg, &params);
+	else
+		ret = module_adapter_params(dev, &params);
 	if (ret) {
 		comp_err(dev, "%d: module params failed", ret);
 		goto err;
@@ -506,6 +550,11 @@ int module_adapter_prepare(struct comp_dev *dev)
 	if (!mod->stream_params) {
 		struct sof_ipc_stream_params params;
 
+		if (module_adapter_params_kept(mod)) {
+			comp_err(dev, "no stream params");
+			return -EINVAL;
+		}
+
 		ret = module_adapter_params(dev, &params);
 		if (ret) {
 			comp_err(dev, "module params failed: %d", ret);
@@ -587,6 +636,7 @@ int module_adapter_prepare(struct comp_dev *dev)
 
 int module_adapter_params(struct comp_dev *dev, struct sof_ipc_stream_params *params)
 {
+	struct sof_ipc_stream_params *stream_params;
 	int ret;
 	struct processing_module *mod = comp_mod(dev);
 
@@ -614,26 +664,34 @@ int module_adapter_params(struct comp_dev *dev, struct sof_ipc_stream_params *pa
 
 	/* allocate stream_params each time */
 	mod_free(mod, mod->stream_params);
+	mod->stream_params = NULL;
 
-	mod->stream_params = mod_alloc(mod, sizeof(*mod->stream_params) + params->ext_data_length);
-	if (!mod->stream_params)
+	/* fill the new copy through a local pointer, module memory may be shared */
+	stream_params = mod_alloc(mod, sizeof(*stream_params) + params->ext_data_length);
+	if (!stream_params)
 		return -ENOMEM;
 
-	ret = memcpy_s(mod->stream_params, sizeof(struct sof_ipc_stream_params),
+	ret = memcpy_s(stream_params, sizeof(struct sof_ipc_stream_params),
 		       params, sizeof(struct sof_ipc_stream_params));
 	if (ret < 0)
-		return ret;
+		goto err;
 
 	if (params->ext_data_length) {
-		ret = memcpy_s((uint8_t *)mod->stream_params->data,
+		ret = memcpy_s((uint8_t *)stream_params->data,
 			       params->ext_data_length,
 			       (uint8_t *)params->data,
 			       params->ext_data_length);
 		if (ret < 0)
-			return ret;
+			goto err;
 	}
 
+	mod->stream_params = stream_params;
+
 	return 0;
+
+err:
+	mod_free(mod, stream_params);
+	return ret;
 }
 
 #if CONFIG_PIPELINE_2_0
@@ -798,8 +856,10 @@ int module_adapter_reset(struct comp_dev *dev)
 	mod->total_data_consumed = 0;
 	mod->total_data_produced = 0;
 
-	mod_free(mod, mod->stream_params);
-	mod->stream_params = NULL;
+	if (!module_adapter_params_kept(mod)) {
+		mod_free(mod, mod->stream_params);
+		mod->stream_params = NULL;
+	}
 
 	comp_dbg(dev, "done");
 
@@ -822,7 +882,8 @@ __cold void module_adapter_free(struct comp_dev *dev)
 	if (dev->task)
 		schedule_task_free(dev->task);
 
-	mod_free(mod, mod->stream_params);
+	if (!module_adapter_params_kept(mod))
+		mod_free(mod, mod->stream_params);
 	mod_free_all(mod);
 
 	module_adapter_mem_free(mod);
