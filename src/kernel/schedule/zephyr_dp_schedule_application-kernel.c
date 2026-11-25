@@ -126,6 +126,26 @@ static bool dp_task_kobj_peek_mod(const struct processing_module *mod,
 	return found;
 }
 
+bool scheduler_dp_task_of(const struct processing_module *mod)
+{
+	k_spinlock_key_t key = k_spin_lock(&dp_task_kobj_lock);
+	struct scheduler_dp_task_kobj *kobj;
+	struct list_item *item;
+	bool found = false;
+
+	list_for_item(item, &dp_task_kobj_list) {
+		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
+		if (kobj->mod == mod) {
+			found = true;
+			break;
+		}
+	}
+
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	return found;
+}
+
 /* Copy the record for @task to @copy without unlinking it */
 static bool dp_task_kobj_peek(const struct task *task, struct scheduler_dp_task_kobj *copy)
 {

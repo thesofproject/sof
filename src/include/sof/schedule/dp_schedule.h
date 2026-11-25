@@ -81,6 +81,23 @@ int scheduler_dp_task_init(struct task **task,
 			   size_t stack_size,
 			   uint32_t options);
 
+#if CONFIG_SOF_USERSPACE_APPLICATION && CONFIG_ZEPHYR_DP_SCHEDULER
+/**
+ * @brief Check whether a module has a DP task, from its kernel task record.
+ *
+ * Kernel context only. The record goes with the task.
+ *
+ * @param[in] mod Module.
+ * @return true if @p mod has a DP task.
+ */
+bool scheduler_dp_task_of(const struct processing_module *mod);
+#else
+static inline bool scheduler_dp_task_of(const struct processing_module *mod)
+{
+	return false;
+}
+#endif
+
 #if defined(__ZEPHYR__) && CONFIG_SOF_FULL_ZEPHYR_APPLICATION
 /**
  * @brief Free kernel-side internal resources associated with a DP task.

@@ -131,7 +131,9 @@ static void ipc_thread_unflatten_run(struct processing_module *pmod, struct ipc4
 		}
 		break;
 	case SOF_IPC4_MOD_DELETE_INSTANCE:
-		flat->ret = ops->free(pmod);
+		flat->ret = ops->free ? ops->free(pmod) : 0;
+		/* release all module resources here, not in the IPC thread */
+		mod_free_all(pmod);
 		break;
 	case SOF_IPC4_MOD_INIT_INSTANCE:
 		/*
@@ -141,6 +143,9 @@ static void ipc_thread_unflatten_run(struct processing_module *pmod, struct ipc4
 		pmod->priv.cfg.ext_data = &flat->init_instance;
 		flat->ret = ops->init(pmod);
 		pmod->priv.cfg.ext_data = NULL;
+		/* release what the failed init allocated, here and not in the kernel */
+		if (flat->ret)
+			mod_free_all(pmod);
 		break;
 	case SOF_IPC4_GLB_SET_PIPELINE_STATE:
 		switch (flat->pipeline_state.trigger_cmd) {

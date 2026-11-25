@@ -870,6 +870,8 @@ __cold void module_adapter_free(struct comp_dev *dev)
 {
 	int ret;
 	struct processing_module *mod = comp_mod(dev);
+	/* before the DP thread runs the module's .free() and the task is freed */
+	bool user_dp = module_is_user_dp(mod);
 
 	assert_can_be_cold();
 
@@ -882,9 +884,11 @@ __cold void module_adapter_free(struct comp_dev *dev)
 	if (dev->task)
 		schedule_task_free(dev->task);
 
-	if (!module_adapter_params_kept(mod))
+	/* the DP thread released the resources of a DP module, see module_free() */
+	if (!user_dp) {
 		mod_free(mod, mod->stream_params);
-	mod_free_all(mod);
+		mod_free_all(mod);
+	}
 
 	module_adapter_mem_free(mod);
 }

@@ -216,6 +216,29 @@ void *z_impl_mod_balloc_align(struct processing_module *mod, size_t size, size_t
  */
 void mod_resource_init(struct processing_module *mod);
 
+/**
+ * @brief Whether the DP thread of a module releases the module resources.
+ *
+ * With CONFIG_SOF_USERSPACE_APPLICATION, a DP module runs in its own user
+ * thread, which frees the module resources when the module is deleted, see
+ * module_free(). The IPC thread then does not free them.
+ *
+ * Decided from state that the DP thread can not write, not from the
+ * processing domain in module memory: in kernel mode from the kernel task
+ * record, which goes with the task, so check before the task is freed, and
+ * in the LL and IPC user threads from their list of LL modules.
+ *
+ * @param mod Pointer to processing module.
+ */
+#if CONFIG_SOF_USERSPACE_APPLICATION
+bool module_is_user_dp(const struct processing_module *mod);
+#else
+static inline bool module_is_user_dp(const struct processing_module *mod)
+{
+	return false;
+}
+#endif
+
 #if CONFIG_SOF_USERSPACE_LL
 /**
  * @brief Let the LL and IPC user threads use the resources of an LL module.
