@@ -163,6 +163,33 @@ context in module memory. It also records the DP thread as the owner of the regi
 owner for the lifetime allocator of its own region only (`vregion_owner_check()`): the kernel
 never runs the interim heap for a DP thread, and any other DP thread is killed.
 
+Only the DP thread of a module uses the interim heap of its region; the kernel refuses and
+logs any other thread that would make it run that heap. So the IPC and kernel threads keep off
+it:
+
+- The DP task memory and the stream parameters, which the kernel sets once when it creates
+  the module, come from the lifetime allocator of the region directly, not from the module
+  resource pool, and go with the region. Without a region, with
+  `CONFIG_SOF_USERSPACE_USE_DRIVER_HEAP`, the task memory comes from the module heap, also
+  outside the resource pool.
+- When the module is deleted, the DP thread releases all module resources right after the
+  module's `.free()`, and after a failed `.init()`. The IPC thread does not. If the creation
+  fails after the DP thread ran module code, the kernel sends the DP thread the delete request
+  through the kernel record if `.init()` succeeded, frees the task from its kernel record only
+  (`scheduler_dp_task_abort()`) and drops the region, which frees all module memory, and
+  releases what the loader holds for a loadable module. The IPC user thread adds a DP
+  component with the ID and core of the request. Whether a module is a user-space DP module
+  is decided from state that the DP thread can not write (`module_is_user_dp()`): its kernel
+  task record, or the list of LL modules of the LL and IPC user threads.
+- Binds to a DP module in a completed pipeline are refused, as their buffers would come from
+  the interim heap. The bind checks a flag in the coherent module memory, and the allocation
+  is refused anyway if the DP thread clears it.
+
+The kernel task record also keeps the `fast_get()` references of the module. A copy is only
+released if the record holds a reference to it, with the memory domain and region from the
+record, and the task free releases the references left, so a DP thread that dies or never
+releases its copies leaks nothing.
+
 Modules call the module resource functions without the `dp` prefix (`mod_alloc_ext()`,
 `mod_free()`, `mod_fast_get()` and so on), which are plain functions. For an LL module in the
 LL or IPC user thread they run in user mode, on the module's resource pool and the LL user
