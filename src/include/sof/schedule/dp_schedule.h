@@ -45,6 +45,8 @@
 struct processing_module;
 struct module_ext_init_data;
 struct vregion;
+struct k_heap;
+struct k_mem_domain;
 
 /**
  * @brief Initialize the Data Processing (DP) scheduler on the calling core.
@@ -95,6 +97,53 @@ bool scheduler_dp_task_of(const struct processing_module *mod);
 static inline bool scheduler_dp_task_of(const struct processing_module *mod)
 {
 	return false;
+}
+#endif
+
+#if CONFIG_SOF_USERSPACE_APPLICATION && CONFIG_ZEPHYR_DP_SCHEDULER
+/**
+ * @brief Record a fast_get() reference of a DP module in its kernel task record.
+ *
+ * Kernel context only. The task free releases the references left.
+ *
+ * @param[in] mod Module of the DP task.
+ * @param[in] ptr Copy returned by fast_get().
+ * @param[in] heap Heap of the allocation context passed to fast_get().
+ * @return 0 on success, -ENOENT if @p mod has no DP task, -ENOMEM.
+ */
+int scheduler_dp_fast_get_add(const struct processing_module *mod, const void *ptr,
+			      struct k_heap *heap);
+
+/**
+ * @brief Remove a fast_get() reference of a DP module from its kernel task record.
+ *
+ * Kernel context only. The caller then releases the reference with
+ * fast_put(), using the objects from the record.
+ *
+ * @param[in] mod Module of the DP task.
+ * @param[in] ptr Copy returned by fast_get().
+ * @param[out] mdom Memory domain of the DP task.
+ * @param[out] vreg Region of the module, or NULL.
+ * @param[out] heap Heap recorded with the reference.
+ * @return 0 on success, -ENOENT if @p mod has no DP task, -EINVAL if the
+ *	   task holds no reference to @p ptr.
+ */
+int scheduler_dp_fast_get_del(const struct processing_module *mod, const void *ptr,
+			      struct k_mem_domain **mdom, struct vregion **vreg,
+			      struct k_heap **heap);
+#else
+/* no DP tasks */
+static inline int scheduler_dp_fast_get_add(const struct processing_module *mod, const void *ptr,
+					    struct k_heap *heap)
+{
+	return -ENOENT;
+}
+
+static inline int scheduler_dp_fast_get_del(const struct processing_module *mod, const void *ptr,
+					    struct k_mem_domain **mdom, struct vregion **vreg,
+					    struct k_heap **heap)
+{
+	return -ENOENT;
 }
 #endif
 

@@ -28,6 +28,9 @@
 #include <ipc4/header.h>
 #include <ipc4/module.h>
 #include <ipc4/pipeline.h>
+#if CONFIG_SOF_USERSPACE_APPLICATION
+#include <zephyr/internal/syscall_handler.h>
+#endif
 #endif
 
 LOG_MODULE_DECLARE(module_adapter, CONFIG_SOF_LOG_LEVEL);
@@ -498,6 +501,22 @@ const void *z_impl_mod_fast_get(struct processing_module *mod, const void * cons
 	else
 #endif
 		ptr = fast_get(res->alloc, dram_ptr, size);
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	/*
+	 * The kernel task record of a DP module keeps the reference, so the
+	 * task free releases it even if the DP thread does not. A DP thread,
+	 * in a system call, only gets a copy that a record keeps: not for a
+	 * module object of its own making, which has no task.
+	 */
+	if (ptr && !k_is_user_context()) {
+		int ret = scheduler_dp_fast_get_add(mod, ptr, res->alloc->heap);
+
+		if (ret == -ENOMEM || (ret && k_is_in_user_syscall())) {
+			fast_put(res->alloc, k_current_get()->mem_domain_info.mem_domain, ptr);
+			ptr = NULL;
+		}
+	}
+#endif
 	if (!ptr) {
 		container_put(mod, container);
 		mod_res_unlock();
@@ -537,6 +556,33 @@ static int free_contents(struct processing_module *mod, struct module_resource *
 		if (k_is_user_context()) {
 			fast_put_ll(container->sram_ptr);
 			return 0;
+		}
+#endif
+#if CONFIG_SOF_USERSPACE_APPLICATION
+		{
+			/* read once: the DP thread can change the container meanwhile */
+			const void *sram_ptr = container->sram_ptr;
+			struct mod_alloc_ctx kctx;
+			int ret;
+
+			/*
+			 * The reference of a DP module is in its kernel task
+			 * record: only release a reference the record holds,
+			 * with the memory domain and region from the record, not
+			 * from module memory, which the DP thread can write. Find
+			 * it by the module, not by the processing domain in module
+			 * memory. A DP thread, in a system call, has no other
+			 * references to release.
+			 */
+			ret = scheduler_dp_fast_get_del(mod, sram_ptr, &mdom, &kctx.vreg, &kctx.heap);
+			if (!ret) {
+				fast_put(&kctx, mdom, sram_ptr);
+				return 0;
+			}
+			if (ret != -ENOENT || k_is_in_user_syscall()) {
+				comp_err(mod->dev, "no fast_get reference to %p: %d", sram_ptr, ret);
+				return ret;
+			}
 		}
 #endif
 #if CONFIG_USERSPACE
