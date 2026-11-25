@@ -219,6 +219,7 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 
 	/* normally already terminated by scheduler_dp_task_free(), no-op then */
 	k_thread_abort(kobj->thread);
+	vregion_owner_set(kobj->vreg, NULL);
 	k_object_free(kobj->event);
 	k_object_free(kobj->thread);
 	scheduler_dp_domain_free(kobj->mod, kobj->mdom, kobj->mpart, kobj->comp_id);
@@ -475,6 +476,9 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 		tr_err(&dp_tr, "failed to add thread to domain %d", ret);
 		goto e_dom;
 	}
+
+	/* the DP thread may use its region through the vregion system calls */
+	vregion_owner_set(kobj->vreg, thread_id);
 
 	/* publish the record before the thread can run */
 	dp_task_kobj_add(kobj);
