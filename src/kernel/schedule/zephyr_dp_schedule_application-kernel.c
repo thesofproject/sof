@@ -67,6 +67,7 @@ struct scheduler_dp_task_kobj {
 	void *config_data;		/* LARGE_CONFIG_GET reply buffer in task memory */
 	struct k_mem_domain *mdom;
 	struct vregion *vreg;		/* module region, a reference, or NULL */
+	struct k_heap *heap;		/* module heap of the task memory without vreg */
 	struct k_mem_partition mpart[SOF_DP_PART_TYPE_COUNT];
 	uint32_t comp_id;
 	uint16_t core;
@@ -166,6 +167,27 @@ dp_task_kobj_take(const struct task *task, const struct scheduler_dp_task_kobj *
 }
 
 /*
+ * Memory of the DP task, in the module region if it has one, otherwise in the
+ * module heap. Never from the resource pool: the kernel would walk it in
+ * kernel mode while the DP thread can write it, and the DP thread releases
+ * the pool when the module is deleted, while the task still uses the memory.
+ * The memory in a region goes with the region.
+ */
+static void *dp_task_alloc(struct vregion *vreg, struct k_heap *heap, uint32_t flags, size_t size)
+{
+	if (vreg)
+		return vregion_lifetime_alloc_align(vreg, size, 0, flags & SOF_MEM_FLAG_COHERENT);
+
+	return sof_heap_alloc(heap, flags, size, 0);
+}
+
+static void dp_task_free(struct vregion *vreg, struct k_heap *heap, void *ptr)
+{
+	if (!vreg && ptr)
+		sof_heap_free(heap, ptr);
+}
+
+/*
  * Safe to call with partial successful initialisation,
  * k_mem_domain_remove_partition() then just returns -ENOENT
  */
@@ -224,7 +246,9 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 	k_object_free(kobj->thread);
 	scheduler_dp_domain_free(kobj->mod, kobj->mdom, kobj->mpart, kobj->comp_id);
 
-	mod_free(kobj->mod, container_of(task, struct scheduler_dp_task_memory, task));
+	dp_task_free(kobj->vreg, kobj->heap, kobj->config_data);
+	dp_task_free(kobj->vreg, kobj->heap,
+		     container_of(task, struct scheduler_dp_task_memory, task));
 	vregion_put(kobj->vreg);
 	rfree(kobj);
 
@@ -276,8 +300,11 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	 * As the structure contains zephyr kernel specific data, it must be located in
 	 * shared, non cached memory
 	 */
-	task_memory = mod_alloc_ext(mod, SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
-				    sizeof(*task_memory), 0);
+	/* before the DP thread exists, which can then write the module */
+	struct k_heap *heap = vreg ? NULL : mod->priv.resources.alloc->heap;
+
+	task_memory = dp_task_alloc(vreg, heap, SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
+				    sizeof(*task_memory));
 	if (!task_memory) {
 		tr_err(&dp_tr, "memory alloc failed");
 		return -ENOMEM;
@@ -326,12 +353,14 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	kobj->task = ptask;
 	kobj->mod = mod;
 	kobj->vreg = vregion_get(vreg);
+	kobj->heap = heap;
 	kobj->core = core;
 	comp_id = mod->dev->ipc_config.id;
 	kobj->comp_id = comp_id;
 
 	if (mod->dev->drv->adapter_ops->get_configuration) {
-		ipc_config_data = mod_alloc_ext(mod, SOF_MEM_FLAG_USER, SOF_IPC_MSG_MAX_SIZE, 0);
+		ipc_config_data = dp_task_alloc(vreg, heap, SOF_MEM_FLAG_USER,
+						SOF_IPC_MSG_MAX_SIZE);
 		if (!ipc_config_data) {
 			tr_err(&dp_tr, "Failed to allocate memory for get-config");
 			ret = -ENOMEM;
@@ -503,7 +532,7 @@ e_thread:
 e_event:
 	k_object_free(kobj->event);
 e_config:
-	mod_free(mod, ipc_config_data);
+	dp_task_free(vreg, heap, ipc_config_data);
 e_kobj:
 	vregion_put(kobj->vreg);
 	rfree(kobj);
@@ -512,7 +541,7 @@ e_stack:
 e_tmem:
 	/* the copy lives in task_memory, so stop pointing at it before freeing */
 	mod->dev->drv = drv;
-	mod_free(mod, task_memory);
+	dp_task_free(vreg, heap, task_memory);
 	return ret;
 }
 
