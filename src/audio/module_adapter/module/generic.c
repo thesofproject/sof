@@ -194,7 +194,7 @@ void mod_resource_init(struct processing_module *mod)
 	/* Init memory list */
 	list_init(&res->objpool.list);
 	res->objpool.heap = res->alloc->heap;
-	res->objpool.vreg = res->alloc->vreg;
+	res->objpool.alloc = res->alloc;
 	res->heap_usage = 0;
 	res->heap_high_water_mark = 0;
 }
@@ -565,7 +565,7 @@ static int free_contents(struct processing_module *mod, struct module_resource *
 		{
 			/* read once: the DP thread can change the container meanwhile */
 			const void *sram_ptr = container->sram_ptr;
-			struct mod_alloc_ctx kctx;
+			struct mod_alloc_ctx kctx = { 0 };
 			int ret;
 
 			/*

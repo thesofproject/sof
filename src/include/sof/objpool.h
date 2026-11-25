@@ -12,11 +12,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-struct vregion;
+struct mod_alloc_ctx;
 struct k_heap;
 struct objpool_head {
 	struct list_item list;
-	struct vregion *vreg;
+	struct mod_alloc_ctx *alloc;	/* allocation context, or NULL to use heap */
 	struct k_heap *heap;
 	uint32_t flags;
 };
