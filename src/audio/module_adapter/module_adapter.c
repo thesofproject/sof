@@ -187,11 +187,27 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 	mod->dev = dev;
 	dev->mod = mod;
 
+#if CONFIG_SOF_USERSPACE_LL
+	/* an LL module in LL memory, its resources are used in user mode */
+	if (k_is_user_context() && config->proc_domain != COMP_PROCESSING_DOMAIN_DP &&
+	    mod_res_user_add(mod) < 0) {
+		comp_cl_err(drv, "failed to register the module resources");
+		goto eres;
+	}
+#endif
+
 	/* the region of a DP module, from here and not from module memory */
 	*dp_vreg = use_ppl_alloc ? NULL : mod_vreg;
 
 	return mod;
 
+#if CONFIG_SOF_USERSPACE_LL
+eres:
+	if (mod_vreg)
+		vregion_user_free(mod_vreg, dev);
+	else
+		sof_heap_free(mod_heap, dev);
+#endif
 edev:
 	if (!use_ppl_alloc && !mod_vreg)
 		sof_heap_free(mod_heap, alloc);
@@ -213,6 +229,9 @@ __cold static void module_adapter_mem_free(struct processing_module *mod)
 			 mod->dev->pipeline && mod->dev->pipeline->alloc == alloc;
 
 	assert_can_be_cold();
+
+	/* after the last module resource call */
+	mod_res_user_remove(mod);
 
 	/*
 	 * In principle it shouldn't even be needed to free individual objects

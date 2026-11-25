@@ -605,6 +605,83 @@ int z_impl_mod_free(struct processing_module *mod, const void *ptr)
 EXPORT_SYMBOL(z_impl_mod_free);
 
 #if defined(__ZEPHYR__) && defined(CONFIG_SOF_FULL_ZEPHYR_APPLICATION)
+#if CONFIG_SOF_USERSPACE_LL
+/* an LL module whose resources the LL and IPC user threads use in user mode */
+struct mod_res_user_entry {
+	struct list_item list;
+	struct processing_module *mod;
+};
+
+/* the LL modules registered with mod_res_user_add(), under mod_res_ulock */
+static APP_SYSUSER_DATA struct list_item mod_res_user_list = LIST_INIT(mod_res_user_list);
+
+int mod_res_user_add(struct processing_module *mod)
+{
+	struct mod_res_user_entry *entry;
+
+	if (!k_is_user_context())
+		return -EPERM;
+
+	/* the IPC user threads of all cores walk the list */
+	entry = sof_heap_alloc(sof_sys_user_heap_get(), SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
+			       sizeof(*entry), 0);
+	if (!entry)
+		return -ENOMEM;
+
+	entry->mod = mod;
+
+	sys_mutex_lock(&mod_res_ulock, K_FOREVER);
+	list_item_append(&entry->list, &mod_res_user_list);
+	sys_mutex_unlock(&mod_res_ulock);
+
+	return 0;
+}
+
+void mod_res_user_remove(struct processing_module *mod)
+{
+	struct mod_res_user_entry *entry = NULL;
+	struct list_item *item;
+
+	if (!k_is_user_context())
+		return;
+
+	sys_mutex_lock(&mod_res_ulock, K_FOREVER);
+	list_for_item(item, &mod_res_user_list) {
+		entry = container_of(item, struct mod_res_user_entry, list);
+		if (entry->mod == mod) {
+			list_item_del(item);
+			break;
+		}
+		entry = NULL;
+	}
+	sys_mutex_unlock(&mod_res_ulock);
+
+	sof_heap_free(sof_sys_user_heap_get(), entry);
+}
+
+static bool mod_res_user_listed(const struct processing_module *mod)
+{
+	struct mod_res_user_entry *entry;
+	struct list_item *item;
+	bool found = false;
+
+	/* not an LL or IPC user thread */
+	if (sys_mutex_lock(&mod_res_ulock, K_FOREVER))
+		return false;
+
+	list_for_item(item, &mod_res_user_list) {
+		entry = container_of(item, struct mod_res_user_entry, list);
+		if (entry->mod == mod) {
+			found = true;
+			break;
+		}
+	}
+	sys_mutex_unlock(&mod_res_ulock);
+
+	return found;
+}
+#endif
+
 /*
  * With CONFIG_SOF_USERSPACE_LL, the LL and IPC user threads use the resources
  * of LL modules in user mode: the module memory, its resource pool and the
@@ -614,14 +691,22 @@ EXPORT_SYMBOL(z_impl_mod_free);
  * kernel structures behind their vregions. In kernel mode the system call
  * wrappers call the implementation directly.
  *
- * The processing domain is user-writable, so a user thread can only pick the
- * wrong path for itself: the system calls reject LL modules.
+ * The user-mode path is taken only for the LL modules registered in LL
+ * memory when they were created, not by the processing domain or other
+ * module data: the comp_dev and module objects of a DP module are in DP
+ * memory, so a DP thread could make them look like an LL module, or hand
+ * over a made-up module, whose resource pool the IPC user thread would then
+ * walk in user mode. Any other module goes to the system calls, which reject
+ * LL modules and modules without a live vregion. The processing domain is
+ * only checked first, so that DP threads, which have no access to the list,
+ * use the system calls for their own module.
  */
 static bool mod_res_user(struct processing_module *mod)
 {
 #if CONFIG_SOF_USERSPACE_LL
 	return k_is_user_context() &&
-	       mod->dev->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_DP;
+	       mod->dev->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_DP &&
+	       mod_res_user_listed(mod);
 #else
 	return false;
 #endif
