@@ -138,15 +138,17 @@ int z_vrfy_vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *siz
 {
 	int ret;
 
-	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
-
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(start, sizeof(*start)));
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(size, sizeof(*size)));
 
-	if (!vregion_verify_pin(vr))
+	if (!vregion_verify_pin(vr)) {
+		SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
 		return -EINVAL;
+	}
 
-	ret = z_impl_vregion_interim_get(vr, start, size);
+	ret = vregion_interim_get_caller(vr, start, size,
+					 vregion_owner_check(vr) ? VREGION_CALLER_INFRA :
+								   VREGION_CALLER_OWNER);
 	vregion_unpin(vr);
 
 	return ret;
