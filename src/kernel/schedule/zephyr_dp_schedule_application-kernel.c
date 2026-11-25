@@ -376,9 +376,13 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 
 	/* normally already terminated by scheduler_dp_task_free(), no-op then */
 	k_thread_abort(kobj->thread);
-	vregion_owner_set(kobj->vreg, NULL);
-	/* while the domain still maps the copies */
+	/*
+	 * While the domain still maps the copies, and before the owner is
+	 * cleared: the kernel then refuses to free a copy in the interim heap
+	 * of the region, which goes with the region.
+	 */
 	dp_task_kobj_fast_put_all(kobj);
+	vregion_owner_set(kobj->vreg, NULL);
 	k_object_free(kobj->event);
 	k_object_free(kobj->thread);
 	scheduler_dp_domain_free(kobj->mod, kobj->mdom, kobj->mpart, kobj->comp_id);
