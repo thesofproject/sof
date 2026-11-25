@@ -16,6 +16,7 @@
 #include <sof/lib/mailbox.h>
 #include <sof/list.h>
 #include <sof/kernel/llext_manager.h>
+#include <sof/lib/fast-get.h>
 #include <sof/objpool.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/schedule.h>
@@ -68,10 +69,18 @@ struct scheduler_dp_task_kobj {
 	struct k_mem_domain *mdom;
 	struct vregion *vreg;		/* module region, a reference, or NULL */
 	struct k_heap *heap;		/* module heap of the task memory without vreg */
+	sys_slist_t fast_get_refs;	/* struct dp_fast_get_ref of the module */
 	struct k_mem_partition mpart[SOF_DP_PART_TYPE_COUNT];
 	uint32_t comp_id;
 	uint16_t core;
 	uint32_t gen;			/* unique per record, see dp_task_kobj_take() */
+};
+
+/* A fast_get() copy that a DP task holds a reference to */
+struct dp_fast_get_ref {
+	sys_snode_t node;
+	const void *ptr;
+	struct k_heap *heap;		/* of the allocation context at fast_get() */
 };
 
 static struct list_item dp_task_kobj_list = LIST_INIT(dp_task_kobj_list);
@@ -101,6 +110,112 @@ static struct scheduler_dp_task_kobj *dp_task_kobj_find(const struct task *task)
 	}
 
 	return NULL;
+}
+
+/* Find the record for @mod, caller holds dp_task_kobj_lock */
+static struct scheduler_dp_task_kobj *dp_task_kobj_find_mod(const struct processing_module *mod)
+{
+	struct scheduler_dp_task_kobj *kobj;
+	struct list_item *item;
+
+	list_for_item(item, &dp_task_kobj_list) {
+		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
+		if (kobj->mod == mod)
+			return kobj;
+	}
+
+	return NULL;
+}
+
+int scheduler_dp_fast_get_add(const struct processing_module *mod, const void *ptr,
+			      struct k_heap *heap)
+{
+	struct dp_fast_get_ref *ref = rmalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT,
+					      sizeof(*ref));
+	struct scheduler_dp_task_kobj *kobj;
+	k_spinlock_key_t key;
+
+	if (!ref)
+		return -ENOMEM;
+
+	ref->ptr = ptr;
+	ref->heap = heap;
+
+	key = k_spin_lock(&dp_task_kobj_lock);
+	kobj = dp_task_kobj_find_mod(mod);
+	if (kobj)
+		sys_slist_append(&kobj->fast_get_refs, &ref->node);
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	if (!kobj) {
+		rfree(ref);
+		return -ENOENT;
+	}
+
+	return 0;
+}
+
+int scheduler_dp_fast_get_del(const struct processing_module *mod, const void *ptr,
+			      struct k_mem_domain **mdom, struct vregion **vreg,
+			      struct k_heap **heap)
+{
+	struct scheduler_dp_task_kobj *kobj;
+	struct dp_fast_get_ref *ref, *found = NULL;
+	sys_snode_t *prev = NULL;
+	k_spinlock_key_t key;
+
+	key = k_spin_lock(&dp_task_kobj_lock);
+	kobj = dp_task_kobj_find_mod(mod);
+	if (kobj) {
+		SYS_SLIST_FOR_EACH_CONTAINER(&kobj->fast_get_refs, ref, node) {
+			if (ref->ptr == ptr) {
+				sys_slist_remove(&kobj->fast_get_refs, prev, &ref->node);
+				found = ref;
+				*mdom = kobj->mdom;
+				*vreg = kobj->vreg;
+				*heap = ref->heap;
+				break;
+			}
+			prev = &ref->node;
+		}
+	}
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	if (!kobj)
+		return -ENOENT;
+
+	if (!found)
+		return -EINVAL;
+
+	rfree(found);
+
+	return 0;
+}
+
+/* Release the fast_get() references left in an unlinked record */
+static void dp_task_kobj_fast_put_all(struct scheduler_dp_task_kobj *kobj)
+{
+	struct dp_fast_get_ref *ref;
+	sys_snode_t *node;
+	unsigned int n = 0;
+
+	while ((node = sys_slist_get(&kobj->fast_get_refs))) {
+		ref = CONTAINER_OF(node, struct dp_fast_get_ref, node);
+
+#if CONFIG_FAST_GET
+		struct mod_alloc_ctx kctx = {
+			.heap = ref->heap,
+			.vreg = kobj->vreg,
+		};
+
+		fast_put(&kctx, kobj->mdom, ref->ptr);
+#endif
+		rfree(ref);
+		n++;
+	}
+
+	if (n)
+		tr_info(&dp_tr, "released %u fast_get references of %#x", n, kobj->comp_id);
 }
 
 /* Copy the record for @mod to @copy */
@@ -262,6 +377,8 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 	/* normally already terminated by scheduler_dp_task_free(), no-op then */
 	k_thread_abort(kobj->thread);
 	vregion_owner_set(kobj->vreg, NULL);
+	/* while the domain still maps the copies */
+	dp_task_kobj_fast_put_all(kobj);
 	k_object_free(kobj->event);
 	k_object_free(kobj->thread);
 	scheduler_dp_domain_free(kobj->mod, kobj->mdom, kobj->mpart, kobj->comp_id);
@@ -374,6 +491,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	kobj->mod = mod;
 	kobj->vreg = vregion_get(vreg);
 	kobj->heap = heap;
+	sys_slist_init(&kobj->fast_get_refs);
 	kobj->core = core;
 	comp_id = mod->dev->ipc_config.id;
 	kobj->comp_id = comp_id;
