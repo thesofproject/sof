@@ -13,9 +13,7 @@
 struct sof_tlv;
 struct device;
 
-#if !CONFIG_SOF_OS_LINUX_COMPAT_PRIORITY
 __cold void tlv_value_set_uaol_caps(struct sof_tlv *tuple, uint32_t type);
-#endif /* !CONFIG_SOF_OS_LINUX_COMPAT_PRIORITY */
 
 __cold int uaol_stream_id_to_hda_link_stream_id(int uaol_stream_id);
 
