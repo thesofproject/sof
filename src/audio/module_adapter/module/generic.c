@@ -21,6 +21,7 @@
 #include <sof/debug/telemetry/performance_monitor.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/fast-get.h>
+#include <sof/userspace/syscall_caller.h>
 #include <sof/lib/vregion.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/schedule.h>
@@ -52,11 +53,18 @@ static K_MUTEX_DEFINE(mod_res_klock);
 static APP_SYSUSER_BSS SYS_MUTEX_DEFINE(mod_res_ulock);
 #endif
 
+/*
+ * In user mode, a DP thread is the only user of the resource pool of its
+ * module, which is in its own memory, so it takes no lock.
+ */
 static void mod_res_lock(void)
 {
-#if CONFIG_SOF_USERSPACE_LL
+#if CONFIG_SOF_USERSPACE_LL || CONFIG_SOF_VREGION_OWNER_HEAP
 	if (k_is_user_context()) {
-		sys_mutex_lock(&mod_res_ulock, K_FOREVER);
+#if CONFIG_SOF_USERSPACE_LL
+		if (sof_user_thread_is_infra())
+			sys_mutex_lock(&mod_res_ulock, K_FOREVER);
+#endif
 		return;
 	}
 #endif
@@ -65,9 +73,12 @@ static void mod_res_lock(void)
 
 static void mod_res_unlock(void)
 {
-#if CONFIG_SOF_USERSPACE_LL
+#if CONFIG_SOF_USERSPACE_LL || CONFIG_SOF_VREGION_OWNER_HEAP
 	if (k_is_user_context()) {
-		sys_mutex_unlock(&mod_res_ulock);
+#if CONFIG_SOF_USERSPACE_LL
+		if (sof_user_thread_is_infra())
+			sys_mutex_unlock(&mod_res_ulock);
+#endif
 		return;
 	}
 #endif
@@ -257,6 +268,21 @@ __cold int module_init(struct processing_module *mod)
 	return 0;
 }
 
+/*
+ * The module resource telemetry is kernel data that user threads can not
+ * access, so update it in kernel mode only. The counters of a module whose
+ * resources its DP thread uses in user mode are reported at the next update
+ * in kernel mode.
+ */
+static void mod_res_perf_update(struct processing_module *mod)
+{
+#if defined(__ZEPHYR__) && CONFIG_USERSPACE
+	if (k_is_user_context())
+		return;
+#endif
+	perf_data_update_module_resources(mod->dev);
+}
+
 static struct module_resource *container_get(struct processing_module *mod)
 {
 	return objpool_alloc(&mod->priv.resources.objpool, sizeof(struct module_resource), 0);
@@ -336,7 +362,7 @@ void *z_impl_mod_balloc_align(struct processing_module *mod, size_t size, size_t
 		res->heap_high_water_mark = res->heap_usage;
 
 	mod_res_unlock();
-	perf_data_update_module_resources(mod->dev);
+	mod_res_perf_update(mod);
 	return ptr;
 }
 EXPORT_SYMBOL(z_impl_mod_balloc_align);
@@ -390,7 +416,7 @@ void *z_impl_mod_alloc_ext(struct processing_module *mod, uint32_t flags, size_t
 		res->heap_high_water_mark = res->heap_usage;
 
 	mod_res_unlock();
-	perf_data_update_module_resources(mod->dev);
+	mod_res_perf_update(mod);
 	return ptr;
 }
 EXPORT_SYMBOL(z_impl_mod_alloc_ext);
@@ -497,8 +523,19 @@ const void *z_impl_mod_fast_get(struct processing_module *mod, const void * cons
 		return NULL;
 	}
 
+#if CONFIG_SOF_VREGION_OWNER_HEAP
+	/*
+	 * In a DP thread, a shared copy from the kernel. A smaller copy is
+	 * private, mod_fast_get() makes it in the module memory. Without
+	 * staging, fast_get_dp() returns the data itself, whatever the size.
+	 */
+	if (k_is_user_context() && !sof_user_thread_is_infra())
+		ptr = !FAST_GET_STAGED || size > FAST_GET_MAX_COPY_SIZE ?
+			fast_get_dp(mod, dram_ptr, size) : NULL;
+	else
+#endif
 #if CONFIG_SOF_USERSPACE_LL
-	/* only LL modules use their resources in user mode, see mod_res_user() */
+	/* only registered LL modules here, see mod_res_user() */
 	if (k_is_user_context())
 		ptr = fast_get_ll(dram_ptr, size);
 	else
@@ -555,6 +592,10 @@ static int free_contents(struct processing_module *mod, struct module_resource *
 #endif
 #if CONFIG_FAST_GET
 	case MOD_RES_FAST_GET:
+#if CONFIG_SOF_VREGION_OWNER_HEAP
+		if (k_is_user_context() && !sof_user_thread_is_infra())
+			return fast_put_dp(mod, container->sram_ptr);
+#endif
 #if CONFIG_SOF_USERSPACE_LL
 		if (k_is_user_context()) {
 			fast_put_ll(container->sram_ptr);
@@ -649,7 +690,7 @@ int z_impl_mod_free(struct processing_module *mod, const void *ptr)
 	if (ret < 0)
 		comp_err(mod->dev, "error: could not find memory pointed by %p", ptr);
 	else
-		perf_data_update_module_resources(mod->dev);
+		mod_res_perf_update(mod);
 
 	return ret;
 }
@@ -748,9 +789,13 @@ static bool mod_res_user_listed(const struct processing_module *mod)
  * memory, so a DP thread could make them look like an LL module, or hand
  * over a made-up module, whose resource pool the IPC user thread would then
  * walk in user mode. Any other module goes to the system calls, which reject
- * LL modules and modules without a live vregion. The processing domain is
- * only checked first, so that DP threads, which have no access to the list,
- * use the system calls for their own module.
+ * LL modules and modules without a live vregion.
+ *
+ * A DP thread uses the resources of its own module in user mode too: the
+ * resource pool, the allocation context and the region are all in its own
+ * memory, and it runs the interim heap of the region itself, see
+ * vregion_ctx_alloc(). It is told from the LL and IPC user threads by its
+ * stack, see sof_user_thread_is_infra(), as it cannot read the list.
  */
 #if CONFIG_SOF_USERSPACE_APPLICATION
 bool module_is_user_dp(const struct processing_module *mod)
@@ -771,10 +816,15 @@ bool module_is_user_dp(const struct processing_module *mod)
 
 static bool mod_res_user(struct processing_module *mod)
 {
+	if (!k_is_user_context())
+		return false;
+
+#if CONFIG_SOF_VREGION_OWNER_HEAP
+	if (!sof_user_thread_is_infra())
+		return true;
+#endif
 #if CONFIG_SOF_USERSPACE_LL
-	return k_is_user_context() &&
-	       mod->dev->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_DP &&
-	       mod_res_user_listed(mod);
+	return mod_res_user_listed(mod);
 #else
 	return false;
 #endif
@@ -841,11 +891,12 @@ EXPORT_SYMBOL(mod_data_blob_set);
 #endif
 
 #if CONFIG_FAST_GET
-#if CONFIG_SOF_USERSPACE_LL
+#if CONFIG_SOF_USERSPACE_LL || CONFIG_SOF_VREGION_OWNER_HEAP
 /*
  * When the fast_get area of the LL memory region is full, LL modules get a
- * private copy in the module memory instead of a shared one. The copy is a
- * heap resource, so mod_fast_put() frees it with mod_free().
+ * private copy in the module memory instead of a shared one. DP threads make
+ * all small copies like this. The copy is a heap resource, so mod_fast_put()
+ * frees it with mod_free().
  */
 static const void *mod_fast_get_copy(struct processing_module *mod,
 				     const void * const dram_ptr, size_t size)
@@ -865,7 +916,7 @@ static const void *mod_fast_get_copy(struct processing_module *mod,
 const void *mod_fast_get(struct processing_module *mod, const void * const dram_ptr,
 			 size_t size)
 {
-#if CONFIG_SOF_USERSPACE_LL
+#if CONFIG_SOF_USERSPACE_LL || CONFIG_SOF_VREGION_OWNER_HEAP
 	if (mod_res_user(mod)) {
 		const void *ptr = z_impl_mod_fast_get(mod, dram_ptr, size);
 
@@ -1245,7 +1296,7 @@ __cold void z_impl_mod_free_all(struct processing_module *mod)
 
 	/* Make sure resource lists and accounting are reset */
 	mod_resource_init(mod);
-	perf_data_update_module_resources(mod->dev);
+	mod_res_perf_update(mod);
 }
 
 __cold int module_free(struct processing_module *mod)

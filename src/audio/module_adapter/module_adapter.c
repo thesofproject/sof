@@ -73,7 +73,10 @@ __cold static struct vregion *module_adapter_dp_heap_new(const struct comp_ipc_c
 		LOG_INF("%zu byte heap size requested in IPC for %#x", buf_size, config->id);
 	}
 #endif
-	return vregion_create_map(&vreg_start, &buf_size, 0);
+	/* the DP thread runs the interim heap of the region */
+	return vregion_create_map(&vreg_start, &buf_size,
+				  IS_ENABLED(CONFIG_SOF_VREGION_OWNER_HEAP) ?
+				  VREGION_FLAG_OWNER_HEAP : 0);
 }
 
 __cold static
