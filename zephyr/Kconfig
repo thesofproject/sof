@@ -40,8 +40,8 @@ config SOF_USERSPACE_INTERFACE_VREGION
 config SOF_USERSPACE_LL
 	bool "Run Low-Latency pipelines in userspace threads"
 	depends on USERSPACE
-	# DP modules then use their resources through the mod_dp_*() system
-	# calls, which need the module vregion
+	# DP modules then use their resources in user mode, which needs the
+	# module vregion and its owner heap
 	depends on !ZEPHYR_DP_SCHEDULER || \
 		   (SOF_USERSPACE_APPLICATION && !SOF_USERSPACE_USE_DRIVER_HEAP)
 	select SOF_USERSPACE_INTERFACE_DMA

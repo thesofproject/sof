@@ -199,12 +199,10 @@ int module_init(struct processing_module *mod);
 #if defined(__ZEPHYR__) && defined(CONFIG_SOF_FULL_ZEPHYR_APPLICATION)
 void *mod_balloc_align(struct processing_module *mod, size_t size, size_t alignment);
 /*
- * The mod_dp_*() system calls implement the module resource functions for
- * DP modules in user threads, see mod_res_user() in generic.c. Modules call
- * the functions without the dp prefix.
+ * The module resource functions run the implementation in kernel code, and in
+ * user mode for the modules of the calling thread, see mod_res_user() in
+ * generic.c.
  */
-__syscall void *mod_dp_balloc_align(struct processing_module *mod, size_t size,
-				    size_t alignment);
 void *z_impl_mod_balloc_align(struct processing_module *mod, size_t size, size_t alignment);
 #else
 void *z_impl_mod_balloc_align(struct processing_module *mod, size_t size, size_t alignment);
@@ -305,10 +303,6 @@ int mod_free(struct processing_module *mod, const void *ptr);
  */
 void mod_free_all(struct processing_module *mod);
 
-__syscall void *mod_dp_alloc_ext(struct processing_module *mod, uint32_t flags, size_t size,
-				 size_t alignment);
-__syscall int mod_dp_free(struct processing_module *mod, const void *ptr);
-__syscall void mod_dp_free_all(struct processing_module *mod);
 void *z_impl_mod_alloc_ext(struct processing_module *mod, uint32_t flags, size_t size,
 			   size_t alignment);
 int z_impl_mod_free(struct processing_module *mod, const void *ptr);
@@ -454,12 +448,6 @@ int mod_data_blob_set(struct processing_module *mod,
 		      enum module_cfg_fragment_position pos, uint32_t data_offset_size,
 		      const uint8_t *fragment, size_t fragment_size);
 
-__syscall struct comp_data_blob_handler *
-mod_dp_data_blob_handler_new(struct processing_module *mod);
-__syscall int mod_dp_data_blob_set(struct processing_module *mod,
-				   enum module_cfg_fragment_position pos,
-				   uint32_t data_offset_size, const uint8_t *fragment,
-				   size_t fragment_size);
 struct comp_data_blob_handler *z_impl_mod_data_blob_handler_new(struct processing_module *mod);
 int z_impl_mod_data_blob_set(struct processing_module *mod,
 			     enum module_cfg_fragment_position pos, uint32_t data_offset_size,
@@ -478,8 +466,6 @@ void mod_data_blob_handler_free(struct processing_module *mod, struct comp_data_
 #if defined(__ZEPHYR__) && defined(CONFIG_SOF_FULL_ZEPHYR_APPLICATION)
 const void *mod_fast_get(struct processing_module *mod, const void * const dram_ptr,
 			 size_t size);
-__syscall const void *mod_dp_fast_get(struct processing_module *mod,
-				      const void * const dram_ptr, size_t size);
 const void *z_impl_mod_fast_get(struct processing_module *mod, const void * const dram_ptr,
 				size_t size);
 #else
@@ -686,7 +672,36 @@ static inline uint32_t module_get_lpt(struct processing_module *mod)
 }
 
 #if defined(__ZEPHYR__) && defined(CONFIG_SOF_FULL_ZEPHYR_APPLICATION)
+/*
+ * Without user-space LL and the owner heap of the DP regions, for instance with
+ * the userspace proxy or CONFIG_SOF_USERSPACE_USE_DRIVER_HEAP, user threads have
+ * no user-mode path to their module resources. They use these system calls,
+ * which run the module resource functions in kernel mode. Modules call the
+ * functions without the dp prefix.
+ */
+#if CONFIG_USERSPACE && !CONFIG_SOF_USERSPACE_LL && !CONFIG_SOF_VREGION_OWNER_HEAP
+#define MOD_DP_SYSCALLS 1
+__syscall void *mod_dp_balloc_align(struct processing_module *mod, size_t size,
+				    size_t alignment);
+__syscall void *mod_dp_alloc_ext(struct processing_module *mod, uint32_t flags, size_t size,
+				 size_t alignment);
+__syscall int mod_dp_free(struct processing_module *mod, const void *ptr);
+__syscall void mod_dp_free_all(struct processing_module *mod);
+__syscall struct comp_data_blob_handler *
+mod_dp_data_blob_handler_new(struct processing_module *mod);
+__syscall int mod_dp_data_blob_set(struct processing_module *mod,
+				   enum module_cfg_fragment_position pos,
+				   uint32_t data_offset_size, const uint8_t *fragment,
+				   size_t fragment_size);
+__syscall const void *mod_dp_fast_get(struct processing_module *mod,
+				      const void * const dram_ptr, size_t size);
+
 #include <zephyr/syscalls/generic.h>
+#else
+#define MOD_DP_SYSCALLS 0
+#endif
+#else
+#define MOD_DP_SYSCALLS 0
 #endif
 
 #endif /* __SOF_AUDIO_MODULE_GENERIC__ */
