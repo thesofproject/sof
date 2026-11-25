@@ -80,7 +80,8 @@ __cold static
 struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv,
 						   const struct comp_ipc_config *config,
 						   const struct module_ext_init_data *ext_init,
-						   struct mod_alloc_ctx *ppl_alloc)
+						   struct mod_alloc_ctx *ppl_alloc,
+						   struct vregion **dp_vreg)
 {
 	struct k_heap *mod_heap;
 	struct vregion *mod_vreg;
@@ -185,6 +186,9 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 	dev->ipc_config = *config;
 	mod->dev = dev;
 	dev->mod = mod;
+
+	/* the region of a DP module, from here and not from module memory */
+	*dp_vreg = use_ppl_alloc ? NULL : mod_vreg;
 
 	return mod;
 
@@ -296,7 +300,9 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 		ppl_alloc = ipc_pipe->pipeline->alloc;
 #endif
 
-	struct processing_module *mod = module_adapter_mem_alloc(drv, config, ext_init, ppl_alloc);
+	struct vregion *dp_vreg;
+	struct processing_module *mod = module_adapter_mem_alloc(drv, config, ext_init, ppl_alloc,
+								 &dp_vreg);
 	if (!mod)
 		return NULL;
 
@@ -338,7 +344,7 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 	/* create a task for DP processing */
 	if (config->proc_domain == COMP_PROCESSING_DOMAIN_DP) {
 		/* All data allocated, create a thread */
-		ret = pipeline_comp_dp_task_init(dev);
+		ret = pipeline_comp_dp_task_init(dev, dp_vreg);
 		if (ret) {
 			comp_cl_err(drv, "DP task creation failed with error %d.", ret);
 			goto err;

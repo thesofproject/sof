@@ -33,6 +33,7 @@
 struct comp_buffer;
 struct comp_dev;
 struct ipc;
+struct vregion;
 struct ipc_msg;
 struct k_heap;
 struct mod_alloc_ctx;
@@ -411,9 +412,10 @@ void pipeline_comp_ll_task_free(struct pipeline *p);
 /**
  * \brief Initializes a data processing (DP) task for a component.
  * \param[in,out] comp Component device for which the task is created.
+ * \param[in] vreg Region of the module created by the kernel, or NULL.
  * \return 0 on success, or negative error code on failure.
  */
-int pipeline_comp_dp_task_init(struct comp_dev *comp);
+int pipeline_comp_dp_task_init(struct comp_dev *comp, struct vregion *vreg);
 
 /**
  * \brief Schedules a pipeline copy operation to run after a delay.

@@ -44,6 +44,7 @@
 
 struct processing_module;
 struct module_ext_init_data;
+struct vregion;
 
 /**
  * @brief Initialize the Data Processing (DP) scheduler on the calling core.
@@ -63,6 +64,9 @@ int scheduler_dp_init(void);
  * @param[in] uid UUID identifying the task/module.
  * @param[in] ops Task operations callbacks (@ref task_ops).
  * @param[in] mod Processing module descriptor bound to this task.
+ * @param[in] vreg Region that the kernel created for the module, or NULL if
+ *		   the module has none. Not read back from module memory, which
+ *		   user threads can write.
  * @param[in] core DSP core affinity for the task thread.
  * @param[in] stack_size Stack byte size for the Zephyr worker thread.
  * @param[in] options Task configuration flags.
@@ -72,6 +76,7 @@ int scheduler_dp_task_init(struct task **task,
 			   const struct sof_uuid_entry *uid,
 			   const struct task_ops *ops,
 			   struct processing_module *mod,
+			   struct vregion *vreg,
 			   uint16_t core,
 			   size_t stack_size,
 			   uint32_t options);

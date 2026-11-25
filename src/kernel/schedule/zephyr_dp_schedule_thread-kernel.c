@@ -38,6 +38,7 @@ int scheduler_dp_task_init(struct task **task,
 			   const struct sof_uuid_entry *uid,
 			   const struct task_ops *ops,
 			   struct processing_module *mod,
+			   struct vregion *vreg,
 			   uint16_t core,
 			   size_t stack_size,
 			   uint32_t options)

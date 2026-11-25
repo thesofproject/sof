@@ -66,6 +66,7 @@ struct scheduler_dp_task_kobj {
 	struct ipc4_flat *flat;		/* IPC parameter area in task memory */
 	void *config_data;		/* LARGE_CONFIG_GET reply buffer in task memory */
 	struct k_mem_domain *mdom;
+	struct vregion *vreg;		/* module region, a reference, or NULL */
 	struct k_mem_partition mpart[SOF_DP_PART_TYPE_COUNT];
 	uint32_t comp_id;
 	uint16_t core;
@@ -223,6 +224,7 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 	scheduler_dp_domain_free(kobj->mod, kobj->mdom, kobj->mpart, kobj->comp_id);
 
 	mod_free(kobj->mod, container_of(task, struct scheduler_dp_task_memory, task));
+	vregion_put(kobj->vreg);
 	rfree(kobj);
 
 	return true;
@@ -251,7 +253,8 @@ static void scheduler_dp_thread_name_set(k_tid_t thread_id, struct processing_mo
 /* Called only in IPC context in kernel mode (this can change) */
 int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 			   const struct task_ops *ops, struct processing_module *mod,
-			   uint16_t core, size_t stack_size, uint32_t options)
+			   struct vregion *vreg, uint16_t core, size_t stack_size,
+			   uint32_t options)
 {
 	k_thread_stack_t *p_stack;
 	struct scheduler_dp_task_memory *task_memory;
@@ -321,6 +324,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	kobj->task = ptask;
 	kobj->mod = mod;
+	kobj->vreg = vregion_get(vreg);
 	kobj->core = core;
 	comp_id = mod->dev->ipc_config.id;
 	kobj->comp_id = comp_id;
@@ -418,8 +422,14 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 			goto e_thread;
 	}
 
-	/* Module heap partition */
-	mod_heap_info(mod, &size, &start);
+	/*
+	 * Module heap partition. Take the region bounds from the kernel-only
+	 * struct vregion, not through the allocation context in module memory.
+	 */
+	if (kobj->vreg)
+		vregion_mem_info(kobj->vreg, &size, &start);
+	else
+		mod_heap_info(mod, &size, &start);
 	kobj->mpart[SOF_DP_PART_HEAP] = (struct k_mem_partition){
 		.start = (uintptr_t)sys_cache_uncached_ptr_get((void *)start),
 		.size = size,
@@ -491,6 +501,7 @@ e_event:
 e_config:
 	mod_free(mod, ipc_config_data);
 e_kobj:
+	vregion_put(kobj->vreg);
 	rfree(kobj);
 e_stack:
 	user_stack_free(p_stack);
@@ -615,7 +626,7 @@ void scheduler_dp_test_record_del(struct task *task)
  * supervisor mode. They are user-writable, so at least check that they
  * point to memory the caller can access.
  */
-static void scheduler_dp_mod_vrfy(struct processing_module *mod)
+static void scheduler_dp_mod_vrfy(struct processing_module *mod, struct vregion *vreg)
 {
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(mod, sizeof(*mod)));
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(mod->dev, sizeof(*mod->dev)));
@@ -624,7 +635,7 @@ static void scheduler_dp_mod_vrfy(struct processing_module *mod)
 	struct mod_alloc_ctx *alloc = mod->priv.resources.alloc;
 
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(alloc, sizeof(*alloc)));
-	if (alloc->heap) {
+	if (alloc->heap && !vreg) {
 		size_t h_size = 0;
 		uintptr_t h_start;
 
@@ -632,11 +643,11 @@ static void scheduler_dp_mod_vrfy(struct processing_module *mod)
 		if (h_size)
 			K_OOPS(K_SYSCALL_MEMORY_WRITE(h_start, h_size));
 	}
-	if (alloc->vreg) {
+	if (vreg) {
 		size_t vr_size = 0;
 		uintptr_t vr_start;
 
-		vregion_mem_info(alloc->vreg, &vr_size, &vr_start);
+		vregion_mem_info(vreg, &vr_size, &vr_start);
 		K_OOPS(K_SYSCALL_MEMORY_WRITE(vr_start, vr_size));
 	}
 }
@@ -666,7 +677,7 @@ void z_vrfy_scheduler_dp_internal_free(struct task *task)
 	 */
 	K_OOPS(K_SYSCALL_OBJ(kobj.event, K_OBJ_EVENT));
 	K_OOPS(K_SYSCALL_OBJ_INIT(kobj.thread, K_OBJ_THREAD));
-	scheduler_dp_mod_vrfy(kobj.mod);
+	scheduler_dp_mod_vrfy(kobj.mod, kobj.vreg);
 
 	K_OOPS(!scheduler_dp_internal_free_kobj(task, &kobj));
 }
