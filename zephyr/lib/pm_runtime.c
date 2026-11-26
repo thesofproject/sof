@@ -10,6 +10,9 @@
 #include <user/trace.h>
 #include <sof_versions.h>
 #include <stdint.h>
+#if defined(CONFIG_PM)
+#include <sof/debug/telemetry/telemetry.h>
+#endif
 #include <zephyr/pm/policy.h>
 #include <sof/kernel/ipc/driver.h>
 
@@ -70,6 +73,9 @@ void pm_runtime_enable(enum pm_runtime_context context, uint32_t index)
 	switch (context) {
 	case PM_RUNTIME_DSP:
 		pm_policy_state_lock_put(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
+#if defined(CONFIG_PM)
+		telemetry_notify_d0ix_enabled();
+#endif
 		tr_dbg(&power_tr, "removing prevent on d0i3 (lock is active=%d)",
 		       pm_policy_state_lock_is_active(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES));
 		break;
@@ -85,6 +91,9 @@ void pm_runtime_disable(enum pm_runtime_context context, uint32_t index)
 	case PM_RUNTIME_DSP:
 		tr_dbg(&power_tr, "putting prevent on d0i3");
 		pm_policy_state_lock_get(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
+#if defined(CONFIG_PM)
+		telemetry_notify_d0ix_disabled();
+#endif
 		break;
 	default:
 		break;
