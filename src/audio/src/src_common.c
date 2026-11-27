@@ -431,18 +431,17 @@ static int src_verify_params(struct processing_module *mod)
 	return ret;
 }
 
-static bool src_get_copy_limits(struct comp_data *cd,
+static bool src_get_copy_limits(const struct comp_data *cd,
 				struct sof_source *source,
-				struct sof_sink *sink)
+				struct sof_sink *sink,
+				struct src_param *sp)
 {
-	struct src_param *sp;
 	const struct src_stage *s1;
 	const struct src_stage *s2;
 	size_t frames_src;
 	size_t frames_snk;
 
 	/* Get SRC parameters */
-	sp = &cd->param;
 	s1 = cd->src.stage1;
 	s2 = cd->src.stage2;
 
@@ -451,12 +450,22 @@ static bool src_get_copy_limits(struct comp_data *cd,
 	 */
 	frames_snk = sink_get_free_frames(sink);
 	frames_src = source_get_data_frames_available(source);
-	if (s2->filter_length > 1) {
+	if (!s1 || !s1->blk_in || !s1->blk_out)
+		return false;
+
+	if (s2 && s2->filter_length > 1) {
 		/* Two polyphase filters case */
+		size_t sbuf_avail = cd->sbuf_avail / cd->param.nch;
+		size_t sbuf_free = (cd->param.sbuf_length - cd->sbuf_avail) / cd->param.nch;
+
+		if (!s2->blk_in || !s2->blk_out)
+			return false;
+
 		frames_snk = MIN(frames_snk, cd->sink_frames + s2->blk_out);
-		sp->stage2_times = frames_snk / s2->blk_out;
 		frames_src = MIN(frames_src, cd->source_frames + s1->blk_in);
-		sp->stage1_times = frames_src / s1->blk_in;
+		sp->stage1_times = MIN(frames_src / s1->blk_in, sbuf_free / s1->blk_out);
+		sp->stage2_times = MIN(frames_snk / s2->blk_out,
+				       (sbuf_avail + sp->stage1_times * s1->blk_out) / s2->blk_in);
 		sp->blk_in = sp->stage1_times * s1->blk_in;
 		sp->blk_out = sp->stage2_times * s2->blk_out;
 	} else {
@@ -656,7 +665,9 @@ bool src_is_ready_to_process(struct processing_module *mod,
 			     struct sof_source **sources, int num_of_sources,
 			     struct sof_sink **sinks, int num_of_sinks)
 {
-	return sink_get_free_frames(sinks[0]) || source_get_data_frames_available(sources[0]);
+	struct src_param limits;
+
+	return src_get_copy_limits(module_get_private_data(mod), sources[0], sinks[0], &limits);
 }
 
 int src_process(struct processing_module *mod,
@@ -668,7 +679,7 @@ int src_process(struct processing_module *mod,
 	comp_dbg(mod->dev, "entry");
 
 	/* src component needs 1 source and 1 sink */
-	if (!src_get_copy_limits(cd, sources[0], sinks[0])) {
+	if (!src_get_copy_limits(cd, sources[0], sinks[0], &cd->param)) {
 		comp_dbg(mod->dev, "No data to process.");
 		return 0;
 	}
