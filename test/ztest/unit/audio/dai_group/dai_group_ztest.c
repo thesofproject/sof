@@ -695,6 +695,42 @@ ZTEST(dai_group, test_free_leaves_group)
 	check_hw_log();
 }
 
+/* A group of one DAI triggers at once, also when the others have left it */
+ZTEST(dai_group, test_single_dai_group)
+{
+	struct dai_group *group;
+
+	test_dai_new(0);
+	zassert_equal(test_assign(0, 81), 0);
+	group = dd_of(0)->group;
+	zassert_equal(group->num_dais, 1);
+
+	zassert_equal(test_trigger(0, COMP_TRIGGER_START), 0);
+	zassert_equal(group->trigger_counter, 0);
+	EXPECT_TRIGGERED(COMP_TRIGGER_START, 0);
+	check_hw_log();
+
+	zassert_equal(test_trigger(0, COMP_TRIGGER_STOP), 0);
+	EXPECT_TRIGGERED(COMP_TRIGGER_STOP, 0);
+	check_hw_log();
+
+	test_dai_free(0);
+	expect_hw(HW_DMA_RELEASE, 0, 0);
+	check_hw_log();
+
+	group = test_group_of_3(82);
+	test_dai_free(0);
+	test_dai_free(1);
+	zassert_equal(group->num_dais, 1);
+	expect_hw(HW_DMA_RELEASE, 0, 0);
+	expect_hw(HW_DMA_RELEASE, 1, 0);
+	check_hw_log();
+
+	zassert_equal(test_trigger(2, COMP_TRIGGER_START), 0);
+	EXPECT_TRIGGERED(COMP_TRIGGER_START, 2);
+	check_hw_log();
+}
+
 static void dai_group_before(void *fixture)
 {
 	hw_log_clear();
