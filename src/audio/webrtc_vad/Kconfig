@@ -2,6 +2,7 @@
 
 config COMP_WEBRTC_VAD
 	tristate "WebRTC Voice Activity Detection (libfvad)"
+	depends on IPC_MAJOR_4
 	help
 	  Select to include the WebRTC Voice Activity Detection module. It
 	  wraps the libfvad library (a standalone pure-C extraction of the

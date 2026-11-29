@@ -2,6 +2,7 @@
 
 config COMP_WEBRTC_NS2
 	tristate "RNNoise deep-learning noise suppressor (floating-point)"
+	depends on IPC_MAJOR_4
 	help
 	  Select to include the RNNoise module — a recurrent neural network
 	  noise suppressor originally developed by Jean-Marc Valin (Mozilla /
