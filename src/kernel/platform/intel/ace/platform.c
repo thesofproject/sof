@@ -14,7 +14,6 @@
 #include <sof/ipc/msg.h>
 #include <sof/lib/agent.h>
 #include <sof/lib/cpu-clk-manager.h>
-#include <sof/lib/mm_heap.h>
 #include <sof/lib/watchdog.h>
 #include <sof/lib/cpu-clk-manager.h>
 #include <sof/schedule/edf_schedule.h>
