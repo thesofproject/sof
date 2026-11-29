@@ -222,7 +222,7 @@ void user_ll_grant_access(struct k_thread *thread, int core)
 #endif /* CONFIG_SOF_USERSPACE_LL */
 
 #if CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY
-static void zephyr_ll_scheduler_free(void *data, uint32_t flags)
+static void zephyr_ll_scheduler_free(void *data)
 {
 	struct zephyr_ll *sch = data;
 
