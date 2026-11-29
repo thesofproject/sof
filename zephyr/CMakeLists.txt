@@ -536,6 +536,7 @@ if (CONFIG_PLATFORM_ESP32S3)
 	zephyr_library_sources(
 		${SOF_PLATFORM_PATH}/esp32s3/platform.c
 		${SOF_PLATFORM_PATH}/esp32s3/esp32s3_pipeline_def.c
+		${SOF_PLATFORM_PATH}/esp32s3/waveshare_cam_codec.c
 		${SOF_PLATFORM_PATH}/esp32s3/lib/clk.c
 		lib/dma.c
 	)

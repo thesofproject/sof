@@ -27,6 +27,9 @@
 #endif
 #include <zephyr/kernel.h>
 #include <zephyr/usb/class/usbd_uac2.h>
+#if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU) && defined(CONFIG_I2C)
+#include <platform/waveshare_codec.h>
+#endif
 #endif
 
 LOG_MODULE_REGISTER(static_pipeline_uac2, CONFIG_SOF_LOG_LEVEL);
@@ -587,6 +590,9 @@ static int sof_uac2_set_sample_rate(const struct device *dev, uint8_t clock_id,
 
 	usb_audio_set_playback_rate(rate);
 	usb_audio_set_capture_rate(rate);
+#if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU) && defined(CONFIG_I2C)
+	waveshare_codec_set_rate(rate);
+#endif
 	return 0;
 }
 

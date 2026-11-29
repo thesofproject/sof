@@ -7,4 +7,5 @@ add_subdirectory(lib)
 sof_add_files(
 	platform.c
 	esp32s3_pipeline_def.c
+	waveshare_cam_codec.c
 )

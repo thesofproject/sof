@@ -31,6 +31,9 @@ static const struct gpio_dt_spec s_led0 = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios
 #if defined(CONFIG_PLATFORM_ESP32S3)
 #include <soc/rtc_cntl_reg.h>
 #include <esp_system.h>
+#if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU) && defined(CONFIG_I2C)
+#include <platform/waveshare_codec.h>
+#endif
 #endif
 
 LOG_MODULE_REGISTER(main, LOG_LEVEL_DBG);
@@ -129,6 +132,14 @@ static int sof_app_main(void)
 	ret = sof_static_topology_init(&g_esp32p4_static_topology);
 #elif defined(CONFIG_PLATFORM_ESP32S3)
 	ret = sof_static_topology_init(&g_esp32s3_static_topology);
+#if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU) && defined(CONFIG_I2C)
+	if (ret == 0) {
+		int codec_ret = waveshare_codec_init(48000);
+
+		if (codec_ret < 0)
+			LOG_ERR("Waveshare codec initialization failed: %d", codec_ret);
+	}
+#endif
 #else
 	ret = 0;
 #endif

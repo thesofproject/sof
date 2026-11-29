@@ -36,6 +36,14 @@ extern const struct sof_uuid dai_uuid;
 #define CAPTURE_TERM_ID      2
 #endif
 
+#if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU)
+#define ESP32S3_I2S_DEFAULT_FORMAT	(SOF_DAI_FMT_I2S | SOF_DAI_FMT_CBC_CFC)
+#define ESP32S3_I2S_DEFAULT_MASTER	1
+#else
+#define ESP32S3_I2S_DEFAULT_FORMAT	SOF_DAI_FMT_I2S
+#define ESP32S3_I2S_DEFAULT_MASTER	0
+#endif
+
 /* -------------------------------------------------------------------------
  * 1. Component / Module Declarations
  * ------------------------------------------------------------------------- */
@@ -58,7 +66,7 @@ static const struct sof_static_comp esp32s3_comps[] = {
 		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2),
 		.ep.dai.dai_type = SOF_DAI_ESP32_I2S,
 		.ep.dai.dai_index = 0,
-		.ep.dai.format = SOF_DAI_FMT_I2S
+		.ep.dai.format = ESP32S3_I2S_DEFAULT_FORMAT
 	),
 
 	/* --- Capture Pipeline (Pipeline 2) --- */
@@ -68,7 +76,7 @@ static const struct sof_static_comp esp32s3_comps[] = {
 		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2),
 		.ep.dai.dai_type = SOF_DAI_ESP32_I2S,
 		.ep.dai.dai_index = 0,
-		.ep.dai.format = SOF_DAI_FMT_I2S
+		.ep.dai.format = ESP32S3_I2S_DEFAULT_FORMAT
 	),
 	SOF_STATIC_COMP_MODULE(
 		.id = 5, .pipeline_id = 2, .name = "VOL_CAP",
@@ -150,7 +158,7 @@ static const struct sof_static_kcontrol esp32s3_controls[] = {
 	SOF_STATIC_KCONTROL_ENUM(
 		.id = 3, .name = "I2S Clock Mode",
 		.target_comp_id = 0,
-		.min = 0, .max = 1, .def = 0, .channels = 1
+		.min = 0, .max = 1, .def = ESP32S3_I2S_DEFAULT_MASTER, .channels = 1
 	),
 #if defined(CONFIG_COMP_BT_AUDIO)
 	SOF_STATIC_KCONTROL_SWITCH(

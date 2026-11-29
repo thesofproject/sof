@@ -49,6 +49,7 @@ USBD_DESC_PRODUCT_DEFINE(sample_product, "Nordic nRF54LM20 SOF UAC2");
 #elif defined(CONFIG_PLATFORM_ESP32S3)
 USBD_DESC_PRODUCT_DEFINE(s3_a_product, "SOF ESP32S3 Master");
 USBD_DESC_PRODUCT_DEFINE(s3_b_product, "SOF ESP32S3 Slave");
+USBD_DESC_PRODUCT_DEFINE(s3_waveshare_cam_product, "SOF ESP32S3 Waveshare CAM");
 USBD_DESC_PRODUCT_DEFINE(s3_default_product, "SOF ESP32S3 Audio");
 #elif defined(CONFIG_PLATFORM_ESP32P4)
 USBD_DESC_PRODUCT_DEFINE(spider_product, "SOF ESP32P4 USB Spider");
@@ -159,8 +160,15 @@ struct usbd_context *sample_usbd_setup_device(usbd_msg_cb_t msg_cb)
 		product_desc = &s3_a_product;
 	else if (mac[0] == 0x20 && mac[5] == 0x84)
 		product_desc = &s3_b_product;
+	else if (mac[0] == 0x90 && (mac[5] == 0x8C || mac[5] == 0x8c))
+		product_desc = &s3_waveshare_cam_product;
+#if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU)
+	else
+		product_desc = &s3_waveshare_cam_product;
+#else
 	else
 		product_desc = &s3_default_product;
+#endif
 #else
 	if (mac[5] == 0xC7 || mac[5] == 0xc7)
 		product_desc = &spider_product;
