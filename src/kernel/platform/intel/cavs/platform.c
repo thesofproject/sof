@@ -24,7 +24,6 @@
 #include <sof/lib/io.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/memory.h>
-#include <sof/lib/mm_heap.h>
 #include <sof/lib/notifier.h>
 #include <rtos/wait.h>
 #include <sof/kernel/platform.h>
