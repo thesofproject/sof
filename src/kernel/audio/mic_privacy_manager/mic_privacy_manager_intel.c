@@ -108,6 +108,18 @@ __cold int mic_privacy_manager_init(void)
 		enable_fw_managed_irq(true);
 	}
 
+	/*
+	 * Post the state at boot, including after D3, so that copiers configured
+	 * before the first change start from it.
+	 */
+	if (mic_privacy_policy == MIC_PRIVACY_HW_MANAGED ||
+	    mic_privacy_policy == MIC_PRIVACY_FW_MANAGED) {
+		struct mic_privacy_settings settings;
+
+		mic_privacy_fill_settings(&settings, mic_privacy_get_mic_disable_status());
+		mic_privacy_propagate_settings(&settings);
+	}
+
 	return 0;
 }
 
