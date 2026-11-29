@@ -143,13 +143,6 @@ static inline uint64_t task_get_deadline(struct task *task)
 }
 
 /**
- * @brief Primary core main processing loop callback in POSIX simulation.
- * @param[in,out] data Context pointer passed to task handler.
- * @return Resulting task state.
- */
-enum task_state task_main_primary_core(void *data);
-
-/**
  * @brief Secondary core main processing loop callback in POSIX simulation.
  * @param[in,out] data Context pointer passed to task handler.
  * @return Resulting task state.
