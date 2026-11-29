@@ -18,7 +18,6 @@
 #include <sof/audio/audio_stream.h>
 #include <module/audio/source_api.h>
 #include <module/audio/sink_api.h>
-#include <sof/lib/notifier.h>
 #include <sof/math/numbers.h>
 #include <rtos/init.h>
 #include <rtos/string.h>
@@ -287,9 +286,13 @@ static int webrtc_ns2_process(struct processing_module *mod,
 			int vad = (vad_prob >= cd->vad_threshold) ? 1 : 0;
 
 			if (vad != cd->last_vad) {
-				notifier_event(mod->dev, NOTIFIER_ID_VAD,
-					       NOTIFIER_TARGET_CORE_LOCAL,
-					       &vad, sizeof(vad));
+				/*
+				 * TODO: Deliver VAD state changes via AMS / Zephyr
+				 * k_msgq or an IPC4 control notification once a
+				 * consumer is wired; legacy notifier_event() is
+				 * deprecated for userspace LLEXTs.
+				 */
+				comp_dbg(mod->dev, "webrtc_ns2: vad=%d", vad);
 				cd->last_vad = vad;
 			}
 		}
