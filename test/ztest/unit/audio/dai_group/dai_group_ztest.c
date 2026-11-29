@@ -193,9 +193,30 @@ static struct sof_dma test_dma = {
  * src/kernel/lib/dma-kernel.c, called by dai_common_new() and
  * dai_common_free()
  */
+/*
+ * The native_sim models: two virtual DAIs (app.overlay, dai_virtual.c) on the
+ * POSIX DMA model (dma.c), whose channels assert their state transitions.
+ * They are DAI indices SIM_DAI_FIRST and up, on DMA device SIM_DMA_DEV.
+ */
+#define SIM_NUM_DAIS	2
+#define SIM_DAI_FIRST	8
+#define SIM_DMA_DEV	1
+
+static struct dai sim_dais[SIM_NUM_DAIS] = {
+	{ .index = SIM_DAI_FIRST, .type = SOF_DAI_INTEL_HDA, .dma_caps = SOF_DMA_CAP_HDA,
+	  .dma_dev = SIM_DMA_DEV, .dev = DEVICE_DT_GET(DT_NODELABEL(sim_dai0)) },
+	{ .index = SIM_DAI_FIRST + 1, .type = SOF_DAI_INTEL_HDA, .dma_caps = SOF_DMA_CAP_HDA,
+	  .dma_dev = SIM_DMA_DEV, .dev = DEVICE_DT_GET(DT_NODELABEL(sim_dai1)) },
+};
+
+/* z_dev is looked up by name: the DMA model's devices are not in the devicetree */
+static struct sof_dma sim_dma;
+
 struct dai *dai_get(uint32_t type, uint32_t index, uint32_t flags)
 {
 	zassert_equal(type, SOF_DAI_INTEL_HDA);
+	if (index >= SIM_DAI_FIRST && index < SIM_DAI_FIRST + SIM_NUM_DAIS)
+		return &sim_dais[index - SIM_DAI_FIRST];
 	zassert_true(index < TEST_NUM_DAIS, "no DAI %u", index);
 
 	return &test_dais[index];
@@ -207,12 +228,12 @@ void dai_put(struct dai *dai)
 
 struct sof_dma *z_impl_sof_dma_get(uint32_t dir, uint32_t cap, uint32_t dev, uint32_t flags)
 {
-	return &test_dma;
+	return dev == SIM_DMA_DEV ? &sim_dma : &test_dma;
 }
 
 void z_impl_sof_dma_put(struct sof_dma *dma)
 {
-	zassert_equal(dma, &test_dma);
+	zassert_true(dma == &test_dma || dma == &sim_dma);
 }
 
 /* DAI component devices of the current test, freed by the after() hook */
@@ -786,3 +807,80 @@ static void dai_group_after(void *fixture)
 }
 
 ZTEST_SUITE(dai_group, NULL, NULL, dai_group_before, dai_group_after, NULL);
+
+/*
+ * The group trigger on the native_sim virtual DAI and POSIX DMA models. The DMA
+ * model asserts that each channel is configured and started only when stopped,
+ * and suspended or stopped only when started, so a wrong sequence of DMA
+ * operations in any step fails the test.
+ */
+static struct comp_dev *sim_devs[SIM_NUM_DAIS];
+static struct dma_config sim_dma_config[SIM_NUM_DAIS];
+
+static void sim_dai_new(int i)
+{
+	const struct comp_driver *drv = dai_driver_get();
+	struct comp_ipc_config config = {
+		.id = SIM_DAI_FIRST + i,
+		.type = SOF_COMP_DAI,
+	};
+	struct ipc_config_dai dai_cfg = {
+		.direction = SOF_IPC_STREAM_PLAYBACK,
+		.dai_index = SIM_DAI_FIRST + i,
+		.type = SOF_DAI_INTEL_HDA,
+	};
+	struct dai_data *dd;
+
+	sim_devs[i] = drv->ops.create(drv, &config, &dai_cfg);
+	zassert_not_null(sim_devs[i]);
+	sim_devs[i]->direction = SOF_IPC_STREAM_PLAYBACK;
+
+	dd = comp_get_drvdata(sim_devs[i]);
+	zassert_equal(dd->dma, &sim_dma);
+	/* normally set up by dai_config_dma_channel() and dai_params() */
+	dd->chan_index = i;
+	dd->z_config = &sim_dma_config[i];
+}
+
+ZTEST(dai_group_sim, test_sim_group_trigger)
+{
+	static const int cmds[] = {
+		COMP_TRIGGER_START, COMP_TRIGGER_PAUSE, COMP_TRIGGER_RELEASE, COMP_TRIGGER_STOP,
+	};
+	struct dai_data *dd[SIM_NUM_DAIS];
+	size_t c;
+	int i;
+
+	sim_dma.z_dev = device_get_binding("pzdma0");
+	zassert_not_null(sim_dma.z_dev);
+	for (i = 0; i < SIM_NUM_DAIS; i++) {
+		zassert_true(device_is_ready(sim_dais[i].dev));
+		sim_dai_new(i);
+		dd[i] = comp_get_drvdata(sim_devs[i]);
+		zassert_equal(dai_assign_group(dd[i], sim_devs[i], 101), 0);
+	}
+
+	for (c = 0; c < ARRAY_SIZE(cmds); c++)
+		for (i = 0; i < SIM_NUM_DAIS; i++)
+			zassert_equal(dai_common_trigger(dd[i], sim_devs[i], cmds[c]), 0,
+				      "command %d on DAI %d", cmds[c], i);
+
+	/* both channels are stopped: the DMA model only configures those */
+	for (i = 0; i < SIM_NUM_DAIS; i++)
+		zassert_equal(sof_dma_config(&sim_dma, i, &sim_dma_config[i]), 0);
+}
+
+static void dai_group_sim_after(void *fixture)
+{
+	int i;
+
+	for (i = 0; i < SIM_NUM_DAIS; i++) {
+		if (!sim_devs[i])
+			continue;
+		((struct dai_data *)comp_get_drvdata(sim_devs[i]))->z_config = NULL;
+		comp_free(sim_devs[i]);
+		sim_devs[i] = NULL;
+	}
+}
+
+ZTEST_SUITE(dai_group_sim, NULL, NULL, NULL, dai_group_sim_after, NULL);

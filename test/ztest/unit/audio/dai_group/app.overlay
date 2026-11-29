@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Copyright(c) 2026 Intel Corporation.
+ *
+ * Two virtual DAIs of the native_sim build (zephyr,posix-dai, handled by
+ * src/kernel/platform/posix/dai_virtual.c) for the DAI group test on the
+ * native_sim DAI and DMA models.
+ */
+
+/ {
+	sim_dai0: sim-dai0 {
+		compatible = "zephyr,posix-dai";
+		dai-type = "hda";
+		dai-index = <8>;
+	};
+
+	sim_dai1: sim-dai1 {
+		compatible = "zephyr,posix-dai";
+		dai-type = "hda";
+		dai-index = <9>;
+	};
+};
