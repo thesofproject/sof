@@ -72,9 +72,6 @@ enum {
 	SOF_SCHEDULE_COUNT
 };
 
-/** @brief Scheduler free available flags. */
-#define SOF_SCHEDULER_FREE_IRQ_ONLY	BIT(0) /**< Free function disables interrupts only, keeping data structures intact. */
-
 /**
  * @brief Scheduler operations interface table.
  *
@@ -171,11 +168,10 @@ struct scheduler_ops {
 	/**
 	 * @brief Free the scheduler instance and release its underlying resources.
 	 * @param[in,out] data Private state of the selected scheduler.
-	 * @param[in] flags Scheduler-specific free flags (e.g. @ref SOF_SCHEDULER_FREE_IRQ_ONLY).
 	 *
 	 * This operation is optional (used only in standalone testing and library testbench).
 	 */
-	void (*scheduler_free)(void *data, uint32_t flags);
+	void (*scheduler_free)(void *data);
 #endif
 
 	/**
@@ -459,9 +455,8 @@ static inline int schedule_task_free(struct task *task)
 #if CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY
 /**
  * @brief Free all registered schedulers and their resources (testing/library only).
- * @param[in] flags Scheduler-specific free flags (e.g. @ref SOF_SCHEDULER_FREE_IRQ_ONLY).
  */
-static inline void schedule_free(uint32_t flags)
+static inline void schedule_free(void)
 {
 	struct schedulers *schedulers = *arch_schedulers_get();
 	struct schedule_data *sch;
@@ -470,7 +465,7 @@ static inline void schedule_free(uint32_t flags)
 	list_for_item(slist, &schedulers->list) {
 		sch = container_of(slist, struct schedule_data, list);
 		if (sch->ops->scheduler_free)
-			sch->ops->scheduler_free(sch->data, flags);
+			sch->ops->scheduler_free(sch->data);
 	}
 }
 #endif

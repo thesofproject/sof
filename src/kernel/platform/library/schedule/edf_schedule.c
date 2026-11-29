@@ -51,7 +51,7 @@ static int schedule_edf_task(void *data, struct task *task, uint64_t start,
 }
 
 #if CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY
-static void edf_scheduler_free(void *data, uint32_t flags)
+static void edf_scheduler_free(void *data)
 {
 	free(data);
 }
