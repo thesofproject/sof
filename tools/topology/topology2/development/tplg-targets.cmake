@@ -232,6 +232,7 @@ DEEPBUFFER_FW_DMA_MS=false,HDA_ANALOG_CAPTURE_RATE=96000,HDA_ANALOG_PLAYBACK_RAT
 "sof-hda-generic\;sof-hda-generic-ffmpeg-sbc-compr\;HDA_CONFIG=mix,COMPR_FFMPEG=true,COMPR_FFMPEG_CODEC=sbc"
 "sof-hda-generic\;sof-hda-generic-ffmpeg-g722-compr\;HDA_CONFIG=mix,COMPR_FFMPEG=true,COMPR_FFMPEG_CODEC=g722"
 "sof-hda-generic\;sof-hda-generic-ffmpeg-aptx-compr\;HDA_CONFIG=mix,COMPR_FFMPEG=true,COMPR_FFMPEG_CODEC=aptx"
+"sof-hda-generic\;sof-hda-generic-ffmpeg-vorbis-compr\;HDA_CONFIG=mix,COMPR_FFMPEG=true,COMPR_FFMPEG_CODEC=vorbis,COMPR_FFMPEG_DEC_HEAP=901120"
 # Compress capture (encode: PCM -> MP3 via libshine, AAC-LC via vo-aacenc,
 # lossless FLAC/ALAC, or Bluetooth/voice SBC/G.722/aptX via libavcodec) driven
 # by ffmpeg_enc. COMPR_FFMPEG_ENC
@@ -244,6 +245,7 @@ DEEPBUFFER_FW_DMA_MS=false,HDA_ANALOG_CAPTURE_RATE=96000,HDA_ANALOG_PLAYBACK_RAT
 "sof-hda-generic\;sof-hda-generic-ffmpeg-sbc-enc-compr\;HDA_CONFIG=mix,COMPR_FFMPEG_ENC=true,COMPR_FFMPEG_ENC_CODEC=sbc"
 "sof-hda-generic\;sof-hda-generic-ffmpeg-g722-enc-compr\;HDA_CONFIG=mix,COMPR_FFMPEG_ENC=true,COMPR_FFMPEG_ENC_CODEC=g722"
 "sof-hda-generic\;sof-hda-generic-ffmpeg-aptx-enc-compr\;HDA_CONFIG=mix,COMPR_FFMPEG_ENC=true,COMPR_FFMPEG_ENC_CODEC=aptx"
+"sof-hda-generic\;sof-hda-generic-ffmpeg-opus-enc-compr\;HDA_CONFIG=mix,COMPR_FFMPEG_ENC=true,COMPR_FFMPEG_ENC_CODEC=opus"
 
 # SDW + DMIC + HDMI, with 16 kHz DMIC1
 "cavs-sdw\;sof-mtl-sdw-cs42l42-l0-max98363-l2-4ch-48k-16k\;PLATFORM=mtl,\
