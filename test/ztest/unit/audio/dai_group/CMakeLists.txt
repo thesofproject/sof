@@ -10,6 +10,8 @@ cmake_minimum_required(VERSION 3.20.0)
 # header is needed. The SOF module adds it only to full applications, and it
 # must be scanned before find_package(Zephyr).
 list(APPEND SYSCALL_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../src/include/sof/lib)
+# The zephyr,posix-dai binding of the virtual DAIs in app.overlay
+list(APPEND DTS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../app)
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(sof_unit_audio_dai_group)
@@ -52,6 +54,9 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/zephyr/lib/alloc.c
 	${SOF_ROOT}/src/audio/dai-zephyr.c
 	${SOF_ROOT}/src/lib/dai.c
+	# the native_sim virtual DAI and POSIX DMA models
+	${SOF_ROOT}/src/kernel/platform/posix/dai_virtual.c
+	${SOF_ROOT}/src/kernel/platform/posix/dma.c
 	# the DAI component driver registration, and its other operations, which
 	# the tests do not call
 	${SOF_ROOT}/src/audio/component.c
