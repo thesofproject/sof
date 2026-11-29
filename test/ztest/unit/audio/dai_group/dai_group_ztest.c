@@ -731,6 +731,44 @@ ZTEST(dai_group, test_single_dai_group)
 	check_hw_log();
 }
 
+/*
+ * A group released while a trigger was pending starts from a clean state when
+ * it is reused for another group ID.
+ */
+ZTEST(dai_group, test_released_group_reset)
+{
+	struct dai_group *group = test_group_of_3(91);
+	struct dai_group *reused;
+	int i;
+
+	zassert_equal(test_trigger(0, COMP_TRIGGER_START), 0);
+	zassert_equal(test_trigger(1, COMP_TRIGGER_START), 0);
+	zassert_equal(group->trigger_counter, 1);
+	check_hw_log();
+
+	for (i = 0; i < 3; i++) {
+		test_dai_free(i);
+		expect_hw(HW_DMA_RELEASE, i, 0);
+	}
+	check_hw_log();
+	zassert_equal(group->group_id, 0);
+	zassert_equal(group->trigger_counter, 0);
+
+	test_dai_new(0);
+	test_dai_new(1);
+	zassert_equal(test_assign(0, 92), 0);
+	zassert_equal(test_assign(1, 92), 0);
+	reused = dd_of(0)->group;
+	zassert_equal(reused, group);
+	zassert_equal(reused->num_dais, 2);
+
+	zassert_equal(test_trigger(0, COMP_TRIGGER_STOP), 0);
+	check_hw_log();
+	zassert_equal(test_trigger(1, COMP_TRIGGER_STOP), 0);
+	EXPECT_TRIGGERED(COMP_TRIGGER_STOP, 1, 0);
+	check_hw_log();
+}
+
 static void dai_group_before(void *fixture)
 {
 	hw_log_clear();
