@@ -155,7 +155,13 @@ __cold void dai_group_put(struct dai_group *group)
 
 	group->num_dais--;
 
-	/* Mark as unused if there are no more DAIs in this group */
-	if (!group->num_dais)
+	/* Mark as unused if there are no more DAIs in this group, and drop
+	 * any trigger that was pending, so that the next group ID that reuses
+	 * it starts from a clean state.
+	 */
+	if (!group->num_dais) {
 		group->group_id = 0;
+		group->trigger_counter = 0;
+		group->trigger_cmd = 0;
+	}
 }
