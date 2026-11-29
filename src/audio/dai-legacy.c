@@ -857,32 +857,32 @@ int dai_common_trigger(struct dai_data *dd, struct comp_dev *dev, int cmd)
 		comp_dbg(dev, "begin atomic trigger for group %d",
 			 group->group_id);
 		group->trigger_cmd = cmd;
-		group->trigger_counter = group->num_dais - 1;
+		group->trigger_counter = group->num_dais;
 	} else if (group->trigger_cmd != cmd) {
 		/* Already processing a different trigger command */
 		comp_err(dev, "already processing atomic trigger");
-		ret = -EAGAIN;
-	} else {
-		/* Count down the number of remaining DAIs required
-		 * to receive the trigger command before atomic trigger
-		 * takes place
-		 */
-		group->trigger_counter--;
-		comp_dbg(dev, "trigger counter %d, group %d",
-			 group->trigger_counter, group->group_id);
-
-		if (!group->trigger_counter) {
-			/* The counter has reached 0, which means
-			 * all DAIs have received the same trigger command
-			 * and we may begin the actual trigger process
-			 * synchronously.
-			 */
-
-			irq_local_disable(irq_flags);
-			ret = dai_group_trigger(group, cmd);
-			irq_local_enable(irq_flags);
-		}
+		return -EAGAIN;
 	}
+
+	/* Count down the number of remaining DAIs required to receive the
+	 * trigger command before the atomic trigger takes place. The first
+	 * DAI counts too, so a group of one DAI triggers at once.
+	 */
+	group->trigger_counter--;
+	comp_dbg(dev, "trigger counter %d, group %d",
+		 group->trigger_counter, group->group_id);
+
+	if (group->trigger_counter)
+		return 0;
+
+	/* The counter has reached 0, which means all DAIs have received the
+	 * same trigger command and we may begin the actual trigger process
+	 * synchronously.
+	 */
+
+	irq_local_disable(irq_flags);
+	ret = dai_group_trigger(group, cmd);
+	irq_local_enable(irq_flags);
 
 	return ret;
 }
