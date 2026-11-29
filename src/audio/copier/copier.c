@@ -89,6 +89,7 @@ static void mic_privacy_take_state(struct mic_privacy_data *mic_priv_data)
 __cold static int mic_privacy_configure(struct processing_module *mod, struct copier_data *cd)
 {
 	struct mic_privacy_data *mic_priv_data;
+	atomic_val_t word;
 	int ret;
 
 	assert_can_be_cold();
@@ -114,8 +115,16 @@ __cold static int mic_privacy_configure(struct processing_module *mod, struct co
 
 	cd->mic_priv = mic_priv_data;
 
-	/* only take the mic privacy states posted from now on */
-	mic_priv_data->state_seq = MIC_PRIV_STATE_SEQ(atomic_get(&mic_privacy_state_word));
+	/*
+	 * Start from the current mic privacy state, which the DMIC IRQ enable
+	 * above may just have posted, and take only the changes posted after it.
+	 */
+	word = atomic_get(&mic_privacy_state_word);
+	mic_priv_data->state_seq = MIC_PRIV_STATE_SEQ(word);
+	if (MIC_PRIV_STATE_MUTE(word))
+		mic_priv_data->mic_privacy_state = MIC_PRIV_MUTED;
+	mic_priv_data->max_ramp_time_in_ms = (MIC_PRIV_STATE_RAMP(word) * 1000) /
+					     ADSP_RTC_FREQUENCY;
 
 	return 0;
 }
