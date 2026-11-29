@@ -22,7 +22,6 @@
 #include <module/audio/source_api.h>
 #include <module/audio/sink_api.h>
 #include <sof/audio/audio_stream.h>
-#include <sof/lib/notifier.h>
 #include <sof/math/numbers.h>
 #include <rtos/init.h>
 #include <rtos/string.h>
@@ -199,6 +198,8 @@ static void webrtc_vad_classify_pending(struct processing_module *mod)
 	int decision, remaining;
 
 	while (cd->accum_samples >= cd->frame_samples) {
+		int prev_decision = cd->last_decision;
+
 		decision = cd->backend->classify(mod, cd->accumulator,
 						 cd->frame_samples);
 		if (decision < 0) {
@@ -216,10 +217,13 @@ static void webrtc_vad_classify_pending(struct processing_module *mod)
 				(size_t)remaining * sizeof(int16_t));
 		cd->accum_samples = remaining;
 
-		/* Broadcast VAD decision to registered listeners. */
-		notifier_event(dev, NOTIFIER_ID_VAD,
-			       NOTIFIER_TARGET_CORE_LOCAL, &decision,
-			       sizeof(decision));
+		/*
+		 * TODO: Deliver VAD state changes via AMS / Zephyr k_msgq or an
+		 * IPC4 control notification once a consumer is wired; legacy
+		 * notifier_event() is deprecated for userspace LLEXTs.
+		 */
+		if (decision != prev_decision)
+			comp_dbg(dev, "webrtc_vad: state=%d", decision);
 	}
 }
 
