@@ -10,9 +10,10 @@
 //
 // The module is a pass-through PCM effect: audio flows from source to sink
 // unmodified. On each complete VAD frame (10/20/30 ms at the configured
-// rate), the module classifies channel-0 audio and broadcasts the binary
-// speech/non-speech decision via NOTIFIER_ID_VAD so that downstream
-// consumers (keyword detection gating, host-side VAD) can react.
+// rate), the module classifies channel-0 audio into a binary
+// speech/non-speech decision. Delivering the decision to consumers (keyword
+// detection gating, host-side VAD) is not implemented yet: the module only
+// logs state changes at debug level.
 //
 // Because the WebRTC VAD requires a fixed 10 ms frame size which may differ
 // from the SOF pipeline period, the module accumulates incoming S16 samples
@@ -208,8 +209,8 @@ static void webrtc_vad_accumulate(struct webrtc_vad_comp_data *cd,
  * webrtc_vad_classify_pending() - Drain the accumulator, classifying full frames.
  * @mod: Pointer to the processing module.
  *
- * For each complete VAD frame accumulated, calls the backend and fires a
- * NOTIFIER_ID_VAD event with the binary decision.
+ * For each complete VAD frame accumulated, calls the backend and logs
+ * changes of the binary decision.
  */
 static void webrtc_vad_classify_pending(struct processing_module *mod)
 {

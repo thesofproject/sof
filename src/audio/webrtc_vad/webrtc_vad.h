@@ -6,8 +6,8 @@
  *
  * Wraps libfvad — a standalone pure-C BSD-3 port of the WebRTC GMM VAD —
  * behind the SOF module_interface. The module inspects each incoming PCM
- * frame and emits a binary speech/non-speech decision as a SOF notifier
- * event, leaving the audio data stream unmodified (pass-through).
+ * frame and makes a binary speech/non-speech decision, leaving the audio
+ * data stream unmodified (pass-through).
  *
  * The actual VAD work is delegated to a pluggable backend so the SOF glue
  * can be validated with a dependency-free stub (webrtc_vad-stub.c) before
@@ -23,7 +23,7 @@
 /* Maximum accumulation buffer: 30 ms at 48 kHz, one channel of int16. */
 #define WEBRTC_VAD_MAX_FRAME_SAMPLES	(30 * 48)
 
-/* VAD decision values emitted via notifier. */
+/* VAD decision values. */
 #define WEBRTC_VAD_SILENCE	0
 #define WEBRTC_VAD_SPEECH	1
 
