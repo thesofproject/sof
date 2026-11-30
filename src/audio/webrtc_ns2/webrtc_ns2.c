@@ -11,8 +11,9 @@
 // accumulated until a full frame is ready.
 //
 // As a bonus, the per-frame VAD probability returned by RNNoise is
-// compared against a configurable threshold and a NOTIFIER_ID_VAD event
-// is fired, making this a drop-in combined denoiser + voice detector.
+// compared against a configurable threshold. Delivering the decision to
+// other components is not implemented yet: the module only logs changes
+// at debug level.
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/audio_stream.h>

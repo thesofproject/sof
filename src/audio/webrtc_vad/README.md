@@ -8,7 +8,7 @@ Wraps [libfvad](https://github.com/dpirch/libfvad) — a standalone, pure-C, BSD
 
 - **GMM Classifier**: Uses Gaussian Mixture Models (GMM) for robust speech vs. noise classification.
 - **Pass-through Data Flow**: Does not modify PCM audio; passes it through untouched.
-- **Notifier Integration**: Broadcasts binary speech/silence decisions (`1` or `0`) via SOF's `NOTIFIER_ID_VAD` event channel.
+- **Speech/Silence Decision**: Makes a binary speech/silence decision (`1` or `0`) per frame. Delivering it to other components is not implemented yet: the module only logs state changes at debug level.
 - **Low Power & Fixed-Point**: Operates entirely in Q15 fixed-point; requires no floating-point hardware (FPU).
 - **Flexible Frame Sizes**: Supports 10 ms, 20 ms, and 30 ms classification frame windows.
 - **Multichannel Support**: Classifies channel-0 and copies remaining channels.
@@ -18,7 +18,7 @@ Wraps [libfvad](https://github.com/dpirch/libfvad) — a standalone, pure-C, BSD
 
 ## Architecture & Data Flow
 
-The following Mermaid diagram outlines how audio data flows through the pipeline and how the classification events are broadcast to other modules:
+The following Mermaid diagram outlines how audio data flows through the pipeline and where the classification is made:
 
 ```mermaid
 graph TD
@@ -31,9 +31,8 @@ graph TD
     RingBuf -->|10/20/30 ms Block| Backend[webrtc_vad-fvad.c Backend]
     Backend -->|libfvad GMM Classify| Decision{Speech Detected?}
     
-    %% Notifications
-    Decision -->|Yes: 1 / No: 0| Notifier[NOTIFIER_ID_VAD Event]
-    Notifier -->|.subscribe| SubscribedModules[e.g., webrtc_ns2, Host, KWD]
+    %% Decision (delivery to consumers not implemented yet)
+    Decision -->|Yes: 1 / No: 0| Log[Debug log of state changes]
 ```
 
 ### Components
@@ -85,7 +84,7 @@ The module functions as a simple 1-in / 1-out effect widget. Connect it directly
 DAI Copier (Mic) ---> [ webrtc-vad ] ---> [ webrtc-ns ] ---> Host Copier
 ```
 
-In this routing model, `webrtc-vad` runs first. Any downstream module or host application subscribing to the `NOTIFIER_ID_VAD` event will receive real-time classification changes instantly without querying the module adapter.
+In this routing model, `webrtc-vad` runs first and classifies the audio before noise suppression.
 
 ---
 

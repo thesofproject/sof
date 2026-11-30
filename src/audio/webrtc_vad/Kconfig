@@ -7,9 +7,10 @@ config COMP_WEBRTC_VAD
 	  Select to include the WebRTC Voice Activity Detection module. It
 	  wraps the libfvad library (a standalone pure-C extraction of the
 	  WebRTC GMM VAD) behind the SOF module interface. The module
-	  inspects each 10/20/30 ms PCM frame and annotates it as speech or
-	  non-speech via a NOTIFIER_ID_VAD notifier event, leaving the audio
-	  stream unmodified (pass-through).
+	  inspects each 10/20/30 ms PCM frame and classifies it as speech or
+	  non-speech, leaving the audio stream unmodified (pass-through).
+	  Delivering the decision to other components is not implemented
+	  yet: the module only logs state changes at debug level.
 
 	  libfvad supports 8, 16, 32 and 48 kHz; it resamples to 8 kHz
 	  internally. The GMM classifier operates in Q15 fixed-point and
