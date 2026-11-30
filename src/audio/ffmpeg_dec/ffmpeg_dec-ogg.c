@@ -13,6 +13,7 @@
 
 LOG_MODULE_DECLARE(ffmpeg_dec, CONFIG_SOF_LOG_LEVEL);
 
+/* Allocate Ogg demuxer state and packet reassembly buffer from the module heap. */
 struct ffmpeg_dec_ogg_demux *ffmpeg_dec_ogg_create(struct processing_module *mod)
 {
 	struct ffmpeg_dec_ogg_demux *ogg;
@@ -32,6 +33,7 @@ struct ffmpeg_dec_ogg_demux *ffmpeg_dec_ogg_create(struct processing_module *mod
 	return ogg;
 }
 
+/* Reset parser/reassembly fields for stream restart without freeing pkt_buf. */
 void ffmpeg_dec_ogg_reset(struct ffmpeg_dec_ogg_demux *ogg)
 {
 	if (!ogg) {
@@ -48,11 +50,13 @@ void ffmpeg_dec_ogg_reset(struct ffmpeg_dec_ogg_demux *ogg)
 	ogg->seg_idx = 0;
 	ogg->seg_rem = 0;
 	ogg->seg_active = false;
+	ogg->cont_drop = false;
 	ogg->pkt_len = 0;
 	ogg->pkt_total_len = 0;
 	ogg->pkt_ready = false;
 }
 
+/* Release demuxer packet buffer and state structure. */
 void ffmpeg_dec_ogg_free(struct processing_module *mod,
 			 struct ffmpeg_dec_ogg_demux *ogg)
 {
@@ -66,6 +70,7 @@ void ffmpeg_dec_ogg_free(struct processing_module *mod,
 	mod_free(mod, ogg);
 }
 
+/* Per-codec reset hook registered on Vorbis/Opus ffmpeg_dec_codec_ops. */
 void ffmpeg_dec_ogg_codec_reset(struct processing_module *mod)
 {
 	struct ffmpeg_dec_comp_data *cd = module_get_private_data(mod);
@@ -73,6 +78,7 @@ void ffmpeg_dec_ogg_codec_reset(struct processing_module *mod)
 	ffmpeg_dec_ogg_reset(cd->ogg);
 }
 
+/* Per-codec teardown hook registered on Vorbis/Opus ffmpeg_dec_codec_ops. */
 void ffmpeg_dec_ogg_codec_free(struct processing_module *mod)
 {
 	struct ffmpeg_dec_comp_data *cd = module_get_private_data(mod);
@@ -81,6 +87,11 @@ void ffmpeg_dec_ogg_codec_free(struct processing_module *mod)
 	cd->ogg = NULL;
 }
 
+/*
+ * Codec-ops extract_packet() adapter: returns -EAGAIN when the active stream
+ * is unframed so the backend falls back to raw parsing, 0 when more bytes are
+ * needed, or 1 after copying one complete Ogg packet into pkt_out.
+ */
 int ffmpeg_dec_ogg_extract_packet(struct processing_module *mod,
 				  const uint8_t *in, size_t in_size,
 				  size_t *consumed,
@@ -117,6 +128,7 @@ int ffmpeg_dec_ogg_extract_packet(struct processing_module *mod,
 	return 1;
 }
 
+/* Incremental Ogg page/segment parser: yields one complete packet per call. */
 int ffmpeg_dec_ogg_demux_packet(struct ffmpeg_dec_ogg_demux *ogg,
 				const uint8_t *in, size_t in_size,
 				size_t *consumed,
@@ -140,6 +152,7 @@ int ffmpeg_dec_ogg_demux_packet(struct ffmpeg_dec_ogg_demux *ogg,
 		return -EINVAL;
 	}
 
+	/* Clear the previously returned packet before accumulating the next one. */
 	if (ogg->pkt_ready) {
 		ogg->pkt_len = 0;
 		ogg->pkt_total_len = 0;
@@ -153,6 +166,7 @@ int ffmpeg_dec_ogg_demux_packet(struct ffmpeg_dec_ogg_demux *ogg,
 	while (pos < in_size) {
 		switch (ogg->state) {
 		case OGG_STATE_PAGE_HDR:
+			/* Gather the 27-byte fixed OggS page header across chunk boundaries. */
 			while (pos < in_size && ogg->hdr_pos < FFMPEG_OGG_HDR_FIXED) {
 				ogg->hdr[ogg->hdr_pos++] = in[pos++];
 			}
@@ -168,7 +182,25 @@ int ffmpeg_dec_ogg_demux_packet(struct ffmpeg_dec_ogg_demux *ogg,
 				ogg->hdr_pos = FFMPEG_OGG_HDR_FIXED - 1;
 				ogg->pkt_len = 0;
 				ogg->pkt_total_len = 0;
+				ogg->cont_drop = false;
 				continue;
+			}
+
+			/*
+			 * Check header_type_flag continued_packet bit (bit 0):
+			 * - Fresh page (!(hdr[5] & 0x01)): discard any stale partial packet
+			 *   left over from a truncated prior page so it does not concatenate.
+			 * - Continuation page (hdr[5] & 0x01) with no active packet buffered
+			 *   (e.g. after stream resync): drop its broken tail until lace < 255.
+			 */
+			if (!(ogg->hdr[5] & 0x01)) {
+				if (ogg->pkt_total_len > 0) {
+					ogg->pkt_len = 0;
+					ogg->pkt_total_len = 0;
+				}
+				ogg->cont_drop = false;
+			} else if (ogg->pkt_total_len == 0) {
+				ogg->cont_drop = true;
 			}
 
 			ogg->nsegs = ogg->hdr[26];
@@ -178,12 +210,14 @@ int ffmpeg_dec_ogg_demux_packet(struct ffmpeg_dec_ogg_demux *ogg,
 			ogg->seg_active = false;
 			if (ogg->nsegs == 0) {
 				ogg->hdr_pos = 0;
+				ogg->state = OGG_STATE_PAGE_HDR;
 				break;
 			}
 			ogg->state = OGG_STATE_SEG_TABLE;
 			break;
 
 		case OGG_STATE_SEG_TABLE:
+			/* Read nsegs lacing entries specifying per-segment payload lengths. */
 			while (pos < in_size && ogg->lacing_pos < ogg->nsegs) {
 				ogg->lacing[ogg->lacing_pos++] = in[pos++];
 			}
@@ -200,6 +234,7 @@ int ffmpeg_dec_ogg_demux_packet(struct ffmpeg_dec_ogg_demux *ogg,
 			break;
 
 		case OGG_STATE_PAYLOAD:
+			/* Copy segments into pkt_buf; lace < 255 marks end of current packet. */
 			while (ogg->seg_idx < ogg->nsegs) {
 				uint8_t lace = ogg->lacing[ogg->seg_idx];
 
@@ -217,7 +252,7 @@ int ffmpeg_dec_ogg_demux_packet(struct ffmpeg_dec_ogg_demux *ogg,
 						return 0;
 					}
 					chunk = avail < ogg->seg_rem ? avail : ogg->seg_rem;
-					if (ogg->pkt_len < ogg->pkt_cap) {
+					if (!ogg->cont_drop && ogg->pkt_len < ogg->pkt_cap) {
 						size_t room = ogg->pkt_cap - ogg->pkt_len;
 						size_t copy = chunk < room ? chunk : room;
 
@@ -225,7 +260,9 @@ int ffmpeg_dec_ogg_demux_packet(struct ffmpeg_dec_ogg_demux *ogg,
 							 in + pos, copy);
 						ogg->pkt_len += copy;
 					}
-					ogg->pkt_total_len += chunk;
+					if (!ogg->cont_drop) {
+						ogg->pkt_total_len += chunk;
+					}
 					pos += chunk;
 					ogg->seg_rem -= (uint16_t)chunk;
 					if (ogg->seg_rem > 0) {
@@ -242,6 +279,13 @@ int ffmpeg_dec_ogg_demux_packet(struct ffmpeg_dec_ogg_demux *ogg,
 				}
 
 				if (lace < 255) {
+					if (ogg->cont_drop) {
+						/* Finished orphan continuation; start fresh. */
+						ogg->cont_drop = false;
+						ogg->pkt_len = 0;
+						ogg->pkt_total_len = 0;
+						continue;
+					}
 					ogg->pkt_ready = true;
 					*consumed = pos;
 					if (pkt_out) {
@@ -264,6 +308,10 @@ int ffmpeg_dec_ogg_demux_packet(struct ffmpeg_dec_ogg_demux *ogg,
 	return 0;
 }
 
+/*
+ * Pull compressed blocks from circular sof_source until one full Ogg header or
+ * payload packet is reassembled, releasing only the exact consumed byte count.
+ */
 int ffmpeg_dec_ogg_read_src_packet(struct processing_module *mod,
 				   struct ffmpeg_dec_ogg_demux *ogg,
 				   struct sof_source *src,
@@ -325,6 +373,10 @@ static inline void put_le64(uint8_t *p, uint64_t v)
 	put_le32(p + 4, (uint32_t)(v >> 32));
 }
 
+/*
+ * Format one complete Ogg page (27-byte header, Xiph-laced segment table,
+ * payload copy, and CRC-32 checksum over the whole page with CRC field zeroed).
+ */
 int ffmpeg_dec_ogg_write_page(uint8_t *dst, size_t dst_cap,
 			      uint32_t serial, uint32_t seq, uint8_t flags,
 			      uint64_t granule,
@@ -349,6 +401,7 @@ int ffmpeg_dec_ogg_write_page(uint8_t *dst, size_t dst_cap,
 		return -ENOSPC;
 	}
 
+	/* Populate the 27-byte OggS fixed header with checksum field zeroed. */
 	dst[0] = 'O';
 	dst[1] = 'g';
 	dst[2] = 'g';
@@ -361,6 +414,7 @@ int ffmpeg_dec_ogg_write_page(uint8_t *dst, size_t dst_cap,
 	put_le32(dst + 22, 0);
 	dst[26] = (uint8_t)nsegs;
 
+	/* Emit Xiph lacing values (255 per full segment plus trailing remainder). */
 	for (size_t i = 0; i < nsegs - 1; i++) {
 		dst[FFMPEG_OGG_HDR_FIXED + i] = 255;
 	}

@@ -31,7 +31,12 @@ static int ffmpeg_dec_opus_skip_container(struct processing_module *mod,
 	size_t sbytes, avail;
 	int ret;
 
-	if (!cd->ogg) {
+	/*
+	 * Probe the initial 4 bytes to distinguish Ogg Opus ("OggS") from raw
+	 * Opus packets. Check !cd->ogg->active as well as !cd->ogg so restarts
+	 * after reset() re-probe cleanly and reuse the existing Ogg allocation.
+	 */
+	if (!cd->ogg || !cd->ogg->active) {
 		avail = source_get_data_available(src);
 		if (avail < sizeof(magic)) {
 			return -ENODATA;
@@ -49,13 +54,20 @@ static int ffmpeg_dec_opus_skip_container(struct processing_module *mod,
 			return 0;
 		}
 
-		cd->ogg = ffmpeg_dec_ogg_create(mod);
 		if (!cd->ogg) {
-			return -ENOMEM;
+			cd->ogg = ffmpeg_dec_ogg_create(mod);
+			if (!cd->ogg) {
+				return -ENOMEM;
+			}
 		}
 		cd->ogg->active = true;
 	}
 
+	/*
+	 * RFC 7845 requires two mandatory Ogg header packets before audio data:
+	 *   Packet 0: OpusHead (>= 19 bytes) -> stored as libavcodec extradata
+	 *   Packet 1: OpusTags (>= 8 bytes)  -> validated and discarded
+	 */
 	while (cd->ogg->hdr_pkts_seen < 2) {
 		const uint8_t *pkt = NULL;
 		size_t pkt_len = 0, total_len = 0;
@@ -84,6 +96,8 @@ static int ffmpeg_dec_opus_skip_container(struct processing_module *mod,
 			}
 			cd->ogg->hdr_pkts_seen = 2;
 			cd->ogg->headers_done = true;
+			/* Force backend reconfigure so a new stream's OpusHead takes effect. */
+			cd->configured = false;
 			comp_info(dev, "Opus Ogg headers parsed: OpusHead %zu bytes",
 				  cd->extradata_size);
 		}

@@ -19,6 +19,7 @@ LOG_MODULE_DECLARE(ffmpeg_dec, CONFIG_SOF_LOG_LEVEL);
 /* Default long block before id header is parsed (standard <=48 kHz Vorbis uses <=2048). */
 #define VORBIS_INIT_FRAME_SAMPLES	2048
 #define VORBIS_CANON_COMMENT_SIZE	16
+#define VORBIS_SETUP_OFFSET		(3 + VORBIS_ID_HEADER_SIZE + VORBIS_CANON_COMMENT_SIZE)
 
 /* Minimal valid VorbisComment header packet: type 3 + "vorbis" + vendor 0 + 0 comments + framing */
 static const uint8_t vorbis_canon_comment[VORBIS_CANON_COMMENT_SIZE] = {
@@ -40,6 +41,7 @@ static uint32_t ffmpeg_dec_vorbis_max_frame_samples(const struct ffmpeg_dec_comp
 	if (cd->extradata_size >= 3 + VORBIS_ID_HEADER_SIZE && cd->extradata[0] == 2) {
 		size_t hdr_off = 3;
 
+		/* Walk multi-byte Xiph lacing sizes when header 0 or 1 exceeds 254 bytes. */
 		if (cd->extradata[1] == 0xff || cd->extradata[2] == 0xff) {
 			hdr_off = 1;
 			for (int i = 0; i < 2; i++) {
@@ -79,7 +81,12 @@ static int ffmpeg_dec_vorbis_skip_container(struct processing_module *mod,
 	size_t sbytes, avail;
 	int ret;
 
-	if (!cd->ogg) {
+	/*
+	 * Probe the first 4 bytes to distinguish Ogg Vorbis ("OggS") from raw
+	 * Vorbis packets backed by preloaded extradata. Check !cd->ogg->active as
+	 * well as !cd->ogg so restarts after reset() re-probe and reuse cd->ogg.
+	 */
+	if (!cd->ogg || !cd->ogg->active) {
 		avail = source_get_data_available(src);
 		if (avail < sizeof(magic)) {
 			return -ENODATA;
@@ -100,13 +107,24 @@ static int ffmpeg_dec_vorbis_skip_container(struct processing_module *mod,
 			return -EINVAL;
 		}
 
-		cd->ogg = ffmpeg_dec_ogg_create(mod);
 		if (!cd->ogg) {
-			return -ENOMEM;
+			cd->ogg = ffmpeg_dec_ogg_create(mod);
+			if (!cd->ogg) {
+				return -ENOMEM;
+			}
 		}
 		cd->ogg->active = true;
 	}
 
+	/*
+	 * Vorbis streams carry three mandatory Ogg setup packets packed into
+	 * libavcodec Xiph-laced extradata ([2][30][16][id][canon_comment][setup]):
+	 *   Packet 0: \x01vorbis identification header (30 bytes)
+	 *   Packet 1: \x03vorbis comment header (substituted cleanly)
+	 *   Packet 2: \x05vorbis codebook/floor/residue setup header
+	 * extradata_size is kept 0 until Packet 2 succeeds so partial failures do
+	 * not leave truncated headers behind.
+	 */
 	while (cd->ogg->hdr_pkts_seen < 3) {
 		const uint8_t *pkt = NULL;
 		size_t pkt_len = 0, total_len = 0;
@@ -125,6 +143,8 @@ static int ffmpeg_dec_vorbis_skip_container(struct processing_module *mod,
 					 total_len);
 				return -EINVAL;
 			}
+			/* Clear size until packet 2 completes so partial state is never exposed. */
+			cd->extradata_size = 0;
 			cd->extradata[0] = 2;
 			cd->extradata[1] = VORBIS_ID_HEADER_SIZE;
 			cd->extradata[2] = VORBIS_CANON_COMMENT_SIZE;
@@ -133,7 +153,6 @@ static int ffmpeg_dec_vorbis_skip_container(struct processing_module *mod,
 			memcpy_s(cd->extradata + 3 + VORBIS_ID_HEADER_SIZE,
 				 sizeof(cd->extradata) - 3 - VORBIS_ID_HEADER_SIZE,
 				 vorbis_canon_comment, VORBIS_CANON_COMMENT_SIZE);
-			cd->extradata_size = 3 + VORBIS_ID_HEADER_SIZE + VORBIS_CANON_COMMENT_SIZE;
 			cd->ogg->hdr_pkts_seen = 1;
 		} else if (cd->ogg->hdr_pkts_seen == 1) {
 			/*
@@ -147,22 +166,24 @@ static int ffmpeg_dec_vorbis_skip_container(struct processing_module *mod,
 			}
 			cd->ogg->hdr_pkts_seen = 2;
 		} else {
-			size_t off = cd->extradata_size;
-
 			if (pkt_len < 7 || memcmp(pkt, "\x05vorbis", 7) != 0) {
 				comp_err(dev, "invalid Vorbis setup header");
 				return -EINVAL;
 			}
-			if (total_len != pkt_len || off + total_len > sizeof(cd->extradata)) {
+			if (total_len != pkt_len ||
+			    VORBIS_SETUP_OFFSET + total_len > sizeof(cd->extradata)) {
 				comp_err(dev, "Vorbis setup header too large (%zu bytes, cap %zu)",
-					 total_len, sizeof(cd->extradata) - off);
+					 total_len, sizeof(cd->extradata) - VORBIS_SETUP_OFFSET);
 				return -ENOMEM;
 			}
-			memcpy_s(cd->extradata + off, sizeof(cd->extradata) - off,
+			memcpy_s(cd->extradata + VORBIS_SETUP_OFFSET,
+				 sizeof(cd->extradata) - VORBIS_SETUP_OFFSET,
 				 pkt, pkt_len);
-			cd->extradata_size = off + pkt_len;
+			cd->extradata_size = VORBIS_SETUP_OFFSET + pkt_len;
 			cd->ogg->hdr_pkts_seen = 3;
 			cd->ogg->headers_done = true;
+			/* Force backend reconfigure so ff_vorbis_decoder loads new codebooks. */
+			cd->configured = false;
 			comp_info(dev, "Vorbis Ogg headers parsed: extradata %zu bytes",
 				  cd->extradata_size);
 		}

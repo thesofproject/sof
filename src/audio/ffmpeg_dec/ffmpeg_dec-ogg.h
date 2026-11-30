@@ -18,12 +18,34 @@ struct sof_source;
 #define FFMPEG_OGG_HDR_FIXED	27
 #define FFMPEG_OGG_MAX_PAGE_HDR	(FFMPEG_OGG_HDR_FIXED + 255)
 
+/* Current position in the incremental Ogg page/packet parser state machine. */
 enum ffmpeg_ogg_state {
 	OGG_STATE_PAGE_HDR = 0,
 	OGG_STATE_SEG_TABLE,
 	OGG_STATE_PAYLOAD,
 };
 
+/**
+ * struct ffmpeg_dec_ogg_demux - Incremental Ogg bitstream demuxer state.
+ * @active:        True when processing an Ogg-framed stream.
+ * @headers_done:  True once initial container headers have been parsed.
+ * @hdr_pkts_seen: Number of Ogg container header packets consumed so far.
+ * @state:         Current parser state (fixed header, segment table, payload).
+ * @hdr:           Scratch buffer for the 27-byte fixed OggS page header.
+ * @hdr_pos:       Valid byte count accumulated in @hdr.
+ * @lacing:        Segment lacing table for the current Ogg page.
+ * @nsegs:         Total segments declared on the current page.
+ * @lacing_pos:    Valid lacing entries accumulated in @lacing.
+ * @seg_idx:       Current segment index within @lacing.
+ * @seg_rem:       Remaining payload bytes in the current segment.
+ * @seg_active:    True when @seg_rem has been loaded for @seg_idx.
+ * @cont_drop:     True while discarding an orphan continued_packet tail after sync loss.
+ * @pkt_buf:       Reassembly buffer holding the current Ogg packet.
+ * @pkt_cap:       Capacity of @pkt_buf in bytes.
+ * @pkt_len:       Packet bytes buffered in @pkt_buf (clamped to @pkt_cap).
+ * @pkt_total_len: True untruncated packet byte count seen across segments.
+ * @pkt_ready:     True after emitting a packet; triggers buffer reset on next call.
+ */
 struct ffmpeg_dec_ogg_demux {
 	bool active;
 	bool headers_done;
@@ -37,6 +59,7 @@ struct ffmpeg_dec_ogg_demux {
 	uint8_t seg_idx;
 	uint16_t seg_rem;
 	bool seg_active;
+	bool cont_drop;
 	uint8_t *pkt_buf;
 	size_t pkt_cap;
 	size_t pkt_len;

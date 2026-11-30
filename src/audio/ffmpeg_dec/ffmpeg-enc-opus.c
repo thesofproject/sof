@@ -59,6 +59,7 @@ static uint32_t opus_packet_samples(const uint8_t *pkt, size_t len, int fallback
 	cfg = toc >> 3;
 	code = toc & 0x03;
 
+	/* Map TOC config field to per-frame 48 kHz samples across SILK/Hybrid/CELT modes. */
 	if (cfg < 12) {
 		frame_samples = silk_dur[cfg & 0x03];
 	} else if (cfg < 16) {
@@ -67,6 +68,7 @@ static uint32_t opus_packet_samples(const uint8_t *pkt, size_t len, int fallback
 		frame_samples = celt_dur[cfg & 0x03];
 	}
 
+	/* Decode RFC 6716 frame packing code (0: 1 frame, 1/2: 2 frames, 3: M in byte 1). */
 	if (code == 1 || code == 2) {
 		frames = 2;
 	} else if (code == 3 && len >= 2) {
@@ -84,6 +86,7 @@ static uint32_t opus_packet_samples(const uint8_t *pkt, size_t len, int fallback
 static int opus_pcm_stereo_to_fltp_mono(const uint8_t *in, float *dst,
 					int src_fmt, int nb_samples)
 {
+	/* Average left and right channels per sample in normalized [-1.0, 1.0) float. */
 	for (int i = 0; i < nb_samples; i++) {
 		float l, r;
 
@@ -130,6 +133,12 @@ static int ffmpeg_enc_opus_validate_params(struct processing_module *mod,
 		return -ENOTSUP;
 	}
 
+	/*
+	 * Accept UNDEFINED (0), RAW stream format flags, and the ALSA
+	 * SNDRV_PCM_FORMAT_S16_LE (2) / S24_LE (6) / S32_LE (10) values
+	 * that tinycompress crecord places in codec.format via -F. Output is
+	 * always encapsulated in Ogg Opus pages (OpusHead + OpusTags + audio).
+	 */
 	if (codec_params->format != SND_AUDIOSTREAMFORMAT_UNDEFINED &&
 	    codec_params->format != SND_AUDIOSTREAMFORMAT_RAW &&
 	    codec_params->format != 2 &&
@@ -160,6 +169,7 @@ static int ffmpeg_enc_opus_init(struct processing_module *mod, struct ffmpeg_enc
 		return -ENODEV;
 	}
 
+	/* Allocate encoder context, packet/frame containers, and single-page scratch buffer. */
 	opus->avctx = avcodec_alloc_context3(opus->codec);
 	opus->pkt = av_packet_alloc();
 	opus->frame = av_frame_alloc();
@@ -202,11 +212,14 @@ static int ffmpeg_enc_opus_configure(struct processing_module *mod, struct ffmpe
 		return -ENOTSUP;
 	}
 
-	if (enc_ch < 1 || enc_ch > 2) {
-		comp_err(dev, "unsupported Opus channel count %u", enc_ch);
+	/* Validate both source and encoded channel counts (downmix only handles 2ch->1ch). */
+	if (enc_ch < 1 || enc_ch > 2 || cd->out_channels < 1 || cd->out_channels > 2) {
+		comp_err(dev, "unsupported Opus channel count src %u enc %u",
+			 cd->out_channels, enc_ch);
 		return -ENOTSUP;
 	}
 
+	/* Recreate context on reconfigure since avcodec_open2() cannot re-open an open one. */
 	if (avcodec_is_open(opus->avctx)) {
 		avcodec_free_context(&opus->avctx);
 		opus->avctx = avcodec_alloc_context3(opus->codec);
@@ -231,12 +244,13 @@ static int ffmpeg_enc_opus_configure(struct processing_module *mod, struct ffmpe
 			OPUS_ENC_DEFAULT_MONO_BITRATE : OPUS_ENC_DEFAULT_STEREO_BITRATE;
 	}
 	opus->avctx->strict_std_compliance = FF_COMPLIANCE_EXPERIMENTAL;
+	opus->avctx->thread_count = 1;
 
 	/*
 	 * Limit lookahead to 10 ms (4 steps -> CELT_BLOCK_480 frames). Each
-	 * step/frame reserves ~35 KiB of CeltFrame + ~8.5 KiB OpusPsyStep, so
-	 * 4 steps (~235 KiB peak) fits cleanly within both built-in DSP SRAM
-	 * and the default 384 KiB LLEXT capture topology heap.
+	 * step/frame reserves ~35 KiB of CeltFrame + ~8.5 KiB OpusPsyStep
+	 * (~235 KiB total alongside DP rings/staging), fitting cleanly in
+	 * both built-in DSP SRAM and the 640 KiB LLEXT capture topology heap.
 	 */
 	av_dict_set(&opts, "opus_delay", "10", 0);
 	ret = avcodec_open2(opus->avctx, opus->codec, &opts);
@@ -254,6 +268,7 @@ static int ffmpeg_enc_opus_configure(struct processing_module *mod, struct ffmpe
 	return 0;
 }
 
+/* Wrap one Opus header or audio packet in an Ogg page and stage for capture output. */
 static void opus_stage_ogg_packet(struct processing_module *mod,
 				  struct ffmpeg_enc_data *e,
 				  struct ffmpeg_enc_opus_data *opus,
@@ -264,10 +279,14 @@ static void opus_stage_ogg_packet(struct processing_module *mod,
 
 	page_bytes = ffmpeg_dec_ogg_write_page(opus->page_buf, opus->page_cap,
 					       OPUS_ENC_OGG_SERIAL,
-					       opus->page_seq++, flags, granule,
+					       opus->page_seq, flags, granule,
 					       pkt, pkt_len);
 	if (page_bytes > 0) {
+		opus->page_seq++;
 		ffmpeg_enc_stage_packet(mod, e, opus->page_buf, (size_t)page_bytes);
+	} else {
+		comp_warn(mod->dev, "Ogg page write failed (%d, pkt_len=%zu)",
+			  page_bytes, pkt_len);
 	}
 }
 
@@ -278,7 +297,8 @@ static int ffmpeg_enc_opus_encode_frame(struct processing_module *mod, struct ff
 	struct comp_dev *dev = mod->dev;
 	int ret;
 
-	if (!opus->header_sent && opus->avctx->extradata_size >= 19) {
+	if (!opus->header_sent && opus->avctx->extradata &&
+	    opus->avctx->extradata_size >= 19) {
 		/* Emit RFC 7845 OpusHead (BOS) and OpusTags pages before first audio page. */
 		opus_stage_ogg_packet(mod, e, opus, 0x02, 0,
 				      opus->avctx->extradata,
@@ -289,6 +309,7 @@ static int ffmpeg_enc_opus_encode_frame(struct processing_module *mod, struct ff
 		opus->header_sent = true;
 	}
 
+	/* Allocate planar float input frame and convert (or downmix) capture PCM into it. */
 	opus->frame->format = AV_SAMPLE_FMT_FLTP;
 	opus->frame->nb_samples = e->nb;
 	opus->frame->sample_rate = OPUS_ENC_SAMPLE_RATE;
@@ -317,6 +338,7 @@ static int ffmpeg_enc_opus_encode_frame(struct processing_module *mod, struct ff
 		return -EIO;
 	}
 
+	/* Drain encoded Opus packets and encapsulate each in a timestamped Ogg audio page. */
 	while (ret >= 0) {
 		ret = avcodec_receive_packet(opus->avctx, opus->pkt);
 		if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {

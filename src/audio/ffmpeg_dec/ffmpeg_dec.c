@@ -727,12 +727,13 @@ static int ffmpeg_dec_process(struct processing_module *mod,
 
 #if CONFIG_IPC_MAJOR_4
 	/*
-	 * End-of-stream completion. If the host has flagged EOS and a cycle
-	 * produced no PCM and no staged PCM remains, enter draining mode to
-	 * flush the parser and codec before signaling EOS.
+	 * End-of-stream completion. Only flush once all compressed input has been
+	 * consumed from the source (source_get_data_available(src) == 0) and no
+	 * staged PCM remains; a transient produced == 0 with bytes still in src
+	 * happens on partial Ogg pages or Vorbis's initial priming packet.
 	 */
 	if (host_eos && !cd->pcm_avail &&
-	    (!produced || source_get_data_available(src) == 0)) {
+	    source_get_data_available(src) == 0) {
 		if (!cd->drained) {
 			size_t c_consumed = 0;
 			size_t c_flushed = 0;

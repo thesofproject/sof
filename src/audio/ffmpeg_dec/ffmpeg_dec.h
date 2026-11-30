@@ -24,7 +24,8 @@
 /* Maximum codec setup header (extradata) we accept, e.g. FLAC STREAMINFO / Vorbis setup. */
 #if defined(FFMPEG_MOD_MAX_EXTRADATA)
 #define FFMPEG_DEC_MAX_EXTRADATA	FFMPEG_MOD_MAX_EXTRADATA
-#elif defined(CONFIG_FFMPEG_DEC_VORBIS)
+#elif defined(CONFIG_FFMPEG_DEC_VORBIS) && !defined(FFMPEG_MOD_ROLE_DEC) && \
+	!defined(FFMPEG_MOD_ROLE_ENC) && !defined(FFMPEG_MOD_ROLE_AF)
 #define FFMPEG_DEC_MAX_EXTRADATA	16384
 #else
 #define FFMPEG_DEC_MAX_EXTRADATA	4096
