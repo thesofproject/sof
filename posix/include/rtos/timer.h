@@ -108,16 +108,6 @@ static inline uint64_t sof_cycle_get_64(void)
 	return platform_timer_get(timer_get());
 }
 
-static inline uint64_t sof_cycle_get_64_atomic(void)
-{
-	return platform_timer_get_atomic(timer_get());
-}
-
-static inline uint64_t sof_cycle_get_64_safe(void)
-{
-	return platform_safe_get_time(timer_get());
-}
-
 /* get timestamp for host stream DMA position */
 void platform_host_timestamp(struct comp_dev *host,
 			     struct sof_ipc_stream_posn *posn);

@@ -18,7 +18,7 @@
 #include <sof/kernel/drivers/acp_dai_dma.h>
 #include <rtos/interrupt.h>
 #include <rtos/timer.h>
-#include <rtos/wait.h>
+#include <zephyr/kernel.h>
 #include <rtos/alloc.h>
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
@@ -303,7 +303,7 @@ static uint32_t acp_pmfw_poll_response(uint32_t msg, uint32_t arg)
 		if (resp || sof_cycle_get_64() >= deadline) {
 			break;
 		}
-		wait_delay_us(1000);/*1ms delay to avoid busy loop*/
+		k_busy_wait(1000);/*1ms delay to avoid busy loop*/
 	} while (sof_cycle_get_64() < deadline);
 
 	elapsed_us = (uint32_t)k_cyc_to_us_floor64(sof_cycle_get_64() - start);
@@ -340,7 +340,7 @@ static void acp_clk_dfsbypass_request(uint32_t req_bit, uint32_t timeout_cnt)
 		if (!(value & req_bit)) {
 			return;
 		}
-		wait_delay_us(CLK_POLL_DELAY_US);
+		k_busy_wait(CLK_POLL_DELAY_US);
 	}
 
 	tr_warn(&acp_clk_tr, "DFS bypass request 0x%x still pending: cntl 0x%x",
@@ -538,7 +538,7 @@ uint32_t acp_clk_update_dfs_did(uint32_t did, uint32_t clk_type)
 	} else if (clk_type == acp_sclk_clock) {
 		acp_cpl_audioclk_dfs_did_update(true, 10, did);
 	}
-	wait_delay_us(ACP_CLK_MEASURE_SETTLE_US);
+	k_busy_wait(ACP_CLK_MEASURE_SETTLE_US);
 	acp_log_current_aclk("D0");
 	acp_get_current_clk(acp_aclk_clock, (float *)&updated_clk);
 	return updated_clk;
@@ -675,7 +675,7 @@ static void acp_log_agt_clk(const char *state, const char *name, acp_clock_type_
 static void acp_log_current_aclk(const char *state)
 {
 	acp_clk_tick_cnt_enable();
-	wait_delay_us(ACP_CLK_MEASURE_SETTLE_US);
+	k_busy_wait(ACP_CLK_MEASURE_SETTLE_US);
 	acp_log_agt_clk(state, "ACLK", acp_aclk_clock);
 	acp_log_agt_clk(state, "AUDIOCLK", acp_sclk_clock);
 }

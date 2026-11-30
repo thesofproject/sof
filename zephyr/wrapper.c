@@ -259,7 +259,7 @@ void platform_dai_timestamp(struct comp_dev *dai,
 	/* get SSP wallclock - DAI sets this to stream start value */
 #ifndef CONFIG_SOF_USERSPACE_LL
 	posn->wallclock = sof_cycle_get_64() - posn->wallclock;
-	posn->wallclock_hz = sys_cycle_get_64_rate();
+	posn->wallclock_hz = sys_clock_hw_cycles_per_sec();
 #else
 	posn->wallclock = k_uptime_ticks() - posn->wallclock;
 	posn->wallclock_hz = CONFIG_SYS_CLOCK_TICKS_PER_SEC;
@@ -322,7 +322,7 @@ int poll_for_register_delay(uint32_t reg, uint32_t mask,
 			       reg, mask, val, (uint32_t)us);
 			return -EIO;
 		}
-		wait_delay(delta);
+		k_busy_wait(k_cyc_to_us_floor64(delta));
 	}
 	return 0;
 }

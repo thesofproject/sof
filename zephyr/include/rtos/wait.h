@@ -11,22 +11,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <zephyr/kernel.h>
-#include <zephyr/sys/time_units.h>
-
-static inline void wait_delay_us(uint64_t us)
-{
-	k_busy_wait(us);
-}
-
-static inline void wait_delay(uint64_t number_of_clks)
-{
-	k_busy_wait(k_cyc_to_us_floor64(number_of_clks));
-}
-
-static inline void wait_delay_ms(uint64_t ms)
-{
-	k_busy_wait(ms * 1000);
-}
 
 int poll_for_register_delay(uint32_t reg, uint32_t mask,
 			    uint32_t val, uint64_t us);
