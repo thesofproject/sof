@@ -399,9 +399,6 @@ void dai_dma_release(struct dai_data *dd, struct comp_dev *dev)
 	/* put the allocated DMA channel first */
 #ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 	if (dd->chan_index >= 0) {
-		/* remove callback */
-		notifier_unregister(dev, &dd->dma->chan[dd->chan_index],
-				    NOTIFIER_ID_DMA_COPY);
 		dma_release_channel(dd->dma->z_dev, dd->chan_index);
 		dd->chan_index = -EINVAL;
 	}
