@@ -16,7 +16,7 @@
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>
-#include <rtos/wait.h>
+#include <zephyr/kernel.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
@@ -225,7 +225,7 @@ static void default_detect_test(struct comp_dev *dev,
 		/* assuming count is a processing frame size in samples */
 		cycles_per_frame = (cd->config.load_mips * 1000000 * count)
 				   / audio_stream_get_rate(source);
-		wait_delay(cycles_per_frame);
+		k_busy_wait(k_cyc_to_us_floor64(cycles_per_frame));
 	}
 
 	/* perform detection within current period */
