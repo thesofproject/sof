@@ -86,7 +86,7 @@ static void idc_handler(struct k_p4wq_work *work)
 	if (msg->size == sizeof(int)) {
 		const int idc_handler_memcpy_err __unused =
 			memcpy_s(&payload, sizeof(payload), msg->payload, msg->size);
-		assert(!idc_handler_memcpy_err);
+		__ASSERT_NO_MSG(!idc_handler_memcpy_err);
 	}
 
 	idc->received_msg.core = msg->core;
@@ -153,7 +153,7 @@ static int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode)
 	}
 
 	idc_send_memcpy_err = memcpy_s(msg_cp, sizeof(*msg_cp), msg, sizeof(*msg));
-	assert(!idc_send_memcpy_err);
+	__ASSERT_NO_MSG(!idc_send_memcpy_err);
 
 	/* Same priority as the IPC thread which is an EDF task and under Zephyr */
 	work->priority = CONFIG_EDF_THREAD_PRIORITY;
@@ -164,7 +164,7 @@ static int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode)
 	if (msg->payload) {
 		idc_send_memcpy_err = memcpy_s(payload->data, sizeof(payload->data),
 					       msg->payload, msg->size);
-		assert(!idc_send_memcpy_err);
+		__ASSERT_NO_MSG(!idc_send_memcpy_err);
 
 		/* Sending a message to another core, write back local payload cache */
 		sys_cache_data_flush_range(payload->data, MIN(sizeof(payload->data), msg->size));

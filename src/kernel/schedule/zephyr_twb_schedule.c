@@ -404,7 +404,7 @@ int scheduler_twb_task_init(struct task **task,
 	}
 
 	/* must be called on the same core the task will be binded to */
-	assert(cpu_get_id() == core);
+	__ASSERT_NO_MSG(cpu_get_id() == core);
 
 	if (thread_priority < 0) {
 		tr_err(&twb_tr, "non preemptible priority");

@@ -9,7 +9,7 @@
  * initialisation functions.
  */
 
-#include <rtos/panic.h>
+#include <zephyr/kernel.h>
 #include <rtos/init.h>
 #include <rtos/interrupt.h>
 #include <sof/init.h>
@@ -244,7 +244,7 @@ __cold static int primary_core_init(int argc, char *argv[], struct sof *sof)
 
 	/* init the platform */
 	if (platform_init(sof) < 0)
-		sof_panic(SOF_IPC_PANIC_PLATFORM);
+		k_panic();
 
 #if CONFIG_AMS
 	if (ams_init())

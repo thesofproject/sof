@@ -262,8 +262,8 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	int ret;
 
 	/* must be called on the same core the task will be bound to */
-	assert(cpu_get_id() == core);
-	assert(!k_is_user_context());
+	__ASSERT_NO_MSG(cpu_get_id() == core);
+	__ASSERT_NO_MSG(!k_is_user_context());
 
 	/*
 	 * allocate memory

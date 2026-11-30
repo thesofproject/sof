@@ -54,7 +54,7 @@ int scheduler_dp_task_init(struct task **task,
 	int ret;
 
 	/* must be called on the same core the task will be binded to */
-	assert(cpu_get_id() == core);
+	__ASSERT_NO_MSG(cpu_get_id() == core);
 
 	/*
 	 * allocate memory
@@ -152,7 +152,7 @@ int scheduler_dp_task_init(struct task **task,
 
 #if IS_ENABLED(CONFIG_SOF_USERSPACE_MOD_IPC_BY_DP_THREAD)
 		pdata->ipc_work_item = userspace_proxy_register_ipc_handler(mod, pdata->event);
-		assert(pdata->ipc_work_item);
+		__ASSERT_NO_MSG(pdata->ipc_work_item);
 #endif
 	}
 #endif /* CONFIG_USERSPACE */

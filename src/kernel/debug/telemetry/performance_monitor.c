@@ -698,7 +698,7 @@ __cold int io_perf_monitor_release_slot(struct io_perf_data_item *item)
 
 	/* we assign data items ourselves so neither of those should ever fail */
 	ret = perf_bitmap_free(&self->io_performance_data_bitmap, idx);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 	return ret;
 }
 

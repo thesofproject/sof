@@ -74,7 +74,7 @@ struct k_work_user *userspace_proxy_register_ipc_handler(struct processing_modul
 	if (user_ctx) {
 		tr_dbg(&userspace_proxy_tr, "Set DP event %p for module %p",
 		       (void *)event, (void *)mod);
-		assert(user_ctx->work_item);
+		__ASSERT_NO_MSG(user_ctx->work_item);
 
 		user_ctx->dp_event = event;
 		user_ctx->work_item->event = event;
@@ -271,7 +271,7 @@ static int userspace_proxy_invoke(struct userspace_context *user_ctx, uint32_t c
 		goto done;
 	}
 #else
-	assert(event);
+	__ASSERT_NO_MSG(event);
 	k_event_post(event, DP_TASK_EVENT_IPC);
 #endif
 

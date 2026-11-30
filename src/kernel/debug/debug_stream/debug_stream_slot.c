@@ -108,16 +108,16 @@ static int debug_stream_slot_send_sized(struct debug_stream_record *rec, uint32_
 
 		ret = memcpy_s(&buf->data[record_start], buf_remain * sizeof(uint32_t),
 			       rec, buf_remain * sizeof(uint32_t));
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 		ret = memcpy_s(&buf->data[0], desc.buf_words * sizeof(uint32_t),
 			       ((uint32_t *) rec) + buf_remain, rec_remain * sizeof(uint32_t));
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 	} else {
 		int ret;
 
 		ret = memcpy_s(&buf->data[record_start], buf_remain * sizeof(uint32_t),
 			       rec, record_size * sizeof(uint32_t));
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 	}
 	/* Write record size again after the record */
 	buf->data[buf->w_ptr] = record_size + 1;

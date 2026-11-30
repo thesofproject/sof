@@ -155,7 +155,7 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 
 #if IS_ENABLED(CONFIG_SOF_USERSPACE_MOD_IPC_BY_DP_THREAD)
 		if (event & DP_TASK_EVENT_IPC) {
-			assert(task_pdata->ipc_work_item);
+			__ASSERT_NO_MSG(task_pdata->ipc_work_item);
 			userspace_proxy_worker_handler(task_pdata->ipc_work_item);
 		}
 #endif
