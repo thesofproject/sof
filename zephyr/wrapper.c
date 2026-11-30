@@ -51,13 +51,7 @@ DECLARE_TR_CTX(zephyr_tr, SOF_UUID(zephyr_uuid), LOG_LEVEL_INFO);
 
 /*
  * Interrupts.
- *
- * Mostly mapped. Still needs some linkage symbols that can be removed later.
  */
-
-/* needed for linkage only */
-const char irq_name_level2[] = "level2";
-const char irq_name_level5[] = "level5";
 
 /* AMD platforms without native drivers use the legacy SOF interrupt API */
 #if defined(CONFIG_AMD) && !defined(CONFIG_ZEPHYR_NATIVE_DRIVERS)
@@ -118,16 +112,6 @@ void interrupt_unmask(uint32_t irq, unsigned int cpu)
 }
 #endif
 
-void platform_interrupt_set(uint32_t irq)
-{
-	/* handled by zephyr - needed for linkage */
-}
-
-void platform_interrupt_clear(uint32_t irq, uint32_t mask)
-{
-	/* handled by zephyr - needed for linkage */
-}
-
 /*
  * Asynchronous Messaging Service
  *
@@ -156,16 +140,11 @@ struct notify **arch_notify_get(void)
 	return host_notify + cpu_get_id();
 }
 
+#if defined(CONFIG_AMD) && !defined(CONFIG_ZEPHYR_NATIVE_DRIVERS)
 /*
- * Debug
- */
-void arch_dump_regs_a(void *dump_buf)
-{
-	/* needed for linkage only */
-}
-
-/*
- * Xtensa. TODO: this needs removed and fixed in SOF.
+ * Xtensa. Used by arch_interrupt_disable_mask() in the legacy interrupt
+ * code of the AMD platforms without native drivers.
+ * TODO: remove with the legacy interrupt code.
  */
 unsigned int _xtos_ints_off(unsigned int mask)
 {
@@ -173,6 +152,7 @@ unsigned int _xtos_ints_off(unsigned int mask)
 	irq_lock();
 	return 0;
 }
+#endif
 
 int task_main_start(struct sof *sof)
 {
