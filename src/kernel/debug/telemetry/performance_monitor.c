@@ -26,6 +26,7 @@
 #include <ipc4/logging.h>
 #include <ipc4/base_fw.h>
 #include <ipc4/base_fw_vendor.h>
+#include <ipc4/module.h>
 
 LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 
@@ -347,6 +348,15 @@ void perf_meas_set_state(enum ipc4_perf_measurements_state_set state)
 	perf_measurements_state = state;
 }
 
+/** Encode the module ID in bits 31:16 and the instance ID in bits 15:0. */
+static uint32_t perf_report_module_id(uint32_t component_id)
+{
+	uint32_t module_id = IPC4_MOD_ID(component_id);
+	uint32_t instance_id = IPC4_INST_ID(component_id);
+
+	return (module_id << 16) | instance_id;
+}
+
 __cold int get_performance_data(struct global_perf_data * const global_perf_data)
 {
 	assert_can_be_cold();
@@ -394,6 +404,8 @@ __cold int get_performance_data(struct global_perf_data * const global_perf_data
 		if (perf_bitmap_is_bit_clear(&performance_data_bitmap, idx))
 			continue;
 		global_perf_data->perf_items[slot_idx] = perf_data[idx].item;
+		global_perf_data->perf_items[slot_idx].resource_id =
+			perf_report_module_id(perf_data[idx].item.resource_id);
 		++slot_idx;
 	}
 	return 0;
@@ -461,7 +473,7 @@ get_extended_performance_data(struct extended_global_perf_data * const ext_globa
 			continue;
 
 		ext_global_perf_data->perf_items[slot_idx].resource_id =
-			perf_data[idx].item.resource_id;
+			perf_report_module_id(perf_data[idx].item.resource_id);
 		ext_global_perf_data->perf_items[slot_idx].power_mode =
 			perf_data[idx].item.power_mode;
 		ext_global_perf_data->perf_items[slot_idx].is_removed =
