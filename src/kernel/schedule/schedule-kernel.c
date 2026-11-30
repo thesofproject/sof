@@ -90,7 +90,7 @@ __cold void scheduler_init(int type, const struct scheduler_ops *ops, void *data
 	sch = scheduler_alloc(heap, sizeof(*sch));
 	if (!sch) {
 		tr_err(&sch_tr, "allocation failed");
-		sof_panic(SOF_IPC_PANIC_IPC);
+		k_panic();
 	}
 	memset(sch, 0, sizeof(*sch));
 	list_init(&sch->list);

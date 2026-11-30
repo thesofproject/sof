@@ -202,7 +202,7 @@ struct k_thread *zephyr_ll_init_context(void *data, struct task *task)
 		return NULL;
 	}
 
-	assert(!k_is_user_context());
+	__ASSERT_NO_MSG(!k_is_user_context());
 	k_thread_access_grant(zephyr_domain_thread_tid(sch->ll_domain), sch->lock, pdata->sem_p);
 
 	tr_dbg(&ll_tr, "granting access to lock %p for thread %p", sch->lock,
@@ -215,7 +215,7 @@ struct k_thread *zephyr_ll_init_context(void *data, struct task *task)
 
 void user_ll_grant_access(struct k_thread *thread, int core)
 {
-	assert(core < CONFIG_CORE_COUNT && zephyr_ll_klocks[core] != NULL);
+	__ASSERT_NO_MSG(core < CONFIG_CORE_COUNT && zephyr_ll_klocks[core] != NULL);
 
 	k_thread_access_grant(thread, zephyr_ll_klocks[core]);
 }
@@ -297,7 +297,7 @@ __cold int zephyr_ll_scheduler_init(struct ll_schedule_domain *domain)
 		zephyr_ll_free(sch);
 		return -ENOMEM;
 	}
-	assert(core < CONFIG_CORE_COUNT && zephyr_ll_locks[core] == NULL);
+	__ASSERT_NO_MSG(core < CONFIG_CORE_COUNT && zephyr_ll_locks[core] == NULL);
 	zephyr_ll_locks[core] = sch->lock;
 	zephyr_ll_klocks[core] = sch->lock;
 	k_mutex_init(sch->lock);

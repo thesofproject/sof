@@ -95,7 +95,7 @@ void lib_notif_msg_clean(bool leave_one_handle)
 	/* Free all unused elements except the last one */
 	list_for_item_safe(list_elem, list_tmp, &lib_notif->list) {
 		msg_pool_elem = container_of(list_elem, struct ipc_lib_msg, list);
-		assert(msg_pool_elem->msg);
+		__ASSERT_NO_MSG(msg_pool_elem->msg);
 
 		if (list_is_empty(&msg_pool_elem->msg->list)) {
 			k_spinlock_key_t key;

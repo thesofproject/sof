@@ -59,7 +59,7 @@ static inline void zephyr_ll_lock_acquired(int core)
 
 static inline void zephyr_ll_lock_releasing(int core)
 {
-	assert(zephyr_ll_lock_owner[core] == k_current_get());
+	__ASSERT_NO_MSG(zephyr_ll_lock_owner[core] == k_current_get());
 	if (--zephyr_ll_lock_depth[core] == 0)
 		zephyr_ll_lock_owner[core] = NULL;
 }
@@ -67,8 +67,8 @@ static inline void zephyr_ll_lock_releasing(int core)
 #ifdef CONFIG_ASSERT
 void user_ll_assert_locked(int core)
 {
-	assert(core < CONFIG_CORE_COUNT &&
-	       zephyr_ll_lock_owner[core] == k_current_get());
+	__ASSERT_NO_MSG(core < CONFIG_CORE_COUNT &&
+			zephyr_ll_lock_owner[core] == k_current_get());
 }
 #endif /* CONFIG_ASSERT */
 #endif /* CONFIG_SOF_USERSPACE_LL */
@@ -550,9 +550,9 @@ struct task *zephyr_ll_task_alloc(void)
  */
 void user_ll_lock_sched(int core)
 {
-	assert(core >= 0 && core < CONFIG_CORE_COUNT && zephyr_ll_locks[core] != NULL);
+	__ASSERT_NO_MSG(core >= 0 && core < CONFIG_CORE_COUNT && zephyr_ll_locks[core] != NULL);
 	int __maybe_unused ret = k_mutex_lock(zephyr_ll_locks[core], K_FOREVER);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 	zephyr_ll_lock_acquired(core);
 }
 
@@ -561,17 +561,17 @@ void user_ll_lock_sched(int core)
  */
 void user_ll_unlock_sched(int core)
 {
-	assert(core >= 0 && core < CONFIG_CORE_COUNT && zephyr_ll_locks[core] != NULL);
+	__ASSERT_NO_MSG(core >= 0 && core < CONFIG_CORE_COUNT && zephyr_ll_locks[core] != NULL);
 	zephyr_ll_lock_releasing(core);
 	int __maybe_unused ret = k_mutex_unlock(zephyr_ll_locks[core]);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 }
 
 unsigned int user_ll_unlock_sched_all(int core)
 {
 	unsigned int depth, i;
 
-	assert(core >= 0 && core < CONFIG_CORE_COUNT);
+	__ASSERT_NO_MSG(core >= 0 && core < CONFIG_CORE_COUNT);
 
 	if (zephyr_ll_lock_owner[core] != k_current_get())
 		return 0;
@@ -610,7 +610,7 @@ int zephyr_ll_task_init(struct task *task,
 	 * schedule_task_init() must be run on target core, see
 	 * sof/zephyr/schedule.c:arch_schedulers_get()
 	 */
-	assert(cpu_get_id() == core);
+	__ASSERT_NO_MSG(cpu_get_id() == core);
 
 	ret = schedule_task_init(task, uid, type, priority, run, data, core,
 				 flags);

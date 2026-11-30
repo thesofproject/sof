@@ -528,7 +528,7 @@ __cold static void lib_manager_update_sof_ctx(void *base_addr, uint32_t lib_id)
 
 	if (!ctx) {
 		tr_err(&lib_manager_tr, "allocation failed");
-		sof_panic(SOF_IPC_PANIC_IPC);
+		k_panic();
 	}
 
 	ctx->base_addr = base_addr;

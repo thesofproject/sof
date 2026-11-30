@@ -40,7 +40,7 @@ static struct schedulers *_ku_schedulers[CONFIG_CORE_COUNT];
 struct schedulers **arch_schedulers_get(void)
 {
 #ifdef __ZEPHYR__
-	assert(!k_is_user_context());
+	__ASSERT_NO_MSG(!k_is_user_context());
 #endif
 	return _k_schedulers + cpu_get_id();
 }
@@ -58,7 +58,7 @@ EXPORT_SYMBOL(arch_schedulers_get);
 struct schedulers **arch_user_schedulers_get(void)
 {
 #ifdef CONFIG_SOF_USERSPACE_LL
-	assert(!k_is_user_context());
+	__ASSERT_NO_MSG(!k_is_user_context());
 	return _ku_schedulers + cpu_get_id();
 #else
 	return NULL;
@@ -76,7 +76,7 @@ void arch_user_schedulers_publish(void)
 #ifdef CONFIG_SOF_USERSPACE_LL
 	unsigned int core = cpu_get_id();
 
-	assert(!k_is_user_context());
+	__ASSERT_NO_MSG(!k_is_user_context());
 	_u_schedulers[core] = _ku_schedulers[core];
 #endif
 }

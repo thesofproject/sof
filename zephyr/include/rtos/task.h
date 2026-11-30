@@ -126,7 +126,7 @@ static inline bool task_is_active(struct task *task)
  */
 static inline enum task_state task_run(struct task *task)
 {
-	assert(task->ops.run);
+	__ASSERT_NO_MSG(task->ops.run);
 
 	return task->ops.run(task->data);
 }
@@ -148,7 +148,7 @@ static inline void task_complete(struct task *task)
  */
 static inline uint64_t task_get_deadline(struct task *task)
 {
-	assert(task->ops.get_deadline);
+	__ASSERT_NO_MSG(task->ops.get_deadline);
 
 	return task->ops.get_deadline(task->data);
 }
