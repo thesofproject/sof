@@ -473,6 +473,14 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 			comp_err(dev, "Failed VAD init");
 			goto free_out_stage;
 		}
+
+#if CONFIG_COMP_MFCC_PCAN
+		/* With PCAN the VAD sees the unclamped log Mel spectrum, see
+		 * mfcc_stft_process(), so it needs its own threshold.
+		 */
+		if (config->enable_pcan)
+			cd->vad.energy_threshold = MFCC_VAD_ENERGY_THRESHOLD_PCAN;
+#endif
 	}
 
 	if (config->enable_pcan) {

@@ -44,6 +44,18 @@ struct processing_module;
 #define MFCC_VAD_ENERGY_THRESHOLD	1677722
 
 /**
+ * \brief Energy threshold for speech detection with PCAN in Q9.23 (2.2 * 2^23).
+ *
+ * With PCAN the VAD input is the unclamped natural log Mel power, so the
+ * threshold is 2.2 * 10 * log10(e) = 9.6 dB above the tracked noise floor.
+ * The noise floor follows the per-frame minimum of stationary noise, which
+ * makes noise-only frames reach up to about 1.8 (7.8 dB) above it. Fan-like
+ * noise reaches up to about 2.35, which keeps the VAD active for some of the
+ * noise-only time, but a higher threshold misses weak speech onsets.
+ */
+#define MFCC_VAD_ENERGY_THRESHOLD_PCAN	18454938
+
+/**
  * \brief Hangover frame count to keep VAD active after last speech detection.
  */
 #define MFCC_VAD_HANGOVER_FRAMES	20
