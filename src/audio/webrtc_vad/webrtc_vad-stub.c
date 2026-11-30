@@ -7,7 +7,7 @@
 // This lets the SOF module glue (init/prepare/process/reset/free, the LLEXT
 // manifest and topology wiring) be built and exercised in CI without pulling
 // in libfvad. The stub always reports SPEECH (decision = 1) so audio flow
-// and notifier events can be validated end-to-end. The real libfvad backend
+// and the classification path can be validated end-to-end. The real libfvad backend
 // lives in webrtc_vad-fvad.c and provides the same webrtc_vad_backend symbol.
 
 #include <sof/audio/module_adapter/module/generic.h>

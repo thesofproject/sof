@@ -7,7 +7,7 @@ Wraps Xiph's [RNNoise](https://github.com/xiph/rnnoise) — a recurrent neural n
 ## Features
 
 - **Deep Learning Suppression**: Uses a hybrid DSP + deep recurrent neural network structure (GRU) for suppressing non-stationary noise (such as keyboard clicks, speech babble, or music).
-- **VAD Output**: Calculates speech probability per frame and broadcasts binary voice activity events via `NOTIFIER_ID_VAD`.
+- **VAD Output**: Calculates speech probability per frame and turns it into a binary voice activity decision. Delivering it to other components is not implemented yet: the module only logs changes at debug level.
 - **Locked Rate (48 kHz)**: Runs exclusively at **48000 Hz** (requires an ASRC upstream if the DAI runs at another rate).
 - **10 ms Process Window**: Accumulates pipeline periods to process complete 480-sample mono frames.
 - **Float Scaled**: normalizes standard SOF float pipelines to the internal full-scale float representation ($\pm 32768.0$) used during training.
@@ -41,11 +41,11 @@ graph TD
     Backend -->|Scale back to ±1.0| Core
     Core -->|Interleaved output| OutBuf[Output Audio Buffer]
     
-    VAD -->|Yes: 1 / No: 0| Notifier[NOTIFIER_ID_VAD Event]
+    VAD -->|Yes: 1 / No: 0| Log[Debug log of state changes]
 ```
 
 ### Components
-- `webrtc_ns2.c`: Handles format conversions, period packing, and the VAD event notifier.
+- `webrtc_ns2.c`: Handles format conversions, period packing, and the VAD decision.
 - `webrtc_ns2-rnn.c`: Real RNNoise library integration backend.
 - `webrtc_ns2-stub.c`: Pass-through stub that always outputs `1.0` VAD probability.
 - `webrtc_ns2.cmake`: Controls downloading the `rnnoise` Git repository and building its files.
@@ -79,7 +79,7 @@ Requires `west update` to retrieve `modules/audio/rnnoise` (SHA `70f1d256`).
 | `CONFIG_COMP_WEBRTC_NS2` | n | y / m / n | Enable RNNoise module |
 | `CONFIG_COMP_WEBRTC_NS2_STUB` | y | y / n | Use pass-through stub |
 | `CONFIG_WEBRTC_NS2_CHANNELS_MAX` | 2 | 1 - 8 | Maximum channels supported |
-| `CONFIG_WEBRTC_NS2_VAD_NOTIFY` | y | y / n | Emit NOTIFIER_ID_VAD events |
+| `CONFIG_WEBRTC_NS2_VAD_NOTIFY` | y | y / n | Make a VAD decision (logged only for now) |
 | `CONFIG_WEBRTC_NS2_VAD_THRESHOLD_PCT` | 50 | 0 - 100 | VAD speech threshold percentage |
 
 ---
