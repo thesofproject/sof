@@ -11,9 +11,9 @@ config COMP_WEBRTC_NS2
 	  (music, babble, keyboard) than the classic spectral Wiener filter
 	  (COMP_WEBRTC_NS).
 
-	  The module is single-input, single-output and internally emits a
-	  per-frame VAD probability (0.0–1.0) via NOTIFIER_ID_VAD, making it
-	  a combined denoiser and activity detector.
+	  The module is single-input, single-output and also computes a
+	  per-frame VAD probability (0.0–1.0), making it a combined denoiser
+	  and activity detector.
 
 	  Requirements:
 	    - Floating-point unit (FPU=y on ACE30/PTL; soft-float also works
@@ -49,13 +49,15 @@ config WEBRTC_NS2_CHANNELS_MAX
 	  channel. Set to 1 for pure mono capture pipelines.
 
 config WEBRTC_NS2_VAD_NOTIFY
-	bool "Emit NOTIFIER_ID_VAD event from RNNoise VAD probability"
+	bool "Make a VAD decision from the RNNoise VAD probability"
 	default y
 	help
 	  RNNoise returns a per-frame speech probability in [0.0, 1.0]. When
-	  this option is enabled the module broadcasts a NOTIFIER_ID_VAD event
-	  (speech=1 / silence=0) using a configurable threshold, providing a
+	  this option is enabled the module turns it into a speech=1 /
+	  silence=0 decision using a configurable threshold, providing a
 	  combined denoiser + VAD without running a separate webrtc_vad module.
+	  Delivering the decision to other components is not implemented
+	  yet: the module only logs changes at debug level.
 
 config WEBRTC_NS2_VAD_THRESHOLD_PCT
 	int "VAD threshold as percentage of max probability (0-100)"

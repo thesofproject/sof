@@ -8,7 +8,7 @@
  * at 48 kHz in 480-sample (10 ms) mono frames. One RNNoise instance is
  * allocated per channel and processes channel audio independently.
  *
- * In addition to denoising, the module broadcasts a NOTIFIER_ID_VAD event
+ * In addition to denoising, the module makes a voice activity decision
  * from the per-frame speech probability returned by rnnoise_process_frame().
  */
 #ifndef __SOF_AUDIO_WEBRTC_NS2_H__
