@@ -116,7 +116,7 @@ __cold static int probe_dma_buffer_init(struct probe_dma_buf *buffer, uint32_t s
 	}
 
 	bzero((void *)buffer->addr, size);
-	dcache_writeback_region((__sparse_force void __sparse_cache *)buffer->addr, size);
+	sys_cache_data_flush_range((void *)buffer->addr, size);
 
 	/* initialise the DMA buffer */
 	buffer->size = size;
@@ -383,8 +383,7 @@ static void probe_host_publish(struct probe_dma_ext *dma, uint32_t bytes)
 	/* host_wr wraps at 2^32; kernel side casts its counter to u32 before subtracting */
 	dma->host_wr += bytes;
 	*(volatile uint32_t *)dma->host_base = dma->host_wr;
-	dcache_writeback_region((__sparse_force void __sparse_cache *)dma->host_base,
-				sizeof(uint32_t));
+	sys_cache_data_flush_range((void *)dma->host_base, sizeof(uint32_t));
 }
 #endif
 
@@ -782,7 +781,7 @@ static int copy_to_pbuffer(struct probe_dma_buf *pbuf, void *data,
 		tr_err(&pr_tr, "memcpy_s() failed");
 		return -EINVAL;
 	}
-	dcache_writeback_region((__sparse_force void __sparse_cache *)pbuf->w_ptr, head);
+	sys_cache_data_flush_range((void *)pbuf->w_ptr, head);
 
 	/* buffer ended so needs to do a second copy */
 	if (tail) {
@@ -792,7 +791,7 @@ static int copy_to_pbuffer(struct probe_dma_buf *pbuf, void *data,
 			tr_err(&pr_tr, "memcpy_s() failed");
 			return -EINVAL;
 		}
-		dcache_writeback_region((__sparse_force void __sparse_cache *)pbuf->w_ptr, tail);
+		sys_cache_data_flush_range((void *)pbuf->w_ptr, tail);
 		pbuf->w_ptr = pbuf->w_ptr + tail;
 	} else {
 		pbuf->w_ptr = pbuf->w_ptr + head;
@@ -834,7 +833,7 @@ static int copy_from_pbuffer(struct probe_dma_buf *pbuf, void *data,
 	}
 
 	/* data from DMA so invalidate it */
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)pbuf->r_ptr, head);
+	sys_cache_data_invd_range((void *)pbuf->r_ptr, head);
 	if (memcpy_s(data, bytes, (void *)pbuf->r_ptr, head)) {
 		tr_err(&pr_tr, "memcpy_s() failed");
 		return -EINVAL;
@@ -844,7 +843,7 @@ static int copy_from_pbuffer(struct probe_dma_buf *pbuf, void *data,
 	if (tail) {
 		/* starting from the beginning of the buffer */
 		pbuf->r_ptr = pbuf->addr;
-		dcache_invalidate_region((__sparse_force void __sparse_cache *)pbuf->r_ptr, tail);
+		sys_cache_data_invd_range((void *)pbuf->r_ptr, tail);
 		if (memcpy_s((char *)data + head, tail, (void *)pbuf->r_ptr, tail)) {
 			tr_err(&pr_tr, "memcpy_s() failed");
 			return -EINVAL;
@@ -894,7 +893,7 @@ static int probe_gen_header(uint32_t buffer_id, uint32_t size,
 		    header->timestamp_low +
 		    header->data_size_bytes;
 
-	dcache_writeback_region((__sparse_force void __sparse_cache *)header, sizeof(*header));
+	sys_cache_data_flush_range(header, sizeof(*header));
 
 	return copy_to_pbuffer(&_probe->ext_dma.dmapb, header,
 			       sizeof(struct probe_data_packet));
@@ -1832,6 +1831,7 @@ static const struct module_interface probe_interface = {
 #include <module/module/api_ver.h>
 #include <module/module/llext.h>
 #include <rimage/sof/user/manifest.h>
+#include <zephyr/cache.h>
 
 static const struct sof_man_module_manifest mod_manifest __section(".module") __used =
 	SOF_LLEXT_MODULE_MANIFEST("PROBE", &probe_interface, 1, SOF_REG_UUID(probe4), 40);

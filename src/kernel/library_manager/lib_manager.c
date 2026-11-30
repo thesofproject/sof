@@ -152,7 +152,7 @@ static int lib_manager_load_data_from_storage(void __sparse_cache *vma, void *s_
 	if (ret < 0)
 		return ret;
 
-	dcache_writeback_region(vma, size);
+	sys_cache_data_flush_range((__sparse_force void *)vma, size);
 
 	return sys_mm_drv_update_region_flags((__sparse_force void *)vma, size, flags);
 }
@@ -1211,7 +1211,7 @@ __cold static int lib_manager_store_library(struct lib_manager_dma_ext *dma_ext,
 	}
 
 	/* Writeback entire library to ensure it's visible to other cores */
-	dcache_writeback_region((__sparse_force void *)library_base_address, preload_size);
+	sys_cache_data_flush_range((__sparse_force void *)library_base_address, preload_size);
 
 #if CONFIG_LIBRARY_AUTH_SUPPORT
 	/* AUTH_PHASE_LAST - do final library authentication checks */

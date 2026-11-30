@@ -305,8 +305,7 @@ const void *fast_get(struct mod_alloc_ctx *alloc, const void *dram_ptr, size_t s
 				 * The data is constant, so it's safe to use cached access to
 				 * it, but initially we have to invalidate caches
 				 */
-				dcache_invalidate_region((__sparse_force void __sparse_cache *)ret,
-							 size);
+				sys_cache_data_invd_range(ret, size);
 			} else if (fast_get_partition_exists(mdom, ret,
 							     ALIGN_UP(size, CONFIG_MM_DRV_PAGE_SIZE))) {
 				LOG_WRN("Repeated access request by thread");
@@ -330,7 +329,7 @@ const void *fast_get(struct mod_alloc_ctx *alloc, const void *dram_ptr, size_t s
 		goto out;
 
 	memcpy_s(ret, alloc_size, dram_ptr, size);
-	dcache_writeback_region((__sparse_force void __sparse_cache *)ret, size);
+	sys_cache_data_flush_range(ret, size);
 
 #if CONFIG_USERSPACE
 	struct k_mem_domain *mdom = k_current_get()->mem_domain_info.mem_domain;
@@ -618,5 +617,6 @@ void z_vrfy_fast_put_ll(const void *sram_ptr)
 	z_impl_fast_put_ll(sram_ptr);
 }
 #include <zephyr/syscalls/fast_put_ll_mrsh.c>
+#include <zephyr/cache.h>
 #endif /* CONFIG_USERSPACE */
 #endif /* CONFIG_SOF_USERSPACE_LL */
