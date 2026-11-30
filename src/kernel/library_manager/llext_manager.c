@@ -169,7 +169,8 @@ llext_manager_load_data_from_storage(const struct sys_mm_drv_region *virtual_reg
 
 			llext_manager_detached_update_flags(sect_addr, shdr->sh_size, flags);
 			if (flags & SYS_MM_MEM_PERM_EXEC)
-				icache_invalidate_region(sect_addr, shdr->sh_size);
+				sys_cache_instr_invd_range((__sparse_force void *)sect_addr,
+							   shdr->sh_size);
 			continue;
 		}
 
@@ -183,11 +184,11 @@ llext_manager_load_data_from_storage(const struct sys_mm_drv_region *virtual_reg
 	 * We don't know what flags we're changing to, maybe the buffer will be
 	 * executable or read-only. Need to write back caches now
 	 */
-	dcache_writeback_region(vma, size);
+	sys_cache_data_flush_range((__sparse_force void *)vma, size);
 
 	ret = llext_manager_update_flags(vma, size, flags);
 	if (!ret && (flags & SYS_MM_MEM_PERM_EXEC))
-		icache_invalidate_region(vma, size);
+		sys_cache_instr_invd_range((__sparse_force void *)vma, size);
 
 	return ret;
 }

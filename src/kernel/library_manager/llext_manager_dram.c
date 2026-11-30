@@ -13,6 +13,7 @@
 #include <zephyr/llext/llext.h>
 #include <zephyr/llext/llext_internal.h>
 #include <zephyr/logging/log_ctrl.h>
+#include <zephyr/cache.h>
 
 LOG_MODULE_DECLARE(lib_manager, CONFIG_SOF_LOG_LEVEL);
 
@@ -153,10 +154,8 @@ int llext_manager_store_to_dram(void)
 	lib_manager_dram.n_mod = n_mod;
 
 	/* Make sure, that the data is actually in the DRAM, not just in data cache */
-	dcache_writeback_region((__sparse_force void __sparse_cache *)&lib_manager_dram,
-				sizeof(lib_manager_dram));
-	dcache_writeback_region((__sparse_force void __sparse_cache *)lib_manager_dram.ctx,
-				buf_size);
+	sys_cache_data_flush_range(&lib_manager_dram, sizeof(lib_manager_dram));
+	sys_cache_data_flush_range(lib_manager_dram.ctx, buf_size);
 
 	return 0;
 }
@@ -172,8 +171,7 @@ int llext_manager_restore_from_dram(void)
 
 	if (!lib_manager_dram.n_mod || !lib_manager_dram.ctx) {
 		tr_dbg(&lib_manager_tr, "No modules saved");
-		dcache_writeback_region((__sparse_force void __sparse_cache *)&lib_manager_dram,
-					sizeof(lib_manager_dram));
+		sys_cache_data_flush_range(&lib_manager_dram, sizeof(lib_manager_dram));
 		return 0;
 	}
 

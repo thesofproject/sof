@@ -45,6 +45,7 @@
 #include <zephyr/version.h>
 #endif
 #include <sof/lib/ams.h>
+#include <zephyr/cache.h>
 
 LOG_MODULE_REGISTER(init, CONFIG_SOF_LOG_LEVEL);
 
@@ -84,7 +85,7 @@ static inline void lp_sram_unpack(void)
 		size = *ptr++;
 
 		memcpy_s(dst, size, src, size);
-		dcache_writeback_region((__sparse_force void __sparse_cache *)dst, size);
+		sys_cache_data_flush_range(dst, size);
 	}
 }
 #endif

@@ -275,10 +275,8 @@ void l3_heap_save(void)
 {
 	l3_heap_copy = l3_heap;
 	LOG_DBG("L3 heap copy: %p", (void *)l3_heap_copy.heap.heap);
-	dcache_writeback_region((__sparse_force void __sparse_cache *)&l3_heap_copy,
-				sizeof(l3_heap_copy));
-	dcache_writeback_region((__sparse_force void __sparse_cache *)l3_heap.heap.init_mem,
-				l3_heap.heap.init_bytes);
+	sys_cache_data_flush_range(&l3_heap_copy, sizeof(l3_heap_copy));
+	sys_cache_data_flush_range(l3_heap.heap.init_mem, l3_heap.heap.init_bytes);
 }
 
 static void *l3_heap_alloc_aligned(struct k_heap *h, size_t min_align, size_t bytes)
