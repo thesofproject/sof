@@ -166,7 +166,7 @@ struct mww_comp_data {
 	uint32_t dbg_hop_count;
 	uint32_t dbg_active_hops;
 	int32_t dbg_max_f_max;
-	int32_t dbg_max_energy;
+	int32_t dbg_max_energy; /**< Max VAD energy in Q9.23, negative with PCAN */
 	int32_t dbg_peak_prob;
 #endif
 
@@ -504,7 +504,7 @@ __cold static int mww_init(struct processing_module *mod)
 	cd->dbg_hop_count = 0;
 	cd->dbg_active_hops = 0;
 	cd->dbg_max_f_max = -128;
-	cd->dbg_max_energy = 0;
+	cd->dbg_max_energy = INT32_MIN;
 	cd->dbg_peak_prob = 0;
 #endif
 	mod->max_sinks = 0;
@@ -1023,7 +1023,7 @@ static int mww_reset(struct processing_module *mod)
 	cd->dbg_hop_count = 0;
 	cd->dbg_active_hops = 0;
 	cd->dbg_max_f_max = -128;
-	cd->dbg_max_energy = 0;
+	cd->dbg_max_energy = INT32_MIN;
 	cd->dbg_peak_prob = 0;
 #endif
 	memset(cd->feature_buf, 0, sizeof(cd->feature_buf));
