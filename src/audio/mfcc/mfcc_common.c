@@ -255,6 +255,21 @@ void mfcc_source_copy_s32(struct sof_source *source, struct mfcc_buffer *buf,
 }
 #endif /* CONFIG_FORMAT_S32LE */
 
+/**
+ * \brief Check if the Mel features are computed with PCAN.
+ *
+ * \param[in] state MFCC processing state.
+ * \return True if PCAN is built in and enabled by the configuration.
+ */
+static inline bool mfcc_pcan_active(struct mfcc_state *state)
+{
+#if CONFIG_COMP_MFCC_PCAN
+	return state->pcan.enable_pcan;
+#else
+	return false;
+#endif
+}
+
 /*
  * The main processing function for MFCC
  */
@@ -405,44 +420,55 @@ int mfcc_stft_process(struct processing_module *mod, struct mfcc_comp_data *cd)
 			/* In Mel-only mode output Mel log spectra directly */
 			cc_count += state->dct.num_in;
 
-			/* Find peak mel value and track state->mmax in Q9.23 */
-			if (config->dynamic_mmax) {
-				peak = state->mel_log_32[0];
-				for (j = 1; j < state->dct.num_in; j++) {
-					if (state->mel_log_32[j] > peak)
-						peak = state->mel_log_32[j];
-				}
-
-				/* Jump to peak immediately if higher, decay otherwise */
-				if (peak > state->mmax) {
-					state->mmax = peak;
-				} else {
-					/* Q9.23 * Q1.15, result Q9.23. The coefficient is small
-					 * so no need for saturation.
-					 */
-					s = (int64_t)peak - state->mmax;
-					state->mmax +=
-						Q_MULTSR_32X32(s, config->mmax_coef, 23, 15, 23);
-				}
-			}
-
-			/* Clamp Mel values lower than mmax - top_db, add offset, and scale.
-			 * Config top_db and mel_offset are Q9.7, shift to Q9.23.
+			/* In PCAN mode the output features come from mel_linear and
+			 * mel_log_32 is only read by the VAD. Skip the mmax tracking,
+			 * clamp, offset and scale so that the VAD sees the unclamped
+			 * log Mel spectrum. With the PCAN configuration top_db = 0 the
+			 * clamp would otherwise raise every value below mmax to mmax,
+			 * hiding quiet speech from the VAD.
 			 */
-			clamp_value = state->mmax - ((int32_t)config->top_db << 16);
-			for (j = 0; j < state->dct.num_in; j++) {
-				mel_value = state->mel_log_32[j];
-				if (mel_value < clamp_value)
-					mel_value = clamp_value;
+			if (!mfcc_pcan_active(state)) {
+				/* Find peak mel value and track state->mmax in Q9.23 */
+				if (config->dynamic_mmax) {
+					peak = state->mel_log_32[0];
+					for (j = 1; j < state->dct.num_in; j++) {
+						if (state->mel_log_32[j] > peak)
+							peak = state->mel_log_32[j];
+					}
 
-				/* Q9.23 * Q4.12, result Q9.23 */
-				s = (int64_t)mel_value + ((int32_t)config->mel_offset << 16);
-				state->mel_log_32[j] =
-					sat_int32(Q_MULTSR_32X32(s, config->mel_scale, 23, 12, 23));
+					/* Jump to peak immediately if higher, decay otherwise */
+					if (peak > state->mmax) {
+						state->mmax = peak;
+					} else {
+						/* Q9.23 * Q1.15, result Q9.23. The coefficient
+						 * is small so no need for saturation.
+						 */
+						s = (int64_t)peak - state->mmax;
+						state->mmax += Q_MULTSR_32X32(s, config->mmax_coef,
+									      23, 15, 23);
+					}
+				}
+
+				/* Clamp Mel values lower than mmax - top_db, add offset, and scale.
+				 * Config top_db and mel_offset are Q9.7, shift to Q9.23.
+				 */
+				clamp_value = state->mmax - ((int32_t)config->top_db << 16);
+				for (j = 0; j < state->dct.num_in; j++) {
+					mel_value = state->mel_log_32[j];
+					if (mel_value < clamp_value)
+						mel_value = clamp_value;
+
+					/* Q9.23 * Q4.12, result Q9.23 */
+					s = (int64_t)mel_value +
+					    ((int32_t)config->mel_offset << 16);
+					state->mel_log_32[j] =
+						sat_int32(Q_MULTSR_32X32(s, config->mel_scale,
+									 23, 12, 23));
+				}
+
+				/* Enable this to check mmax decay */
+				comp_dbg(dev, "state->mmax = %d", state->mmax);
 			}
-
-			/* Enable this to check mmax decay */
-			comp_dbg(dev, "state->mmax = %d", state->mmax);
 		} else {
 			/* Convert Q9.23 to Q9.7 for 16-bit DCT */
 			for (j = 0; j < state->dct.num_in; j++)
