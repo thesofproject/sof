@@ -79,7 +79,7 @@ static void zephyr_ll_lock(struct zephyr_ll *sch, uint32_t *flags)
 	k_mutex_lock(sch->lock, K_FOREVER);
 	zephyr_ll_lock_acquired(sch->core);
 #else
-	irq_local_disable(*flags);
+	*flags = arch_irq_lock();
 #endif
 }
 
@@ -89,7 +89,7 @@ static void zephyr_ll_unlock(struct zephyr_ll *sch, uint32_t *flags)
 	zephyr_ll_lock_releasing(sch->core);
 	k_mutex_unlock(sch->lock);
 #else
-	irq_local_enable(*flags);
+	arch_irq_unlock(*flags);
 #endif
 }
 
