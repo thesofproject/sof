@@ -18,7 +18,7 @@
 #include <platform/lib/dma.h>
 #endif
 
-#include <rtos/atomic.h>
+#include <zephyr/sys/atomic.h>
 #include <rtos/bit.h>
 #include <rtos/alloc.h>
 #include <rtos/sof.h>

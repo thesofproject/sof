@@ -5,7 +5,7 @@
 //Author:	Basavaraj Hiregoudar <basavaraj.hiregoudar@amd.com>
 //		SaiSurya, Ch <saisurya.chakkaveeravenkatanaga@amd.com>
 
-#include <rtos/atomic.h>
+#include <zephyr/sys/atomic.h>
 #include <sof/audio/component.h>
 #include <rtos/bit.h>
 #include <sof/kernel/drivers/acp_dai_dma.h>

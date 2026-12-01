@@ -6,7 +6,7 @@
  *         Ranjani Sridharan <ranjani.sridharan@linux.intel.com>
  */
 
-#if defined(__SOF_ATOMIC_H__) || defined(__POSIX_ZEPHYR_SYS_ATOMIC_H__)
+#ifdef __POSIX_ZEPHYR_SYS_ATOMIC_H__
 
 #ifndef __ARCH_ATOMIC_H__
 #define __ARCH_ATOMIC_H__
@@ -96,6 +96,6 @@ static inline int32_t arch_atomic_sub(atomic_t *a, int32_t value)
 
 #else
 
-#error "This file shouldn't be included from outside of rtos/atomic.h or zephyr/sys/atomic.h"
+#error "This file shouldn't be included from outside of zephyr/sys/atomic.h"
 
-#endif /* __SOF_ATOMIC_H__ || __POSIX_ZEPHYR_SYS_ATOMIC_H__ */
+#endif /* __POSIX_ZEPHYR_SYS_ATOMIC_H__ */

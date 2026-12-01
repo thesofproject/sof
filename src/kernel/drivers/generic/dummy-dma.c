@@ -25,7 +25,7 @@
  * holds if you have CONFIG_HOST_PTABLE enabled, at least currently.
  */
 
-#include <rtos/atomic.h>
+#include <zephyr/sys/atomic.h>
 #include <sof/audio/component.h>
 #include <rtos/timer.h>
 #include <rtos/alloc.h>
