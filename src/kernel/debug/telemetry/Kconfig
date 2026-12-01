@@ -3,7 +3,6 @@
 config SOF_TELEMETRY
 	bool "enable telemetry"
 	default n
-	depends on !SOF_USERSPACE_LL
 	help
 	  Enables telemetry. Enables performance measurements and debug utilities
 	  that use memory window 2 (debug window) as interface. Measurements include
@@ -13,6 +12,8 @@ config SOF_TELEMETRY
 config SOF_TELEMETRY_PERFORMANCE_MEASUREMENTS
 	bool "enable performance measurements"
 	default n
+	# component measurements are updated from the LL user thread
+	depends on !SOF_USERSPACE_LL
 	help
 	  Enables performance measurements. Requires ADSP_MW interface. Each created component
 	  can have its performance checked by measuring execution time of copy function.
@@ -21,6 +22,8 @@ config SOF_TELEMETRY_PERFORMANCE_MEASUREMENTS
 
 config SOF_TELEMETRY_IO_PERFORMANCE_MEASUREMENTS
 	bool "enable I/O performance measurements"
+	# I/O counters are updated from the LL and IPC user threads
+	depends on !SOF_USERSPACE_LL
 	help
 	  Enables IO performance measurements. Each data interface will have its data throughput
 	  measured (IPC/IDC and GPIO will measure number of messages/state changes).
@@ -68,6 +71,9 @@ config SOF_TELEMETRY_VREGION
 config SOF_TELEMETRY_PIPELINES
 	bool "Pipeline and LL/DP scheduler telemetry"
 	depends on SOF_TELEMETRY_EXTENDED_WINDOW
+	# updated from the LL and IPC user threads, and walks user-writable
+	# pipeline lists
+	depends on !SOF_USERSPACE_LL
 	default y
 	help
 	  Exports active pipeline states, periods, priorities, XRUN counts,
@@ -76,6 +82,8 @@ config SOF_TELEMETRY_PIPELINES
 config SOF_TELEMETRY_DAIS
 	bool "DAI and Host DMA gateway telemetry"
 	depends on SOF_TELEMETRY_EXTENDED_WINDOW
+	# updated from the LL and IPC user threads
+	depends on !SOF_USERSPACE_LL
 	default y
 	help
 	  Exports active DAI and Host DMA gateway state, DMA channel, buffer
