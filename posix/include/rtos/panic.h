@@ -49,4 +49,10 @@ void __panic(uint32_t p, const char *filename, uint32_t linenum) SOF_NORETURN;
 #define assert(cond) (void)((cond) || (sof_panic(SOF_IPC_PANIC_ASSERT), 0))
 #endif
 
+/*
+ * The Zephyr assert macros. On Zephyr, rtos/panic.h provides them through
+ * <zephyr/kernel.h>.
+ */
+#include <zephyr/sys/__assert.h>
+
 #endif /* __POSIX_RTOS_PANIC_H__ */
