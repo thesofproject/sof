@@ -164,7 +164,7 @@ __must_check static inline struct coherent __sparse_cache *coherent_acquire(stru
 		c->key = k_spin_lock(&c->lock);
 
 		/*
-		 * FIXME: This is wrong. dcache_invalidate_region() only makes
+		 * FIXME: This is wrong. Invalidating the cache here only makes
 		 * sense if we assume, that dirty cache lines might exist for
 		 * this object. But in that case those lines could be written
 		 * back here thus overwriting either user data, or the coherent
@@ -175,7 +175,7 @@ __must_check static inline struct coherent __sparse_cache *coherent_acquire(stru
 		 */
 
 		/* invalidate local copy */
-		dcache_invalidate_region(cc, size);
+		sys_cache_data_invd_range((__sparse_force void *)cc, size);
 	}
 
 	/* client can now use cached object safely */
@@ -204,7 +204,7 @@ static inline void coherent_release(struct coherent __sparse_cache *c,
 		CHECK_COHERENT_CORE(c);
 
 		/* wtb and inv local data to coherent object */
-		dcache_writeback_invalidate_region(c, size);
+		sys_cache_data_flush_and_invd_range((__sparse_force void *)c, size);
 
 		/* unlock on uncache alias */
 		k_spin_unlock(&uc->lock, uc->key);
@@ -243,7 +243,7 @@ static inline void *__coherent_init(size_t offset, const size_t size)
 	c->core = cpu_get_id();
 	list_init(&c->list);
 	/* inv local data to coherent object */
-	dcache_invalidate_region(uncache_to_cache(object), size);
+	sys_cache_data_invd_range((__sparse_force void *)uncache_to_cache(object), size);
 
 	return object;
 }
@@ -276,7 +276,7 @@ static inline void __coherent_shared(struct coherent *c, const size_t size)
 
 	c->key = k_spin_lock(&c->lock);
 	c->shared = true;
-	dcache_invalidate_region(uncache_to_cache(c), size);
+	sys_cache_data_invd_range((__sparse_force void *)uncache_to_cache(c), size);
 	k_spin_unlock(&c->lock, c->key);
 }
 
@@ -320,7 +320,7 @@ __must_check static inline struct coherent __sparse_cache *coherent_acquire_thre
 		k_mutex_lock(&c->mutex, K_FOREVER);
 
 		/* invalidate local copy */
-		dcache_invalidate_region(cc, size);
+		sys_cache_data_invd_range((__sparse_force void *)cc, size);
 	}
 
 	/* client can now use cached object safely */
@@ -350,7 +350,7 @@ static inline void coherent_release_thread(struct coherent __sparse_cache *c,
 		CHECK_COHERENT_CORE(c);
 
 		/* wtb and inv local data to coherent object */
-		dcache_writeback_invalidate_region(c, size);
+		sys_cache_data_flush_and_invd_range((__sparse_force void *)c, size);
 
 		/* unlock on uncache alias */
 		k_mutex_unlock(&uc->mutex);
@@ -386,7 +386,7 @@ static inline void *__coherent_init_thread(size_t offset, const size_t size)
 	c->core = cpu_get_id();
 	list_init(&c->list);
 	/* inv local data to coherent object */
-	dcache_invalidate_region(uncache_to_cache(object), size);
+	sys_cache_data_invd_range((__sparse_force void *)uncache_to_cache(object), size);
 
 	return object;
 }
@@ -420,7 +420,7 @@ static inline void __coherent_shared_thread(struct coherent *c, const size_t siz
 
 	k_mutex_lock(&c->mutex, K_FOREVER);
 	c->shared = true;
-	dcache_invalidate_region(uncache_to_cache(c), size);
+	sys_cache_data_invd_range((__sparse_force void *)uncache_to_cache(c), size);
 	k_mutex_unlock(&c->mutex);
 }
 
@@ -450,8 +450,8 @@ static inline void __coherent_shared_thread(struct coherent *c, const size_t siz
 		/* assert if someone passes a cache address in here. */		\
 		ADDR_IS_COHERENT(object);					\
 		/* wtb and inv local data to coherent object */			\
-		dcache_writeback_invalidate_region(uncache_to_cache(object),	\
-						   sizeof(*object));		\
+		sys_cache_data_flush_and_invd_range(				\
+			(__sparse_force void *)uncache_to_cache(object), sizeof(*object)); \
 		rfree(object);							\
 	} while (0)
 

@@ -736,10 +736,10 @@ static inline void audio_stream_invalidate(struct audio_stream *buffer, uint32_t
 		tail_size = bytes - head_size;
 	}
 
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)buffer->r_ptr, head_size);
+	sys_cache_data_invd_range((void *)buffer->r_ptr, head_size);
 	if (tail_size)
-		dcache_invalidate_region((__sparse_force void __sparse_cache *)buffer->addr,
-					 tail_size);
+		sys_cache_data_invd_range((void *)buffer->addr,
+					  tail_size);
 }
 
 /**
@@ -759,10 +759,10 @@ static inline void audio_stream_writeback(struct audio_stream *buffer, uint32_t 
 		tail_size = bytes - head_size;
 	}
 
-	dcache_writeback_region((__sparse_force void __sparse_cache *)buffer->w_ptr, head_size);
+	sys_cache_data_flush_range((void *)buffer->w_ptr, head_size);
 	if (tail_size)
-		dcache_writeback_region((__sparse_force void __sparse_cache *)buffer->addr,
-					tail_size);
+		sys_cache_data_flush_range((void *)buffer->addr,
+					   tail_size);
 }
 
 /**
