@@ -192,7 +192,6 @@ __cold void init_system_notify(struct sof *sof)
 		sof_panic(SOF_IPC_PANIC_IPC);
 	}
 
-	k_spinlock_init(&(*notify)->lock);
 	for (i = 0; i < NOTIFIER_ID_COUNT; i++)
 		list_init(&(*notify)->list[i]);
 

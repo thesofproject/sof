@@ -334,19 +334,13 @@ const struct device *sof_dma_kdev(const struct sof_dma *d)
 /* Initialize all platform DMAC's */
 __cold int dmac_init(struct sof *sof)
 {
-	int i;
-
 	assert_can_be_cold();
 
 	sof->dma_info = &lib_dma;
 
-	/* early lock initialization for ref counting */
-	for (i = 0; i < sof->dma_info->num_dmas; i++)
-		k_spinlock_init(&sof->dma_info->dma_array[i].lock);
-
 #ifdef CONFIG_SOF_USERSPACE_INTERFACE_DMA
 	/* snapshot the constant fields before any user thread can modify dma[] */
-	for (i = 0; i < ARRAY_SIZE(dma); i++) {
+	for (int i = 0; i < ARRAY_SIZE(dma); i++) {
 		dma_kinfo[i].z_dev = dma[i].z_dev;
 		dma_kinfo[i].dir = dma[i].plat_data.dir;
 		dma_kinfo[i].caps = dma[i].plat_data.caps;

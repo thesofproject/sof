@@ -351,8 +351,6 @@ static inline struct ll_schedule_domain *domain_init
 	if (!domain->lock)
 		return NULL;
 	k_mutex_init(domain->lock);
-#else
-	k_spinlock_init(&domain->lock);
 #endif
 	atomic_init(&domain->total_num_tasks, 0);
 	atomic_init(&domain->enabled_cores, 0);

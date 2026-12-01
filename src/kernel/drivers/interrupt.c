@@ -81,8 +81,6 @@ int interrupt_cascade_register(const struct irq_cascade_tmpl *tmpl)
 		goto unlock;
 	}
 
-	k_spinlock_init(&(*cascade)->lock);
-
 	for (i = 0; i < PLATFORM_IRQ_CHILDREN; i++)
 		list_init(&(*cascade)->child[i].list);
 
@@ -172,7 +170,6 @@ void interrupt_init(struct sof *sof)
 	sof->cascade_root = &cascade_root;
 
 	sof->cascade_root->last_irq = PLATFORM_IRQ_FIRST_CHILD - 1;
-	k_spinlock_init(&sof->cascade_root->lock);
 }
 
 static int irq_register_child(struct irq_cascade_desc *cascade, int irq,

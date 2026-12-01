@@ -5,7 +5,7 @@
 
 /**
  * @file rtos/spinlock.h
- * @brief RTOS spinlock primitives and initialization.
+ * @brief RTOS spinlock primitives.
  * @ingroup rtos_api
  */
 
@@ -15,18 +15,6 @@
 #include <zephyr/kernel.h>
 #include <zephyr/spinlock.h>
 
-/**
- * @brief Initialize a spinlock structure to the unlocked state.
- * @param lock Pointer to the Zephyr k_spinlock structure.
- *
- * Clears the locked atomic flag on SMP systems. Not provided by upstream
- * Zephyr core, but required by SOF multi-core synchronization primitives.
- */
-static inline void k_spinlock_init(struct k_spinlock *lock)
-{
-#ifdef CONFIG_SMP
-	atomic_set(&lock->locked, 0);
-#endif
-}
+/* Zephyr has no spinlock initializer: a zero-filled struct k_spinlock is unlocked. */
 
 #endif /* __ZEPHYR_RTOS_SPINLOCK_H__ */

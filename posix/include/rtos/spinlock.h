@@ -26,8 +26,6 @@ typedef uint32_t k_spinlock_key_t;
 #define spin_lock_dbg(line) do {} while (0)
 #define spin_unlock_dbg(line) do {} while (0)
 
-#define k_spinlock_init(lock) do {} while (0)
-
 static inline k_spinlock_key_t k_spin_lock(struct k_spinlock *l)
 {
 	return 0;

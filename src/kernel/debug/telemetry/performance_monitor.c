@@ -645,7 +645,6 @@ __cold int io_perf_monitor_init(void)
 
 	assert_can_be_cold();
 
-	k_spinlock_init(&self->lock);
 	k_spinlock_key_t key = k_spin_lock(&self->lock);
 
 #ifdef CONFIG_SOF_TELEMETRY_MODULE_RESOURCES
