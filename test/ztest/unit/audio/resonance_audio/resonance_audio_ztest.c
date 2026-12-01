@@ -185,7 +185,9 @@ static int set_pose_ctl(struct processing_module *mod,
 				      (const uint8_t *)&msg, sizeof(msg), NULL, 0);
 }
 
-static struct res_test_ctx *setup_res_ctx(int rate, int in_ch, uint32_t fmt)
+static struct res_test_ctx *setup_res_ctx_chmap(int rate, int in_ch, uint32_t fmt,
+					      uint32_t ch_map, uint32_t buf_frames,
+					      int *prep_ret)
 {
 	const struct sof_uuid uuid = SOF_REG_UUID(resonance_audio);
 	const struct comp_driver *driver = comp_driver_find(&uuid, SOF_COMP_MODULE_ADAPTER);
@@ -199,6 +201,8 @@ static struct res_test_ctx *setup_res_ctx(int rate, int in_ch, uint32_t fmt)
 	uint32_t out_blk_bytes = block_frames * RESONANCE_OUT_CHANNELS * samp_sz;
 	struct ipc4_audio_format in_fmt = make_ipc4_fmt((uint32_t)rate, fmt, (uint16_t)in_ch);
 	struct ipc4_audio_format out_fmt = make_ipc4_fmt((uint32_t)rate, fmt, RESONANCE_OUT_CHANNELS);
+
+	in_fmt.ch_map = ch_map;
 	struct res_extended_cfg mod_cfg = {
 		.base_cfg = {
 			.ibs = in_blk_bytes,
@@ -243,9 +247,10 @@ static struct res_test_ctx *setup_res_ctx(int rate, int in_ch, uint32_t fmt)
 	mod->stream_params = calloc(1, sizeof(*mod->stream_params));
 	zassert_not_null(mod->stream_params);
 
-	ctx->in_buf = create_buf(ctx->dev, 0, fmt, in_ch, rate, in_blk_bytes * 8, true);
+	ctx->in_buf = create_buf(ctx->dev, 0, fmt, in_ch, rate,
+				 buf_frames * (uint32_t)in_ch * samp_sz, true);
 	ctx->out_buf = create_buf(ctx->dev, 0, fmt, RESONANCE_OUT_CHANNELS, rate,
-				  out_blk_bytes * 8, false);
+				  buf_frames * RESONANCE_OUT_CHANNELS * samp_sz, false);
 	zassert_not_null(ctx->in_buf);
 	zassert_not_null(ctx->out_buf);
 
@@ -255,8 +260,16 @@ static struct res_test_ctx *setup_res_ctx(int rate, int in_ch, uint32_t fmt)
 	sink_set_min_free_space(sinks[0], out_blk_bytes);
 
 	ret = mod->dev->drv->adapter_ops->prepare(mod, sources, 1, sinks, 1);
-	zassert_equal(ret, 0, "prepare() failed: %d", ret);
+	if (prep_ret)
+		*prep_ret = ret;
+	else
+		zassert_equal(ret, 0, "prepare() failed: %d", ret);
 	return ctx;
+}
+
+static struct res_test_ctx *setup_res_ctx(int rate, int in_ch, uint32_t fmt)
+{
+	return setup_res_ctx_chmap(rate, in_ch, fmt, 0x76543210, 48 * 8, NULL);
 }
 
 static void pump_frames_s16(struct res_test_ctx *ctx, const int16_t *in_pcm,
@@ -622,6 +635,170 @@ ZTEST(resonance_audio_suite, test_dma_metadata_pin1_and_nonblocking)
 	free(meta_buf->source);
 	buffer_free(meta_buf);
 	destroy_ctx(ctx);
+}
+
+ZTEST(resonance_audio_suite, test_pose_input_mode_auto_reset)
+{
+	struct res_test_ctx *ctx = setup_res_ctx(48000, 2, SOF_IPC_FRAME_S16_LE);
+	struct processing_module *mod = comp_mod(ctx->dev);
+	struct sof_resonance_pose_cfg cfg = {
+		.magic = RESONANCE_POSE_CFG_MAGIC,
+		.version = RESONANCE_POSE_CFG_VERSION,
+		.head_quat = { 0.0f, 0.0f, 0.0f, 1.0f },
+		.master_volume = 1.0f,
+		.input_mode = 0, /* explicit MONO */
+		.flags = BIT(2),
+	};
+	int16_t in_blk[48 * 2];
+	int16_t out_blk[48 * 2];
+	double energy = 0.0;
+	int f;
+
+	zassert_equal(set_pose_ctl(mod, &cfg), 0);
+	cfg.input_mode = RESONANCE_INPUT_MODE_AUTO;
+	zassert_equal(set_pose_ctl(mod, &cfg), 0);
+	zassert_equal(mod->dev->drv->adapter_ops->reset(mod), 0);
+
+	for (f = 0; f < 48; f++) {
+		in_blk[f * 2 + 0] = 10000;
+		in_blk[f * 2 + 1] = -5000;
+	}
+	pump_frames_s16(ctx, in_blk, out_blk, 48);
+	pump_frames_s16(ctx, in_blk, out_blk, 48);
+	for (f = 0; f < 48 * 2; f++)
+		energy += fabs((double)out_blk[f]);
+	zassert_true(energy > 1000.0, "Auto reset to stereo should produce audio");
+
+	destroy_ctx(ctx);
+}
+
+ZTEST(resonance_audio_suite, test_up_down_mixer_51_chmap_and_invalid_chmap)
+{
+	/* up_down_mixer 5.1 ch_map: L(0), C(1), R(2), LS(3), RS(4), LFE(7) = 0xFF743210 */
+	struct res_test_ctx *ctx = setup_res_ctx_chmap(48000, 6, SOF_IPC_FRAME_S16_LE,
+						       0xFF743210, 48 * 8, NULL);
+	struct res_test_ctx *bad_ctx;
+	int16_t in_blk[48 * 6];
+	int16_t out_blk[48 * 2];
+	double left_e = 0.0, right_e = 0.0;
+	int bad_ret = 0;
+	int b, f;
+
+	memset(in_blk, 0, sizeof(in_blk));
+	for (b = 0; b < 8; b++) {
+		for (f = 0; f < 48; f++) {
+			float s = sinf(2.0f * 3.14159265f * 1000.0f *
+				       (float)(b * 48 + f) / 48000.0f);
+			/* Drive slot 1 (Center in L,C,R,LS,RS,LFE). If unremapped, */
+			/* Center would go to Right (30/-30 deg) instead of symmetric Center. */
+			in_blk[f * 6 + 1] = (int16_t)(s * 14000.0f);
+		}
+		pump_frames_s16(ctx, in_blk, out_blk, 48);
+		if (b >= 3) {
+			for (f = 0; f < 48; f++) {
+				left_e += (double)out_blk[f * 2 + 0] * out_blk[f * 2 + 0];
+				right_e += (double)out_blk[f * 2 + 1] * out_blk[f * 2 + 1];
+			}
+		}
+	}
+	zassert_true(left_e > 1e7 && right_e > 1e7, "Remapped Center must render audio");
+	zassert_true(fabs(left_e - right_e) < (left_e + right_e) * 0.05,
+		     "Remapped Center must be symmetric (L=%f R=%f)", left_e, right_e);
+	destroy_ctx(ctx);
+
+	bad_ctx = setup_res_ctx_chmap(48000, 6, SOF_IPC_FRAME_S16_LE,
+				      0xFF000000, 48 * 8, &bad_ret);
+	zassert_equal(bad_ret, -EINVAL, "Incomplete 6ch map must be rejected");
+	destroy_ctx(bad_ctx);
+}
+
+ZTEST(resonance_audio_suite, test_large_batch_512_frames_no_gap)
+{
+	struct res_test_ctx *ctx = setup_res_ctx_chmap(48000, 2, SOF_IPC_FRAME_S16_LE,
+						       0xFFFFFF10, 1024, NULL);
+	struct processing_module *mod = comp_mod(ctx->dev);
+	struct sof_source *sources[1];
+	struct sof_sink *sinks[1];
+	int16_t in_blk[512 * 2];
+	int16_t out_blk[512 * 2];
+	int total_out = 0;
+	int zero_run = 0, max_zero_run = 0;
+	int f, iter;
+
+	sources[0] = audio_buffer_get_source(&ctx->in_buf->audio_buffer);
+	sinks[0] = audio_buffer_get_sink(&ctx->out_buf->audio_buffer);
+
+	for (f = 0; f < 512; f++) {
+		float s = sinf(2.0f * 3.14159265f * 1000.0f * (float)f / 48000.0f);
+		int16_t v = (int16_t)(s * 12000.0f);
+
+		in_blk[f * 2 + 0] = v;
+		in_blk[f * 2 + 1] = v;
+	}
+	/* Bypass so output exactly reflects lookahead + continuous signal with zero gaps. */
+	zassert_equal(set_switch_ctl(mod, RESONANCE_CTL_ID_ENABLE, 0), 0);
+
+	memcpy(audio_stream_get_wptr(&ctx->in_buf->stream), in_blk, sizeof(in_blk));
+	audio_stream_produce(&ctx->in_buf->stream, sizeof(in_blk));
+
+	for (iter = 0; iter < 4 && total_out < 512; iter++) {
+		uint32_t avail_out;
+		int n_got;
+
+		zassert_equal(mod->dev->drv->adapter_ops->process(mod, sources, 1, sinks, 1), 0);
+		avail_out = audio_stream_get_avail_bytes(&ctx->out_buf->stream);
+		if (avail_out > 0) {
+			n_got = (int)(avail_out / (2 * sizeof(int16_t)));
+			memcpy(&out_blk[total_out * 2],
+			       audio_stream_get_rptr(&ctx->out_buf->stream), avail_out);
+			audio_stream_consume(&ctx->out_buf->stream, avail_out);
+			total_out += n_got;
+		}
+	}
+
+	zassert_equal(total_out, 512, "Expected 512 output frames, got %d", total_out);
+	/* Skip initial 48-frame lookahead silence, then verify no >= 8-frame zero gap exists. */
+	for (f = 48; f < 512; f++) {
+		if (out_blk[f * 2] == 0 && out_blk[f * 2 + 1] == 0) {
+			zero_run++;
+			if (zero_run > max_zero_run)
+				max_zero_run = zero_run;
+		} else {
+			zero_run = 0;
+		}
+	}
+	zassert_true(max_zero_run < 8,
+		     "Detected unexpected %d-frame silent gap after 512-frame batch",
+		     max_zero_run);
+	destroy_ctx(ctx);
+}
+
+ZTEST(resonance_audio_suite, test_multi_instance_isolation)
+{
+	struct res_test_ctx *ctx_a = setup_res_ctx(48000, 4, SOF_IPC_FRAME_S16_LE);
+	struct res_test_ctx *ctx_b = setup_res_ctx(48000, 6, SOF_IPC_FRAME_S16_LE);
+	int16_t in_a[48 * 4];
+	int16_t out_a[48 * 2];
+	double energy = 0.0;
+	int b, f;
+
+	/* Free instance B while keeping instance A alive and running. */
+	destroy_ctx(ctx_b);
+
+	memset(in_a, 0, sizeof(in_a));
+	for (b = 0; b < 6; b++) {
+		for (f = 0; f < 48; f++) {
+			in_a[f * 4 + 0] = (int16_t)(8000.0f *
+				sinf(2.0f * 3.14159265f * 1000.0f * (float)(b * 48 + f) / 48000.0f));
+		}
+		pump_frames_s16(ctx_a, in_a, out_a, 48);
+		if (b >= 2) {
+			for (f = 0; f < 48 * 2; f++)
+				energy += (double)out_a[f] * out_a[f];
+		}
+	}
+	zassert_true(energy > 1e6, "Instance A must remain intact after freeing instance B");
+	destroy_ctx(ctx_a);
 }
 
 static void *resonance_suite_setup(void)

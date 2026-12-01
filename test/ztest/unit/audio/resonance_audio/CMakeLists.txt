@@ -112,14 +112,19 @@ set(_res_cxx_srcs
 	"${_res_ra_dir}/utils/sum_and_difference_processor.cc"
 )
 
+set(_res_clang_warn_opts "")
+if(CMAKE_C_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+	set(_res_clang_warn_opts "-Wno-#warnings")
+endif()
+
 set_source_files_properties(${_res_pffft_srcs} PROPERTIES
 	COMPILE_DEFINITIONS "PFFFT_SIMD_DISABLE=1;_GNU_SOURCE=1;M_PI=3.14159265358979323846"
-	COMPILE_OPTIONS "-Wno-unused-function;-Wno-double-promotion"
+	COMPILE_OPTIONS "-Wno-unused-function;-Wno-double-promotion;${_res_clang_warn_opts}"
 )
 
 set_source_files_properties(${_res_cxx_srcs} PROPERTIES
 	COMPILE_DEFINITIONS "PFFFT_SIMD_DISABLE=1;DISABLE_SIMD=1;EIGEN_MPL2_ONLY=1;EIGEN_NO_DEBUG=1;EIGEN_DONT_VECTORIZE=1"
-	COMPILE_OPTIONS "-std=c++17;-fno-exceptions;-fno-rtti;-Wno-unused-function;-Wno-double-promotion;-Wno-deprecated-declarations;-Wno-sign-compare"
+	COMPILE_OPTIONS "-std=c++17;-fno-exceptions;-fno-rtti;-Wno-unused-function;-Wno-double-promotion;-Wno-deprecated-declarations;-Wno-sign-compare;${_res_clang_warn_opts}"
 )
 
 target_sources(app PRIVATE
