@@ -148,6 +148,7 @@ static inline struct sof_tel_hot_line0 *telemetry_get_hot_line0(void)
 #endif
 }
 
+#ifdef CONFIG_SOF_TELEMETRY_DAIS
 static inline struct sof_tel_gw_hot *telemetry_get_gw_hot(int slot)
 {
 #ifdef CONFIG_SOF_TELEMETRY_HOT_CACHE_STAGING
@@ -164,6 +165,7 @@ static inline struct sof_tel_gw_hot *telemetry_get_gw_hot(int slot)
 	return wnd ? &wnd->gw_hot[slot] : NULL;
 #endif
 }
+#endif
 
 static inline void telemetry_flush_hot_staging(struct telemetry_wnd_data *wnd)
 {
