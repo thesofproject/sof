@@ -308,8 +308,8 @@ __cold int ipc4_get_large_config_module_instance(struct ipc4_message_request *ip
 			return IPC4_INVALID_CONFIG_DATA_STRUCT;
 		}
 		/* For now only vendor_config case uses payload from hostbox */
-		dcache_invalidate_region((__sparse_force void __sparse_cache *)MAILBOX_HOSTBOX_BASE,
-					 config->extension.r.data_off_size);
+		sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
+					  config->extension.r.data_off_size);
 		ret = ipc4_get_vendor_config_module_instance(dev, drv,
 							     config->extension.r.init_block,
 							     config->extension.r.final_block,
@@ -371,8 +371,8 @@ __cold int ipc4_set_large_config_module_instance(struct ipc4_message_request *ip
 
 	assert_can_be_cold();
 
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)MAILBOX_HOSTBOX_BASE,
-				 config->extension.r.data_off_size);
+	sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
+				  config->extension.r.data_off_size);
 	tr_dbg(&ipc_tr, "%x : %x",
 	       (uint32_t)config->primary.r.module_id, (uint32_t)config->primary.r.instance_id);
 

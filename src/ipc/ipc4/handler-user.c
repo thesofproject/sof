@@ -75,8 +75,8 @@ static inline const struct ipc4_pipeline_set_state_data *ipc4_get_pipeline_data(
 	const struct ipc4_pipeline_set_state_data *ppl_data;
 
 	ppl_data = (const struct ipc4_pipeline_set_state_data *)MAILBOX_HOSTBOX_BASE;
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)ppl_data,
-				 sizeof(*ppl_data));
+	sys_cache_data_invd_range((void *)ppl_data,
+				  sizeof(*ppl_data));
 
 	return ppl_data;
 }
@@ -424,8 +424,8 @@ int ipc4_pipeline_id_get(struct ipc4_message_request *ipc4,
 			    cnt);
 		return -EINVAL;
 	}
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)ppl_data->ppl_id,
-				 sizeof(int) * cnt);
+	sys_cache_data_invd_range((void *)ppl_data->ppl_id,
+				  sizeof(int) * cnt);
 	if (ppl_count)
 		*ppl_count = cnt;
 	if (ppl_id)
@@ -745,8 +745,8 @@ __cold void ipc4_prepare_for_kcontrol_get(struct comp_dev *dev, uint8_t param_id
 	case SOF_IPC4_ENUM_CONTROL_PARAM_ID:
 	case SOF_IPC4_BYTES_CONTROL_PARAM_ID:
 		/* We have payload in hostbox */
-		dcache_invalidate_region((__sparse_force void __sparse_cache *)MAILBOX_HOSTBOX_BASE,
-					 data_size);
+		sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
+					  data_size);
 
 		/* Copy the control payload header from inbox to outbox */
 		memcpy_s(data_out, data_size, hostbox,
@@ -910,8 +910,8 @@ __cold static int ipc4_process_large_config_get(struct ipc4_message_request *ipc
 	/* check for vendor param first */
 	if (config->extension.r.large_param_id == VENDOR_CONFIG_PARAM) {
 		/* For now only vendor_config case uses payload from hostbox */
-		dcache_invalidate_region((__sparse_force void __sparse_cache *)MAILBOX_HOSTBOX_BASE,
-					 config->extension.r.data_off_size);
+		sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
+					  config->extension.r.data_off_size);
 		ret = ipc4_get_vendor_config_module_instance(dev, drv,
 							     config->extension.r.init_block,
 							     config->extension.r.final_block,
@@ -1062,8 +1062,8 @@ __cold int ipc4_process_large_config_set(struct ipc4_message_request *ipc4)
 
 	assert_can_be_cold();
 
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)MAILBOX_HOSTBOX_BASE,
-				 config->extension.r.data_off_size);
+	sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
+				  config->extension.r.data_off_size);
 	tr_dbg(&ipc_tr, "%x : %x",
 	       (uint32_t)config->primary.r.module_id, (uint32_t)config->primary.r.instance_id);
 

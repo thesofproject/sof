@@ -369,8 +369,8 @@ __cold static int ipc4_module_process_dx(struct ipc4_message_request *ipc4)
 		return IPC4_INVALID_RESOURCE_ID;
 	}
 
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)MAILBOX_HOSTBOX_BASE,
-				 sizeof(dx_info));
+	sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
+				  sizeof(dx_info));
 	ret = memcpy_s(&dx_info, sizeof(dx_info),
 		       (const void *)MAILBOX_HOSTBOX_BASE, sizeof(dx_info));
 	if (ret < 0)

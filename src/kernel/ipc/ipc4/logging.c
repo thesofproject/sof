@@ -142,7 +142,7 @@ __cold int ipc4_logging_enable_logs(bool first_block,
 		return -EINVAL;
 	}
 
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)data, data_offset_or_size);
+	sys_cache_data_invd_range((void *)data, data_offset_or_size);
 
 	/*
 	 * TODO: support is missing for extended log state info that
@@ -246,7 +246,7 @@ __cold int ipc4_logging_enable_logs(bool first_block,
 	 * data may be taken from different core to the one we are working
 	 * on right now.
 	 */
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)data, data_offset_or_size);
+	sys_cache_data_invd_range((void *)data, data_offset_or_size);
 
 	log_state = (const struct ipc4_log_state_info *)data;
 
