@@ -15,6 +15,7 @@
 #define __SOF_LIB_CACHE_H__
 
 #include <arch/lib/cache.h>
+#include <zephyr/cache.h>
 
 /* writeback and invalidate data */
 #define CACHE_WRITEBACK_INV	0
