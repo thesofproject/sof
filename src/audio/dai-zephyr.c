@@ -611,8 +611,6 @@ __cold int dai_common_new(struct dai_data *dd, struct comp_dev *dev,
 		return -ENODEV;
 	}
 
-	k_spinlock_init(&dd->dai->lock);
-
 	dma_sg_init(&dd->config.elem_array);
 	dd->xrun = 0;
 

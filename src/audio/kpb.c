@@ -245,7 +245,7 @@ static void kpb_unlock(struct comp_data *kpb)
 
 static void kpb_lock_init(struct comp_data *kpb)
 {
-	k_spinlock_init(&kpb->lock);
+	/* the host spinlock needs no initialization */
 }
 
 #endif /* __ZEPHYR__ */

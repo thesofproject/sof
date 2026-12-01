@@ -25,7 +25,6 @@ struct k_mutex {
 
 static inline int k_mutex_init(struct k_mutex *mutex)
 {
-	k_spinlock_init(&mutex->lock);
 	return 0;
 }
 

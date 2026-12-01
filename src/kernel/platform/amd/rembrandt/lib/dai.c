@@ -174,25 +174,6 @@ const struct dai_info lib_dai = {
 
 int dai_init(struct sof *sof)
 {
-	int i;
-
-	/* initialize spin locks early to enable ref counting */
-	for (i = 0; i < ARRAY_SIZE(acp_dmic_dai); i++)
-		k_spinlock_init(&acp_dmic_dai[i].lock);
-	for (i = 0; i < ARRAY_SIZE(hsdai); i++)
-		k_spinlock_init(&hsdai[i].lock);
-#ifdef ACP_SP_ENABLE
-	for (i = 0; i < ARRAY_SIZE(spdai); i++)
-		k_spinlock_init(&spdai[i].lock);
-	/* initialize spin locks early to enable ref counting */
-	for (i = 0; i < ARRAY_SIZE(sp_virtual_dai); i++)
-		k_spinlock_init(&sp_virtual_dai[i].lock);
-#endif
-#ifdef ACP_BT_ENABLE
-	/* initialize spin locks early to enable ref counting */
-	for (i = 0; i < ARRAY_SIZE(btdai); i++)
-		k_spinlock_init(&btdai[i].lock);
-#endif
 	sof->dai_info = &lib_dai;
 	return 0;
 }

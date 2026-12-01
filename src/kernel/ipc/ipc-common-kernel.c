@@ -899,7 +899,6 @@ __cold int ipc_init(struct sof *sof)
 	ipc_ks(ipc)->comp_data = ipc->comp_data;
 #endif
 
-	k_spinlock_init(&ipc_ks(ipc)->lock);
 	list_init(&ipc_ks(ipc)->msg_list);
 	list_init(&ipc->comp_list);
 

@@ -693,7 +693,6 @@ static int sof_dax_init(struct processing_module *mod)
 	adapter_data = module_get_private_data(mod);
 	adapter_data->comp_id = dev->ipc_config.id;
 	adapter_data->priority = DAX_USER_PRIORITY_DEFAULT;
-	k_spinlock_init(&adapter_data->lock);
 	dax_ctx = &adapter_data->dax_ctx;
 	cache_params = &adapter_data->cache_params;
 

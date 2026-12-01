@@ -238,7 +238,6 @@ static inline void *__coherent_init(size_t offset, const size_t size)
 	c = (struct coherent *)((uint8_t *)object + offset);
 
 	/* TODO static assert if we are not cache aligned */
-	k_spinlock_init(&c->lock);
 	c->sleep_allowed = false;
 	c->shared = false;
 	c->core = cpu_get_id();
@@ -490,7 +489,6 @@ static inline void *__coherent_init(size_t offset, const size_t size)
 	c = (struct coherent *)((uint8_t *)object + offset);
 
 	/* TODO static assert if we are not cache aligned */
-	k_spinlock_init(&c->lock);
 	c->shared = 0;
 	c->core = cpu_get_id();
 	list_init(&c->list);

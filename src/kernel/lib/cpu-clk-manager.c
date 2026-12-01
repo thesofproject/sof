@@ -93,7 +93,5 @@ int core_kcps_get(int core)
 
 int kcps_budget_init(void)
 {
-	k_spinlock_init(&kcps_data.lock);
-
 	return 0;
 }

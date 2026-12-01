@@ -162,8 +162,6 @@ __cold void pipeline_posn_init(struct sof *sof)
 		k_panic();
 	}
 	k_mutex_init(pipeline_posn_mutex);
-#else
-	k_spinlock_init(&sof->pipeline_posn->lock);
 #endif
 }
 
