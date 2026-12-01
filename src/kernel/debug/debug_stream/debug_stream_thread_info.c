@@ -152,6 +152,17 @@ static uint8_t thread_info_stack_level(struct k_thread *thread, const char *name
 	size_t stack_size, stack_unused;
 	int ret;
 
+#ifdef CONFIG_USERSPACE
+	/*
+	 * Reading a user stack from this kernel thread leaves kernel-ring
+	 * TLB entries that make the window handlers of that thread fault
+	 * and hang the DSP, unless Zephyr flushes them on domain switch.
+	 */
+	if ((thread->base.user_options & K_USER) &&
+	    !IS_ENABLED(CONFIG_XTENSA_MMU_FLUSH_AUTOREFILL_DTLBS_ON_SWAP))
+		return 0;
+#endif
+
 	stack_size = thread->stack_info.size;
 	ret = k_thread_stack_space_get(thread, &stack_unused);
 	if (ret) {
