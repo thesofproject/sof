@@ -10,6 +10,8 @@
 #include <sof/ipc/topology.h>
 #include <sof/schedule/edf_schedule.h>
 #include <sof/audio/component_ext.h>
+#include <sof/audio/buffer.h>
+#include <sof/audio/pipeline.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <errno.h>
@@ -53,7 +55,9 @@ static bool posix_fuzz_teardown_pending;
  * IDs of one type into a local array first and then call the typed
  * free function for each one. Passes run in dependency order
  * (COMPONENT -> BUFFER -> PIPELINE) to keep the SOF topology layer
- * from dereferencing already-freed parents.
+ * from dereferencing already-freed parents. IPC4 has no BUFFER entries
+ * in comp_list, so the COMPONENT pass releases each component's bound
+ * buffers itself, see posix_ipc4_comp_free_buffers().
  *
  * Each typed pass drains in batches: it snapshots up to
  * POSIX_TEARDOWN_BATCH ids, frees them, and repeats until no entry of
@@ -69,6 +73,41 @@ static bool posix_fuzz_teardown_pending;
  * acceptable for a fuzzing harness.
  */
 #define POSIX_TEARDOWN_BATCH 256
+
+#if CONFIG_IPC_MAJOR_4
+/**
+ * \brief Release the IPC4 buffers bound to a component before freeing it.
+ *
+ * IPC4 does not track buffers in comp_list: a buffer created by BIND is
+ * owned by the two components it connects and is released either by
+ * UNBIND or by DELETE_PIPELINE (ipc_pipeline_module_free()), which
+ * disconnects each module and frees a buffer once both of its ends are
+ * gone. ipc_comp_free() alone only detaches the buffers, so freeing
+ * components directly, as the teardown does, would leak every bound
+ * buffer into the heap shared by all following testcases. Mirror the
+ * DELETE_PIPELINE release logic here so the teardown frees exactly what
+ * the firmware would.
+ *
+ * \param cd Component about to be freed with ipc_comp_free().
+ */
+static void posix_ipc4_comp_free_buffers(struct comp_dev *cd)
+{
+	struct comp_buffer *buffer;
+	struct comp_buffer *safe;
+
+	comp_dev_for_each_consumer_safe(cd, buffer, safe) {
+		pipeline_disconnect(cd, buffer, PPL_CONN_DIR_COMP_TO_BUFFER);
+		if (!comp_buffer_get_sink_component(buffer))
+			buffer_free(buffer);
+	}
+
+	comp_dev_for_each_producer_safe(cd, buffer, safe) {
+		pipeline_disconnect(cd, buffer, PPL_CONN_DIR_BUFFER_TO_COMP);
+		if (!comp_buffer_get_source_component(buffer))
+			buffer_free(buffer);
+	}
+}
+#endif
 
 static void posix_ipc_teardown(void)
 {
@@ -155,6 +194,12 @@ static void posix_ipc_teardown(void)
 
 				switch (type) {
 				case COMP_TYPE_COMPONENT:
+#if CONFIG_IPC_MAJOR_4
+					icd = ipc_get_comp_by_id(global_ipc,
+								 ids[i]);
+					if (icd && icd->cd)
+						posix_ipc4_comp_free_buffers(icd->cd);
+#endif
 					ret = ipc_comp_free(global_ipc, ids[i]);
 					break;
 #if CONFIG_IPC_MAJOR_3
