@@ -49,8 +49,8 @@ void mailbox_dspbox_write(size_t offset, const void *src, size_t bytes)
 					      MAILBOX_DSPBOX_SIZE - offset, src, bytes);
 
 	assert(!dsp_write_err);
-	dcache_writeback_region((__sparse_force void __sparse_cache *)(MAILBOX_DSPBOX_BASE +
-								       offset), bytes);
+	sys_cache_data_flush_range((void *)(MAILBOX_DSPBOX_BASE +
+					    offset), bytes);
 }
 
 static inline
@@ -59,8 +59,8 @@ void mailbox_dspbox_read(void *dest, size_t dest_size,
 {
 	int dsp_read_err __unused;
 
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)(MAILBOX_DSPBOX_BASE +
-									offset), bytes);
+	sys_cache_data_invd_range((void *)(MAILBOX_DSPBOX_BASE +
+					   offset), bytes);
 	dsp_read_err = memcpy_s(dest, dest_size,
 				(void *)(MAILBOX_DSPBOX_BASE + offset), bytes);
 	assert(!dsp_read_err);
@@ -80,8 +80,8 @@ void mailbox_hostbox_write(size_t offset, const void *src, size_t bytes)
 					       MAILBOX_HOSTBOX_SIZE - offset, src, bytes);
 
 	assert(!host_write_err);
-	dcache_writeback_region((__sparse_force void __sparse_cache *)(MAILBOX_HOSTBOX_BASE +
-								       offset), bytes);
+	sys_cache_data_flush_range((void *)(MAILBOX_HOSTBOX_BASE +
+					    offset), bytes);
 }
 
 #endif
@@ -92,8 +92,8 @@ void mailbox_hostbox_read(void *dest, size_t dest_size,
 {
 	int host_read_err __unused;
 
-	dcache_invalidate_region((__sparse_force void __sparse_cache *)(MAILBOX_HOSTBOX_BASE +
-									offset), bytes);
+	sys_cache_data_invd_range((void *)(MAILBOX_HOSTBOX_BASE +
+					   offset), bytes);
 	host_read_err = memcpy_s(dest, dest_size,
 				 (void *)(MAILBOX_HOSTBOX_BASE + offset), bytes);
 	assert(!host_read_err);
@@ -114,8 +114,8 @@ void mailbox_stream_write(size_t offset, const void *src, size_t bytes)
 						 MAILBOX_STREAM_SIZE - offset, src, bytes);
 
 	assert(!stream_write_err);
-	dcache_writeback_region((__sparse_force void __sparse_cache *)(MAILBOX_STREAM_BASE +
-								       offset), bytes);
+	sys_cache_data_flush_range((void *)(MAILBOX_STREAM_BASE +
+					    offset), bytes);
 }
 #endif
 

@@ -788,7 +788,7 @@ static const void *mod_fast_get_copy(struct processing_module *mod,
 		return NULL;
 
 	memcpy_s(ptr, size, dram_ptr, size);
-	dcache_writeback_region((__sparse_force void __sparse_cache *)ptr, size);
+	sys_cache_data_flush_range((void *)ptr, size);
 
 	return ptr;
 }

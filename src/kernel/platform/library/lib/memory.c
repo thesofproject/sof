@@ -144,8 +144,8 @@ void platform_init_memmap(struct sof *sof)
 		buf_heap_map[i].count = buffer_count;
 		buf_heap_map[i].free_count = buffer_count;
 	}
-	dcache_writeback_region(buf_heap_map,
-				sizeof(struct block_map) * ARRAY_SIZE(buf_heap_map));
+	sys_cache_data_flush_range(buf_heap_map,
+				   sizeof(struct block_map) * ARRAY_SIZE(buf_heap_map));
 
 	/* access memory map through uncached region */
 	sof->memory_map = cache_to_uncache(&memmap);
