@@ -22,6 +22,7 @@
 #include <sof/list.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <rtos/cache.h>
+#include <rtos/timer.h>
 
 #include "../../../audio/copier/host_copier.h"
 
@@ -62,6 +63,7 @@ BUILD_ASSERT(sizeof(struct telemetry_wnd_data) <= 4096, "telemetry_wnd_data exce
 
 /* Systick variables, one set per core */
 static int telemetry_systick_counter[CONFIG_MAX_CORE_COUNT];
+static uint32_t telemetry_ll_tick_begin[CONFIG_MAX_CORE_COUNT];
 #ifdef CONFIG_INTEL_ADSP_DEBUG_SLOT_MANAGER
 static struct telemetry_wnd_data *wnd_data;
 #endif
@@ -335,35 +337,6 @@ static void telemetry_update_pipelines_section(struct telemetry_wnd_data *wnd)
 	psec->active_ppl_count = ppl_cnt;
 	psec->total_comp_count = comp_cnt;
 	wnd->ext_hdr.secs[3].active_mask = ppl_cnt;
-}
-
-void telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
-{
-	struct telemetry_wnd_data *wnd = telemetry_get_wnd_ptr();
-	uint16_t count = (uint16_t)MIN(n_tasks, (unsigned int)UINT16_MAX);
-
-	if (core < 0 || core >= MIN(CONFIG_MAX_CORE_COUNT, SOF_TEL_MAX_CORES))
-		return;
-
-	tel_state()->ll_task_count[core] = count;
-	if (telemetry_ext_ready && wnd) {
-		struct sof_tel_hot_line0 *hot0 = telemetry_get_hot_line0();
-
-		telemetry_seq_begin(wnd);
-		if (hot0)
-			hot0->active_ll_tasks[core] = count;
-		wnd->ppl_sec.core_sched[core].ll_task_count = count;
-		if (count == 0) {
-			wnd->system_tick_info[core].last_time_elapsed = 0;
-			wnd->system_tick_info[core].avg_utilization = 0;
-			telemetry_perf_period_sum[core] = 0;
-			telemetry_perf_period_cnt[core] = 0;
-			memset(&telemetry_perf_queue[core], 0,
-			       sizeof(telemetry_perf_queue[core]));
-		}
-		telemetry_flush_hot_staging(wnd);
-		telemetry_seq_end(wnd);
-	}
 }
 
 void telemetry_notify_pipeline_change(void)
@@ -1227,7 +1200,7 @@ __cold int telemetry_init(void)
 	return 0;
 }
 
-void telemetry_update(uint32_t begin_stamp, uint32_t current_stamp)
+static void telemetry_update(uint32_t begin_stamp, uint32_t current_stamp)
 {
 	int prid = cpu_get_id();
 	uint32_t elapsed = current_stamp - begin_stamp;
@@ -1303,7 +1276,7 @@ void telemetry_update(uint32_t begin_stamp, uint32_t current_stamp)
 				hot0->ll_overrun_count[prid]++;
 		}
 
-#ifdef CONFIG_SOF_TELEMETRY_PIPELINES
+		/* the last tick runs after the last task is gone */
 		if (prid < SOF_TEL_MAX_CORES &&
 		    tel_state()->ll_task_count[prid] == 0) {
 			systick_info[prid].last_time_elapsed = 0;
@@ -1313,7 +1286,6 @@ void telemetry_update(uint32_t begin_stamp, uint32_t current_stamp)
 			memset(&telemetry_perf_queue[prid], 0,
 			       sizeof(telemetry_perf_queue[prid]));
 		}
-#endif
 
 		telemetry_flush_hot_staging(wnd_data);
 		ticks = ++tel_state()->total_tick_counter;
@@ -1323,6 +1295,84 @@ void telemetry_update(uint32_t begin_stamp, uint32_t current_stamp)
 	}
 #endif
 }
+
+void z_impl_telemetry_ll_tick_start(void)
+{
+	telemetry_ll_tick_begin[cpu_get_id()] = (uint32_t)telemetry_timestamp();
+}
+
+void z_impl_telemetry_ll_tick_end(void)
+{
+	const uint32_t current_stamp = (uint32_t)telemetry_timestamp();
+
+	telemetry_update(telemetry_ll_tick_begin[cpu_get_id()], current_stamp);
+}
+
+void z_impl_telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
+{
+#ifdef CONFIG_SOF_TELEMETRY_EXTENDED_WINDOW
+	struct telemetry_wnd_data *wnd = telemetry_get_wnd_ptr();
+	uint16_t count = (uint16_t)MIN(n_tasks, (unsigned int)UINT16_MAX);
+
+	if (core < 0 || core >= MIN(CONFIG_MAX_CORE_COUNT, SOF_TEL_MAX_CORES))
+		return;
+
+	tel_state()->ll_task_count[core] = count;
+	if (telemetry_ext_ready && wnd) {
+		struct sof_tel_hot_line0 *hot0 = telemetry_get_hot_line0();
+
+		telemetry_seq_begin(wnd);
+		if (hot0)
+			hot0->active_ll_tasks[core] = count;
+#ifdef CONFIG_SOF_TELEMETRY_PIPELINES
+		wnd->ppl_sec.core_sched[core].ll_task_count = count;
+#endif
+		if (count == 0) {
+			wnd->system_tick_info[core].last_time_elapsed = 0;
+			wnd->system_tick_info[core].avg_utilization = 0;
+			telemetry_perf_period_sum[core] = 0;
+			telemetry_perf_period_cnt[core] = 0;
+			memset(&telemetry_perf_queue[core], 0,
+			       sizeof(telemetry_perf_queue[core]));
+		}
+		telemetry_flush_hot_staging(wnd);
+		telemetry_seq_end(wnd);
+	}
+#else
+	(void)core;
+	(void)n_tasks;
+#endif
+}
+
+#ifdef CONFIG_USERSPACE
+#include <zephyr/internal/syscall_handler.h>
+#include <sof/userspace/syscall_caller.h>
+
+void z_vrfy_telemetry_ll_tick_start(void)
+{
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_LL);
+
+	z_impl_telemetry_ll_tick_start();
+}
+#include <zephyr/syscalls/telemetry_ll_tick_start_mrsh.c>
+
+void z_vrfy_telemetry_ll_tick_end(void)
+{
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_LL);
+
+	z_impl_telemetry_ll_tick_end();
+}
+#include <zephyr/syscalls/telemetry_ll_tick_end_mrsh.c>
+
+void z_vrfy_telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
+{
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+	K_OOPS(K_SYSCALL_VERIFY(core >= 0 && core < CONFIG_MAX_CORE_COUNT));
+
+	z_impl_telemetry_notify_ll_task_count(core, n_tasks);
+}
+#include <zephyr/syscalls/telemetry_notify_ll_task_count_mrsh.c>
+#endif
 
 /*
  * Register the telemetry debug window slot before notify_host_boot_complete
