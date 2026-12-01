@@ -447,7 +447,7 @@ static int dummy_dma_probe(struct dma *dma)
 		dma_chan_set_data(&dma->chan[i], &chanp[i]);
 	}
 
-	atomic_init(&dma->num_channels_busy, 0);
+	atomic_set(&dma->num_channels_busy, 0);
 
 	return 0;
 }

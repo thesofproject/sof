@@ -82,7 +82,7 @@ static int32_t flag_process(struct dax_adapter_data *adapter_data,
 	}
 #else
 	/* Non-Zephyr builds run single-threaded (no DP mode), there is no synchronous problem */
-	int32_t old_flags = atomic_read(&adapter_data->proc_flags);
+	int32_t old_flags = atomic_get(&adapter_data->proc_flags);
 
 	switch (opt_mode) {
 	case DAX_FLAG_READ:

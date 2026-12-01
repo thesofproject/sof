@@ -48,7 +48,7 @@ static inline void sa_set_panic_on_delay(bool enabled)
 		atomic_sub(&sa->panic_cnt, 1);
 
 	/* enable panic only if no refs */
-	sa->panic_on_delay = !atomic_read(&sa->panic_cnt);
+	sa->panic_on_delay = !atomic_get(&sa->panic_cnt);
 
 }
 

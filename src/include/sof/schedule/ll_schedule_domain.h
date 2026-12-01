@@ -354,8 +354,8 @@ static inline struct ll_schedule_domain *domain_init
 #else
 	k_spinlock_init(&domain->lock);
 #endif
-	atomic_init(&domain->total_num_tasks, 0);
-	atomic_init(&domain->enabled_cores, 0);
+	atomic_set(&domain->total_num_tasks, 0);
+	atomic_set(&domain->enabled_cores, 0);
 
 	return domain;
 }

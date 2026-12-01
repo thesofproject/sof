@@ -299,7 +299,7 @@ static int acp_dai_hs_dma_probe(struct dma *dma)
 		dma->chan[channel].index = channel;
 		dma->chan[channel].status = COMP_STATE_INIT;
 	}
-	atomic_init(&dma->num_channels_busy, 0);
+	atomic_set(&dma->num_channels_busy, 0);
 	return 0;
 }
 

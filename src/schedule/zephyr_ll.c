@@ -117,7 +117,7 @@ static void zephyr_ll_task_done(struct zephyr_ll *sch,
 
 	tr_info(&ll_tr, "task complete %p %pU", task, task->uid);
 	tr_info(&ll_tr, "num_tasks %d total_num_tasks %ld",
-		sch->n_tasks, atomic_read(&sch->ll_domain->total_num_tasks));
+		sch->n_tasks, atomic_get(&sch->ll_domain->total_num_tasks));
 
 	/*
 	 * If this is the last task, domain_unregister() won't return. It is

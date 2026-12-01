@@ -5,7 +5,6 @@
 // Uses the posix/include stubs of the Zephyr APIs, as the non-Zephyr host
 // builds do. Built with the host include paths only, see CMakeLists.txt.
 
-#include <rtos/atomic.h>
 #include <rtos/panic.h>
 #include <zephyr/cache.h>
 #include <zephyr/sys/__assert.h>
@@ -33,8 +32,8 @@ void host_stub_atomic_seq(struct stub_atomic_seq *seq)
 {
 	atomic_t a;
 
-	atomic_init(&a, STUB_ATOMIC_INIT);
-	seq->read_after_init = atomic_read(&a);
+	atomic_set(&a, STUB_ATOMIC_INIT);
+	seq->read_after_init = atomic_get(&a);
 	seq->set_ret = atomic_set(&a, STUB_ATOMIC_SET);
 	seq->add_ret = atomic_add(&a, STUB_ATOMIC_ADD);
 	seq->sub_ret = atomic_sub(&a, STUB_ATOMIC_SUB);

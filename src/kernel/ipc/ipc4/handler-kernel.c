@@ -195,7 +195,7 @@ void z_vrfy_ipc_compound_post_start(uint32_t msg_id, int ret, bool delayed)
 
 void ipc_compound_msg_done(uint32_t msg_id, int error)
 {
-	if (!atomic_read(&msg_data.delayed_reply)) {
+	if (!atomic_get(&msg_data.delayed_reply)) {
 		ipc_cmd_err(&ipc_tr, "unexpected delayed reply");
 		return;
 	}
@@ -224,7 +224,7 @@ int z_impl_ipc_wait_for_compound_msg(void)
 {
 	int try_count = 30;
 
-	while (atomic_read(&msg_data.delayed_reply)) {
+	while (atomic_get(&msg_data.delayed_reply)) {
 		k_sleep(Z_TIMEOUT_US(250));
 
 		if (!try_count--) {
