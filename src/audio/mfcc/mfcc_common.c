@@ -627,8 +627,11 @@ static void mfcc_prepare_output(struct mfcc_state *state, int num_ceps)
  *
  * Writes the pending data header (if any) followed by the pending
  * int32_t Mel/cepstral payload into the sink as a contiguous blob,
- * without zero padding. Every prepared hop is committed. VAD must not
- * drop frames: the downstream streaming detector runs continuously.
+ * without zero padding. Every prepared hop is committed unless both
+ * VAD and DTX are enabled. With DTX, after the configured number of
+ * trailing silence hops, the VAD=0 hops are suppressed except for an
+ * optional periodic silence hop. The streaming wake-word blobs have DTX
+ * disabled because the detector must see every hop.
  *
  * \param[in,out] mod Processing module.
  * \param[in,out] cd MFCC component data.
@@ -650,10 +653,43 @@ static int mfcc_output_compress(struct processing_module *mod, struct mfcc_comp_
 	uint8_t *dst;
 	int ret;
 	bool pending;
+	bool send_periodic;
 
 	pending = state->header_pending || state->out_remain > 0;
 	if (!pending)
 		return 0;
+
+	if (num_ceps > 0 && cd->config->enable_vad && !cd->vad.is_speech) {
+		state->vad_silence_count++;
+		/* With DTX enabled, send the configured number of trailing
+		 * silence hops, then suppress. After the trailing hops,
+		 * optionally send a periodic silence hop at the configured
+		 * interval. This gives the host enough silence to detect the
+		 * end of speech and keeps it updated during long silence.
+		 * Without DTX, every hop is sent regardless of VAD.
+		 */
+		if (cd->config->enable_dtx &&
+		    state->vad_silence_count > state->dtx_trailing_silence) {
+			send_periodic = false;
+			if (state->dtx_silence_interval > 0) {
+				state->dtx_silence_counter++;
+				if (state->dtx_silence_counter >= state->dtx_silence_interval) {
+					state->dtx_silence_counter = 0;
+					send_periodic = true;
+				}
+			}
+
+			if (!send_periodic) {
+				/* Suppress this hop */
+				state->header_pending = false;
+				state->out_remain = 0;
+				return 0;
+			}
+		}
+	} else {
+		state->vad_silence_count = 0;
+		state->dtx_silence_counter = 0;
+	}
 
 	size_t sample_size = mfcc_out_sample_size(state);
 
