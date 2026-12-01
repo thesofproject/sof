@@ -12,7 +12,7 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
 #include <rtos/sof.h>
-#include <rtos/atomic.h>
+#include <zephyr/sys/atomic.h>
 #include <sof/audio/component.h>
 #include <rtos/bit.h>
 #include <sof/kernel/drivers/acp_dai_dma.h>

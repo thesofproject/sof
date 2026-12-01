@@ -17,7 +17,7 @@
 #define __SOF_LIB_DMA_H__
 
 #include <platform/lib/dma.h>
-#include <rtos/atomic.h>
+#include <zephyr/sys/atomic.h>
 #include <rtos/bit.h>
 #include <rtos/alloc.h>
 #include <sof/lib/io.h>

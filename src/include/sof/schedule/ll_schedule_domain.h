@@ -14,7 +14,7 @@
 #ifndef __SOF_SCHEDULE_LL_SCHEDULE_DOMAIN_H__
 #define __SOF_SCHEDULE_LL_SCHEDULE_DOMAIN_H__
 
-#include <rtos/atomic.h>
+#include <zephyr/sys/atomic.h>
 #include <rtos/panic.h>
 #include <rtos/alloc.h>
 #include <sof/lib/cpu.h>

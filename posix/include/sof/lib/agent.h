@@ -8,7 +8,7 @@
 #ifndef __SOF_LIB_AGENT_H__
 #define __SOF_LIB_AGENT_H__
 
-#include <rtos/atomic.h>
+#include <zephyr/sys/atomic.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/perf_cnt.h>
 #include <rtos/task.h>

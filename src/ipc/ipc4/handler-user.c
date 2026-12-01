@@ -31,7 +31,7 @@
 #include <ipc/trace.h>
 #include <user/trace.h>
 
-#include <rtos/atomic.h>
+#include <zephyr/sys/atomic.h>
 #include <rtos/kernel.h>
 #include <sof/lib_manager.h>
 
