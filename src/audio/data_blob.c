@@ -42,14 +42,17 @@ static void comp_free_data_blob(struct comp_data_blob_handler *blob_handler)
 {
 	assert(blob_handler);
 
-	if (!blob_handler->data)
-		return;
-
+	/* data_new may hold a partially received blob even when no blob has
+	 * been committed to data yet, so the two must be released independently.
+	 */
 	blob_handler->free(blob_handler, blob_handler->data);
 	blob_handler->free(blob_handler, blob_handler->data_new);
 	blob_handler->data = NULL;
 	blob_handler->data_new = NULL;
 	blob_handler->data_size = 0;
+	blob_handler->new_data_size = 0;
+	blob_handler->data_pos = 0;
+	blob_handler->data_ready = false;
 }
 
 void comp_data_blob_set_validator(struct comp_data_blob_handler *blob_handler,
