@@ -84,11 +84,11 @@ static const double kEpsilonDouble = 1e-6;
 static const float kEpsilonFloat = 1e-6f;
 
 // Inverse square root of two (equivalent to -3dB audio signal attenuation).
-static const float kInverseSqrtTwo = 1.0f / std::sqrt(2.0f);
+static constexpr float kInverseSqrtTwo = 0.7071067811865475f;
 
 // Square roots.
-static const float kSqrtTwo = std::sqrt(2.0f);
-static const float kSqrtThree = std::sqrt(3.0f);
+static constexpr float kSqrtTwo = 1.4142135623730951f;
+static constexpr float kSqrtThree = 1.7320508075688772f;
 
 // Pi in radians.
 static const float kPi = static_cast<float>(M_PI);
@@ -104,7 +104,7 @@ static const float kRadiansFromDegrees = static_cast<float>(M_PI / 180.0);
 static const float kDegreesFromRadians = static_cast<float>(180.0 / M_PI);
 
 // The negated natural logarithm of 1000.
-static const float kNegativeLog1000 = -std::log(1000.0f);
+static constexpr float kNegativeLog1000 = -6.907755278982137f;
 
 // The lowest octave band for computing room effects.
 static const float kLowestOctaveBandHz = 31.25f;

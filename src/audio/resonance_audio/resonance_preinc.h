@@ -3,6 +3,11 @@
 #define __RESONANCE_PREINC_H__
 
 #include <cstdlib>
+#include <cstring>
+#include <cwchar>
+#if defined(__has_include) && __has_include(<malloc.h>)
+#include <malloc.h>
+#endif
 
 extern "C" {
 void *res_shim_malloc(size_t size);

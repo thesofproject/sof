@@ -32,6 +32,12 @@ else()
   set(_res_ar "${CMAKE_AR}")
 endif()
 
+if(NOT DEFINED CMAKE_OBJCOPY)
+  set(_res_objcopy "objcopy")
+else()
+  set(_res_objcopy "${CMAKE_OBJCOPY}")
+endif()
+
 set(RESONANCE_AUDIO_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/resonance-audio-install"
     CACHE INTERNAL "resonance_audio: static library install prefix")
 
@@ -51,8 +57,39 @@ else()
 endif()
 
 set(_res_clang_fp_flags "")
-if(CMAKE_C_COMPILER_ID MATCHES "Clang")
-  set(_res_clang_fp_flags "-Xclang -target-feature -Xclang -fp")
+if("${ARCH}" STREQUAL "xtensa" AND CMAKE_C_COMPILER_ID MATCHES "Clang")
+  if(CMAKE_C_COMPILER_TARGET)
+    set(_res_target_flag "--target=${CMAKE_C_COMPILER_TARGET}")
+  else()
+    set(_res_target_flag "--target=xtensa")
+  endif()
+  set(_res_mcpu "")
+  if(DEFINED XTENSA_CLANG_MCPU AND NOT "${XTENSA_CLANG_MCPU}" STREQUAL "")
+    set(_res_mcpu "${XTENSA_CLANG_MCPU}")
+  elseif(DEFINED XTENSA_CORE_ID AND NOT "${XTENSA_CORE_ID}" STREQUAL "")
+    set(_res_mcpu "${XTENSA_CORE_ID}")
+  elseif(DEFINED CMAKE_C_FLAGS AND "${CMAKE_C_FLAGS}" MATCHES "-mcpu=([^ ]+)")
+    set(_res_mcpu "${CMAKE_MATCH_1}")
+  elseif(DEFINED TOOLCHAIN_C_FLAGS AND "${TOOLCHAIN_C_FLAGS}" MATCHES "-mcpu=([^ ]+)")
+    set(_res_mcpu "${CMAKE_MATCH_1}")
+  elseif(DEFINED CONFIG_SOC_TOOLCHAIN_NAME)
+    if("${CONFIG_SOC_TOOLCHAIN_NAME}" STREQUAL "intel_ace30_ptl")
+      set(_res_mcpu "intel_ace30_adsp")
+    elseif("${CONFIG_SOC_TOOLCHAIN_NAME}" STREQUAL "intel_ace15_mtpm")
+      set(_res_mcpu "intel_ace15_adsp")
+    elseif("${CONFIG_SOC_TOOLCHAIN_NAME}" STREQUAL "intel_ace40")
+      set(_res_mcpu "intel_ace40_adsp")
+    else()
+      set(_res_mcpu "${CONFIG_SOC_TOOLCHAIN_NAME}")
+    endif()
+  endif()
+  set(_res_arch_flags "${_res_target_flag} -fintegrated-as ${_res_arch_flags}")
+  if(_res_mcpu)
+    set(_res_arch_flags "${_res_arch_flags} -mcpu=${_res_mcpu}")
+  endif()
+  if(NOT CONFIG_FPU)
+    set(_res_clang_fp_flags "-Xclang -target-feature -Xclang -fp")
+  endif()
 endif()
 
 # Locate C++ stdlib headers when building on Xtensa without linking libstdc++.
@@ -63,6 +100,7 @@ else()
   set(_xtensa_target "intel_ace30_ptl")
 endif()
 
+set(_sdk_cxx_dir "")
 if(CMAKE_CXX_COMPILER)
   get_filename_component(_cxx_bin_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
   get_filename_component(_cxx_tc_dir "${_cxx_bin_dir}" DIRECTORY)
@@ -72,8 +110,14 @@ if(CMAKE_CXX_COMPILER)
     set(_sdk_cxx_dir "${_cxx_tc_dir}")
   endif()
 endif()
-if(NOT _sdk_cxx_dir AND DEFINED ENV{ZEPHYR_SDK_INSTALL_DIR})
-  set(_sdk_cxx_dir "$ENV{ZEPHYR_SDK_INSTALL_DIR}/gnu/xtensa-${_xtensa_target}_zephyr-elf/xtensa-${_xtensa_target}_zephyr-elf")
+set(_res_sdk_root "")
+if(DEFINED ENV{ZEPHYR_SDK_INSTALL_DIR})
+  set(_res_sdk_root "$ENV{ZEPHYR_SDK_INSTALL_DIR}")
+elseif(DEFINED ZEPHYR_SDK_INSTALL_DIR)
+  set(_res_sdk_root "${ZEPHYR_SDK_INSTALL_DIR}")
+endif()
+if(NOT _sdk_cxx_dir AND _res_sdk_root)
+  set(_sdk_cxx_dir "${_res_sdk_root}/gnu/xtensa-${_xtensa_target}_zephyr-elf/xtensa-${_xtensa_target}_zephyr-elf")
 endif()
 if(_sdk_cxx_dir AND EXISTS "${_sdk_cxx_dir}/include/c++")
   file(GLOB _sdk_cxx_ver_dirs LIST_DIRECTORIES true "${_sdk_cxx_dir}/include/c++/*")
@@ -86,6 +130,13 @@ endif()
 set(_res_sysroot_inc "")
 if(CMAKE_SYSROOT)
   set(_res_sysroot_inc "--sysroot=${CMAKE_SYSROOT}")
+elseif(CMAKE_C_COMPILER_ID MATCHES "Clang" AND _sdk_cxx_dir AND EXISTS "${_sdk_cxx_dir}/include")
+  set(_res_sysroot_inc "--sysroot=${_sdk_cxx_dir}")
+endif()
+
+set(_res_sdk_libstdcxx "")
+if(_sdk_cxx_dir AND EXISTS "${_sdk_cxx_dir}/lib/libstdc++.a")
+  set(_res_sdk_libstdcxx "${_sdk_cxx_dir}/lib/libstdc++.a")
 endif()
 
 set(_res_pffft_srcs
@@ -198,10 +249,14 @@ done
 for f in ${_res_cxx_srcs_str}; do
   bn=\$(basename \"\$f\")
   ${_res_cxx_compiler} \$CXXFLAGS -c \"\$f\" -o \"\$OBJ/\${idx}_\${bn}.o\"
+  ${_res_objcopy} -R .init_array -R .rela.init_array \"\$OBJ/\${idx}_\${bn}.o\" 2>/dev/null || true
   idx=\$((idx + 1))
 done
 
-LIBSTDCXX_A=\$(${_res_cxx_compiler} -print-file-name=libstdc++.a 2>/dev/null || true)
+LIBSTDCXX_A=\$(${_res_cxx_compiler} ${_res_arch_flags} ${_res_sysroot_inc} -print-file-name=libstdc++.a 2>/dev/null || true)
+if [ ! -f \"\$LIBSTDCXX_A\" ] && [ -f \"${_res_sdk_libstdcxx}\" ]; then
+  LIBSTDCXX_A=\"${_res_sdk_libstdcxx}\"
+fi
 if [ -n \"\$LIBSTDCXX_A\" ] && [ -f \"\$LIBSTDCXX_A\" ]; then
   (cd \"\$OBJ\" && ${_res_ar} x \"\$LIBSTDCXX_A\" list.o tree.o 2>/dev/null || true)
 fi
@@ -217,6 +272,8 @@ add_custom_command(
   OUTPUT "${RESONANCE_AUDIO_INSTALL_DIR}/lib/libresonance_audio_dsp.a"
   COMMAND sh "${CMAKE_CURRENT_BINARY_DIR}/resonance-audio-build.sh"
   DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/resonance-audio-build.sh"
+          "${_res_mod_dir}/resonance_preinc.h"
+          "${_res_mod_dir}/overrides/base/constants_and_types.h"
           ${_res_pffft_srcs}
           ${_res_cxx_srcs}
   VERBATIM)
