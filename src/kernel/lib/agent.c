@@ -114,7 +114,7 @@ __cold void sa_init(struct sof *sof, uint64_t timeout)
 	sof->sa->panic_timeout = 2 * ticks;	/* 100% delay */
 	sof->sa->warn_timeout = ticks + ticks / 20;	/* 5% delay */
 
-	atomic_init(&sof->sa->panic_cnt, 0);
+	atomic_set(&sof->sa->panic_cnt, 0);
 	sof->sa->panic_on_delay = true;
 
 	if (ticks > UINT_MAX || sof->sa->warn_timeout > UINT_MAX ||

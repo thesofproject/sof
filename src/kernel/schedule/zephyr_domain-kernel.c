@@ -181,7 +181,7 @@ static int zephyr_domain_unregister(struct ll_schedule_domain *domain,
 
 	key = k_spin_lock(&domain->lock);
 
-	if (!atomic_read(&domain->total_num_tasks)) {
+	if (!atomic_get(&domain->total_num_tasks)) {
 		/* Disable the watchdog */
 		watchdog_disable(core);
 
@@ -338,7 +338,7 @@ static void zephyr_domain_thread_free(struct ll_schedule_domain *domain,
 	/* Still tasks on other cores, only clean up this core's thread */
 	k_mutex_lock(domain->lock, K_FOREVER);
 
-	if (!num_tasks && !atomic_read(&domain->total_num_tasks)) {
+	if (!num_tasks && !atomic_get(&domain->total_num_tasks)) {
 		/* Last task globally: stop the timer and watchdog */
 		watchdog_disable(core);
 
