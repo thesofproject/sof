@@ -2,7 +2,7 @@
 # Each line is a file pattern followed by one or more owners.
 
 # These owners will be the default owners for everything in the repo.
-*       @lgirdwood @plbossart @mmaka1 @lbetlej @dbaluta @kv2019i
+*       @lgirdwood @dbaluta @kv2019i
 
 # Order is important. The last matching pattern has the most precedence.
 # File patterns work mostly like .gitignore. Try to keep this file
@@ -11,72 +11,72 @@
 
 # include files
 src/include/ipc/**			@thesofproject/steering-committee
-src/include/ipc/**			@randerwang @tmleman @pblaszko
-src/include/ipc4/**			@randerwang @tmleman @pblaszko
+src/include/ipc/**			@tmleman
+src/include/ipc4/**			@tmleman
 src/include/kernel/**			@thesofproject/steering-committee
 src/include/user/**			@thesofproject/steering-committee
 src/include/sof/audio/aria/*		@abonislawski
-src/include/sof/audio/kpb.h		@fkwasowi @iganakov
-src/include/sof/audio/mux.h		@fkwasowi
+# src/include/sof/audio/kpb.h		TODO
+# src/include/sof/audio/mux.h		TODO
 src/include/sof/audio/up_down_mixer/*	@abonislawski
-src/include/sof/audio/codec_adapter/*	@cujomalainey @abonislawski @dbaluta
-src/include/sof/audio/module_adapter/*	@ranj063 @jxstelter
-src/kernel/include/sof/kernel/drivers/acp_dai_dma.h	@bhiregoudar @sunilkumardommati
-src/kernel/include/sof/kernel/drivers/afe*	@yaochunhung
+src/include/sof/audio/codec_adapter/*	@abonislawski @dbaluta
+# src/include/sof/audio/module_adapter/*	TODO
+src/kernel/include/sof/kernel/drivers/acp_dai_dma.h	@sneha-voona @DINESHKUMARK1
+src/kernel/include/sof/kernel/drivers/afe*	@andrew-mtk @mtkcyril
 
 # audio component
 src/audio/src*				@singalsu @abonislawski
 # src/audio/chain_dma*			TODO
-src/audio/copier/*			@randerwang @abonislawski @pblaszko
+src/audio/copier/*			@abonislawski
 src/audio/eq*				@singalsu
 src/audio/eq_fir*			@singalsu
 src/audio/eq_iir*			@singalsu
 src/audio/tone.c			@singalsu
-src/audio/kpb.c				@fkwasowi @iganakov
-src/audio/mux/*				@fkwasowi
+# src/audio/kpb.c			TODO
+# src/audio/mux/*			TODO
 src/audio/dcblock*			@thesofproject/google
 src/audio/crossover*			@thesofproject/google
 src/audio/tdfb*                         @singalsu
 src/audio/drc/*				@thesofproject/google
-src/audio/selector/*			@tlissows
+# src/audio/selector/*			TODO
 src/audio/up_down_mixer/*		@abonislawski
 src/audio/multiband_drc/*		@thesofproject/google
-src/audio/codec_adapter/*		@cujomalainey @abonislawski @dbaluta
-src/audio/module_adapter/*		@ranj063 @jxstelter
+src/audio/codec_adapter/*		@abonislawski @dbaluta
+# src/audio/module_adapter/*		TODO
 src/audio/google/*			@thesofproject/google
 
 # platforms
-src/kernel/platform/imx8/**			@dbaluta
-src/platform/imx8/**				@dbaluta
-src/kernel/platform/amd/**			@bhiregoudar @sunilkumardommati
-src/kernel/platform/mtk/**			@yaochunhung @kuanhsuncheng
+src/kernel/platform/imx*/**			@dbaluta @LaurentiuM1234 @iuliana-prodan
+src/platform/imx*/**				@dbaluta @LaurentiuM1234 @iuliana-prodan
+src/kernel/platform/amd/**			@sneha-voona @DINESHKUMARK1
+src/kernel/platform/mtk/**			@andrew-mtk @mtkcyril
 
 # drivers
 src/drivers/intel/dmic.c		@singalsu
-src/kernel/drivers/imx/**		@dbaluta
-src/kernel/drivers/amd/*		@bhiregoudar @sunilkumardommati
-src/kernel/drivers/mediatek/**		@yaochunhung @kuanhsuncheng
+src/kernel/drivers/imx/**		@dbaluta @LaurentiuM1234 @iuliana-prodan
+src/kernel/drivers/amd/**		@sneha-voona @DINESHKUMARK1
+src/kernel/drivers/mediatek/**		@andrew-mtk @mtkcyril
 
 # other libs
 src/math/*				@singalsu
-src/ipc/*				@bardliao @tmleman @pblaszko
-src/kernel/ipc/**			@bardliao @tmleman @pblaszko
+src/ipc/*				@bardliao @tmleman
+src/kernel/ipc/**			@bardliao @tmleman
 # src/lib/*				TODO
-src/schedule				@pblaszko @marcinszkudlinski @dbaluta @LaurentiuM1234
-src/kernel/schedule			@pblaszko @marcinszkudlinski @dbaluta @LaurentiuM1234
+src/schedule				@dbaluta @LaurentiuM1234
+src/kernel/schedule			@dbaluta @LaurentiuM1234
 
 # samples
-samples/audio/detect_test.c		@iganakov
+# samples/audio/detect_test.c		TODO
 
 # other helpers
 # Many files overridden by *.(ba)sh pattern below
 # scripts/*				TODO
 
 # tools(old 'soft' repo)
-tools/logger/*				@bkokoszx @akloniex
-tools/topology/**			@ranj063
-tools/topology/topology2/**		@ranj063 @jsarha
-tools/testbench/*			@ranj063
+# tools/logger/*			TODO
+# tools/topology/**			TODO
+# tools/topology/topology2/**		TODO
+# tools/testbench/*			TODO
 tools/test/audio/*			@singalsu
 tools/ctl/*				@singalsu
 tools/tune/*				@singalsu
@@ -85,10 +85,10 @@ tools/tune/dcblock/*			@thesofproject/google
 tools/tune/drc/*			@thesofproject/google
 tools/oss-fuzz/*			@thesofproject/google
 
-zephyr/**				@kv2019i @lyakh @iuliana-prodan @dbaluta @abonislawski
+zephyr/**				@kv2019i @iuliana-prodan @dbaluta @abonislawski
 zephyr/lib/cpu.c			@tmleman
-zephyr/lib/alloc.c			@dabekjakub
-zephyr/lib/regions_mm.c			@dabekjakub
+# zephyr/lib/alloc.c			TODO
+# zephyr/lib/regions_mm.c		TODO
 
 # CMake
 
@@ -105,9 +105,9 @@ zephyr/lib/regions_mm.c			@dabekjakub
 
 # *.sh					TODO
 # *.bash				TODO
-*trace.*				@akloniex
+# *trace.*				TODO
 
-/.github/				@dbaluta @cujomalainey @lgirdwood
+/.github/				@dbaluta @lgirdwood
 
 # You can also use email addresses if you prefer.
 #docs/*  docs@example.com
