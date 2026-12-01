@@ -119,6 +119,19 @@ struct vregion *z_vrfy_vregion_create_map(uintptr_t *vreg_start, size_t *vreg_si
 
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(vreg_start, sizeof(*vreg_start)));
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(vreg_size, sizeof(*vreg_size)));
+
+	/*
+	 * The region memory is mapped into the LL memory domain, so the
+	 * kernel must not run its interim heap. The DP module regions have
+	 * an owner heap, so no user thread needs a kernel-run one.
+	 */
+	BUILD_ASSERT(!IS_ENABLED(CONFIG_SOF_VREGION_USER_HEAP) ||
+		     !IS_ENABLED(CONFIG_ZEPHYR_DP_SCHEDULER) ||
+		     IS_ENABLED(CONFIG_SOF_VREGION_OWNER_HEAP),
+		     "DP module regions need the owner heap with user-space LL");
+	if (IS_ENABLED(CONFIG_SOF_VREGION_USER_HEAP))
+		K_OOPS(!(flags & (VREGION_FLAG_USER_HEAP | VREGION_FLAG_OWNER_HEAP)));
+
 	return z_impl_vregion_create_map(vreg_start, vreg_size, flags);
 }
 #include <zephyr/syscalls/vregion_create_map_mrsh.c>

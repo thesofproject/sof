@@ -80,11 +80,9 @@ LOG_MODULE_REGISTER(vregion, CONFIG_SOF_LOG_LEVEL);
  * allocator on it, see vregion_user.c, and the kernel neither parses nor uses
  * the range.
  *
- * TODO: with user-space LL, vregion_create_map() maps every region into the
- * LL memory domain, also the DP module regions, whose interim heap the kernel
- * still runs. Until the DP thread runs that heap, the vregion_create_map()
- * system call can not require VREGION_FLAG_USER_HEAP or
- * VREGION_FLAG_OWNER_HEAP.
+ * With user-space LL, vregion_create_map() maps every region into the LL
+ * memory domain, so the system call refuses to create a region without one
+ * of the flags.
  *
  *  * TODO: Pipeline/module reset() could reset the dynamic heap.
  */
