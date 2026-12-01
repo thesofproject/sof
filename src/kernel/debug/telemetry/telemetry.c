@@ -66,11 +66,9 @@ static int telemetry_systick_counter[CONFIG_MAX_CORE_COUNT];
 static struct telemetry_wnd_data *wnd_data;
 #endif
 
-#ifdef CONFIG_SOF_TELEMETRY_PERFORMANCE_MEASUREMENTS
 static int telemetry_perf_period_sum[CONFIG_MAX_CORE_COUNT];
 static int telemetry_perf_period_cnt[CONFIG_MAX_CORE_COUNT];
 static struct telemetry_perf_queue telemetry_perf_queue[CONFIG_MAX_CORE_COUNT];
-#endif
 
 #ifdef CONFIG_SOF_TELEMETRY_EXTENDED_WINDOW
 #define TELEMETRY_BG_REFRESH_PERIOD K_MSEC(1000)
@@ -328,11 +326,9 @@ static void telemetry_update_pipelines_section(struct telemetry_wnd_data *wnd)
 		if (psec->core_sched[c].ll_task_count == 0) {
 			wnd->system_tick_info[c].last_time_elapsed = 0;
 			wnd->system_tick_info[c].avg_utilization = 0;
-#ifdef CONFIG_SOF_TELEMETRY_PERFORMANCE_MEASUREMENTS
 			telemetry_perf_period_sum[c] = 0;
 			telemetry_perf_period_cnt[c] = 0;
 			memset(&telemetry_perf_queue[c], 0, sizeof(telemetry_perf_queue[c]));
-#endif
 		}
 	}
 
@@ -360,12 +356,10 @@ void telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
 		if (count == 0) {
 			wnd->system_tick_info[core].last_time_elapsed = 0;
 			wnd->system_tick_info[core].avg_utilization = 0;
-#ifdef CONFIG_SOF_TELEMETRY_PERFORMANCE_MEASUREMENTS
 			telemetry_perf_period_sum[core] = 0;
 			telemetry_perf_period_cnt[core] = 0;
 			memset(&telemetry_perf_queue[core], 0,
 			       sizeof(telemetry_perf_queue[core]));
-#endif
 		}
 		telemetry_flush_hot_staging(wnd);
 		telemetry_seq_end(wnd);
@@ -1137,7 +1131,6 @@ static void telemetry_ext_init(struct telemetry_wnd_data *wnd)
 }
 #endif /* CONFIG_SOF_TELEMETRY_EXTENDED_WINDOW */
 
-#ifdef CONFIG_SOF_TELEMETRY_PERFORMANCE_MEASUREMENTS
 static void telemetry_perf_queue_append(struct telemetry_perf_queue *q, size_t element)
 {
 	if (!q->full) {
@@ -1169,7 +1162,6 @@ static size_t telemetry_perf_queue_avg(struct telemetry_perf_queue *q)
 		return 0;
 	return q->sum / q->size;
 }
-#endif
 
 #ifdef CONFIG_INTEL_ADSP_DEBUG_SLOT_MANAGER
 struct system_tick_info *telemetry_get_systick_info_ptr(void)
@@ -1259,7 +1251,6 @@ void telemetry_update(uint32_t begin_stamp, uint32_t current_stamp)
 			MAX(elapsed, systick_info[prid].max_time_elapsed);
 	systick_info[prid].last_ccount = current_stamp;
 
-#ifdef CONFIG_SOF_TELEMETRY_PERFORMANCE_MEASUREMENTS
 	const size_t measured_systick = elapsed;
 
 	if (telemetry_systick_counter[prid] > 2) {
@@ -1294,7 +1285,6 @@ void telemetry_update(uint32_t begin_stamp, uint32_t current_stamp)
 		if ((telemetry_systick_counter[prid] & 0x1fff) == 0)
 			systick_info[prid].peak_utilization_8k = 0;
 	}
-#endif
 
 #ifdef CONFIG_SOF_TELEMETRY_EXTENDED_WINDOW
 	if (telemetry_ext_ready) {
@@ -1318,12 +1308,10 @@ void telemetry_update(uint32_t begin_stamp, uint32_t current_stamp)
 		    tel_state()->ll_task_count[prid] == 0) {
 			systick_info[prid].last_time_elapsed = 0;
 			systick_info[prid].avg_utilization = 0;
-#ifdef CONFIG_SOF_TELEMETRY_PERFORMANCE_MEASUREMENTS
 			telemetry_perf_period_sum[prid] = 0;
 			telemetry_perf_period_cnt[prid] = 0;
 			memset(&telemetry_perf_queue[prid], 0,
 			       sizeof(telemetry_perf_queue[prid]));
-#endif
 		}
 #endif
 
