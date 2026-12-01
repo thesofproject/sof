@@ -59,14 +59,15 @@ static inline void ring_buffer_invalidate_shared(struct ring_buffer *ring_buffer
 
 	/* wrap-around? */
 	if ((uintptr_t)ptr + size > (uintptr_t)ring_buffer_buffer_end(ring_buffer)) {
-		/* writeback till the end of circular buffer */
-		dcache_invalidate_region
-			(ptr, (uintptr_t)ring_buffer_buffer_end(ring_buffer) - (uintptr_t)ptr);
-		size -= (uintptr_t)ring_buffer_buffer_end(ring_buffer) - (uintptr_t)ptr;
+		size_t head = (uintptr_t)ring_buffer_buffer_end(ring_buffer) - (uintptr_t)ptr;
+
+		/* invalidate till the end of circular buffer */
+		sys_cache_data_invd_range((__sparse_force void *)ptr, head);
+		size -= head;
 		ptr = ring_buffer->_data_buffer;
 	}
 	/* invalidate rest of data */
-	dcache_invalidate_region(ptr, size);
+	sys_cache_data_invd_range((__sparse_force void *)ptr, size);
 }
 
 static inline void ring_buffer_writeback_shared(struct ring_buffer *ring_buffer,
@@ -78,14 +79,15 @@ static inline void ring_buffer_writeback_shared(struct ring_buffer *ring_buffer,
 
 	/* wrap-around? */
 	if ((uintptr_t)ptr + size > (uintptr_t)ring_buffer_buffer_end(ring_buffer)) {
+		size_t head = (uintptr_t)ring_buffer_buffer_end(ring_buffer) - (uintptr_t)ptr;
+
 		/* writeback till the end of circular buffer */
-		dcache_writeback_region
-			(ptr, (uintptr_t)ring_buffer_buffer_end(ring_buffer) - (uintptr_t)ptr);
-		size -= (uintptr_t)ring_buffer_buffer_end(ring_buffer) - (uintptr_t)ptr;
+		sys_cache_data_flush_range((__sparse_force void *)ptr, head);
+		size -= head;
 		ptr = ring_buffer->_data_buffer;
 	}
 	/* writeback rest of data */
-	dcache_writeback_region(ptr, size);
+	sys_cache_data_flush_range((__sparse_force void *)ptr, size);
 }
 
 
