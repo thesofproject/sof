@@ -29,9 +29,20 @@ struct processing_module;
 #define MFCC_VAD_NOISE_INIT_FRAMES	100
 
 /**
- * \brief Slow noise floor rise coefficient in Q1.15 (0.001 * 2^15, tau ~10 s).
+ * \brief Slow noise floor rise coefficient in Q1.15 (0.003 * 2^15, tau ~3.3 s).
+ *
+ * Used in the Mel log and cepstral modes. The noise floor follows the signal
+ * down instantly, so a slower rise lets it drift towards the deepest per-bin
+ * dips of noise. With the 80-bin Whisper Mel spectrum and 0.001 the noise-only
+ * energy rose to 0.25 above the floor and kept the VAD active.
  */
-#define MFCC_VAD_NOISE_RISE_ALPHA	33
+#define MFCC_VAD_NOISE_RISE_ALPHA	98
+
+/**
+ * \brief Slow noise floor rise coefficient with PCAN and AGC8 in Q1.15
+ * (0.001 * 2^15, tau ~10 s).
+ */
+#define MFCC_VAD_NOISE_RISE_ALPHA_SLOW	33
 
 /**
  * \brief Fast noise floor rise coefficient in Q1.15 (0.020 * 2^15).
@@ -39,9 +50,17 @@ struct processing_module;
 #define MFCC_VAD_NOISE_RISE_ALPHA_FAST	655
 
 /**
- * \brief Energy threshold for speech detection in Q9.23 (0.20 * 2^23).
+ * \brief Energy threshold for speech detection in Q9.23 (0.30 * 2^23).
+ *
+ * Used in the Mel log and cepstral modes. With the Whisper scaling
+ * (log10 Mel + 4.0) * 0.25 this is 12 dB above the tracked noise floor.
  */
-#define MFCC_VAD_ENERGY_THRESHOLD	1677722
+#define MFCC_VAD_ENERGY_THRESHOLD	2516582
+
+/**
+ * \brief Energy threshold for speech detection with AGC8 in Q9.23 (0.20 * 2^23).
+ */
+#define MFCC_VAD_ENERGY_THRESHOLD_AGC8	1677722
 
 /**
  * \brief Energy threshold for speech detection with PCAN in Q9.23 (2.2 * 2^23).

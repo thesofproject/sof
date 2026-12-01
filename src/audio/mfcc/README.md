@@ -23,7 +23,7 @@ One build supports all output modes, selected at runtime by the configuration bl
 
 AGC8 is a light alternative to PCAN without the per-channel noise estimate and the `tflite-micro` dependency. A single gain is added to all Q9.23 Mel log values of a hop. The gain attacks instantly to keep the hop peak at or below +1.0, and releases towards a target with a slower step when the VAD reports speech. The values are clamped to -1.0 .. +1.0 and converted to int8 Q1.7. The blob fields `agc_target`, `agc_floor` (Q8.7) and `agc_release`, `agc_release_speech` (Q9.23 per hop) set the parameters, zero selects the default.
 
-The optional VAD (`enable_vad`) tracks a per-bin noise floor of the Q9.23 Mel log values, which follows the signal down instantly and rises slowly, and reports speech when the A-weighted mean of the values is more than a threshold above the A-weighted floor. In the Mel log and AGC8 modes the VAD sees the values after the `top_db` clamp, `mel_offset` and `mel_scale`, and uses `MFCC_VAD_ENERGY_THRESHOLD` (0.2). In the PCAN mode the output comes from the linear Mel energies, so the clamp, offset and scale are skipped and the VAD sees the unclamped natural log Mel power. It then uses `MFCC_VAD_ENERGY_THRESHOLD_PCAN` (2.2, i.e. 9.6 dB above the floor), which makes the decision independent of the input level. MicroWakeWord gates its detections with the VAD flag.
+The optional VAD (`enable_vad`) tracks a per-bin noise floor of the Q9.23 Mel log values, which follows the signal down instantly and rises slowly, and reports speech when the A-weighted mean of the values is more than a threshold above the A-weighted floor. In the Mel log and AGC8 modes the VAD sees the values after the `top_db` clamp, `mel_offset` and `mel_scale`. The Mel log and cepstral modes use `MFCC_VAD_ENERGY_THRESHOLD` (0.30, i.e. 12 dB above the floor with the Whisper scaling) and the noise floor rise `MFCC_VAD_NOISE_RISE_ALPHA` (0.003 per hop). AGC8 uses `MFCC_VAD_ENERGY_THRESHOLD_AGC8` (0.20) and the slower rise `MFCC_VAD_NOISE_RISE_ALPHA_SLOW` (0.001 per hop). In the PCAN mode the output comes from the linear Mel energies, so the clamp, offset and scale are skipped and the VAD sees the unclamped natural log Mel power. It then uses `MFCC_VAD_ENERGY_THRESHOLD_PCAN` (2.2, i.e. 9.6 dB above the floor) and the slower rise, which makes the decision independent of the input level. MicroWakeWord gates its detections with the VAD flag.
 
 ---
 
@@ -90,7 +90,7 @@ octave-cli --eval "setup_mfcc"
 Available presets generated:
 - `ceps13_compress_dtx.conf`: 13-bin cepstral features with VAD and DTX silence suppression.
 - `mel80_compress.conf`: 80-bin linear Mel spectrogram features.
-- `mel80_compress_dtx.conf`: 80-bin Mel spectrogram with DTX gating.
+- `mel80_compress_dtx.conf`: 80-bin Whisper Mel spectrogram with VAD, VAD control updates and DTX silence suppression, for the host speech-to-text scripts.
 - `mel80_pcan_compress.conf`: 80-bin Mel spectrogram with Google PCAN dynamic AGC normalization.
 
 ---

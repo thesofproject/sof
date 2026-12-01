@@ -474,12 +474,19 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 			goto free_out_stage;
 		}
 
-#if CONFIG_COMP_MFCC_PCAN
-		/* With PCAN the VAD sees the unclamped log Mel spectrum, see
-		 * mfcc_stft_process(), so it needs its own threshold.
+		/* The PCAN and AGC8 modes use a slower noise floor rise and their
+		 * own thresholds. With PCAN the VAD sees the unclamped log Mel
+		 * spectrum, see mfcc_stft_process().
 		 */
-		if (config->enable_pcan)
+		if (config->enable_agc8) {
+			cd->vad.noise_rise_alpha_slow = MFCC_VAD_NOISE_RISE_ALPHA_SLOW;
+			cd->vad.energy_threshold = MFCC_VAD_ENERGY_THRESHOLD_AGC8;
+		}
+#if CONFIG_COMP_MFCC_PCAN
+		if (config->enable_pcan) {
+			cd->vad.noise_rise_alpha_slow = MFCC_VAD_NOISE_RISE_ALPHA_SLOW;
 			cd->vad.energy_threshold = MFCC_VAD_ENERGY_THRESHOLD_PCAN;
+		}
 #endif
 	}
 
