@@ -309,13 +309,11 @@ static void zephyr_ll_run(void *data)
 static void schedule_ll_callback(void *data)
 {
 #ifdef CONFIG_SOF_TELEMETRY
-	const uint32_t begin_stamp = (uint32_t)telemetry_timestamp();
+	telemetry_ll_tick_start();
 #endif
 	zephyr_ll_run(data);
 #ifdef CONFIG_SOF_TELEMETRY
-	const uint32_t current_stamp = (uint32_t)telemetry_timestamp();
-
-	telemetry_update(begin_stamp, current_stamp);
+	telemetry_ll_tick_end();
 #endif
 }
 

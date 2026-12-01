@@ -340,13 +340,43 @@ struct telemetry_perf_queue {
 	size_t sum;				 /**< Running cumulative sum of valid measurements */
 };
 
+#if defined(__ZEPHYR__) && defined(CONFIG_SOF_TELEMETRY)
 /**
- * \brief Update periodic telemetry metrics with elapsed core clock cycles.
+ * \brief Mark the start of an LL scheduler tick on the current core.
  * \ingroup telemetry_perf_api
- * @param begin_ccount Cycle count snapshot at start of measurement interval.
- * @param current_ccount Cycle count snapshot at end of measurement interval.
+ *
+ * A system call, so that the LL user thread of CONFIG_SOF_USERSPACE_LL can
+ * report its ticks: the timestamps and the telemetry window are kernel-only.
  */
-void telemetry_update(uint32_t begin_ccount, uint32_t current_ccount);
+__syscall void telemetry_ll_tick_start(void);
+
+/**
+ * \brief Mark the end of an LL scheduler tick and update the systick telemetry
+ *	  of the current core.
+ * \ingroup telemetry_perf_api
+ */
+__syscall void telemetry_ll_tick_end(void);
+
+/**
+ * \brief Report the number of LL tasks of a core.
+ * \ingroup telemetry_perf_api
+ *
+ * When the last LL task of the core is gone, resets its systick load, so that
+ * an idle core does not keep its last load and the next stream does not start
+ * from its rolling average.
+ * @param core Core of the LL scheduler.
+ * @param n_tasks Number of LL tasks scheduled on the core.
+ */
+__syscall void telemetry_notify_ll_task_count(int core, unsigned int n_tasks);
+
+#include <zephyr/syscalls/telemetry.h>
+#else
+static inline void telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
+{
+	(void)core;
+	(void)n_tasks;
+}
+#endif
 
 #ifdef CONFIG_INTEL_ADSP_DEBUG_SLOT_MANAGER
 /**
@@ -399,7 +429,6 @@ static inline void telemetry_notify_vregion_change(void) {}
 void telemetry_notify_pipeline_change(void);
 void telemetry_notify_pipeline_xrun(struct pipeline *p, int32_t bytes);
 void telemetry_notify_dp_deadline_miss(int core);
-void telemetry_notify_ll_task_count(int core, unsigned int n_tasks);
 #else
 static inline void telemetry_notify_pipeline_change(void) {}
 static inline void telemetry_notify_pipeline_xrun(struct pipeline *p, int32_t bytes)
@@ -408,11 +437,6 @@ static inline void telemetry_notify_pipeline_xrun(struct pipeline *p, int32_t by
 	(void)bytes;
 }
 static inline void telemetry_notify_dp_deadline_miss(int core) { (void)core; }
-static inline void telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
-{
-	(void)core;
-	(void)n_tasks;
-}
 #endif
 
 #ifdef CONFIG_SOF_TELEMETRY_DAIS
