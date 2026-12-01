@@ -7,6 +7,16 @@
 #include <string.h>
 #include "resonance_audio.h"
 
+void resonance_audio_backend_enter(struct processing_module *mod)
+{
+	(void)mod;
+}
+
+void resonance_audio_backend_exit(struct processing_module *mod)
+{
+	(void)mod;
+}
+
 void resonance_audio_set_active_mod(struct processing_module *mod)
 {
 	(void)mod;

@@ -48,8 +48,6 @@ static int real_configure(struct processing_module *mod, int sample_rate_hz,
 	struct resonance_cfg cfg;
 	resonance_inst_t *inst;
 
-	resonance_audio_set_active_mod(mod);
-
 	if (cd->backend_ctx) {
 		resonance_free((resonance_inst_t *)cd->backend_ctx);
 		cd->backend_ctx = NULL;
@@ -81,7 +79,6 @@ static int real_process(struct processing_module *mod,
 	if (!inst)
 		return -EINVAL;
 
-	resonance_audio_set_active_mod(mod);
 	return resonance_process(inst, in_interleaved, (size_t)in_channels,
 				 out_interleaved, (size_t)num_frames);
 }
@@ -140,7 +137,6 @@ static void real_free(struct processing_module *mod)
 {
 	struct resonance_comp_data *cd = module_get_private_data(mod);
 
-	resonance_audio_set_active_mod(mod);
 	if (cd->backend_ctx) {
 		resonance_free((resonance_inst_t *)cd->backend_ctx);
 		cd->backend_ctx = NULL;

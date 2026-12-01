@@ -153,7 +153,9 @@ set(_res_cxx_srcs
   "${_res_ra_dir}/utils/sample_type_conversion.cc"
   "${_res_ra_dir}/utils/sum_and_difference_processor.cc"
 )
+set(_res_room_reverb_def "")
 if(CONFIG_RESONANCE_AUDIO_ROOM_REVERB)
+  set(_res_room_reverb_def "-DCONFIG_RESONANCE_AUDIO_ROOM_REVERB=1")
   list(APPEND _res_cxx_srcs
     "${_res_ra_dir}/dsp/reflections_processor.cc"
     "${_res_ra_dir}/dsp/reverb_onset_compensator.cc"
@@ -184,7 +186,7 @@ mkdir -p \"\$OBJ\" \"\$INST/lib\" \"\$INST/include\"
 COMMON_FLAGS=\"-O3 ${_res_arch_flags} ${_res_clang_fp_flags} ${_res_sysroot_inc} -DNDEBUG -D_GNU_SOURCE -DM_PI=3.14159265358979323846 -DPFFFT_SIMD_DISABLE -DDISABLE_SIMD -DEIGEN_MPL2_ONLY -DEIGEN_NO_DEBUG -DEIGEN_DONT_VECTORIZE\"
 INCS=\"-I${_res_mod_dir}/overrides -I${_res_mod_dir} -I${SOF_RESONANCE_AUDIO_SRC_DIR} -I${_res_ra_dir} -I${_res_eigen_dir} -I${_res_pffft_dir}\"
 CFLAGS=\"\$COMMON_FLAGS \$INCS -Dmalloc=res_shim_malloc -Dcalloc=res_shim_calloc -Drealloc=res_shim_realloc -Dfree=res_shim_free -Wno-unused-function -Wno-double-promotion\"
-CXXFLAGS=\"-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -include ${_res_mod_dir}/resonance_preinc.h \$COMMON_FLAGS ${_res_cxx_sys_inc} \$INCS -Wno-unused-function -Wno-double-promotion -Wno-deprecated-declarations -Wno-sign-compare\"
+CXXFLAGS=\"-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -include ${_res_mod_dir}/resonance_preinc.h ${_res_room_reverb_def} \$COMMON_FLAGS ${_res_cxx_sys_inc} \$INCS -Wno-unused-function -Wno-double-promotion -Wno-deprecated-declarations -Wno-sign-compare\"
 
 idx=0
 for f in ${_res_pffft_srcs_str}; do

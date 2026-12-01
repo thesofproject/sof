@@ -29,6 +29,8 @@
 #define RESONANCE_POSE_CFG_MAGIC	0x4E534552U
 #define RESONANCE_POSE_CFG_VERSION	1U
 #define RESONANCE_DMA_PACKET_BYTES	128U
+#define RESONANCE_INPUT_MODE_MAX	4U
+#define RESONANCE_INPUT_MODE_AUTO	0xFFU
 
 /**
  * struct sof_resonance_pose_cfg - Runtime spatial pose & mode configuration
@@ -104,8 +106,10 @@ struct resonance_comp_data {
 	bool speaker_dirty;
 	bool room_dirty;
 	bool volume_dirty;
+	bool in_identity_map;
 
 	uint32_t mode_override;
+	uint8_t in_perm[RESONANCE_CHANNELS_MAX];
 	float head_pos[3];
 	float head_quat[4];
 	float master_volume;
@@ -128,5 +132,7 @@ extern const struct resonance_backend resonance_backend;
 
 void resonance_audio_set_active_mod(struct processing_module *mod);
 struct processing_module *resonance_audio_get_active_mod(void);
+void resonance_audio_backend_enter(struct processing_module *mod);
+void resonance_audio_backend_exit(struct processing_module *mod);
 
 #endif /* __SOF_AUDIO_RESONANCE_AUDIO_H__ */

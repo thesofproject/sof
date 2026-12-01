@@ -15,9 +15,20 @@
 #endif
 
 #if !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
+#if defined(__ZEPHYR__)
+#include <rtos/mutex.h>
+#include <rtos/userspace_data.h>
+#endif
 #include <rtos/userspace_helper.h>
 #if defined(__ZEPHYR__) && !defined(CONFIG_ZEPHYR_POSIX)
 #include <zephyr/kernel.h>
+static K_MUTEX_DEFINE(res_alloc_klock);
+#if CONFIG_SOF_USERSPACE_LL
+static APP_SYSUSER_BSS SYS_MUTEX_DEFINE(res_alloc_ulock);
+#endif
+#elif defined(__ZEPHYR__)
+#include <zephyr/kernel.h>
+static K_MUTEX_DEFINE(res_alloc_klock);
 #endif
 static APP_SYSUSER_BSS struct processing_module *active_res_mod;
 #else
@@ -32,6 +43,45 @@ struct res_alloc_hdr {
 	size_t size;
 	struct processing_module *owner;
 };
+
+static void res_alloc_lock(void)
+{
+#if defined(__ZEPHYR__) && !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
+#if !defined(CONFIG_ZEPHYR_POSIX) && CONFIG_SOF_USERSPACE_LL
+	if (k_is_user_context()) {
+		sys_mutex_lock(&res_alloc_ulock, K_FOREVER);
+		return;
+	}
+#endif
+	k_mutex_lock(&res_alloc_klock, K_FOREVER);
+#endif
+}
+
+static void res_alloc_unlock(void)
+{
+#if defined(__ZEPHYR__) && !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
+#if !defined(CONFIG_ZEPHYR_POSIX) && CONFIG_SOF_USERSPACE_LL
+	if (k_is_user_context()) {
+		sys_mutex_unlock(&res_alloc_ulock);
+		return;
+	}
+#endif
+	k_mutex_unlock(&res_alloc_klock);
+#endif
+}
+
+void resonance_audio_backend_enter(struct processing_module *mod)
+{
+	res_alloc_lock();
+	active_res_mod = mod;
+}
+
+void resonance_audio_backend_exit(struct processing_module *mod)
+{
+	if (active_res_mod == mod)
+		active_res_mod = NULL;
+	res_alloc_unlock();
+}
 
 void resonance_audio_set_active_mod(struct processing_module *mod)
 {
@@ -70,10 +120,9 @@ static void res_raw_free_for(struct processing_module *mod, void *ptr)
 		rfree(ptr);
 }
 
-void *res_shim_malloc(size_t size)
+static void *res_malloc_for(struct processing_module *mod, size_t size)
 {
 	struct res_alloc_hdr *hdr;
-	struct processing_module *mod = active_res_mod;
 	size_t total;
 
 	if (size == 0)
@@ -88,6 +137,11 @@ void *res_shim_malloc(size_t size)
 	hdr->size = size;
 	hdr->owner = mod;
 	return (uint8_t *)hdr + RES_ALLOC_HDR_SIZE;
+}
+
+void *res_shim_malloc(size_t size)
+{
+	return res_malloc_for(active_res_mod, size);
 }
 
 void res_shim_free(void *ptr)
@@ -140,7 +194,7 @@ void *res_shim_realloc(void *ptr, size_t size)
 	if (hdr->magic != RES_ALLOC_MAGIC)
 		return NULL;
 
-	new_ptr = res_shim_malloc(size);
+	new_ptr = res_malloc_for(hdr->owner, size);
 	if (!new_ptr)
 		return NULL;
 
@@ -182,7 +236,9 @@ int *__errno(void)
 {
 	return &res_llext_errno;
 }
+#endif
 
+#if !defined(UNIT_TEST) && !defined(CONFIG_ZEPHYR_POSIX)
 /* ============================ PRNG ============================== */
 
 static uint32_t res_rng_state = 0x12345678U;
@@ -293,6 +349,7 @@ float expf(float x)
 	return res_exp2f(x * 1.4426950408889634f);
 }
 
+#if defined(LL_EXTENSION_BUILD) || defined(LLEXT_MODULE) || !defined(CONFIG_MINIMAL_LIBC)
 float sqrtf(float x)
 {
 	union { float f; uint32_t i; } u = { .f = x };
@@ -308,6 +365,9 @@ float sqrtf(float x)
 	y = 0.5f * (y + x / y);
 	return y;
 }
+#else
+float sqrtf(float x);
+#endif
 
 float powf(float x, float y)
 {
@@ -334,6 +394,7 @@ float powf(float x, float y)
 	return res_exp2f(y * log2f(x));
 }
 
+#if defined(LL_EXTENSION_BUILD) || defined(LLEXT_MODULE) || !defined(CONFIG_MINIMAL_LIBC)
 double sqrt(double x)
 {
 	union { double d; uint64_t i; } u = { .d = x };
@@ -350,6 +411,9 @@ double sqrt(double x)
 	y = 0.5 * (y + x / y);
 	return y;
 }
+#else
+double sqrt(double x);
+#endif
 
 double pow(double x, double y)
 {

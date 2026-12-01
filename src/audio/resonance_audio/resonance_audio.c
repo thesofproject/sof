@@ -22,6 +22,7 @@
 #include <string.h>
 
 #if CONFIG_IPC_MAJOR_4
+#include <ipc4/base-config.h>
 #include <ipc4/header.h>
 #endif
 
@@ -41,7 +42,7 @@ static void init_default_state(struct resonance_comp_data *cd)
 	cd->enabled = true;
 	cd->speaker_mode = false;
 	cd->room_enable = IS_ENABLED(CONFIG_RESONANCE_AUDIO_ROOM_REVERB);
-	cd->mode_override = UINT32_MAX;
+	cd->mode_override = RESONANCE_INPUT_MODE_AUTO;
 	cd->master_volume = 1.0f;
 	cd->head_pos[0] = 0.0f;
 	cd->head_pos[1] = 0.0f;
@@ -57,7 +58,7 @@ __cold static int resonance_init(struct processing_module *mod)
 	struct module_data *md = &mod->priv;
 	struct comp_dev *dev = mod->dev;
 	struct resonance_comp_data *cd;
-	int ret;
+	int ret = 0;
 
 	assert_can_be_cold();
 	comp_info(dev, "resonance_audio: init");
@@ -73,10 +74,10 @@ __cold static int resonance_init(struct processing_module *mod)
 	/* Pin 0: multi-ch PCM audio; Pin 1: optional compressed mmap spatial metadata. */
 	mod->max_sources = 2;
 
-	resonance_audio_set_active_mod(mod);
-
 	if (cd->backend->init) {
+		resonance_audio_backend_enter(mod);
 		ret = cd->backend->init(mod);
+		resonance_audio_backend_exit(mod);
 		if (ret) {
 			comp_err(dev, "resonance_audio: backend init failed %d", ret);
 			mod_free(mod, cd);
@@ -127,6 +128,137 @@ static void resonance_resolve_sources(struct sof_source **sources, int num_of_so
 	}
 }
 
+static uint32_t resonance_effective_mode(int in_ch, uint32_t mode_override)
+{
+	if (mode_override <= RESONANCE_INPUT_MODE_MAX)
+		return mode_override;
+
+	switch (in_ch) {
+	case 1:
+		return 0U; /* RESONANCE_MODE_MONO */
+	case 2:
+		return 1U; /* RESONANCE_MODE_STEREO */
+	case 4:
+		return 4U; /* RESONANCE_MODE_FOA_AMBIX */
+	case 6:
+		return 2U; /* RESONANCE_MODE_SURROUND_51 */
+	case 8:
+		return 3U; /* RESONANCE_MODE_SURROUND_71 */
+	default:
+		return RESONANCE_INPUT_MODE_AUTO;
+	}
+}
+
+#if CONFIG_IPC_MAJOR_4
+static bool is_sequential_slot_chmap(uint32_t ch_map, int in_ch)
+{
+	int c;
+
+	for (c = 0; c < in_ch; c++) {
+		if (((ch_map >> (c * 4)) & 0xFU) != (uint32_t)c)
+			return false;
+	}
+	return true;
+}
+
+static int find_chmap_slot(uint32_t ch_map, int in_ch, uint8_t target, uint8_t alt)
+{
+	int c;
+
+	for (c = 0; c < in_ch; c++) {
+		if (((ch_map >> (c * 4)) & 0xFU) == target)
+			return c;
+	}
+	if (alt != CHANNEL_INVALID) {
+		for (c = 0; c < in_ch; c++) {
+			if (((ch_map >> (c * 4)) & 0xFU) == alt)
+				return c;
+		}
+	}
+	return -1;
+}
+#endif
+
+static int resonance_setup_in_chmap(struct processing_module *mod,
+				    struct resonance_comp_data *cd, int in_ch)
+{
+	int c;
+
+	for (c = 0; c < in_ch; c++)
+		cd->in_perm[c] = (uint8_t)c;
+	cd->in_identity_map = true;
+
+	/* AmbiX 4-channel ACN/SN3D does not follow speaker-position channel maps. */
+	if (resonance_effective_mode(in_ch, cd->mode_override) == RESONANCE_INPUT_MODE_MAX)
+		return 0;
+
+#if CONFIG_IPC_MAJOR_4
+	{
+		const struct ipc4_audio_format *fmt0 =
+			(mod->priv.cfg.nb_input_pins > 0 && mod->priv.cfg.input_pins) ?
+			&mod->priv.cfg.input_pins[0].audio_fmt :
+			&mod->priv.cfg.base_cfg.audio_fmt;
+		uint32_t ch_map = fmt0->ch_map;
+
+		if (fmt0->channels_count != (uint32_t)in_ch ||
+		    ch_map == 0 || ch_map == 0xFFFFFFFFU ||
+		    is_sequential_slot_chmap(ch_map, in_ch))
+			return 0;
+
+		static const uint8_t want_2ch[2] = { CHANNEL_LEFT, CHANNEL_RIGHT };
+		static const uint8_t want_6ch[6] = {
+			CHANNEL_LEFT, CHANNEL_RIGHT, CHANNEL_CENTER,
+			CHANNEL_LFE, CHANNEL_LEFT_SURROUND, CHANNEL_RIGHT_SURROUND
+		};
+		static const uint8_t alt_6ch[6] = {
+			CHANNEL_INVALID, CHANNEL_INVALID, CHANNEL_INVALID,
+			CHANNEL_INVALID, CHANNEL_LEFT_SIDE, CHANNEL_RIGHT_SIDE
+		};
+		static const uint8_t want_8ch[8] = {
+			CHANNEL_LEFT, CHANNEL_RIGHT, CHANNEL_CENTER, CHANNEL_LFE,
+			CHANNEL_LEFT_SIDE, CHANNEL_RIGHT_SIDE,
+			CHANNEL_LEFT_SURROUND, CHANNEL_RIGHT_SURROUND
+		};
+		uint32_t used_mask = 0;
+
+		if (in_ch == 1) {
+			uint8_t ch0 = ch_map & 0xFU;
+
+			if (ch0 != CHANNEL_LEFT && ch0 != CHANNEL_CENTER &&
+			    ch0 != CHANNEL_RIGHT) {
+				comp_err(mod->dev,
+					 "resonance_audio: unsupported mono ch_map 0x%08x",
+					 ch_map);
+				return -EINVAL;
+			}
+			cd->in_perm[0] = 0;
+			return 0;
+		}
+
+		for (c = 0; c < in_ch; c++) {
+			uint8_t want = (in_ch == 2) ? want_2ch[c] :
+				       (in_ch == 6) ? want_6ch[c] : want_8ch[c];
+			uint8_t alt = (in_ch == 6) ? alt_6ch[c] : CHANNEL_INVALID;
+			int slot = find_chmap_slot(ch_map, in_ch, want, alt);
+
+			if (slot < 0 || (used_mask & BIT(slot))) {
+				comp_err(mod->dev,
+					 "resonance_audio: unsupported ch_map 0x%08x for ch=%d",
+					 ch_map, in_ch);
+				return -EINVAL;
+			}
+			used_mask |= BIT(slot);
+			cd->in_perm[c] = (uint8_t)slot;
+			if (slot != c)
+				cd->in_identity_map = false;
+		}
+	}
+#else
+	(void)mod;
+#endif
+	return 0;
+}
+
 static int resonance_configure_audio(struct processing_module *mod,
 				     struct resonance_comp_data *cd,
 				     struct sof_source *audio_src,
@@ -161,6 +293,10 @@ static int resonance_configure_audio(struct processing_module *mod,
 		return -EINVAL;
 	}
 
+	ret = resonance_setup_in_chmap(mod, cd, in_ch);
+	if (ret)
+		return ret;
+
 	cd->sample_rate = in_rate;
 	cd->in_channels = in_ch;
 	cd->out_channels = out_ch;
@@ -171,13 +307,13 @@ static int resonance_configure_audio(struct processing_module *mod,
 		  cd->sample_rate, cd->in_channels, cd->out_channels,
 		  cd->block_frames);
 
-	resonance_audio_set_active_mod(mod);
-
 	if (cd->backend->configure) {
+		resonance_audio_backend_enter(mod);
 		ret = cd->backend->configure(mod, cd->sample_rate,
 					     cd->block_frames, cd->in_channels,
 					     cd->mode_override, cd->speaker_mode,
 					     cd->room_enable, cd->master_volume);
+		resonance_audio_backend_exit(mod);
 		if (ret) {
 			comp_err(dev, "resonance_audio: backend configure failed %d", ret);
 			return ret;
@@ -232,23 +368,47 @@ __cold static int resonance_prepare(struct processing_module *mod,
 }
 
 static void s32_to_float_interleaved(float *dst, const int32_t *src,
-				     int n_frames, int channels)
+				     int n_frames, int channels,
+				     const uint8_t *perm, bool identity)
 {
-	int total = n_frames * channels;
-	int i;
+	if (identity) {
+		int total = n_frames * channels;
+		int i;
 
-	for (i = 0; i < total; i++)
-		dst[i] = (float)src[i] * RESONANCE_S32_INV_SCALE;
+		for (i = 0; i < total; i++)
+			dst[i] = (float)src[i] * RESONANCE_S32_INV_SCALE;
+		return;
+	}
+
+	for (int f = 0; f < n_frames; f++) {
+		const int32_t *in_f = &src[f * channels];
+		float *out_f = &dst[f * channels];
+
+		for (int c = 0; c < channels; c++)
+			out_f[c] = (float)in_f[perm[c]] * RESONANCE_S32_INV_SCALE;
+	}
 }
 
 static void s16_to_float_interleaved(float *dst, const int16_t *src,
-				     int n_frames, int channels)
+				     int n_frames, int channels,
+				     const uint8_t *perm, bool identity)
 {
-	int total = n_frames * channels;
-	int i;
+	if (identity) {
+		int total = n_frames * channels;
+		int i;
 
-	for (i = 0; i < total; i++)
-		dst[i] = (float)src[i] * RESONANCE_S16_INV_SCALE;
+		for (i = 0; i < total; i++)
+			dst[i] = (float)src[i] * RESONANCE_S16_INV_SCALE;
+		return;
+	}
+
+	for (int f = 0; f < n_frames; f++) {
+		const int16_t *in_f = &src[f * channels];
+		float *out_f = &dst[f * channels];
+
+		for (int c = 0; c < channels; c++)
+			out_f[c] = (float)in_f[perm[c]] * RESONANCE_S16_INV_SCALE;
+	}
 }
 
 static void float_to_s32_interleaved(int32_t *dst, const float *src,
@@ -375,7 +535,8 @@ static int resonance_apply_pose_cfg(struct processing_module *mod,
 	cd->room_dirty = true;
 	cd->enabled = (cfg.flags & BIT(2)) != 0;
 
-	if (cfg.input_mode <= 4)
+	if (cfg.input_mode <= RESONANCE_INPUT_MODE_MAX ||
+	    cfg.input_mode == RESONANCE_INPUT_MODE_AUTO)
 		cd->mode_override = cfg.input_mode;
 
 	return 0;
@@ -581,7 +742,12 @@ static int resonance_process(struct processing_module *mod,
 	if (n <= 0)
 		return 0;
 
-	n = MIN(n, RESONANCE_FIFO_FRAMES - cd->buffered_in_frames);
+	int max_blocks = (RESONANCE_FIFO_FRAMES - cd->buffered_out_frames) / cd->block_frames;
+	int max_total_in = max_blocks * cd->block_frames + (cd->block_frames - 1);
+	int max_in_fifo = RESONANCE_FIFO_FRAMES - cd->buffered_in_frames;
+	int max_for_out = MAX(max_total_in - cd->buffered_in_frames, 0);
+
+	n = MIN(n, MIN(max_in_fifo, max_for_out));
 	if (n <= 0)
 		return 0;
 
@@ -614,9 +780,11 @@ static int resonance_process(struct processing_module *mod,
 			float *dst = &cd->in_buf[offset * cd->in_channels];
 
 			if (fmt == SOF_IPC_FRAME_S32_LE)
-				s32_to_float_interleaved(dst, r_ptr, (int)f, cd->in_channels);
+				s32_to_float_interleaved(dst, r_ptr, (int)f, cd->in_channels,
+							 cd->in_perm, cd->in_identity_map);
 			else
-				s16_to_float_interleaved(dst, r_ptr, (int)f, cd->in_channels);
+				s16_to_float_interleaved(dst, r_ptr, (int)f, cd->in_channels,
+							 cd->in_perm, cd->in_identity_map);
 
 			remaining -= f;
 			offset += f;
@@ -628,7 +796,7 @@ static int resonance_process(struct processing_module *mod,
 	source_release_data(src, in_nbytes);
 	cd->buffered_in_frames += n;
 
-	resonance_audio_set_active_mod(mod);
+	resonance_audio_backend_enter(mod);
 	flush_pending_controls(mod, cd);
 
 	while (cd->buffered_in_frames >= cd->block_frames &&
@@ -656,6 +824,7 @@ static int resonance_process(struct processing_module *mod,
 				(size_t)cd->buffered_in_frames * cd->in_channels * sizeof(float));
 		}
 	}
+	resonance_audio_backend_exit(mod);
 
 	drain = MIN(n, cd->buffered_out_frames);
 	if (drain > 0) {
@@ -884,6 +1053,7 @@ static int resonance_unbind(struct processing_module *mod,
 static int resonance_reset(struct processing_module *mod)
 {
 	struct resonance_comp_data *cd = module_get_private_data(mod);
+	int ret = 0;
 
 	comp_dbg(mod->dev, "resonance_audio: reset");
 	cd->buffered_in_frames = 0;
@@ -892,10 +1062,12 @@ static int resonance_reset(struct processing_module *mod)
 	       (size_t)cd->block_frames * RESONANCE_OUT_CHANNELS * sizeof(float));
 	cd->buffered_out_frames = cd->block_frames;
 
-	resonance_audio_set_active_mod(mod);
-	if (cd->backend->reset)
-		return cd->backend->reset(mod);
-	return 0;
+	if (cd->backend->reset) {
+		resonance_audio_backend_enter(mod);
+		ret = cd->backend->reset(mod);
+		resonance_audio_backend_exit(mod);
+	}
+	return ret;
 }
 
 __cold static int resonance_free(struct processing_module *mod)
@@ -904,13 +1076,12 @@ __cold static int resonance_free(struct processing_module *mod)
 
 	assert_can_be_cold();
 	comp_dbg(mod->dev, "resonance_audio: free");
-	resonance_audio_set_active_mod(mod);
 
-	if (cd && cd->backend && cd->backend->free)
+	if (cd && cd->backend && cd->backend->free) {
+		resonance_audio_backend_enter(mod);
 		cd->backend->free(mod);
-
-	if (resonance_audio_get_active_mod() == mod)
-		resonance_audio_set_active_mod(NULL);
+		resonance_audio_backend_exit(mod);
+	}
 
 	mod_free(mod, cd);
 	return 0;
