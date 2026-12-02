@@ -60,7 +60,11 @@ struct ipc_data {
  * by rimage into the ext-manifest module table. Module id == table index, so
  * BASEFW must stay first; UUIDs must match uuid-registry.txt.
  */
-#define IMX_MAN_MODULE(mname, uuid_a, uuid_b, uuid_c, uuid_d...)	\
+#define IMX_MAN_MODULE(mname, uuid...)					\
+	IMX_MAN_MODULE_CFG(mname, SOF_MAN_MOD_INIT_CONFIG_BASE_CFG, uuid)
+
+/* init_cfg: what the kernel sends at INIT_INSTANCE, as init_config in the module .toml */
+#define IMX_MAN_MODULE_CFG(mname, init_cfg, uuid_a, uuid_b, uuid_c, uuid_d...) \
 	{								\
 		.module = {						\
 			.name = mname,					\
@@ -73,6 +77,7 @@ struct ipc_data {
 			.type = {					\
 				.load_type = SOF_MAN_MOD_TYPE_BUILTIN,	\
 				.domain_ll = 1,				\
+				.init_config = init_cfg,		\
 			},						\
 			.affinity_mask = 1,				\
 			.instance_max_count = 8,			\
@@ -91,6 +96,33 @@ static const struct sof_man_module_manifest imx_man_modules[]
 		       0x8d, 0x3f, 0xf9, 0x2c, 0xd5, 0xc4, 0x3c, 0x09),
 	IMX_MAN_MODULE("MIXOUT", 0x3c56505a, 0x24d7, 0x418f,
 		       0xbd, 0xdc, 0xc1, 0xf5, 0xa3, 0xac, 0x2a, 0xe0),
+#if CONFIG_COMP_SRC
+	IMX_MAN_MODULE("SRC", 0xe61bb28d, 0x149a, 0x4c1f,
+		       0xb7, 0x09, 0x46, 0x82, 0x3e, 0xf5, 0xf5, 0xae),
+#endif
+#if CONFIG_COMP_SEL
+	IMX_MAN_MODULE_CFG("MICSEL", SOF_MAN_MOD_INIT_CONFIG_BASE_CFG_WITH_EXT,
+			   0x32fe92c1, 0x1e17, 0x4fc2,
+		       0x97, 0x58, 0xc7, 0xf3, 0x54, 0x2e, 0x98, 0x0a),
+#endif
+#if CONFIG_COMP_TONE
+	IMX_MAN_MODULE_CFG("TONE", SOF_MAN_MOD_INIT_CONFIG_BASE_CFG_WITH_EXT,
+			   0x04e3f894, 0x2c5c, 0x4f2e,
+		       0x8d, 0xc1, 0x69, 0x4e, 0xea, 0xab, 0x53, 0xfa),
+#endif
+#if CONFIG_COMP_WEBRTC_HPF
+	IMX_MAN_MODULE("WRTCHPF", 0x6dfb1bea, 0xd858, 0x4ef7,
+		       0x92, 0xab, 0xcf, 0x5b, 0x4e, 0xe4, 0x81, 0x59),
+#endif
+#if CONFIG_COMP_WEBRTC_AEC
+	IMX_MAN_MODULE_CFG("WRTCAEC", SOF_MAN_MOD_INIT_CONFIG_BASE_CFG_WITH_EXT,
+			   0xe5da7b5b, 0x133a, 0xba46,
+		       0xb5, 0x17, 0x65, 0x1d, 0x63, 0x00, 0xbb, 0x83),
+#endif
+#if CONFIG_COMP_WEBRTC_NS
+	IMX_MAN_MODULE("WRTCNS", 0x0fc8faef, 0x945f, 0x004b,
+		       0x8d, 0x5f, 0x31, 0x50, 0x47, 0xf1, 0x13, 0x6a),
+#endif
 };
 
 const struct sof_man_module *platform_ipc4_get_module(uint32_t module_id)
