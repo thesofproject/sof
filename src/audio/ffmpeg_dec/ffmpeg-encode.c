@@ -83,6 +83,9 @@ static const struct ffmpeg_enc_codec_ops * const ffmpeg_enc_codecs[] = {
 #if defined(CONFIG_FFMPEG_ENC_MULAW)
 	&ffmpeg_enc_mulaw_ops,
 #endif
+#if defined(CONFIG_FFMPEG_ENC_OPUS)
+	&ffmpeg_enc_opus_ops,
+#endif
 };
 #endif /* FFMPEG_MOD_ROLE_ENC */
 

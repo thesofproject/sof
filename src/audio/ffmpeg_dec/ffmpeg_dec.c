@@ -93,6 +93,9 @@ static const struct ffmpeg_dec_codec_ops * const ffmpeg_dec_codecs[] = {
 #if defined(CONFIG_FFMPEG_DEC_MULAW) || defined(CONFIG_COMP_FFMPEG_DEC_STUB)
 	&ffmpeg_dec_mulaw_ops,
 #endif
+#if defined(CONFIG_FFMPEG_DEC_VORBIS) || defined(CONFIG_COMP_FFMPEG_DEC_STUB)
+	&ffmpeg_dec_vorbis_ops,
+#endif
 };
 
 static const struct ffmpeg_dec_codec_ops *ffmpeg_dec_find_codec_ops(enum ffmpeg_dec_codec id)
@@ -419,6 +422,9 @@ static int ffmpeg_dec_prepare(struct processing_module *mod,
 #if CONFIG_IPC_MAJOR_4
 	cd->eos_sent = false;
 #endif
+	if (cd->codec_ops && cd->codec_ops->reset) {
+		cd->codec_ops->reset(mod);
+	}
 
 	return 0;
 }
@@ -721,12 +727,13 @@ static int ffmpeg_dec_process(struct processing_module *mod,
 
 #if CONFIG_IPC_MAJOR_4
 	/*
-	 * End-of-stream completion. If the host has flagged EOS and a cycle
-	 * produced no PCM and no staged PCM remains, enter draining mode to
-	 * flush the parser and codec before signaling EOS.
+	 * End-of-stream completion. Only flush once all compressed input has been
+	 * consumed from the source (source_get_data_available(src) == 0) and no
+	 * staged PCM remains; a transient produced == 0 with bytes still in src
+	 * happens on partial Ogg pages or Vorbis's initial priming packet.
 	 */
 	if (host_eos && !cd->pcm_avail &&
-	    (!produced || source_get_data_available(src) == 0)) {
+	    source_get_data_available(src) == 0) {
 		if (!cd->drained) {
 			size_t c_consumed = 0;
 			size_t c_flushed = 0;
@@ -839,6 +846,9 @@ static int ffmpeg_dec_reset(struct processing_module *mod)
 #if CONFIG_IPC_MAJOR_4
 	cd->eos_sent = false;
 #endif
+	if (cd->codec_ops && cd->codec_ops->reset) {
+		cd->codec_ops->reset(mod);
+	}
 
 	if (cd->backend->reset)
 		return cd->backend->reset(mod);
@@ -870,6 +880,10 @@ __cold static int ffmpeg_dec_free(struct processing_module *mod)
 
 	if (cd->backend->free)
 		cd->backend->free(mod);
+
+	if (cd->codec_ops && cd->codec_ops->free) {
+		cd->codec_ops->free(mod);
+	}
 
 #if CONFIG_IPC_MAJOR_4
 	if (cd->eos_msg)
@@ -977,15 +991,21 @@ static const uint32_t ffmpeg_dec_codec_info_items[]
 #if defined(CONFIG_FFMPEG_ENC_MULAW)
 	SOF_CODEC_INFO_ITEM(SND_AUDIOCODEC_MULAW, SOF_IPC_STREAM_CAPTURE),
 #endif
+#if defined(CONFIG_FFMPEG_DEC_VORBIS) || defined(CONFIG_COMP_FFMPEG_DEC_STUB)
+	SOF_CODEC_INFO_ITEM(SND_AUDIOCODEC_VORBIS, SOF_IPC_STREAM_PLAYBACK),
+#endif
 #if defined(CONFIG_FFMPEG_ENC_SBC) || defined(CONFIG_FFMPEG_ENC_G722) || \
 	defined(CONFIG_FFMPEG_ENC_APTX) || defined(CONFIG_FFMPEG_ENC_APTX_HD) || \
 	defined(CONFIG_FFMPEG_ENC_G726) || defined(CONFIG_FFMPEG_ENC_ALAW) || \
-	defined(CONFIG_FFMPEG_ENC_MULAW)
+	defined(CONFIG_FFMPEG_ENC_MULAW) || defined(CONFIG_FFMPEG_ENC_OPUS)
 	/* Also advertise BESPOKE capture for kernels with older SND_AUDIOCODEC_MAX. */
 	SOF_CODEC_INFO_ITEM(SND_AUDIOCODEC_BESPOKE, SOF_IPC_STREAM_CAPTURE),
 #endif
 #if defined(CONFIG_FFMPEG_DEC_OPUS) || defined(CONFIG_COMP_FFMPEG_DEC_STUB)
 	SOF_CODEC_INFO_ITEM(SND_AUDIOCODEC_OPUS_RAW, SOF_IPC_STREAM_PLAYBACK),
+#endif
+#if defined(CONFIG_FFMPEG_ENC_OPUS)
+	SOF_CODEC_INFO_ITEM(SND_AUDIOCODEC_OPUS_RAW, SOF_IPC_STREAM_CAPTURE),
 #endif
 #if defined(CONFIG_FFMPEG_DEC_OPUS) || defined(CONFIG_FFMPEG_DEC_SBC) || \
 	defined(CONFIG_FFMPEG_DEC_G722) || defined(CONFIG_FFMPEG_DEC_APTX) || \

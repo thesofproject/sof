@@ -157,8 +157,14 @@ void *__wrap_realloc(void *ptr, size_t size)
 
 /* Working-set heap: with -DSOF_AAC_LC_ONLY=1, FLAC/MP3/AAC/Opus all fit within
  * 576 KiB, reclaiming over 300 KiB for sof_heap to accommodate the 64 KiB DP stack.
+ * Vorbis codebook setup temporarily allocates 448 KiB of scratch VLC/multiplicand
+ * tables alongside the persistent codebooks, so bump the heap when enabled.
  */
+#if defined(CONFIG_FFMPEG_DEC_VORBIS)
+#define FFMPEG_DEC_HEAP_BYTES	(768 * 1024)
+#else
 #define FFMPEG_DEC_HEAP_BYTES	(576 * 1024)
+#endif
 
 static uint8_t ffmpeg_dec_heap_buf[FFMPEG_DEC_HEAP_BYTES]
 	__aligned(FFMPEG_DEC_ALLOC_ALIGN);

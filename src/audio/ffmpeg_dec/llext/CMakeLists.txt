@@ -16,6 +16,8 @@ if(CONFIG_COMP_FFMPEG_DEC_STUB)
 			../ffmpeg_dec-aptx.c
 			../ffmpeg_dec-g726.c
 			../ffmpeg_dec-g711.c
+			../ffmpeg_dec-vorbis.c
+			../ffmpeg_dec-ogg.c
 			../ffmpeg_dec-stub.c
 	)
 	set(FFMPEG_LLEXT_TARGETS ffmpeg_dec PARENT_SCOPE)
@@ -51,7 +53,7 @@ set(_ff_all_targets "")
 # lists + archive, llext.toml.h and CMakeLists.txt, and register sof_llext_build().
 function(_ffmpeg_add_llext_module mod_name)
 	set(options USE_FASTMATH USE_AVFILTER USE_SHINE USE_VOAACENC)
-	set(one_val ROLE MANIFEST_NAME UUID_SYM IBS OBS CODEC_OPS SND_ID BESPOKE AF_DEFINE)
+	set(one_val ROLE MANIFEST_NAME UUID_SYM IBS OBS CODEC_OPS SND_ID BESPOKE AF_DEFINE MAX_EXTRADATA)
 	set(multi_val SOURCES CODEC_SYMS PARSER_SYMS FILTER_SYMS EXTRA_DEPS)
 	cmake_parse_arguments(ARG "${options}" "${one_val}" "${multi_val}" ${ARGN})
 
@@ -86,6 +88,9 @@ function(_ffmpeg_add_llext_module mod_name)
 	endif()
 	set(_cfg_h "${_cfg_h}#define FFMPEG_MOD_MANIFEST_NAME \"${ARG_MANIFEST_NAME}\"\n")
 	set(_cfg_h "${_cfg_h}#define FFMPEG_MOD_UUID_SYM ${ARG_UUID_SYM}\n")
+	if(ARG_MAX_EXTRADATA)
+		set(_cfg_h "${_cfg_h}#define FFMPEG_MOD_MAX_EXTRADATA ${ARG_MAX_EXTRADATA}\n")
+	endif()
 	set(_cfg_h "${_cfg_h}#endif\n")
 	file(WRITE "${_mod_src_dir}/ffmpeg_mod_cfg.h" "${_cfg_h}")
 
@@ -265,12 +270,19 @@ add_dependencies(${mod_name} ${_deps_str})
 endfunction()
 
 # --- Decoders (IBS=4096, OBS=16384) ---
-macro(_ffmpeg_add_decoder kconf mod_name manifest_name src_file ops_sym snd_id bespoke ff_dec_syms ff_par_syms use_fastmath)
+macro(_ffmpeg_add_decoder kconf mod_name manifest_name src_files ops_sym snd_id bespoke ff_dec_syms ff_par_syms use_fastmath)
 	if(${kconf})
 		set(_fm_flag "")
 		if(${use_fastmath})
 			set(_fm_flag USE_FASTMATH)
 		endif()
+		set(_src_files ${src_files})
+		set(_dec_srcs
+			"${_ff_root_dir}/ffmpeg_dec.c"
+			"${_ff_root_dir}/ffmpeg_dec-ffmpeg.c")
+		foreach(_sf IN LISTS _src_files)
+			list(APPEND _dec_srcs "${_ff_root_dir}/${_sf}")
+		endforeach()
 		_ffmpeg_add_llext_module("${mod_name}"
 			ROLE dec
 			MANIFEST_NAME "${manifest_name}"
@@ -279,19 +291,18 @@ macro(_ffmpeg_add_decoder kconf mod_name manifest_name src_file ops_sym snd_id b
 			CODEC_OPS "${ops_sym}"
 			SND_ID "${snd_id}"
 			BESPOKE "${bespoke}"
-			SOURCES "${_ff_root_dir}/ffmpeg_dec.c"
-				"${_ff_root_dir}/ffmpeg_dec-ffmpeg.c"
-				"${_ff_root_dir}/${src_file}"
+			SOURCES ${_dec_srcs}
 			CODEC_SYMS ${ff_dec_syms}
 			PARSER_SYMS ${ff_par_syms}
 			${_fm_flag}
+			${ARGN}
 		)
 	endif()
 endmacro()
 
 _ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_FLAC    ffmpeg_dec_flac    FFDECFLC ffmpeg_dec-flac.c ffmpeg_dec_flac_ops    SND_AUDIOCODEC_FLAC     0 "ff_flac_decoder"                              "ff_flac_parser"                     FALSE)
 _ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_AAC     ffmpeg_dec_aac     FFDECAAC ffmpeg_dec-aac.c  ffmpeg_dec_aac_ops     SND_AUDIOCODEC_AAC      0 "ff_aac_fixed_decoder"                         "ff_aac_parser;ff_aac_latm_parser"   TRUE)
-_ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_OPUS    ffmpeg_dec_opus    FFDECOPS ffmpeg_dec-opus.c ffmpeg_dec_opus_ops    SND_AUDIOCODEC_OPUS_RAW 1 "ff_opus_decoder"                              "ff_opus_parser"                     TRUE)
+_ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_OPUS    ffmpeg_dec_opus    FFDECOPS "ffmpeg_dec-opus.c;ffmpeg_dec-ogg.c" ffmpeg_dec_opus_ops SND_AUDIOCODEC_OPUS_RAW 1 "ff_opus_decoder"                   "ff_opus_parser"                     TRUE)
 _ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_MP3     ffmpeg_dec_mp3     FFDECMP3 ffmpeg_dec-mp3.c  ffmpeg_dec_mp3_ops     SND_AUDIOCODEC_MP3      0 "ff_mp3_decoder"                               "ff_mpegaudio_parser"                TRUE)
 _ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_ALAC    ffmpeg_dec_alac    FFDECALC ffmpeg_dec-alac.c ffmpeg_dec_alac_ops    SND_AUDIOCODEC_ALAC     0 "ff_alac_decoder"                              ""                                   FALSE)
 _ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_SBC     ffmpeg_dec_sbc     FFDECSBC ffmpeg_dec-sbc.c  ffmpeg_dec_sbc_ops     SND_AUDIOCODEC_SBC      1 "ff_sbc_decoder"                               "ff_sbc_parser"                      FALSE)
@@ -301,10 +312,16 @@ _ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_APTX_HD ffmpeg_dec_aptx_hd FFDECAHD ffmpeg
 _ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_G726    ffmpeg_dec_g726    FFDEC726 ffmpeg_dec-g726.c ffmpeg_dec_g726_ops    SND_AUDIOCODEC_G726     1 "ff_adpcm_g726_decoder;ff_adpcm_g726le_decoder" ""                                  FALSE)
 _ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_ALAW    ffmpeg_dec_alaw    FFDECALW ffmpeg_dec-g711.c ffmpeg_dec_alaw_ops    SND_AUDIOCODEC_ALAW     1 "ff_pcm_alaw_decoder"                          ""                                   FALSE)
 _ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_MULAW   ffmpeg_dec_mulaw   FFDECULW ffmpeg_dec-g711.c ffmpeg_dec_mulaw_ops   SND_AUDIOCODEC_MULAW    1 "ff_pcm_mulaw_decoder"                         ""                                   FALSE)
+_ffmpeg_add_decoder(CONFIG_FFMPEG_DEC_VORBIS  ffmpeg_dec_vorbis  FFDECVRB "ffmpeg_dec-vorbis.c;ffmpeg_dec-ogg.c" ffmpeg_dec_vorbis_ops SND_AUDIOCODEC_VORBIS 0 "ff_vorbis_decoder"                 ""                                   TRUE MAX_EXTRADATA 16384)
 
 # --- Encoders (IBS=16384, OBS=4096) ---
-macro(_ffmpeg_add_encoder kconf mod_name manifest_name src_file ops_sym snd_id bespoke ff_enc_syms)
+macro(_ffmpeg_add_encoder kconf mod_name manifest_name src_files ops_sym snd_id bespoke ff_enc_syms)
 	if(${kconf})
+		set(_src_files ${src_files})
+		set(_enc_srcs "${_ff_root_dir}/ffmpeg-encode.c")
+		foreach(_sf IN LISTS _src_files)
+			list(APPEND _enc_srcs "${_ff_root_dir}/${_sf}")
+		endforeach()
 		_ffmpeg_add_llext_module("${mod_name}"
 			ROLE enc
 			MANIFEST_NAME "${manifest_name}"
@@ -313,8 +330,7 @@ macro(_ffmpeg_add_encoder kconf mod_name manifest_name src_file ops_sym snd_id b
 			CODEC_OPS "${ops_sym}"
 			SND_ID "${snd_id}"
 			BESPOKE "${bespoke}"
-			SOURCES "${_ff_root_dir}/ffmpeg-encode.c"
-				"${_ff_root_dir}/${src_file}"
+			SOURCES ${_enc_srcs}
 			CODEC_SYMS ${ff_enc_syms}
 			${ARGN}
 		)
@@ -332,6 +348,7 @@ _ffmpeg_add_encoder(CONFIG_FFMPEG_ENC_APTX_HD ffmpeg_enc_aptx_hd FFENCAHD ffmpeg
 _ffmpeg_add_encoder(CONFIG_FFMPEG_ENC_G726    ffmpeg_enc_g726    FFENC726 ffmpeg-enc-g726.c ffmpeg_enc_g726_ops    SND_AUDIOCODEC_G726    1 "ff_adpcm_g726_encoder;ff_adpcm_g726le_encoder")
 _ffmpeg_add_encoder(CONFIG_FFMPEG_ENC_ALAW    ffmpeg_enc_alaw    FFENCALW ffmpeg-enc-g711.c ffmpeg_enc_alaw_ops    SND_AUDIOCODEC_ALAW    1 "ff_pcm_alaw_encoder")
 _ffmpeg_add_encoder(CONFIG_FFMPEG_ENC_MULAW   ffmpeg_enc_mulaw   FFENCULW ffmpeg-enc-g711.c ffmpeg_enc_mulaw_ops   SND_AUDIOCODEC_MULAW   1 "ff_pcm_mulaw_encoder")
+_ffmpeg_add_encoder(CONFIG_FFMPEG_ENC_OPUS    ffmpeg_enc_opus    FFENCOPS "ffmpeg-enc-opus.c;ffmpeg_dec-ogg.c" ffmpeg_enc_opus_ops SND_AUDIOCODEC_OPUS_RAW 1 "ff_opus_encoder"       USE_FASTMATH)
 
 # --- Audio Filters (IBS=16384, OBS=16384) ---
 if(CONFIG_FFMPEG_FILTER_AFFTDN)
