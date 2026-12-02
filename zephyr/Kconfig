@@ -388,6 +388,14 @@ config SOF_VREGIONS
 	    1) multiple pipeline static lifetime allocations.
 	    2) runtime pipeline allocations.
 
+config SOF_VREGION_USER_HEAP
+	bool
+	default y if SOF_VREGIONS && SOF_USERSPACE_LL
+	help
+	  The interim heap of the pipeline regions, which the LL and IPC user
+	  threads share, is run by those threads in user mode, and the kernel
+	  only reserves the interim range.
+
 config VIRTUAL_HEAP
 	bool "Use virtual memory heap to allocate buffers"
 	default y if ACE

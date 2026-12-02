@@ -93,13 +93,14 @@ struct vregion *z_vrfy_vregion_put(struct vregion *vr)
 }
 #include <zephyr/syscalls/vregion_put_mrsh.c>
 
-struct vregion *z_vrfy_vregion_create_map(uintptr_t *vreg_start, size_t *vreg_size)
+struct vregion *z_vrfy_vregion_create_map(uintptr_t *vreg_start, size_t *vreg_size,
+					  uint32_t flags)
 {
 	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
 
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(vreg_start, sizeof(*vreg_start)));
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(vreg_size, sizeof(*vreg_size)));
-	return z_impl_vregion_create_map(vreg_start, vreg_size);
+	return z_impl_vregion_create_map(vreg_start, vreg_size, flags);
 }
 #include <zephyr/syscalls/vregion_create_map_mrsh.c>
 
@@ -113,3 +114,22 @@ void z_vrfy_vregion_set_interim(struct vregion *vr)
 	}
 }
 #include <zephyr/syscalls/vregion_set_interim_mrsh.c>
+
+int z_vrfy_vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *size)
+{
+	int ret;
+
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+
+	K_OOPS(K_SYSCALL_MEMORY_WRITE(start, sizeof(*start)));
+	K_OOPS(K_SYSCALL_MEMORY_WRITE(size, sizeof(*size)));
+
+	if (!vregion_verify_pin(vr))
+		return -EINVAL;
+
+	ret = z_impl_vregion_interim_get(vr, start, size);
+	vregion_unpin(vr);
+
+	return ret;
+}
+#include <zephyr/syscalls/vregion_interim_get_mrsh.c>

@@ -43,6 +43,16 @@ enum vregion_mem_type {
 	VREGION_MEM_TYPE_INVALID,
 };
 
+/**
+ * @brief The interim heap of the region is run by the user threads that use it.
+ *
+ * vregion_set_interim() then only reserves the interim range, and the kernel
+ * neither allocates from nor frees to that range. The users get the range
+ * with vregion_interim_get() and run their own allocator on it, see
+ * vregion_user_heap_add(). Only with CONFIG_SOF_VREGION_USER_HEAP.
+ */
+#define VREGION_FLAG_USER_HEAP	(1U << 0)
+
 #if CONFIG_SOF_VREGIONS
 
 /**
@@ -64,9 +74,11 @@ struct vregion *vregion_create(size_t memsize);
  * @param[out] vreg_start Output pointer receiving the virtual start address of the region.
  * @param[in,out] vreg_size Input pointer specifying the requested size in bytes (must be non-zero);
  *                          updated on return with the actual mapped size in bytes.
+ * @param[in] flags VREGION_FLAG_* flags.
  * @return Pointer to the allocated virtual region instance, or NULL on failure.
  */
-__syscall struct vregion *vregion_create_map(uintptr_t *vreg_start, size_t *vreg_size);
+__syscall struct vregion *vregion_create_map(uintptr_t *vreg_start, size_t *vreg_size,
+					     uint32_t flags);
 
 /**
  * @brief Switch virtual region allocations to interim mode.
@@ -78,6 +90,18 @@ __syscall struct vregion *vregion_create_map(uintptr_t *vreg_start, size_t *vreg
  * @param[in] vr Pointer to the virtual region instance.
  */
 __syscall void vregion_set_interim(struct vregion *vr);
+
+/**
+ * @brief Get the interim range of a virtual region with VREGION_FLAG_USER_HEAP.
+ *
+ * @param[in] vr Pointer to the virtual region instance.
+ * @param[out] start Start address of the interim range (cached alias).
+ * @param[out] size Size of the interim range in bytes.
+ * @return 0 on success, -EAGAIN before vregion_set_interim(), -ENOMEM if no
+ *	   interim range was left, -EPERM if the interim heap of vr is run by
+ *	   the kernel.
+ */
+__syscall int vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *size);
 
 /**
  * @brief Increment virtual region's user count.
@@ -225,11 +249,16 @@ static inline struct vregion *vregion_create(size_t memsize)
 {
 	return NULL;
 }
-static inline struct vregion *vregion_create_map(uintptr_t *vreg_start, size_t *vreg_size)
+static inline struct vregion *vregion_create_map(uintptr_t *vreg_start, size_t *vreg_size,
+						 uint32_t flags)
 {
 	return NULL;
 }
 static inline void vregion_set_interim(struct vregion *vr) {}
+static inline int vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *size)
+{
+	return -EPERM;
+}
 static inline struct vregion *vregion_get(struct vregion *vr)
 {
 	return vr;

@@ -206,7 +206,7 @@ __cold struct pipeline *pipeline_new(struct k_heap *heap, uint32_t pipeline_id, 
 		size_t buf_size = pparams->mem_data->heap_bytes;
 		uintptr_t vreg_start;
 
-		alloc->vreg = vregion_create_map(&vreg_start, &buf_size);
+		alloc->vreg = vregion_create_map(&vreg_start, &buf_size, 0);
 		if (!alloc->vreg)
 			pipe_cl_err("Failed to create pipeline vregion of %u bytes, using heap",
 				    pparams->mem_data->heap_bytes);
