@@ -160,7 +160,7 @@ union ipc4_rom_info {
 #define IPC4_MAX_LLP_GPDMA_READING_SLOTS 24
 
 /** \brief Number of host DMA byte counter slots in firmware register table. */
-#define IPC4_MAX_HOST_BYTE_CNT_SLOTS 2
+#define IPC4_MAX_HOST_BYTE_CNT_SLOTS 4
 
 /** \brief Number of Aggregated SoundWire reading slots in firmware register table. */
 #define IPC4_MAX_LLP_SNDW_READING_SLOTS 16
