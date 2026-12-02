@@ -115,7 +115,7 @@ struct host_data {
 	uint32_t dma_buffer_size;	/* dma buffer size */
 #if CONFIG_HOST_DMA_STREAM_SYNCHRONIZATION
 	bool is_grouped;
-	uint8_t group_id;
+	uint32_t group_id;
 	uint64_t next_sync;
 	uint64_t period_in_cycles;
 #endif
