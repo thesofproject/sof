@@ -186,6 +186,7 @@ __cold struct perf_data_item_comp *perf_data_getnext(void)
 		perf_bitmap_free(&performance_data_bitmap, idx);
 		return NULL;
 	}
+	memset(&perf_data[idx], 0, sizeof(perf_data[idx]));
 	return &perf_data[idx];
 }
 
@@ -197,9 +198,11 @@ int perf_data_free(struct perf_data_item_comp * const item)
 	if (ret < 0)
 		return ret;
 
+	if (idx >= 0 && idx < PERFORMANCE_DATA_ENTRIES_COUNT)
+		memset(item, 0, sizeof(*item));
+
 #ifdef CONFIG_SOF_TELEMETRY_MODULE_RESOURCES
 	if (mod_hot_data && idx >= 0 && idx < PERFORMANCE_DATA_ENTRIES_COUNT) {
-		memset(item, 0, sizeof(*item));
 		memset(&mod_hot_data[idx], 0, sizeof(mod_hot_data[idx]));
 		memset(&mod_cold_data[idx], 0, sizeof(mod_cold_data[idx]));
 	}
@@ -231,6 +234,7 @@ __cold void perf_data_item_comp_init(struct perf_data_item_comp *perf, uint32_t 
 {
 	assert_can_be_cold();
 
+	memset(perf, 0, sizeof(*perf));
 	perf_data_item_comp_reset(perf);
 	perf->item.resource_id = resource_id;
 	perf->item.is_removed = false;
@@ -593,12 +597,12 @@ __cold int performance_monitor_init(void)
 	perf_data = (struct perf_data_item_comp *)ADSP_PMW;
 	perf_bitmap_init(&performance_data_bitmap, &performance_data_bit_array,
 			 PERFORMANCE_DATA_ENTRIES_COUNT);
+	memset(perf_data, 0, sizeof(*perf_data) * PERFORMANCE_DATA_ENTRIES_COUNT);
 
 #ifdef CONFIG_SOF_TELEMETRY_MODULE_RESOURCES
 	uint8_t *pmw_base = (uint8_t *)ADSP_PMW;
 	struct sof_tel_mw3_hdr *hdr = (struct sof_tel_mw3_hdr *)(pmw_base + SOF_TEL_MW3_HDR_OFFSET);
 
-	memset(perf_data, 0, sizeof(*perf_data) * PERFORMANCE_DATA_ENTRIES_COUNT);
 	mod_hot_data = (struct sof_tel_mod_hot *)(pmw_base + SOF_TEL_MW3_MOD_HOT_OFFSET);
 	mod_cold_data = (struct sof_tel_mod_cold *)(pmw_base + SOF_TEL_MW3_MOD_COLD_OFFSET);
 	memset(mod_hot_data, 0, sizeof(*mod_hot_data) * PERFORMANCE_DATA_ENTRIES_COUNT);
