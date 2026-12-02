@@ -28,6 +28,7 @@
 
 #if CONFIG_IPC_MAJOR_4
 #include <sof/ipc/common.h>
+#include <ipc4/fw_reg.h>
 #include <ipc4/header.h>
 #include <rimage/sof/user/manifest.h>
 #endif
@@ -310,6 +311,9 @@ int platform_ipc_init(struct ipc *ipc)
 #endif
 
 #if CONFIG_IPC_MAJOR_4
+	STATIC_ASSERT(sizeof(struct ipc4_fw_registers) <= MAILBOX_SW_REG_SIZE,
+		      fw_registers_exceed_sw_reg_window);
+
 	/* SW regs survive a reload; clear stale LLP slots */
 	bzero((void *)MAILBOX_SW_REG_BASE, MAILBOX_SW_REG_SIZE);
 	dcache_writeback_region((__sparse_force void __sparse_cache *)MAILBOX_SW_REG_BASE,

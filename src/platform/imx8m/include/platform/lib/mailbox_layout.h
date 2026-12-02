@@ -44,14 +44,17 @@
 #define SRAM_EXCEPT_SIZE	0x800
 #define SRAM_EXCEPT_OFFSET	(SRAM_DEBUG_OFFSET + SRAM_DEBUG_SIZE)
 
-/* IPC4 SW registers (copier LLP) reuse the IPC3-only exception window */
-#define SRAM_SW_REG_BASE	SRAM_EXCEPT_BASE
-#define SRAM_SW_REG_SIZE	SRAM_EXCEPT_SIZE
-#define SRAM_SW_REG_OFFSET	SRAM_EXCEPT_OFFSET
-
 #define SRAM_STREAM_BASE	(SRAM_EXCEPT_BASE + SRAM_EXCEPT_SIZE)
 #define SRAM_STREAM_SIZE	0x1000
 #define SRAM_STREAM_OFFSET	(SRAM_EXCEPT_OFFSET + SRAM_EXCEPT_SIZE)
+
+/*
+ * IPC4 SW registers (struct ipc4_fw_registers, over 2 KB) reuse the 4 KB
+ * stream window: only IPC3 writes stream positions there.
+ */
+#define SRAM_SW_REG_BASE	SRAM_STREAM_BASE
+#define SRAM_SW_REG_SIZE	SRAM_STREAM_SIZE
+#define SRAM_SW_REG_OFFSET	SRAM_STREAM_OFFSET
 
 #define SRAM_TRACE_BASE		(SRAM_STREAM_BASE + SRAM_STREAM_SIZE)
 #define SRAM_TRACE_SIZE		0x1000

@@ -58,10 +58,14 @@
 #define MAILBOX_DEBUG_BASE 0x86003000
 #define MAILBOX_DEBUG_OFFSET 0x3000
 
-/* IPC4 SW registers (copier LLP); carved out of mailbox SRAM */
-#define MAILBOX_SW_REG_SIZE 0x800
-#define MAILBOX_SW_REG_BASE 0x86003800
-#define MAILBOX_SW_REG_OFFSET 0x3800
+/*
+ * IPC4 SW registers (struct ipc4_fw_registers, over 2 KB) reuse the 4 KB
+ * stream region: only IPC3 writes stream positions there. Must match the
+ * kernel imx95 ipc4_fw_regs_offset.
+ */
+#define MAILBOX_SW_REG_SIZE MAILBOX_STREAM_SIZE
+#define MAILBOX_SW_REG_BASE MAILBOX_STREAM_BASE
+#define MAILBOX_SW_REG_OFFSET MAILBOX_STREAM_OFFSET
 
 static inline void mailbox_sw_reg_write(size_t offset, uint32_t src)
 {

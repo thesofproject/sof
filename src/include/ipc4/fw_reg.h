@@ -183,12 +183,13 @@ struct ipc4_fw_registers {
 	uint32_t abi_ver;              /**< Layout version (IPC4_FW_REGS_ABI_VER at offset 0x1C). */
 	uint8_t slave_core_sts[IPC4_MAX_SUPPORTED_ADSP_CORES]; /**< Status byte per secondary core. */
 	uint32_t rsvd2[2];             /**< Reserved padding. */
-	uint64_t host_byte_cnt[IPC4_MAX_HOST_BYTE_CNT_SLOTS]; /**< Host DMA byte counter per host gateway. */
 	struct ipc4_pipeline_registers pipeline_regs[IPC4_MAX_PIPELINE_REG_SLOTS]; /**< Pipeline LPIB offsets. */
 	struct ipc4_peak_volume_regs peak_vol_regs[IPC4_MAX_PEAK_VOL_REG_SLOTS];   /**< Peak meter telemetry. */
 	struct ipc4_llp_reading_slot llp_gpdma_reading_slots[IPC4_MAX_LLP_GPDMA_READING_SLOTS]; /**< GPDMA LLP readings. */
 	struct ipc4_llp_reading_slot llp_sndw_reading_slots[IPC4_MAX_LLP_SNDW_READING_SLOTS - 1]; /**< SoundWire LLP readings. */
 	struct ipc4_llp_reading_slot llp_evad_reading_slot; /**< EVAD gateway LLP reading. */
+	/* appended last so the fields above keep their offsets on every platform */
+	uint64_t host_byte_cnt[IPC4_MAX_HOST_BYTE_CNT_SLOTS]; /**< Host DMA byte counter per host gateway. */
 } __attribute__((packed, aligned(4)));
 
 #endif
