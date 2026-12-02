@@ -108,18 +108,6 @@ __cold int mic_privacy_manager_init(void)
 		enable_fw_managed_irq(true);
 	}
 
-	/*
-	 * Post the state at boot, including after D3, so that copiers configured
-	 * before the first change start from it.
-	 */
-	if (mic_privacy_policy == MIC_PRIVACY_HW_MANAGED ||
-	    mic_privacy_policy == MIC_PRIVACY_FW_MANAGED) {
-		struct mic_privacy_settings settings;
-
-		mic_privacy_fill_settings(&settings, mic_privacy_get_mic_disable_status());
-		mic_privacy_propagate_settings(&settings);
-	}
-
 	return 0;
 }
 
@@ -280,6 +268,46 @@ void mic_privacy_process(struct comp_dev *dev, struct mic_privacy_data *mic_priv
 	default:
 		LOG_ERR("invalid state %x", mic_priv->mic_privacy_state);
 		break;
+	}
+}
+
+/*
+ * The current mic disable state for a copier that configures mic privacy, or
+ * -ENODATA if the copier can not read it.
+ *
+ * With HW_MANAGED mic privacy, the state is in the DMIC registers, which are
+ * only powered and owned by the DSP once a DMIC DAI is probed, so only a DMIC
+ * copier, after it has created its DAI, can read it. The other copiers start
+ * from the last state posted, so a DMIC copier also posts the state it reads
+ * when that is not the last state posted, unless a state was posted while it
+ * read it.
+ */
+int mic_privacy_get_copier_mic_disable_status(bool dmic_gateway)
+{
+	struct mic_privacy_settings settings;
+	uint32_t mic_disable_status;
+	atomic_val_t old;
+
+	switch (mic_privacy_policy) {
+	case MIC_PRIVACY_FW_MANAGED:
+		return mic_privacy_api->get_fw_managed_mic_disable_status() ? 1 : 0;
+	case MIC_PRIVACY_HW_MANAGED:
+		if (!dmic_gateway)
+			return -ENODATA;
+
+		old = atomic_get(&mic_privacy_state_word);
+		mic_disable_status = mic_privacy_api->get_dmic_mic_disable_status() ? 1 : 0;
+		if (mic_disable_status != MIC_PRIV_STATE_MUTE(old)) {
+			mic_privacy_fill_settings(&settings, mic_disable_status);
+			atomic_cas(&mic_privacy_state_word, old,
+				   MIC_PRIV_STATE_WORD(MIC_PRIV_STATE_SEQ(old) + 1,
+						       settings.mic_privacy_state,
+						       settings.max_ramp_time));
+		}
+
+		return mic_disable_status;
+	default:
+		return -ENODATA;
 	}
 }
 
