@@ -31,6 +31,7 @@ extern xa_codec_func_t xa_mp3_dec;
 extern xa_codec_func_t xa_mp3_enc;
 extern xa_codec_func_t xa_sbc_dec;
 extern xa_codec_func_t xa_vorbis_dec;
+extern xa_codec_func_t xa_flac_dec;
 extern xa_codec_func_t xa_src_pp;
 extern xa_codec_func_t xa_pcm_dec;
 
@@ -68,6 +69,7 @@ struct cadence_codec_data {
 	void **mem_to_be_freed;
 	uint32_t api_id;
 	struct module_config setup_cfg;
+	uint32_t flac_max_blocksize;	/* FLAC: decoder output block size (samples) */
 };
 
 enum cadence_api_id {
@@ -81,6 +83,7 @@ enum cadence_api_id {
 	CADENCE_CODEC_VORBIS_DEC_ID	= 0x08,
 	CADENCE_CODEC_SRC_PP_ID		= 0x09,
 	CADENCE_CODEC_MP3_ENC_ID	= 0x0A,
+	CADENCE_CODEC_FLAC_DEC_ID	= 0x0B,
 	/*
 	 * IDs >= 0x80 are reserved for in-tree open-source codecs that
 	 * plug into the Cadence wrapper but are not Cadence proprietary

@@ -157,6 +157,22 @@ if CADENCE_CODEC
 		  This option is a string and takes the full name of the VORBIS library binary.
 	endif
 
+	config CADENCE_CODEC_FLAC_DEC
+		bool "Cadence FLAC decoder"
+		help
+		  Select to enable Cadence FLAC (Free Lossless Audio Codec) decoder.
+		  The decoder supports blocksizes up to 4608 samples for sample rates
+		  up to 48kHz and up to 16384 samples above that. The memory needed
+		  depends on the blocksize and the number of channels of the stream,
+		  larger blocksizes need a bigger module heap.
+
+	if CADENCE_CODEC_FLAC_DEC
+		config CADENCE_CODEC_FLAC_DEC_LIB
+		string "Cadence FLAC decoder library name"
+		help
+		  This option is a string and takes the full name of the FLAC library binary.
+	endif
+
 	config CADENCE_CODEC_SRC_PP
 		bool "Cadence SRC polyphase"
 		help
