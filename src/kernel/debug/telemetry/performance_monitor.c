@@ -543,7 +543,8 @@ __cold int enable_performance_counters(void)
 								     SOF_MAN_MODULE_OFFSET(mod_id));
 
 			for (int inst_id = 0; inst_id < man_module->instance_max_count; inst_id++) {
-				comp_id = IPC4_COMP_ID(mod_id, inst_id);
+				comp_id = IPC4_COMP_ID(LIB_MANAGER_PACK_MODULE_ID(lib_id, mod_id),
+						       inst_id);
 				dev = ipc4_get_comp_dev(comp_id);
 
 				if (dev)
