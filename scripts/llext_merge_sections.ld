@@ -15,6 +15,7 @@
 SECTIONS
 {
 	.text 0 : { *(.literal .text .literal.* .text.*) }
+	.cold 0 : { *(.cold.literal .cold.literal.* .cold .cold.*) }
 	.rodata 0 : { *(.rodata .rodata.*) }
 	.data 0 : { *(.data .data.* .data.rel.ro .data.rel.ro.*) }
 	.bss 0 : { *(.bss .bss.* COMMON) }
