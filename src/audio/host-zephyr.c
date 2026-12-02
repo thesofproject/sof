@@ -73,6 +73,25 @@ static uint32_t host_dma_get_split(struct host_data *hd, uint32_t bytes)
 	return MAX(split_src, split_dst);
 }
 
+/*
+ * Bytes one one-shot copy moves through the DMA buffer. Count samples of the
+ * local buffer, then size them in the DMA buffer format: host_common_update()
+ * takes DMA-side bytes, and the two formats differ when the host converts
+ * (e.g. S32 inside the DSP, S16 in the PCM).
+ */
+static uint32_t host_one_shot_dma_bytes(struct host_data *hd)
+{
+	struct audio_stream *local = &hd->local_buffer->stream;
+	uint32_t samples;
+
+	if (hd->ipc_host.direction == SOF_IPC_STREAM_PLAYBACK)
+		samples = audio_stream_get_free_samples(local);
+	else
+		samples = audio_stream_get_avail_samples(local);
+
+	return samples * audio_stream_sample_bytes(&hd->dma_buffer->stream);
+}
+
 #if CONFIG_FORCE_DMA_COPY_WHOLE_BLOCK
 
 static int host_dma_set_config_and_copy(struct host_data *hd, struct comp_dev *dev, uint32_t bytes,
@@ -110,14 +129,9 @@ static int host_dma_set_config_and_copy(struct host_data *hd, struct comp_dev *d
  */
 static uint32_t host_get_copy_bytes_one_shot(struct host_data *hd)
 {
-	struct comp_buffer *buffer = hd->local_buffer;
 	uint32_t copy_bytes;
 
-	/* calculate minimum size to copy */
-	if (hd->ipc_host.direction == SOF_IPC_STREAM_PLAYBACK)
-		copy_bytes = audio_stream_get_free_bytes(&buffer->stream);
-	else
-		copy_bytes = audio_stream_get_avail_bytes(&buffer->stream);
+	copy_bytes = host_one_shot_dma_bytes(hd);
 
 	/* copy_bytes should be aligned to minimum possible chunk of
 	 * data to be copied by dma.
@@ -171,15 +185,10 @@ static int host_copy_one_shot(struct host_data *hd, struct comp_dev *dev, copy_c
 static uint32_t host_get_copy_bytes_one_shot(struct host_data *hd)
 {
 	struct dma_sg_elem *local_elem = hd->config.elem_array.elems;
-	struct comp_buffer *buffer = hd->local_buffer;
 	uint32_t copy_bytes;
 	uint32_t split_value;
 
-	/* calculate minimum size to copy */
-	if (hd->ipc_host.direction == SOF_IPC_STREAM_PLAYBACK)
-		copy_bytes = audio_stream_get_free_bytes(&buffer->stream);
-	else
-		copy_bytes = audio_stream_get_avail_bytes(&buffer->stream);
+	copy_bytes = host_one_shot_dma_bytes(hd);
 
 	/* copy_bytes should be aligned to minimum possible chunk of
 	 * data to be copied by dma.
