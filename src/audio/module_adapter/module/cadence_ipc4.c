@@ -538,6 +538,16 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 
 		remaining -= codec->mpd.consumed;
 		source_release_data(sources[0], codec->mpd.consumed);
+
+		/*
+		 * The codec may need more input to complete the initialization
+		 * (e.g. FLAC metadata spanning multiple input buffers), do not
+		 * start decoding until it is done.
+		 */
+		if (!codec->mpd.init_done) {
+			codec->mpd.consumed = 0;
+			return 0;
+		}
 	}
 
 	codec->mpd.consumed = 0;
