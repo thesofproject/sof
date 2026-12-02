@@ -5,6 +5,7 @@
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/module_adapter/module/cadence.h>
+#include <sof/audio/cadence/flac_dec/xa_flac_dec_api.h>
 #include <ipc/compress_params.h>
 #include <rtos/init.h>
 
@@ -68,6 +69,12 @@ const struct cadence_api cadence_api_table[] = {
 		.api = xa_vorbis_dec,
 	},
 #endif
+#ifdef CONFIG_CADENCE_CODEC_FLAC_DEC
+	{
+		.id = CADENCE_CODEC_FLAC_DEC_ID,
+		.api = xa_flac_dec,
+	},
+#endif
 #ifdef CONFIG_CADENCE_CODEC_SRC_PP
 	{
 		.id = CADENCE_CODEC_SRC_PP_ID,
@@ -97,6 +104,8 @@ static int cadence_codec_get_api_id(uint32_t compress_id, uint32_t direction)
 		return CADENCE_CODEC_VORBIS_DEC_ID;
 	case SND_AUDIOCODEC_PCM:
 		return SOF_COMPRESS_CODEC_PCM_DEC_ID;
+	case SND_AUDIOCODEC_FLAC:
+		return CADENCE_CODEC_FLAC_DEC_ID;
 	default:
 		return -EINVAL;
 	}
@@ -244,6 +253,9 @@ unsigned int cadence_codec_get_samples(struct processing_module *mod)
 		return 1152;
 	case CADENCE_CODEC_AAC_DEC_ID:
 		return 1024;
+	case CADENCE_CODEC_FLAC_DEC_ID:
+		/* FLAC blocksize is variable, use the configured maximum */
+		return cd->flac_max_blocksize ? cd->flac_max_blocksize : 4608;
 	case SOF_COMPRESS_CODEC_PCM_DEC_ID: {
 		/*
 		 * xa_pcm_dec has no fixed frame size: it can produce up to the
@@ -289,6 +301,13 @@ int cadence_codec_init_process(struct processing_module *mod)
 		comp_err(dev, "error %x: failed to initialize codec",
 			 ret);
 		return ret;
+	} else if (cd->api_id == CADENCE_CODEC_FLAC_DEC_ID &&
+		   ret == XA_FLACDEC_EXECUTE_NONFATAL_INSUFFICIENT_INPUT) {
+		/*
+		 * Expected while the FLAC decoder walks through the metadata
+		 * blocks (e.g. a large embedded PICTURE) before the first frame.
+		 */
+		comp_dbg(dev, "FLAC init: more input needed");
 	} else if (ret != LIB_NO_ERROR) {
 		/* for SOF with native Zephyr, the first chunk of data will be
 		 * 0s since data is first transferred from host to the next
