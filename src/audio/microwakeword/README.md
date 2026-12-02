@@ -195,7 +195,8 @@ built in fails the prepare. The selection blobs are created with
 [select_hi_intel.conf](../../../tools/topology/topology2/include/components/mww/select_hi_intel.conf).
 The single-slot SoundWire DMIC WoV selects it with
 `SDW_DMIC_WOV_MWW_MODEL=hi_intel`, used by the
-`sof-ptl-rt713-l3-rt1320-l12-wov` development topology.
+`sof-ptl-rt713-l3-rt1320-l12-wov` development topology and the `sof-sdw-wov`
+function topology.
 
 ### 4. Model Blob Format
 The built-in models and the bytes control use the same model blob: `struct sof_mww_model_hdr` from [user/mww.h](../../include/user/mww.h) followed by the TFLite flatbuffer. In the bytes control the blob follows the standard `struct sof_abi_hdr`. The 64-byte header carries:
