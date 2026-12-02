@@ -37,14 +37,18 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <platform/fw_scratch_mem.h>
+#include <zephyr/kernel.h>
+#include <zephyr/drivers/timer/system_timer.h>
+#include <zephyr/logging/log_output.h>
 
 SOF_DEFINE_REG_UUID(acp_clk);
 LOG_MODULE_REGISTER(acp_clk, CONFIG_SOF_LOG_LEVEL);
 DECLARE_TR_CTX(acp_clk_tr, SOF_UUID(acp_clk_uuid), LOG_LEVEL_INFO);
 
 /* Frequency tables */
-const struct freq_table platform_cpu_freq[] = {
-	{600000000, 600000 },
+/* Not const: updated at runtime with the clock read back from registers */
+struct freq_table platform_cpu_freq[] = {
+	{196608000, 196608 },
 };
 
 STATIC_ASSERT(ARRAY_SIZE(platform_cpu_freq) == NUM_CPU_FREQ,
@@ -241,10 +245,38 @@ void acp_clk_d3_sequence(void)
 	/* D3 transition: clock changes are not required, so not touching clocks here. */
 }
 
+/*
+ * Publish the real core clock (derived from the clock registers) to the rest
+ * of the firmware: Zephyr timebase, log timestamps and the SOF frequency table.
+ */
+static void acp_clk_publish_rate(uint32_t hz)
+{
+	uint32_t old_hz = sys_clock_hw_cycles_per_sec();
+
+	if (!hz)
+		return;
+
+	if (hz != old_hz) {
+		tr_info(&acp_clk_tr, "timebase update %d Hz -> %d Hz", old_hz, hz);
+		z_sys_clock_hw_cycles_per_sec_update(hz);
+	}
+
+	platform_cpu_freq[0].freq = hz;
+	platform_cpu_freq[0].ticks_per_msec = hz / 1000;
+
+#if defined(CONFIG_LOG_OUTPUT)
+	log_output_timestamp_freq_set(hz);
+#endif
+
+	tr_info(&acp_clk_tr, "timebase %d Hz", sys_clock_hw_cycles_per_sec());
+}
+
 void change_clock_notify(uint32_t clock_freq)
 {
 	float boot_ref_clk = 0.0f;
 	uint32_t postdiv_divisor;
+	uint32_t div_id;
+	uint32_t actual_mhz;
 	acp_clock_type_t clock_type = acp_aclk_clock;
 
 	acp_7_x_get_boot_ref_clock(&boot_ref_clk);
@@ -259,6 +291,14 @@ void change_clock_notify(uint32_t clock_freq)
 		postdiv_divisor, clock_freq / 1000000);
 
 	acp_aclk_update_postdiv(postdiv_divisor, true, 10);
+
+	/* Actual ACLK from registers: PLL boot_ref / (DIV_ID + 1) */
+	div_id = acp_reg_read_via_smn(mmCLK9_CLK1_POSTDIV_CNTL, sizeof(uint32_t)) & 0xFF;
+	actual_mhz = (uint32_t)boot_ref_clk / (div_id + 1);
+	tr_info(&acp_clk_tr, "aclk actual %d MHz (boot_ref %d / div %d)",
+		actual_mhz, (uint32_t)boot_ref_clk, div_id + 1);
+
+	acp_clk_publish_rate(actual_mhz * 1000000U);
 }
 
 void acp_aclk_update_postdiv(uint32_t divisor, bool ramp, uint32_t timeout_cnt)

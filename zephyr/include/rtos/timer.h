@@ -25,7 +25,7 @@ static inline uint64_t sof_cycle_get_64(void)
 
 static inline uint64_t sys_cycle_get_64_rate(void)
 {
-	return CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC;
+	return sys_clock_hw_cycles_per_sec();
 }
 
 #define sof_cycle_get_64_safe()		sof_cycle_get_64()

@@ -40,6 +40,10 @@
 
 LOG_MODULE_REGISTER(platform_file, CONFIG_SOF_LOG_LEVEL);
 
+/* Boot clock is 196.608 MHz (devicetree); the shared AMD header defaults to 600 MHz. */
+#undef CLK_DEFAULT_CPU_HZ
+#define CLK_DEFAULT_CPU_HZ	196608000
+
 #define INTERRUPT_DISABLE 0
 extern void acp_dsp_to_host_intr_trig(void);
 extern uint32_t mp1_mailbox_send(uint32_t reg_id, uint32_t value);
@@ -144,14 +148,12 @@ int platform_init(struct sof *sof)
 	platform_clock_init(sof);
 	/* Use Bypass Mode */
 	io_reg_write((PU_REGISTER_BASE + ACP_AUDIO_CLK_SEL), 1);
-	scheduler_init_edf();
-	/* init low latency domains and schedulers */
-	/* CONFIG_SYSTICK_PERIOD set as PLATFORM_DEFAULT_CLOCK */
-	sof->platform_timer_domain = zephyr_domain_init(PLATFORM_DEFAULT_CLOCK);
-	zephyr_ll_scheduler_init(sof->platform_timer_domain);
 
-	/*CONFIG_SYSTICK_PERIOD hardcoded as 200000*/
-	sa_init(sof, 200000);
+	/*
+	 * Bring up the audio PLL and set the ACLK first: this also publishes
+	 * the real clock rate to Zephyr, which the schedulers below read once
+	 * at init (ticks per ms).
+	 */
 	acp_clk_tick_cnt_enable();
 	ret = mp1_mailbox_send(ACPSMC_MSG_PllPowerState, ACP_AUDIOPLL_POWER_ON_REQ);
 	if (ret == 1)
@@ -160,6 +162,15 @@ int platform_init(struct sof *sof)
 		LOG_ERR("Audio PLL power on failed, resp: 0x%x", ret);
 	acp_change_clock_notify(CLK_MAX_CPU_HZ);
 	clock_set_freq(CLK_CPU(cpu_get_id()), CLK_MAX_CPU_HZ);
+
+	scheduler_init_edf();
+	/* init low latency domains and schedulers */
+	/* CONFIG_SYSTICK_PERIOD set as PLATFORM_DEFAULT_CLOCK */
+	sof->platform_timer_domain = zephyr_domain_init(PLATFORM_DEFAULT_CLOCK);
+	zephyr_ll_scheduler_init(sof->platform_timer_domain);
+
+	/*CONFIG_SYSTICK_PERIOD hardcoded as 200000*/
+	sa_init(sof, 200000);
 
 	/*
 	 * Clear DMA linked-list IO stutter and PWA defaults before
