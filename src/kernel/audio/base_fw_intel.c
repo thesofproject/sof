@@ -307,17 +307,18 @@ __cold static uint32_t basefw_get_ext_system_time(uint32_t *data_offset, char *d
 
 	const struct device *dev = DEVICE_DT_GET(DT_NODELABEL(ace_art_counter));
 
-	if (!dev) {
+	if (!device_is_ready(dev)) {
 		LOG_DBG("board: ART counter device binding failed");
 		return IPC4_MOD_NOT_INITIALIZED;
 	}
 
-	counter_get_value_64(dev, &art);
+	if (counter_get_value_64(dev, &art))
+		return IPC4_INVALID_RESOURCE_STATE;
 
-	wallclk = sof_cycle_get_64();
+	wallclk = k_cyc_to_us_floor64(sof_cycle_get_64());
 	ext_system_time_data.art_l = (uint32_t)art;
 	ext_system_time_data.art_u = (uint32_t)(art >> 32);
-	uint64_t delta = (wallclk - dsp_time) / (CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC / 1000000);
+	uint64_t delta = wallclk - dsp_time;
 
 	uint64_t new_host_time = (host_time + delta);
 
@@ -326,12 +327,13 @@ __cold static uint32_t basefw_get_ext_system_time(uint32_t *data_offset, char *d
 
 	dev = DEVICE_DT_GET(DT_NODELABEL(ace_rtc_counter));
 
-	if (!dev) {
+	if (!device_is_ready(dev)) {
 		LOG_DBG("board: RTC counter device binding failed");
 		return IPC4_MOD_NOT_INITIALIZED;
 	}
 
-	counter_get_value_64(dev, &rtc);
+	if (counter_get_value_64(dev, &rtc))
+		return IPC4_INVALID_RESOURCE_STATE;
 	ext_system_time_data.rtc_l = (uint32_t)rtc;
 	ext_system_time_data.rtc_u = (uint32_t)(rtc >> 32);
 
