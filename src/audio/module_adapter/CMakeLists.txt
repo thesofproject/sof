@@ -25,6 +25,10 @@ endif()
 		zephyr_library_import(xa_vorbis_dec ${CONFIG_CADENCE_CODEC_VORBIS_DEC_LIB})
 	endif()
 
+	if (CONFIG_CADENCE_CODEC_FLAC_DEC)
+		zephyr_library_import(xa_flac_dec ${CONFIG_CADENCE_CODEC_FLAC_DEC_LIB})
+	endif()
+
 	if (CONFIG_CADENCE_CODEC_MP3_DEC)
 		zephyr_library_import(xa_mp3_dec ${CONFIG_CADENCE_CODEC_MP3_DEC_LIB})
 	endif()
@@ -148,6 +152,10 @@ if(CONFIG_CADENCE_CODEC)
 
 	if(CONFIG_CADENCE_CODEC_VORBIS_DEC)
 		sof_add_static_library(xa_vorbis_dec ${CONFIG_CADENCE_CODEC_VORBIS_DEC_LIB})
+	endif()
+
+	if(CONFIG_CADENCE_CODEC_FLAC_DEC)
+		sof_add_static_library(xa_flac_dec ${CONFIG_CADENCE_CODEC_FLAC_DEC_LIB})
 	endif()
 
 	if(CONFIG_CADENCE_CODEC_SRC_PP)

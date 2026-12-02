@@ -9,6 +9,7 @@
 #include <sof/audio/cadence/mp3_dec/xa_mp3_dec_api.h>
 #include <sof/audio/cadence/mp3_enc/xa_mp3_enc_api.h>
 #include <sof/audio/cadence/aac_dec/xa_aac_dec_api.h>
+#include <sof/audio/cadence/flac_dec/xa_flac_dec_api.h>
 #include <sof/ipc/msg.h>
 #include <sof/schedule/ll_schedule.h>
 #include <ipc/compress_params.h>
@@ -234,6 +235,141 @@ static int cadence_configure_aac_dec_params(struct processing_module *mod)
 	return 0;
 }
 
+/*
+ * The decoder output buffer must hold a complete decoded block (samples per
+ * channel). The decoder supports blocksizes up to 4608 for sample rates up to
+ * 48kHz and up to 16384 above that.
+ */
+#define CADENCE_FLAC_DEC_DEFAULT_BLOCKSIZE	4608
+#define CADENCE_FLAC_DEC_MAX_BLOCKSIZE_48K	4608
+#define CADENCE_FLAC_DEC_MAX_BLOCKSIZE		16384
+#define CADENCE_FLAC_DEC_MIN_BLOCKSIZE		16
+/* max_blk_size value meaning "not known" (65535 is used by e.g. fcplay) */
+#define CADENCE_FLAC_DEC_BLOCKSIZE_UNKNOWN	65535
+
+/*
+ * Select the decoder output block size from the STREAMINFO max blocksize passed
+ * by the host in snd_codec.options.flac_d. If it is not provided, fall back to
+ * the maximum supported blocksize for <= 48kHz.
+ * Note: the memory needed scales with the blocksize, the module heap must be
+ * sized accordingly.
+ */
+static int cadence_flac_dec_get_blocksize(struct processing_module *mod)
+{
+	struct cadence_codec_data *cd = module_get_private_data(mod);
+	struct comp_dev *dev = mod->dev;
+	const struct snd_codec *codec_params;
+	uint32_t max_blk, rate;
+
+	if (!cd->setup_cfg.avail || !cd->setup_cfg.data)
+		return CADENCE_FLAC_DEC_DEFAULT_BLOCKSIZE;
+
+	codec_params = cd->setup_cfg.data;
+	max_blk = codec_params->options.flac_d.max_blk_size;
+	/* stream sample rate, fall back to the module format if not provided */
+	rate = codec_params->sample_rate ? codec_params->sample_rate :
+					   cd->base_cfg.audio_fmt.sampling_frequency;
+
+	if (!max_blk || max_blk == CADENCE_FLAC_DEC_BLOCKSIZE_UNKNOWN) {
+		comp_dbg(dev, "FLAC max blocksize not provided, using %d",
+			  CADENCE_FLAC_DEC_DEFAULT_BLOCKSIZE);
+		return CADENCE_FLAC_DEC_DEFAULT_BLOCKSIZE;
+	}
+
+	if (max_blk < CADENCE_FLAC_DEC_MIN_BLOCKSIZE ||
+	    max_blk > (rate <= 48000 ? CADENCE_FLAC_DEC_MAX_BLOCKSIZE_48K :
+				       CADENCE_FLAC_DEC_MAX_BLOCKSIZE)) {
+		comp_err(dev, "Unsupported FLAC max blocksize %u at %u Hz", max_blk, rate);
+		return -EINVAL;
+	}
+
+	comp_dbg(dev, "FLAC max blocksize %u", max_blk);
+	return max_blk;
+}
+
+static int cadence_configure_flac_dec_params(struct processing_module *mod)
+{
+	struct cadence_codec_data *cd = module_get_private_data(mod);
+	struct comp_dev *dev = mod->dev;
+	int channels = cd->base_cfg.audio_fmt.channels_count;
+	int output_blocksize;
+	int bits_per_sample;
+	/*
+	 * Input buffer does not need to hold a whole frame: the decoder consumes
+	 * partial frames and continues on the next DO_EXECUTE call
+	 * (XA_FLACDEC_EXECUTE_NONFATAL_PARTIALLY_DECODABLE_INPUT).
+	 */
+	int input_framesize = 4096;
+	int ret;
+
+	output_blocksize = cadence_flac_dec_get_blocksize(mod);
+	if (output_blocksize < 0)
+		return output_blocksize;
+	cd->flac_max_blocksize = output_blocksize;
+
+	/* Configure input frame size - 4KB as per the library memory table */
+	API_CALL(cd, XA_API_CMD_SET_CONFIG_PARAM, XA_FLAC_DEC_CONFIG_PARAM_INPUT_FRAMESIZE,
+		 (void *)&input_framesize, ret);
+	if (ret != LIB_NO_ERROR) {
+		if (LIB_IS_FATAL_ERROR(ret)) {
+			comp_err(dev, "failed to set input framesize: %#x", ret);
+			return ret;
+		}
+		comp_warn(dev, "applied param input framesize return code: %#x", ret);
+	}
+
+	/*
+	 * Configure the number of channels to support, otherwise the library
+	 * allocates its output buffer for the maximum (8) channels.
+	 */
+	API_CALL(cd, XA_API_CMD_SET_CONFIG_PARAM, XA_FLAC_DEC_CONFIG_PARAM_CHANNELS,
+		 (void *)&channels, ret);
+	if (ret != LIB_NO_ERROR) {
+		if (LIB_IS_FATAL_ERROR(ret)) {
+			comp_err(dev, "failed to set channels: %#x", ret);
+			return ret;
+		}
+		comp_warn(dev, "applied param channels return code: %#x", ret);
+	}
+
+	/* Configure output block size to limit memory allocation */
+	API_CALL(cd, XA_API_CMD_SET_CONFIG_PARAM, XA_FLAC_DEC_CONFIG_PARAM_OUTPUT_BLOCKSIZE,
+		 (void *)&output_blocksize, ret);
+	if (ret != LIB_NO_ERROR) {
+		if (LIB_IS_FATAL_ERROR(ret)) {
+			comp_err(dev, "failed to set output blocksize: %#x", ret);
+			return ret;
+		}
+		comp_warn(dev, "applied param output blocksize return code: %#x", ret);
+	}
+
+	/* FLAC decoder module supports 16bit, 24 bits, or 32 bits for bits per sample */
+	switch (cd->base_cfg.audio_fmt.depth) {
+	case IPC4_DEPTH_16BIT:
+		bits_per_sample = 16;
+		break;
+	case IPC4_DEPTH_24BIT:
+	case IPC4_DEPTH_32BIT:
+		bits_per_sample = 24;
+		break;
+	default:
+		comp_err(dev, "Unsupported bit depth: %d", cd->base_cfg.audio_fmt.depth);
+		return -EINVAL;
+	}
+
+	API_CALL(cd, XA_API_CMD_SET_CONFIG_PARAM, XA_FLAC_DEC_CONFIG_PARAM_BITS_PER_SAMPLE,
+		 (void *)&bits_per_sample, ret);
+	if (ret != LIB_NO_ERROR) {
+		if (LIB_IS_FATAL_ERROR(ret)) {
+			comp_err(dev, "failed to set bits per sample: %#x", ret);
+			return ret;
+		}
+		comp_warn(dev, "applied param bits per sample return code: %#x", ret);
+	}
+
+	return 0;
+}
+
 static int cadence_configure_codec_params(struct processing_module *mod)
 {
 	struct cadence_codec_data *cd = module_get_private_data(mod);
@@ -251,6 +387,8 @@ static int cadence_configure_codec_params(struct processing_module *mod)
 	case SOF_COMPRESS_CODEC_PCM_DEC_ID:
 		/* No configuration needed for PCM decoder */
 		return 0;
+	case CADENCE_CODEC_FLAC_DEC_ID:
+		return cadence_configure_flac_dec_params(mod);
 	default:
 		break;
 	}
@@ -658,7 +796,7 @@ DECLARE_MODULE_ADAPTER(cadence_codec_interface, cadence_codec_uuid, cadence_code
 
 #if defined(CONFIG_CADENCE_CODEC_AAC_DEC) || defined(CONFIG_CADENCE_CODEC_MP3_DEC) || \
 	defined(CONFIG_CADENCE_CODEC_MP3_ENC) || defined(CONFIG_CADENCE_CODEC_VORBIS_DEC) || \
-	defined(CONFIG_SOF_COMPRESS_CODEC_PCM_DEC)
+	defined(CONFIG_CADENCE_CODEC_FLAC_DEC) || defined(CONFIG_SOF_COMPRESS_CODEC_PCM_DEC)
 static const uint32_t cadence_codec_info_items[] = {
 #ifdef CONFIG_CADENCE_CODEC_AAC_DEC
 	SOF_CODEC_INFO_ITEM(SND_AUDIOCODEC_AAC, SOF_IPC_STREAM_PLAYBACK),
@@ -672,6 +810,9 @@ static const uint32_t cadence_codec_info_items[] = {
 #ifdef CONFIG_CADENCE_CODEC_VORBIS_DEC
 	SOF_CODEC_INFO_ITEM(SND_AUDIOCODEC_VORBIS, SOF_IPC_STREAM_PLAYBACK),
 #endif
+#ifdef CONFIG_CADENCE_CODEC_FLAC_DEC
+	SOF_CODEC_INFO_ITEM(SND_AUDIOCODEC_FLAC, SOF_IPC_STREAM_PLAYBACK),
+#endif
 #ifdef CONFIG_SOF_COMPRESS_CODEC_PCM_DEC
 	SOF_CODEC_INFO_ITEM(SND_AUDIOCODEC_PCM, SOF_IPC_STREAM_PLAYBACK),
 #endif
@@ -683,7 +824,7 @@ static __maybe_unused void sys_comp_cadence_codec_init(void)
 	sys_comp_module_cadence_codec_interface_init();
 #if defined(CONFIG_CADENCE_CODEC_AAC_DEC) || defined(CONFIG_CADENCE_CODEC_MP3_DEC) || \
 	defined(CONFIG_CADENCE_CODEC_MP3_ENC) || defined(CONFIG_CADENCE_CODEC_VORBIS_DEC) || \
-	defined(CONFIG_SOF_COMPRESS_CODEC_PCM_DEC)
+	defined(CONFIG_CADENCE_CODEC_FLAC_DEC) || defined(CONFIG_SOF_COMPRESS_CODEC_PCM_DEC)
 	sof_codec_info_add_items(&cadence_codec_interface, cadence_codec_info_items,
 				 ARRAY_SIZE(cadence_codec_info_items));
 #endif
