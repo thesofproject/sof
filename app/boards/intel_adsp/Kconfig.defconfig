@@ -199,6 +199,11 @@ config ZTEST
 configdefault DEBUG_COREDUMP
 	default y
 
+# Always record Zephyr fatal exception breadcrumbs in HP-SRAM window0 so
+# kernel logs capture faulting PC/EXCCAUSE/EXCVADDR on any FW exception.
+configdefault XTENSA_FATAL_BREADCRUMB
+	default y
+
 # Zephyr / debug slot manager
 # ----------------------------------------
 
