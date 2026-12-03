@@ -60,6 +60,41 @@ void scheduler_dp_free_unlock(uint16_t core)
 {
 	k_mutex_unlock(&dp_free_lock[core]);
 }
+
+void scheduler_dp_tick_cancel_idle(uint16_t core)
+{
+#if CONFIG_SOF_USERSPACE_LL
+	/* the kernel-only copy in kernel context, the published one in user context */
+	struct scheduler_dp_data *dp_sch =
+		scheduler_list_get_data(*arch_user_schedulers_get_for_core(core),
+					SOF_SCHEDULE_DP);
+#else
+	struct scheduler_dp_data *dp_sch = scheduler_get_data(SOF_SCHEDULE_DP);
+#endif
+	unsigned int lock_key;
+
+	if (!dp_sch)
+		return;
+
+	/*
+	 * Take the LL scheduler lock first, as the LL thread does when it starts
+	 * a DP task from a pipeline trigger and then takes dp_lock. So no DP task
+	 * can be scheduled between the check and the cancel, and the cancel,
+	 * which takes the LL scheduler lock again, can't deadlock with it.
+	 */
+#if CONFIG_SOF_USERSPACE_LL
+	user_ll_lock_sched(core);
+#endif
+	lock_key = scheduler_dp_lock(core);
+
+	if (list_is_empty(&dp_sch->tasks))
+		schedule_task_cancel(&dp_sch->ll_tick_src);
+
+	scheduler_dp_unlock(lock_key);
+#if CONFIG_SOF_USERSPACE_LL
+	user_ll_unlock_sched(core);
+#endif
+}
 #endif
 
 #if CONFIG_SOF_USERSPACE_APPLICATION && CONFIG_SOF_USERSPACE_LL
@@ -130,7 +165,7 @@ int scheduler_dp_task_stop(void *data, struct task *task)
 int scheduler_dp_task_free(void *data, struct task *task)
 {
 	struct task_dp_pdata *pdata = task->priv_data;
-	int ret;
+	int ret = 0;
 
 	scheduler_dp_task_stop(data, task);
 
@@ -142,9 +177,15 @@ int scheduler_dp_task_free(void *data, struct task *task)
 		pdata->thread_id = NULL;
 	}
 
-	/* free task stack */
-	ret = user_stack_free(pdata->p_stack);
-	pdata->p_stack = NULL;
+	/*
+	 * free task stack. The application variant frees it in the kernel instead,
+	 * from its own record, with the other kernel objects of the task: pdata is
+	 * user-writable.
+	 */
+	if (!IS_ENABLED(CONFIG_SOF_USERSPACE_APPLICATION)) {
+		ret = user_stack_free(pdata->p_stack);
+		pdata->p_stack = NULL;
+	}
 
 	scheduler_dp_internal_free(task);
 

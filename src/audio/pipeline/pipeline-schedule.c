@@ -639,6 +639,9 @@ void pipeline_comp_dp_task_free(struct comp_dev *comp)
 	if (comp->task) {
 		schedule_task_free(comp->task);
 		comp->task = NULL;
+	} else {
+		/* the recovery leaves the DP tick source running, stop it if idle */
+		scheduler_dp_tick_cancel_idle(core);
 	}
 
 	scheduler_dp_free_unlock(core);

@@ -321,6 +321,13 @@ __cold int scheduler_dp_init(void)
 
 	scheduler_init(SOF_SCHEDULE_DP, &schedule_dp_ops, dp_sch);
 
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	int ret = scheduler_dp_fault_wq_init();
+
+	if (ret < 0)
+		return ret;
+#endif
+
 	/* init src of DP tick */
 	return schedule_task_init_ll(&dp_sch->ll_tick_src,
 				     SOF_UUID(dp_sched_uuid),

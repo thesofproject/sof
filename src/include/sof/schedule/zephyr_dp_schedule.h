@@ -94,6 +94,15 @@ extern struct k_mutex dp_free_lock[CONFIG_CORE_COUNT];
  */
 void scheduler_dp_free_lock_grant(k_tid_t thread_id, uint16_t core);
 
+/**
+ * @brief Start the DP fault recovery work queue of the calling core.
+ *
+ * Called from scheduler_dp_init() on each core.
+ *
+ * @return 0 on success, negative error code on failure.
+ */
+int scheduler_dp_fault_wq_init(void);
+
 struct ipc4_flat {
 	unsigned int cmd;
 	int ret;
