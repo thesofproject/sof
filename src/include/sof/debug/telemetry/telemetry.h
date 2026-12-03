@@ -369,6 +369,15 @@ __syscall void telemetry_ll_tick_end(void);
  */
 __syscall void telemetry_notify_ll_task_count(int core, unsigned int n_tasks);
 
+/**
+ * \brief Copy the telemetry counters that user threads keep in LL user memory.
+ * \ingroup telemetry_perf_api
+ *
+ * Kernel threads must not access the LL user memory, so the IPC user thread
+ * calls this after its commands, which create and free the LL resources.
+ */
+__syscall void telemetry_sync_user(void);
+
 #include <zephyr/syscalls/telemetry.h>
 #else
 static inline void telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
@@ -376,6 +385,7 @@ static inline void telemetry_notify_ll_task_count(int core, unsigned int n_tasks
 	(void)core;
 	(void)n_tasks;
 }
+static inline void telemetry_sync_user(void) {}
 #endif
 
 #ifdef CONFIG_INTEL_ADSP_DEBUG_SLOT_MANAGER
@@ -407,6 +417,18 @@ void telemetry_notify_mem_alloc_fail(uint16_t heap_type);
 static inline void telemetry_collect_mem_stats(struct sof_tel_mem_section *mem) { (void)mem; }
 static inline void telemetry_collect_fast_get_stats(struct sof_tel_fast_get_info *fg) { (void)fg; }
 static inline void telemetry_notify_mem_alloc_fail(uint16_t heap_type) { (void)heap_type; }
+#endif
+
+#if defined(CONFIG_SOF_TELEMETRY_MEMORY) && defined(CONFIG_SOF_USERSPACE_LL)
+/**
+ * \brief Copy the LL user heap counters for telemetry_collect_mem_stats().
+ *
+ * Must be called in a system call of an LL or IPC user thread: kernel threads
+ * must not access the LL user memory.
+ */
+void telemetry_sample_ll_user_heap(void);
+#else
+static inline void telemetry_sample_ll_user_heap(void) {}
 #endif
 
 #ifdef CONFIG_SOF_TELEMETRY_VREGION
