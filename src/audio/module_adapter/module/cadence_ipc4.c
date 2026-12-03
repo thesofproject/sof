@@ -5,6 +5,7 @@
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/module_adapter/module/cadence.h>
+#include <sof/audio/module_adapter/module/compress_ctrl.h>
 #include <sof/audio/cadence/mp3_dec/xa_mp3_dec_api.h>
 #include <sof/audio/cadence/mp3_enc/xa_mp3_enc_api.h>
 #include <sof/audio/cadence/aac_dec/xa_aac_dec_api.h>
@@ -671,9 +672,44 @@ static void cadence_stereo_to_mono(struct processing_module *mod)
 	codec->mpd.produced = frames * cd->mono_sample_bytes;
 }
 
+/**
+ * Number of input bytes to pass to the codec in one call.
+ *
+ * Without the stream end a full input buffer is used. With the stream end
+ * known only the remaining bytes of the stream are passed, the last buffer of
+ * the stream can be partial and nothing is passed once the whole stream is
+ * consumed.
+ */
+static size_t cadence_input_size(struct processing_module *mod)
+{
+	struct cadence_codec_data *cd = module_get_private_data(mod);
+	struct module_data *codec = &mod->priv;
+	uint64_t remaining;
+
+	if (!cd->stream_end)
+		return codec->mpd.in_buff_size;
+
+	if (cd->stream_pos >= cd->stream_end)
+		return 0;
+
+	remaining = cd->stream_end - cd->stream_pos;
+
+	return MIN(remaining, (uint64_t)codec->mpd.in_buff_size);
+}
+
+static void cadence_release_input(struct processing_module *mod, struct sof_source *source,
+				  size_t bytes)
+{
+	struct cadence_codec_data *cd = module_get_private_data(mod);
+
+	source_release_data(source, bytes);
+	cd->stream_pos += bytes;
+}
+
 static int cadence_codec_process(struct processing_module *mod, struct sof_source **sources,
 				 int num_of_sources, struct sof_sink **sinks, int num_of_sinks)
 {
+	struct cadence_codec_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 	struct module_data *codec = &mod->priv;
 	size_t in_size = source_get_data_available(sources[0]);
@@ -682,27 +718,34 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 	void *sink_buffer_start, *sink_ptr;
 	size_t src_bytes, sink_bytes;
 	uint32_t remaining = in_size;
+	size_t input_size;
 	int ret;
 
+	input_size = cadence_input_size(mod);
+
 	if (!codec->mpd.init_done) {
+		if (!input_size || remaining < input_size)
+			return -ENODATA;
+
 		/* Acquire data from the source buffer */
-		ret = source_get_data(sources[0], codec->mpd.in_buff_size, &src_ptr,
+		ret = source_get_data(sources[0], input_size, &src_ptr,
 				      (const void **)&source_buffer_start, &src_bytes);
 		if (ret) {
 			comp_err(dev, "cannot get data from source buffer");
 			return ret;
 		}
 
-		cadence_copy_data_from_buffer(codec->mpd.in_buff, src_ptr, codec->mpd.in_buff_size,
+		cadence_copy_data_from_buffer(codec->mpd.in_buff, src_ptr, input_size,
 					      src_bytes, source_buffer_start);
 
-		codec->mpd.avail = codec->mpd.in_buff_size;
+		codec->mpd.avail = input_size;
 		ret = cadence_codec_init_process(mod);
 		if (ret)
 			return ret;
 
 		remaining -= codec->mpd.consumed;
-		source_release_data(sources[0], codec->mpd.consumed);
+		cadence_release_input(mod, sources[0], codec->mpd.consumed);
+		input_size = cadence_input_size(mod);
 
 		/*
 		 * The codec may need more input to complete the initialization
@@ -717,18 +760,25 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 
 	codec->mpd.consumed = 0;
 
-	/* Proceed only if we have enough data to fill the module buffer completely */
-	if (remaining < codec->mpd.in_buff_size)
+	/* Proceed only if we have enough data to fill the module buffer */
+	if (remaining < input_size)
 		return -ENODATA;
 
-	/* Acquire data from the source buffer */
-	ret = source_get_data(sources[0], codec->mpd.in_buff_size, &src_ptr, &source_buffer_start,
-			      &src_bytes);
+	if (input_size) {
+		/* Acquire data from the source buffer */
+		ret = source_get_data(sources[0], input_size, &src_ptr, &source_buffer_start,
+				      &src_bytes);
+		if (ret) {
+			comp_err(dev, "cannot get data from source buffer");
+			return ret;
+		}
 
-	cadence_copy_data_from_buffer(codec->mpd.in_buff, src_ptr, codec->mpd.in_buff_size,
-				      src_bytes, source_buffer_start);
-	codec->mpd.avail = codec->mpd.in_buff_size;
-	if (cadence_raw_aac_input_is_padding(mod))
+		cadence_copy_data_from_buffer(codec->mpd.in_buff, src_ptr, input_size,
+					      src_bytes, source_buffer_start);
+	}
+
+	codec->mpd.avail = input_size;
+	if (!cd->stream_end && cadence_raw_aac_input_is_padding(mod))
 		codec->mpd.avail = 0;
 
 	comp_dbg(dev, "cadence_codec_process() start");
@@ -740,8 +790,6 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 	}
 
 	if (codec->mpd.eos_reached && !codec->mpd.eos_notification_sent) {
-		struct cadence_codec_data *cd = module_get_private_data(mod);
-
 		ipc_msg_send(cd->msg, NULL, false);
 		codec->mpd.eos_notification_sent = true;
 
@@ -768,7 +816,7 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 	cadence_copy_data_to_buffer(sink_ptr, codec->mpd.produced, sink_bytes,
 				    sink_buffer_start, codec->mpd.out_buff);
 
-	source_release_data(sources[0], codec->mpd.consumed);
+	cadence_release_input(mod, sources[0], codec->mpd.consumed);
 	sink_commit_buffer(sinks[0], codec->mpd.produced);
 
 	/* reset produced and consumed */
@@ -780,11 +828,87 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 	return 0;
 }
 
+/**
+ * Handle a stream control parameter blob.
+ *
+ * Return: 1 if the blob was handled, 0 if it does not contain stream
+ * controls, negative error code on malformed blob.
+ */
+static int cadence_handle_compr_ctrl(struct processing_module *mod, const uint8_t *data,
+				     size_t size)
+{
+	struct cadence_codec_data *cd = module_get_private_data(mod);
+	const struct module_param *param = (const struct module_param *)data;
+	struct comp_dev *dev = mod->dev;
+
+	if (size < sizeof(*param) || !sof_compr_ctrl_is_ctrl(param->id))
+		return 0;
+
+	while (size >= sizeof(*param)) {
+		param = (const struct module_param *)data;
+
+		if (param->size < sizeof(*param) || param->size > size) {
+			comp_err(dev, "invalid stream control size %u, %zu bytes left",
+				 param->size, size);
+			return -EINVAL;
+		}
+
+		if (!sof_compr_ctrl_is_ctrl(param->id)) {
+			comp_warn(dev, "skipping non stream control %#x", param->id);
+		} else {
+			switch (sof_compr_ctrl_get_ctrl(param->id)) {
+			case SOF_COMPR_CTRL_STREAM_END:
+				if (param->size < sizeof(*param) + sizeof(cd->stream_end)) {
+					comp_err(dev, "invalid stream end size %u", param->size);
+					return -EINVAL;
+				}
+
+				memcpy_s(&cd->stream_end, sizeof(cd->stream_end), param->data,
+					 sizeof(cd->stream_end));
+				comp_info(dev, "stream end %u, position %u",
+					  (uint32_t)cd->stream_end,
+					  (uint32_t)cd->stream_pos);
+				break;
+			default:
+				comp_warn(dev, "unknown stream control %#x", param->id);
+				break;
+			}
+		}
+
+		data += param->size;
+		size -= param->size;
+	}
+
+	return 1;
+}
+
+static int cadence_ipc4_set_configuration(struct processing_module *mod, uint32_t config_id,
+					  enum module_cfg_fragment_position pos,
+					  uint32_t data_offset_size, const uint8_t *fragment,
+					  size_t fragment_size, uint8_t *response,
+					  size_t response_size)
+{
+	int ret;
+
+	/* Stream controls are sent in a single fragment and are not stored */
+	if (pos == MODULE_CFG_FRAGMENT_SINGLE) {
+		ret = cadence_handle_compr_ctrl(mod, fragment, fragment_size);
+		if (ret)
+			return ret < 0 ? ret : 0;
+	}
+
+	return cadence_codec_set_configuration(mod, config_id, pos, data_offset_size, fragment,
+					       fragment_size, response, response_size);
+}
+
 static int cadence_codec_reset(struct processing_module *mod)
 {
+	struct cadence_codec_data *cd = module_get_private_data(mod);
 	struct module_data *codec = &mod->priv;
 
 	codec->mpd.init_done = 0;
+	cd->stream_pos = 0;
+	cd->stream_end = 0;
 
 	return 0;
 }
@@ -795,7 +919,7 @@ static bool cadence_is_ready_to_process(struct processing_module *mod,
 {
 	struct module_data *codec = &mod->priv;
 
-	if (source_get_data_available(sources[0]) < codec->mpd.in_buff_size ||
+	if (source_get_data_available(sources[0]) < cadence_input_size(mod) ||
 	    sink_get_free_size(sinks[0]) < codec->mpd.out_buff_size)
 		return false;
 
@@ -815,7 +939,7 @@ static const struct module_interface cadence_codec_interface = {
 	.init = cadence_codec_init,
 	.prepare = cadence_codec_prepare,
 	.process = cadence_codec_process,
-	.set_configuration = cadence_codec_set_configuration,
+	.set_configuration = cadence_ipc4_set_configuration,
 	.reset = cadence_codec_reset,
 	.free = ipc4_cadence_codec_free,
 	.is_ready_to_process = cadence_is_ready_to_process,
