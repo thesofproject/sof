@@ -118,6 +118,68 @@ static void src_to_s16(struct sof_source *src, int n,
 }
 
 /**
+ * src_to_s16_avg() - Copy frames from a source into mono S16 scratch.
+ * Averages all channels of each frame, for a mono output from a
+ * multi-channel microphone. Handles both S16 and S32 pipeline formats.
+ * @src:    SOF source (provides source_get_data / source_release_data)
+ * @n:      number of frames to consume
+ * @dst:    S16 destination, only dst[0] is written
+ * @frame0: offset within dst at which to start writing
+ * @ch:     number of source channels
+ * @is_s32: true if the pipeline format is S32_LE
+ */
+static void src_to_s16_avg(struct sof_source *src, int n,
+			   int16_t dst[][WEBRTC_AEC_FIFO_FRAMES],
+			   int frame0, int ch, bool is_s32)
+{
+	size_t sample_sz = is_s32 ? sizeof(int32_t) : sizeof(int16_t);
+	size_t frame_bytes = (size_t)ch * sample_sz;
+	size_t nbytes = (size_t)n * frame_bytes;
+	struct cir_buf_source source_buf;
+	size_t bufsz;
+	int remaining = n;
+	int cur_frame = frame0;
+	int err;
+
+	err = source_get_data(src, nbytes, &source_buf.ptr, &source_buf.buf_start, &bufsz);
+	if (err)
+		return; /* shouldn't happen if caller checked availability */
+	source_buf.buf_end = (const char *)source_buf.buf_start + bufsz;
+
+	while (remaining > 0) {
+		size_t fmax = circ_buf_frames_without_wrap(source_buf.ptr, source_buf.buf_end,
+							  sample_sz, (size_t)ch);
+		size_t chunk = MIN((size_t)remaining, fmax);
+		size_t i;
+		int c;
+
+		for (i = 0; i < chunk; i++) {
+			int64_t acc = 0;
+
+			for (c = 0; c < ch; c++) {
+				if (is_s32) {
+					acc += *(const int32_t *)source_buf.ptr;
+					source_buf.ptr = (const char *)source_buf.ptr + sizeof(int32_t);
+				} else {
+					acc += *(const int16_t *)source_buf.ptr;
+					source_buf.ptr = (const char *)source_buf.ptr + sizeof(int16_t);
+				}
+			}
+
+			/* The average of in-range samples stays in range */
+			acc /= ch;
+			dst[0][cur_frame + i] = is_s32 ? (int16_t)(acc >> 16) : (int16_t)acc;
+		}
+
+		remaining -= (int)chunk;
+		cur_frame += (int)chunk;
+		source_buf.ptr = source_cir_buf_wrap(source_buf.ptr, source_buf.buf_start, source_buf.buf_end);
+	}
+
+	source_release_data(src, nbytes);
+}
+
+/**
  * s16_to_sink() - Write per-channel S16 output to a SOF sink.
  * Upshifts to S32 if the pipeline format requires it, handling buffer wrapping.
  * @dst:    SOF sink
@@ -305,7 +367,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 
 	mic_fmt  = source_get_frm_fmt(sources[cd->mic_src]);
 	mic_rate = source_get_rate(sources[cd->mic_src]);
-	cd->mic_channels = source_get_channels(sources[cd->mic_src]);
+	cd->mic_in_channels = source_get_channels(sources[cd->mic_src]);
 
 	if (cd->ref_src >= 0) {
 		/* Pin 1 may come from a separate render pipeline; apply its IPC4 pin format. */
@@ -328,9 +390,23 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 		cd->ref_channels = 1;
 	}
 
-	if (cd->mic_channels <= 0 || cd->mic_channels > WEBRTC_AEC_CHANNELS_MAX) {
+	if (cd->mic_in_channels <= 0 || cd->mic_in_channels > WEBRTC_AEC_CHANNELS_MAX) {
 		comp_err(dev, "webrtc_aec: invalid mic_channels %d (max %d)",
-			 cd->mic_channels, WEBRTC_AEC_CHANNELS_MAX);
+			 cd->mic_in_channels, WEBRTC_AEC_CHANNELS_MAX);
+		return -EINVAL;
+	}
+
+	/*
+	 * The output channel count follows the sink format. A mono output from a
+	 * multi-channel microphone averages the microphone channels before the AEC,
+	 * e.g. for a mono WoV KPB with a stereo echo reference. Otherwise the
+	 * output has one channel per microphone channel.
+	 */
+	cd->downmix_mic = cd->mic_in_channels > 1 && sink_get_channels(sinks[0]) == 1;
+	cd->mic_channels = cd->downmix_mic ? 1 : cd->mic_in_channels;
+	if (sink_get_channels(sinks[0]) != cd->mic_channels) {
+		comp_err(dev, "webrtc_aec: output channels %d do not match mic channels %d",
+			 sink_get_channels(sinks[0]), cd->mic_in_channels);
 		return -EINVAL;
 	}
 	if (cd->ref_channels <= 0 || cd->ref_channels > WEBRTC_AEC_CHANNELS_MAX) {
@@ -388,9 +464,9 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 		return -EINVAL;
 	}
 
-	comp_info(dev, "webrtc_aec: mic_src=%d ref_src=%d rate=%d/%d mic_ch=%d ref_ch=%d (eff_ref=%d) frame=%d %s/%s->%s resamp=%d",
+	comp_info(dev, "webrtc_aec: mic_src=%d ref_src=%d rate=%d/%d mic_ch=%d (eff_mic=%d) ref_ch=%d (eff_ref=%d) frame=%d %s/%s->%s resamp=%d",
 		  cd->mic_src, cd->ref_src, cd->rate, cd->proc_rate,
-		  cd->mic_channels, cd->ref_channels, cd->effective_ref_ch,
+		  cd->mic_in_channels, cd->mic_channels, cd->ref_channels, cd->effective_ref_ch,
 		  cd->frame_samples, cd->mic_is_s32 ? "S32" : "S16",
 		  cd->ref_is_s32 ? "S32" : "S16", cd->out_is_s32 ? "S32" : "S16",
 		  cd->resamp_mode);
@@ -643,8 +719,13 @@ static int webrtc_aec_process(struct processing_module *mod,
 		return 0;
 	}
 
-	/* Convert mic input to per-channel S16 */
-	src_to_s16(mic, n, cd->mic_buf, cd->buffered_in_frames, cd->mic_channels, cd->mic_is_s32);
+	/* Convert mic input to per-channel S16, or to mono S16 for a mono output */
+	if (cd->downmix_mic)
+		src_to_s16_avg(mic, n, cd->mic_buf, cd->buffered_in_frames, cd->mic_in_channels,
+			       cd->mic_is_s32);
+	else
+		src_to_s16(mic, n, cd->mic_buf, cd->buffered_in_frames, cd->mic_channels,
+			   cd->mic_is_s32);
 
 	/*
 	 * Validate dynamically attached reference source format/channels and trim
