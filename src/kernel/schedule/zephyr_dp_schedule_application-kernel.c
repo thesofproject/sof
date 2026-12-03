@@ -98,6 +98,7 @@ struct scheduler_dp_task_kobj {
 	struct k_event *event;
 	struct k_thread *thread;
 	struct ipc4_flat *flat;		/* IPC parameter area in task memory */
+	struct task_dp_pdata *pdata;	/* in task memory, only written for the fault hint */
 	void *config_data;		/* LARGE_CONFIG_GET reply buffer in task memory */
 	struct k_mem_domain *mdom;
 	struct vregion *vreg;		/* module region, a reference, or NULL */
@@ -930,6 +931,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	kobj->flat = &task_memory->flat;
 	pdata->flat = kobj->flat;
+	kobj->pdata = pdata;
 
 	kobj->event = k_object_alloc(K_OBJ_EVENT);
 	if (!kobj->event) {
@@ -1146,7 +1148,8 @@ e_tmem:
 
 /*
  * Get the objects needed to send an IPC to the DP thread of @mod from the
- * kernel-only record. Returns -EINVAL if @mod has no DP task.
+ * kernel-only record. Returns -EINVAL if @mod has no DP task, -ENODEV if its
+ * DP thread has faulted.
  */
 int scheduler_dp_task_ipc_params(const struct processing_module *mod, struct k_event **event,
 				 struct ipc4_flat **flat, const void **config_data,
@@ -1156,6 +1159,9 @@ int scheduler_dp_task_ipc_params(const struct processing_module *mod, struct k_e
 
 	if (!dp_task_kobj_peek_mod(mod, &kobj))
 		return -EINVAL;
+
+	if (kobj.state != DP_KOBJ_ALIVE)
+		return -ENODEV;
 
 	*event = kobj.event;
 	*flat = kobj.flat;
@@ -1555,6 +1561,13 @@ bool scheduler_dp_thread_faulted(k_tid_t thread)
 	if (kobj && kobj->state == DP_KOBJ_ALIVE) {
 		first_fault = true;
 		comp_id = kobj->comp_id;
+		/*
+		 * So that the IPCs to the module don't wait for the dead thread,
+		 * see scheduler_dp_thread_ipc(). Through the pointer kept in the
+		 * record: task->priv_data is user-writable. NULL for test records.
+		 */
+		if (kobj->pdata)
+			kobj->pdata->faulted = true;
 		wq = dp_fault_wq[kobj->core];
 		if (wq) {
 			kobj->state = DP_KOBJ_FAULTED;
@@ -1576,7 +1589,7 @@ bool scheduler_dp_thread_faulted(k_tid_t thread)
 		k_work_submit_to_queue(&wq->q, &wq->work);
 		LOG_ERR("DP thread %p of comp %#x faulted, freeing its DP task", thread, comp_id);
 	} else {
-		/* the delete path still frees it, the DP thread IPCs just time out */
+		/* the module delete path still frees it */
 		LOG_ERR("DP thread %p of comp %#x faulted, no recovery work queue",
 			thread, comp_id);
 	}
