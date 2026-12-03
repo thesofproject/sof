@@ -14,6 +14,7 @@ Wraps WebRTC's Acoustic Echo Cancellation algorithms behind the SOF `module_inte
 - **Multi-Channel & Asymmetric Echo Cancellation ($R\text{R} \times C\text{C}$, up to $4 \times 4$)**:
   - Decoupled reference (`ref_channels`) and microphone (`mic_channels`) counts (`WEBRTC_AEC_CHANNELS_MAX = 4`), eliminating ch0 output cloning.
   - Supports $1\text{R} \times N\text{C}$, $2\text{R} \times 2\text{C}$, asymmetric $2\text{R} \times 1\text{C}$ / $2\text{R} \times 4\text{C}$, and optional multi-channel reference downmixing (`CONFIG_WEBRTC_AEC_STEREO_DOWNMIX_REF`).
+  - **Microphone Downmix for Mono Output**: The output channel count follows the sink format. With a mono output and a multi-channel microphone the microphone channels are averaged before the AEC, e.g. 2R x 2-mic input to a mono WoV KPB. Both input pins can then use the same format, and AEC3 runs as 2R x 1C.
   - **Multi-Rate Pipeline Support**: Native 8 kHz / 16 kHz plus WebRTC SPL resampling for 32 kHz (`WebRtcSpl_DownsampleBy2` / `UpsampleBy2`) and 48 kHz (`WebRtcSpl_Resample48khzTo16khz` / `16khzTo48khz`).
   - **AEC3 Stereo Power Tracking & Suppression**: Full $R \times C$ `EchoCanceller3::CreateDefaultMultichannelConfig()` support with configurable filter length, coarse filter fallback, stereo content detector, and external/internal delay estimation.
 - **DSP Mathematical Accelerations**:
