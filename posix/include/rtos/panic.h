@@ -38,6 +38,12 @@ void __panic(uint32_t p, const char *filename, uint32_t linenum) SOF_NORETURN;
 
 #define sof_panic(x) __panic((x), (RELATIVE_FILE), (__LINE__))
 
+/*
+ * Zephyr k_panic() takes no panic code. Report SOF_IPC_PANIC_ASSERT, the code
+ * of a failed assert(): Zephyr also ends a failed assertion with k_panic().
+ */
+#define k_panic() sof_panic(SOF_IPC_PANIC_ASSERT)
+
 /* runtime assertion */
 #ifndef assert
 #define assert(cond) (void)((cond) || (sof_panic(SOF_IPC_PANIC_ASSERT), 0))
