@@ -28,6 +28,20 @@ else()
       "${SOF_RNNOISE_SRC_DIR}/src/celt_lpc.c"
       "${SOF_RNNOISE_SRC_DIR}/src/kiss_fft.c"
     )
+    set(_rnnoise_compile_options
+      -Wno-double-promotion
+      -Wno-implicit-function-declaration
+      -Wno-unused-function
+      -DFLOAT_APPROX
+      -Dmalloc=webrtc_ns2_malloc
+      -Dcalloc=webrtc_ns2_calloc
+      -Dfree=webrtc_ns2_free
+    )
+    if(CMAKE_C_COMPILER_ID STREQUAL "GNU" OR
+       CMAKE_C_COMPILER_ID STREQUAL "Clang" OR
+       CMAKE_C_COMPILER_ID STREQUAL "AppleClang")
+      list(APPEND _rnnoise_compile_options -ffp-contract=fast)
+    endif()
     set_source_files_properties(
       "${SOF_RNNOISE_SRC_DIR}/src/denoise.c"
       "${SOF_RNNOISE_SRC_DIR}/src/rnn.c"
@@ -36,7 +50,7 @@ else()
       "${SOF_RNNOISE_SRC_DIR}/src/celt_lpc.c"
       "${SOF_RNNOISE_SRC_DIR}/src/kiss_fft.c"
       TARGET_DIRECTORY modules_sof
-      PROPERTIES COMPILE_OPTIONS "-Wno-double-promotion;-Wno-implicit-function-declaration;-Wno-unused-function;-DFLOAT_APPROX;-Dmalloc=webrtc_ns2_malloc;-Dcalloc=webrtc_ns2_calloc;-Dfree=webrtc_ns2_free"
+      PROPERTIES COMPILE_OPTIONS "${_rnnoise_compile_options}"
     )
   endif()
 endif()
