@@ -472,6 +472,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 		  cd->resamp_mode);
 
 	if (cd->backend->configure) {
+		webrtc_aec_reset_alloc_bytes();
 		ret = cd->backend->configure(mod, cd->proc_rate,
 					     CONFIG_WEBRTC_AEC_FILTER_LEN_MS,
 					     CONFIG_WEBRTC_AEC_SUPPRESSION_LEVEL,
@@ -480,6 +481,8 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 			comp_err(dev, "webrtc_aec: backend configure failed %d", ret);
 			return ret;
 		}
+		comp_info(dev, "webrtc_aec: backend allocated %zu bytes",
+			  webrtc_aec_get_alloc_bytes());
 	}
 
 	if (cd->backend->set_delay)
