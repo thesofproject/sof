@@ -59,6 +59,18 @@ config SOF_OS_LINUX_COMPAT_PRIORITY
 	  as the default SOF build targets the Linux SOF driver, it is
 	  disabled by app/internal_ci_overlay.conf.
 
+config SOF_UAOL_ALWAYS_ENABLED
+	bool "Report UAOL capabilities without host confirmation"
+	help
+	  The UAOL capabilities are only read and reported in HW_CONFIG
+	  after the host confirmed with an IPC4_UAOL_SUPPORT FW_CONFIG set
+	  that the UAOL registers can be accessed, as accessing them causes
+	  a DSP panic with hosts not enabling UAOL (Linux 7.0 and older).
+	  Select this to report the UAOL capabilities unconditionally, for
+	  hosts which enable UAOL but do not send IPC4_UAOL_SUPPORT. Has no
+	  effect without UAOL_INTEL_ADSP. It is enabled by
+	  app/internal_ci_overlay.conf.
+
 rsource "Kconfig.xtos"
 
 rsource "src/Kconfig"
