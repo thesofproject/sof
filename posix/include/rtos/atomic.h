@@ -8,32 +8,18 @@
 #ifndef __SOF_ATOMIC_H__
 #define __SOF_ATOMIC_H__
 
-#include <arch/atomic.h>
+#include <zephyr/sys/atomic.h>
 #include <stdint.h>
 
+/* SOF names for atomic_set() and atomic_get(), as in zephyr/include/rtos/atomic.h */
 static inline void atomic_init(atomic_t *a, int32_t value)
 {
-	arch_atomic_init(a, value);
+	atomic_set(a, value);
 }
 
 static inline int32_t atomic_read(const atomic_t *a)
 {
-	return arch_atomic_read(a);
-}
-
-static inline void atomic_set(atomic_t *a, int32_t value)
-{
-	arch_atomic_set(a, value);
-}
-
-static inline int32_t atomic_add(atomic_t *a, int32_t value)
-{
-	return arch_atomic_add(a, value);
-}
-
-static inline int32_t atomic_sub(atomic_t *a, int32_t value)
-{
-	return arch_atomic_sub(a, value);
+	return atomic_get(a);
 }
 
 #endif /* __SOF_ATOMIC_H__ */

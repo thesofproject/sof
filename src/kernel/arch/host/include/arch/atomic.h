@@ -6,7 +6,7 @@
  *         Ranjani Sridharan <ranjani.sridharan@linux.intel.com>
  */
 
-#ifdef __SOF_ATOMIC_H__
+#if defined(__SOF_ATOMIC_H__) || defined(__POSIX_ZEPHYR_SYS_ATOMIC_H__)
 
 #ifndef __ARCH_ATOMIC_H__
 #define __ARCH_ATOMIC_H__
@@ -24,24 +24,20 @@ static inline int32_t arch_atomic_read(const atomic_t *a)
 	return __atomic_load_n(&a->value, __ATOMIC_SEQ_CST);
 }
 
-static inline void arch_atomic_set(atomic_t *a, int32_t value)
+/* The swap, add and sub functions return the previous value, like Zephyr */
+static inline int32_t arch_atomic_swap(atomic_t *a, int32_t value)
 {
-	__atomic_store_n(&a->value, value, __ATOMIC_SEQ_CST);
-}
-
-static inline void arch_atomic_init(atomic_t *a, int32_t value)
-{
-	__atomic_store_n(&a->value, value, __ATOMIC_SEQ_CST);
+	return __atomic_exchange_n(&a->value, value, __ATOMIC_SEQ_CST);
 }
 
 static inline int32_t arch_atomic_add(atomic_t *a, int32_t value)
 {
-	return __atomic_add_fetch(&a->value, value, __ATOMIC_SEQ_CST);
+	return __atomic_fetch_add(&a->value, value, __ATOMIC_SEQ_CST);
 }
 
 static inline int32_t arch_atomic_sub(atomic_t *a, int32_t value)
 {
-	return __atomic_sub_fetch(&a->value, value, __ATOMIC_SEQ_CST);
+	return __atomic_fetch_sub(&a->value, value, __ATOMIC_SEQ_CST);
 }
 
 #elif defined __XCC__
@@ -57,14 +53,15 @@ static inline int32_t arch_atomic_read(const atomic_t *a)
 	return a->value;
 }
 
-static inline void arch_atomic_set(atomic_t *a, int32_t value)
+static inline int32_t arch_atomic_swap(atomic_t *a, int32_t value)
 {
-	a->value = value;
-}
+	int32_t tmp;
 
-static inline void arch_atomic_init(atomic_t *a, int32_t value)
-{
-	arch_atomic_set(a, value);
+	lock();
+	tmp = a->value;
+	a->value = value;
+	unlock();
+	return tmp;
 }
 
 static inline int32_t arch_atomic_add(atomic_t *a, int32_t value)
@@ -99,6 +96,6 @@ static inline int32_t arch_atomic_sub(atomic_t *a, int32_t value)
 
 #else
 
-#error "This file shouldn't be included from outside of sof/atomic.h"
+#error "This file shouldn't be included from outside of rtos/atomic.h or zephyr/sys/atomic.h"
 
-#endif /* __SOF_ATOMIC_H__ */
+#endif /* __SOF_ATOMIC_H__ || __POSIX_ZEPHYR_SYS_ATOMIC_H__ */
