@@ -209,9 +209,13 @@ extern const struct webrtc_aec_backend webrtc_aec_backend;
 #if !defined(CONFIG_COMP_WEBRTC_AEC_STUB)
 void webrtc_aec_set_active_mod(struct processing_module *mod);
 struct processing_module *webrtc_aec_get_active_mod(void);
+size_t webrtc_aec_get_alloc_bytes(void);
+void webrtc_aec_reset_alloc_bytes(void);
 #else
 static inline void webrtc_aec_set_active_mod(struct processing_module *mod) { (void)mod; }
 static inline struct processing_module *webrtc_aec_get_active_mod(void) { return NULL; }
+static inline size_t webrtc_aec_get_alloc_bytes(void) { return 0; }
+static inline void webrtc_aec_reset_alloc_bytes(void) {}
 #endif
 
 #endif /* __SOF_AUDIO_WEBRTC_AEC_H__ */
