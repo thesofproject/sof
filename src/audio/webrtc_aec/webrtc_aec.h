@@ -149,6 +149,7 @@ struct webrtc_aec_comp_data {
 	bool high_suppression; /* suppression switch (WEBRTC_AEC_CTL_ID_HIGH_SUPPRESSION) */
 	int delay_ms;          /* echo path / soundcard buffer delay (ms) */
 	bool downmix_ref;      /* downmix multi-ch ref to mono before backend */
+	bool downmix_mic;      /* average multi-ch mic to mono for a mono output */
 
 	/* Source routing (resolved in prepare / process). */
 	int mic_src;          /* index into sources[] for microphone */
@@ -157,7 +158,8 @@ struct webrtc_aec_comp_data {
 	/* Negotiated format. */
 	int rate;             /* pipeline sample rate (Hz) */
 	int proc_rate;        /* AEC processing rate (8000 or 16000 Hz) */
-	int mic_channels;     /* microphone / output channel count */
+	int mic_in_channels;  /* microphone source channel count */
+	int mic_channels;     /* processed microphone / output channel count */
 	int ref_channels;     /* playback reference channel count */
 	int effective_ref_ch; /* ref channels fed to backend (1 if downmixed) */
 	int mic_frame_bytes;  /* bytes per pipeline frame on mic input */
