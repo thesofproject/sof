@@ -784,10 +784,14 @@ __cold int ipc4_get_vendor_config_module_instance(struct comp_dev *dev,
 			struct sof_tlv *output_tlv = (struct sof_tlv *)(data_out + produced_data);
 
 			/* the TLV header is written in front of the value, so it
-			 * must fit in the DSPBOX together with max_length
+			 * must fit in the DSPBOX together with max_length.
+			 * max_length is host-controlled: compare it against the
+			 * space left instead of adding it, as the sum wraps on
+			 * 32-bit targets (e.g. max_length = 0xffffffff).
 			 */
-			if (produced_data + sizeof(*output_tlv) + input_tl[i].max_length >
-			    MAILBOX_DSPBOX_SIZE) {
+			if (produced_data + sizeof(*output_tlv) > MAILBOX_DSPBOX_SIZE ||
+			    input_tl[i].max_length >
+			    MAILBOX_DSPBOX_SIZE - produced_data - sizeof(*output_tlv)) {
 				tr_err(&ipc_tr, "error: response payload bigger than DSPBOX size");
 				return IPC4_FAILURE;
 			}
