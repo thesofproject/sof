@@ -27,6 +27,13 @@ struct comp_dev;
 #ifdef CONFIG_IPC4_BASE_FW_INTEL
 
 /**
+ * \brief Upper bound in bytes of the tuples basefw_vendor_fw_config() adds:
+ * three uint32_t value tuples, each with a type and a length word.
+ * \ingroup ipc4_base_fw_api
+ */
+#define BASEFW_VENDOR_FW_CONFIG_SIZE_MAX	(3 * 3 * sizeof(uint32_t))
+
+/**
  * \brief Vendor specific routine to add data tuples to FW_CONFIG
  * structure sent to host via IPC.
  * \ingroup ipc4_base_fw_api
@@ -115,6 +122,12 @@ int basefw_vendor_dma_control(uint32_t node_id,
 			      size_t data_size);
 
 #else /* !CONFIG_IPC4_BASE_FW_INTEL */
+
+/**
+ * \brief Upper bound in bytes of the tuples basefw_vendor_fw_config() adds.
+ * \ingroup ipc4_base_fw_api
+ */
+#define BASEFW_VENDOR_FW_CONFIG_SIZE_MAX	0
 
 static inline int basefw_vendor_fw_config(uint32_t *data_offset, char *data)
 {
