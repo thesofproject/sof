@@ -35,6 +35,10 @@ else()
     endif()
 
     if(CONFIG_WEBRTC_AEC_BACKEND_AEC3)
+      if(CONFIG_WEBRTC_AEC_AEC3_HW_FPU)
+        set(_clang_fp_flags "")
+      endif()
+
       if(DEFINED CONFIG_SOC_TOOLCHAIN_NAME)
         set(_xtensa_target "${CONFIG_SOC_TOOLCHAIN_NAME}")
       else()
