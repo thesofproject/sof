@@ -182,3 +182,7 @@ endif()
 if(CONFIG_COMP_BT_CODEC)
 	add_subdirectory(bt_codec)
 endif()
+
+if(CONFIG_COMP_ULTRASOUND_TX OR CONFIG_COMP_ULTRASOUND_RX)
+	add_subdirectory(ultrasound)
+endif()
