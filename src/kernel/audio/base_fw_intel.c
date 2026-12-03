@@ -144,10 +144,10 @@ __cold int basefw_vendor_hw_config(uint32_t *data_offset, char *data)
 	/* Linux 7.0 and older do not enable UAOL for any Intel
 	 * hardware, so below capability check will lead to a DSP
 	 * panic. Only report the capabilities if the host enabled
-	 * the UAOL access.
+	 * the UAOL access or the firmware is built to always report them.
 	 */
 #if CONFIG_UAOL_INTEL_ADSP
-	if (uaol_host_enabled) {
+	if (uaol_host_enabled || IS_ENABLED(CONFIG_SOF_UAOL_ALWAYS_ENABLED)) {
 		tuple = tlv_next(tuple);
 		tlv_value_set_uaol_caps(tuple, IPC4_UAOL_CAPS_HW_CFG);
 	}
