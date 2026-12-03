@@ -70,6 +70,7 @@ struct cadence_codec_data {
 	uint32_t api_id;
 	struct module_config setup_cfg;
 	uint32_t flac_max_blocksize;	/* FLAC: decoder output block size (samples) */
+	uint32_t mono_sample_bytes;	/* AAC: keep only channel 0 of the stereo output */
 };
 
 enum cadence_api_id {
