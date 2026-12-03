@@ -58,6 +58,17 @@ config COMP_WEBRTC_AEC_STUB
 	  that passes microphone audio through without modification.
 endchoice
 
+config WEBRTC_AEC_AEC3_HW_FPU
+	bool "Use the hardware FPU for AEC3"
+	default n
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Compile the AEC3 backend with the hardware floating point
+	  instructions. By default the webrtc_aec sources are built with the
+	  FPU disabled and the float operations are done with soft-float
+	  library calls, which makes AEC3 too slow for real time 16 kHz
+	  processing with a stereo echo reference.
+
 config WEBRTC_AEC_PERF_TELEMETRY
 	bool "Enable AEC3 cycle profiling telemetry via printk"
 	default y
