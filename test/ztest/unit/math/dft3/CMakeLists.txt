@@ -16,15 +16,22 @@ include(${SOF_ROOT}/scripts/cmake/uuid-registry.cmake)
 target_include_directories(app PRIVATE
 	${SOF_ROOT}/zephyr/include
 	${SOF_ROOT}/src/include
-	${SOF_ROOT}/src/platform/posix/include
 	${PROJECT_BINARY_DIR}/include/generated
 )
 
 target_compile_definitions(app PRIVATE
-	-DCONFIG_ZEPHYR_POSIX=1
-	-DCONFIG_LIBRARY=1
 	-DUNIT_TEST=1
 )
+
+if(CONFIG_ARCH_POSIX)
+	target_include_directories(app PRIVATE
+		${SOF_ROOT}/src/platform/posix/include
+	)
+	target_compile_definitions(app PRIVATE
+		CONFIG_ZEPHYR_POSIX=1
+		CONFIG_LIBRARY=1
+	)
+endif()
 
 target_sources(app PRIVATE
 	test_dft3_ztest.c
