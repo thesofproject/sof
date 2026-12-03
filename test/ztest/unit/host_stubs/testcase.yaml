@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Copyright(c) 2026 Intel Corporation.
+#
+# Checks that the posix/include stubs of Zephyr APIs, used by the non-Zephyr
+# host builds, behave like Zephyr
+
+tests:
+  sof.unit.host_stubs:
+    tags: unit
+    platform_allow: native_sim
+    integration_platforms:
+      - native_sim
+    build_only: false
