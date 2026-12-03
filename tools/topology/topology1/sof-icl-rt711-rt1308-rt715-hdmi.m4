@@ -59,14 +59,32 @@ define(`ALH_JACK_IN_NAME', `SDW'eval(UAJ_LINK)`-Capture')
 define(`ALH_AMP_OUT_NAME', `SDW'eval(AMP_1_LINK)`-Playback')
 define(`ALH_DMIC_IN_NAME', `SDW'eval(MIC_LINK)`-Capture')
 
-ifdef(`MFC', `
+# Multi-function codec (jack, amp and mic on one SDW link).
+# The pin order follows the codec DAI order in the kernel machine driver.
+
+# Cirrus Logic: jack out, mic, jack in, amp
+ifdef(`MFC_CS', `
+define(`MFC')
 undefine(`ALH_JACK_IN_PIN')
 undefine(`ALH_AMP_OUT_PIN')
 undefine(`ALH_DMIC_IN_PIN')
 define(`ALH_JACK_IN_PIN', `4')
 define(`ALH_AMP_OUT_PIN', `5')
-define(`ALH_DMIC_IN_PIN', `3')
+define(`ALH_DMIC_IN_PIN', `3')'
+)
 
+# Realtek: jack out, jack in, amp, mic
+ifdef(`MFC_RTK', `
+define(`MFC')
+undefine(`ALH_JACK_IN_PIN')
+undefine(`ALH_AMP_OUT_PIN')
+undefine(`ALH_DMIC_IN_PIN')
+define(`ALH_JACK_IN_PIN', `3')
+define(`ALH_AMP_OUT_PIN', `4')
+define(`ALH_DMIC_IN_PIN', `5')'
+)
+
+ifdef(`MFC', `
 # align the partial string match of full dai link name
 undefine(`ALH_JACK_OUT_NAME')
 undefine(`ALH_JACK_IN_NAME')
