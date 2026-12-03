@@ -441,7 +441,17 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 					/* illegal state, serious defect, won't happen */
 					k_oops();
 				}
-			} else {
+			} else if (task->state == SOF_TASK_STATE_RUNNING) {
+				/*
+				* Not ready, back to QUEUED for the next kick. Only for a
+				* running task: if scheduler_dp_task_stop() has canceled
+				* the task and set its state to SOF_TASK_STATE_CANCEL, do
+				* not override this state, so that the thread terminates
+				* below. Otherwise it would consume DP_TASK_EVENT_CANCEL
+				* on its next wait with the state not matching, and as the
+				* task isn't on the scheduler list any more, nothing would
+				* wake it again.
+				*/
 				task_pdata->deadline_clock_ticks = 0;
 				task->state = SOF_TASK_STATE_QUEUED;
 			}
