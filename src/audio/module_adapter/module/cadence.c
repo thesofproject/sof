@@ -547,6 +547,7 @@ int cadence_codec_process_data(struct processing_module *mod,
 	struct cadence_codec_data *cd = module_get_private_data(mod);
 	struct module_data *codec = &mod->priv;
 	struct comp_dev *dev = mod->dev;
+	bool input_over;
 	uint32_t done = 0;
 	int ret;
 
@@ -560,8 +561,14 @@ int cadence_codec_process_data(struct processing_module *mod,
 		return 0;
 	}
 
-	if (dev->expect_eos) {
-		/* Signal that the stream is expected to end anytime soon */
+	if (cd->stream_end)
+		/* The last byte of the stream is in the input buffer */
+		input_over = cd->stream_pos + codec->mpd.avail >= cd->stream_end;
+	else
+		/* The stream is expected to end anytime soon */
+		input_over = dev->expect_eos;
+
+	if (input_over) {
 		API_CALL(cd, XA_API_CMD_INPUT_OVER, 0, NULL, ret);
 		if (ret != LIB_NO_ERROR) {
 			if (api_error_code)
@@ -616,12 +623,19 @@ int cadence_codec_process_data(struct processing_module *mod,
 	}
 
 	if (dev->expect_eos) {
-		/*
-		 * AAC decoder cannot signal DONE, check if it stopped
-		 * producing data when EOS is expected
-		 */
-		if (cd->api_id == CADENCE_CODEC_AAC_DEC_ID && !codec->mpd.produced)
+		if (cd->stream_end) {
+			/* All input of the stream is consumed and no more output */
+			if (!codec->mpd.produced &&
+			    cd->stream_pos + codec->mpd.consumed >= cd->stream_end)
+				done = true;
+		} else if (cd->api_id == CADENCE_CODEC_AAC_DEC_ID && !codec->mpd.produced) {
+			/*
+			 * AAC decoder cannot signal DONE, without the stream end
+			 * check if it stopped producing data when EOS is
+			 * expected
+			 */
 			done = true;
+		}
 
 		if (done)
 			codec->mpd.eos_reached = true;
