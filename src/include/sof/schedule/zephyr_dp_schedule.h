@@ -68,6 +68,7 @@ struct task_dp_pdata {
 	uint8_t *ipc_config_data;	/**< Staged IPC configuration buffer for user-space module. */
 	struct ipc4_flat *flat;		/**< Flat IPC4 container for user-space parameter passing. */
 	struct k_mem_partition mpart[SOF_DP_PART_TYPE_COUNT]; /**< Memory partitions assigned to the user thread. */
+	bool faulted;			/**< Set by the kernel when the thread faults, see scheduler_dp_thread_faulted(). */
 #endif
 	struct k_event *event;		/**< Pointer to Zephyr event object signaling work availability. */
 	struct k_event event_struct;	/**< Embedded event object for kernel-mode worker threads. */
@@ -180,7 +181,8 @@ void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch);
  * @param[out] flat IPC parameter area in the task memory.
  * @param[out] config_data LARGE_CONFIG_GET reply buffer, or NULL.
  * @param[out] core Core of the DP task.
- * @return 0 on success, -EINVAL if @p mod has no DP task. Kernel context only.
+ * @return 0 on success, -EINVAL if @p mod has no DP task, -ENODEV if its DP
+ *	   thread has faulted. Kernel context only.
  */
 int scheduler_dp_task_ipc_params(const struct processing_module *mod, struct k_event **event,
 				 struct ipc4_flat **flat, const void **config_data,

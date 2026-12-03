@@ -172,7 +172,95 @@ static void ipc_thread_unflatten_run(struct processing_module *pmod, struct ipc4
 	}
 }
 
-#define DP_THREAD_IPC_TIMEOUT K_MSEC(100)
+/* How long an IPC waits for the DP thread, and how often it checks for a fault meanwhile */
+#define DP_THREAD_IPC_TIMEOUT_MS	100
+#define DP_THREAD_IPC_POLL_MS		5
+
+/*
+ * Result of an IPC to a module whose DP thread has faulted. Its DP task is
+ * freed by the DP fault recovery, see scheduler_dp_thread_faulted(), so the
+ * IPC can't reach a DP thread. Teardown succeeds, so the host can stop,
+ * unbind and delete the module and then create it again, anything else fails.
+ */
+static int scheduler_dp_faulted_ipc_ret(struct processing_module *pmod, unsigned int cmd,
+					const union scheduler_dp_thread_ipc_param *param)
+{
+	int ret = -ENODEV;
+
+	/* check cmd first, param is NULL for SOF_IPC4_MOD_DELETE_INSTANCE */
+	switch (cmd) {
+	case SOF_IPC4_MOD_UNBIND:
+	case SOF_IPC4_MOD_DELETE_INSTANCE:
+		ret = 0;
+		break;
+	case SOF_IPC4_GLB_SET_PIPELINE_STATE:
+		switch (param->pipeline_state.trigger_cmd) {
+		case COMP_TRIGGER_STOP:
+		case COMP_TRIGGER_PAUSE:
+		case COMP_TRIGGER_RESET:
+		case COMP_TRIGGER_XRUN:
+			ret = 0;
+			break;
+		default:
+			break;
+		}
+		break;
+	default:
+		break;
+	}
+
+	comp_warn(pmod->dev, "DP thread faulted, IPC %#x returns %d", cmd, ret);
+
+	return ret;
+}
+
+/*
+ * Whether the DP thread of @pmod has faulted. The DP task is created before the
+ * first DP thread IPC and only freed by the module delete path, after the last
+ * one, or by the DP fault recovery, which clears pmod->dev->task before freeing
+ * it. The recovery work runs on the core of the module, below the IPC thread
+ * priority, so it can only free the task while this thread is blocked: check
+ * again after each blocking call.
+ *
+ * Before the recovery has run, the kernel already sets the pdata->faulted hint
+ * when the thread faults, see scheduler_dp_thread_faulted(). Only user threads
+ * read it: the kernel doesn't follow pointers in user-writable memory,
+ * scheduler_dp_task_ipc_params() checks its own record instead.
+ */
+static bool scheduler_dp_task_faulted(struct processing_module *pmod)
+{
+	struct task *task = pmod->dev->task;
+
+	if (!task)
+		return true;
+
+	if (!k_is_user_context())
+		return false;
+
+	return ((struct task_dp_pdata *)task->priv_data)->faulted;
+}
+
+/*
+ * Wait for the DP thread to give dp_sync, for up to DP_THREAD_IPC_TIMEOUT_MS. A
+ * faulted DP thread never does, so wait in DP_THREAD_IPC_POLL_MS slices and stop
+ * as soon as the fault is seen. Waiting for the full timeout instead would make
+ * the forwarding of the IPC to the IPC user thread, which has the same timeout,
+ * time out first, see ipc_user_forward_cmd(): the late completion of this IPC
+ * would then be taken for the completion of the next one.
+ */
+static int scheduler_dp_thread_ipc_wait(struct processing_module *pmod, unsigned int core)
+{
+	unsigned int waited;
+	int ret = -EAGAIN;
+
+	for (waited = 0; waited < DP_THREAD_IPC_TIMEOUT_MS; waited += DP_THREAD_IPC_POLL_MS) {
+		ret = k_sem_take(&dp_sync[core], K_MSEC(DP_THREAD_IPC_POLL_MS));
+		if (ret != -EAGAIN || scheduler_dp_task_faulted(pmod))
+			break;
+	}
+
+	return ret;
+}
 
 /* Signal an IPC and wait for processing completion */
 int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
@@ -189,6 +277,9 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 		return -EINVAL;
 	}
 
+	if (scheduler_dp_task_faulted(pmod))
+		return scheduler_dp_faulted_ipc_ret(pmod, cmd, param);
+
 	if (k_is_user_context()) {
 		struct task_dp_pdata *pdata = pmod->dev->task->priv_data;
 
@@ -201,7 +292,11 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 		 * The module and its task memory are writable by user threads,
 		 * so the kernel takes the DP task objects from its own record.
 		 */
-		if (scheduler_dp_task_ipc_params(pmod, &event, &flat, &config_data, &core)) {
+		ret = scheduler_dp_task_ipc_params(pmod, &event, &flat, &config_data, &core);
+		if (ret == -ENODEV)
+			/* faulted, the DP task isn't freed yet */
+			return scheduler_dp_faulted_ipc_ret(pmod, cmd, param);
+		if (ret) {
 			tr_err(&dp_tr, "no DP task for module");
 			return -EINVAL;
 		}
@@ -209,7 +304,9 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 
 	if (cmd == SOF_IPC4_MOD_INIT_INSTANCE) {
 		/* Wait for the DP thread to start */
-		ret = k_sem_take(&dp_sync[core], DP_THREAD_IPC_TIMEOUT);
+		ret = scheduler_dp_thread_ipc_wait(pmod, core);
+		if (scheduler_dp_task_faulted(pmod))
+			return scheduler_dp_faulted_ipc_ret(pmod, cmd, param);
 		if (ret < 0) {
 			tr_err(&dp_tr, "Failed waiting for DP thread to start: %d", ret);
 			return ret;
@@ -217,6 +314,12 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 	}
 
 	unsigned int lock_key = scheduler_dp_lock(core);
+
+	/* the fault recovery may have freed the task while waiting for the lock */
+	if (scheduler_dp_task_faulted(pmod)) {
+		scheduler_dp_unlock(lock_key);
+		return scheduler_dp_faulted_ipc_ret(pmod, cmd, param);
+	}
 
 	/* IPCs are serialised */
 	flat->ret = -ENOSYS;
@@ -231,7 +334,10 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 		return ret;
 
 	/* Wait for completion */
-	ret = k_sem_take(&dp_sync[core], DP_THREAD_IPC_TIMEOUT);
+	ret = scheduler_dp_thread_ipc_wait(pmod, core);
+	/* a DP thread that faulted meanwhile never completes it */
+	if (scheduler_dp_task_faulted(pmod))
+		return scheduler_dp_faulted_ipc_ret(pmod, cmd, param);
 	if (ret < 0) {
 		tr_err(&dp_tr, "Failed waiting for DP thread: %d", ret);
 		return ret;
