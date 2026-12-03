@@ -197,5 +197,13 @@ index = __COUNTER__
 #include <audio/bt_codec/bt_codec.toml>
 #endif
 
+#ifdef CONFIG_COMP_ULTRASOUND_TX
+#include <audio/ultrasound/ultrasound_tx.toml>
+#endif
+
+#ifdef CONFIG_COMP_ULTRASOUND_RX
+#include <audio/ultrasound/ultrasound_rx.toml>
+#endif
+
 [module]
 count = __COUNTER__
