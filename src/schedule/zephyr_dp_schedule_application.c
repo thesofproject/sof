@@ -407,6 +407,8 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 	LOG_INF_COMP(pmod->dev, "userspace thread started");
 
 	do {
+		uint32_t deadline_clock_ticks = 0;
+		bool illegal_state = false;
 		uint32_t mask = k_event_wait_safe(task_pdata->event,
 						  DP_TASK_EVENT_PROCESS | DP_TASK_EVENT_CANCEL |
 						  DP_TASK_EVENT_IPC, false, K_FOREVER);
@@ -457,10 +459,9 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 			 * if not, set the state returned by run procedure
 			 */
 			if (ready && task->state == SOF_TASK_STATE_RUNNING) {
-				if (!pmod->dp_startup_delay &&
-				    task_pdata->deadline_clock_ticks)
-					scheduler_dp_check_deadline(task->core,
-								    task_pdata->deadline_clock_ticks);
+				/* checked once dp_lock is released, see below */
+				if (!pmod->dp_startup_delay)
+					deadline_clock_ticks = task_pdata->deadline_clock_ticks;
 				task_pdata->deadline_clock_ticks = 0;
 				task->state = state;
 				switch (state) {
@@ -476,7 +477,7 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 
 				default:
 					/* illegal state, serious defect, won't happen */
-					k_oops();
+					illegal_state = true;
 				}
 			} else if (task->state == SOF_TASK_STATE_RUNNING) {
 				/*
@@ -501,6 +502,18 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 			task->state == SOF_TASK_STATE_CANCEL;
 
 		scheduler_dp_unlock(lock_key);
+
+		/*
+		 * Both can fault this thread: the system call checks the core,
+		 * which is in user-writable task memory. dp_lock isn't released
+		 * when the thread holding it is aborted, so if this thread faulted
+		 * while holding it, DP scheduling, the DP thread IPCs and the DP
+		 * fault recovery on this core would block for good.
+		 */
+		if (deadline_clock_ticks)
+			scheduler_dp_check_deadline(task->core, deadline_clock_ticks);
+		if (illegal_state)
+			k_oops();
 	} while (!task_stop);
 
 	/* call task_complete  */

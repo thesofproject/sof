@@ -461,9 +461,9 @@ int pipeline_comp_dp_task_init(const struct scheduler_dp_module *dpm,
  * With CONFIG_SOF_USERSPACE_APPLICATION this is serialized with the DP fault
  * recovery by scheduler_dp_free_lock(), for the core in the kernel DP task
  * record, see scheduler_dp_task_core(): if the DP thread faulted and the
- * recovery has already freed the task, there is no record and nothing is
- * freed. Without it, only the module delete path frees DP tasks and no lock is
- * taken.
+ * recovery has already freed the task, there is no record and only an idle DP
+ * tick source of the core is stopped. Without it, only the module delete path
+ * frees DP tasks and no lock is taken.
  * \param[in,out] comp Component device whose DP task is freed.
  */
 void pipeline_comp_dp_task_free(struct comp_dev *comp);

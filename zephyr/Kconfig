@@ -321,6 +321,17 @@ config DMA_MTK_SOF_HOST_DMA
 	  MTK DSP can access host memory directly, so this driver
 	  implements DMA transfers using memcpy + cache management.
 
+config ZEPHYR_DP_FAULT_WQ_STACK_SIZE
+	int "Stack size of the per-core DP fault recovery work queue"
+	default 4096
+	depends on ZEPHYR_DP_SCHEDULER && SOF_USERSPACE_APPLICATION
+	help
+	  When a DP module faults, only its DP thread is aborted. A kernel
+	  work queue on the core of the faulting thread then frees the
+	  resources of its DP task: the thread stack, its kernel objects
+	  and its memory domain. This is the stack size of that work
+	  queue, one is started on each core.
+
 config SOF_BOOT_TEST_ALLOWED
 	bool "Enable SOF boot-time testing"
 	help

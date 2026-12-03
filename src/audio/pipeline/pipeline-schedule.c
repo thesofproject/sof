@@ -618,15 +618,26 @@ void pipeline_comp_dp_task_free(struct comp_dev *comp)
 	 * whichever frees the task first, the other one finds no record.
 	 */
 	int core = scheduler_dp_task_core(comp);
+	bool freed = false;
 
 	if (core >= 0) {
 		scheduler_dp_free_lock(core);
-		if (scheduler_dp_task_core(comp) == core && comp->task)
+		if (scheduler_dp_task_core(comp) == core && comp->task) {
 			schedule_task_free(comp->task);
+			freed = true;
+		}
 		scheduler_dp_free_unlock(core);
 	}
 
 	comp->task = NULL;
+
+	/*
+	 * The recovery leaves the DP tick source running when it frees the last
+	 * DP task of a core, stop it if the core has no DP task left. That is
+	 * this core: modules are freed on their core, see ipc_comp_free().
+	 */
+	if (!freed)
+		scheduler_dp_tick_cancel_idle(cpu_get_id());
 #else
 	if (comp->task) {
 		schedule_task_free(comp->task);

@@ -74,6 +74,12 @@ static void dp_mdom_free(struct k_mem_domain *mdom)
 #define DP_SYNC_INIT_LIST	LISTIFY(CONFIG_CORE_COUNT, DP_SYNC_INIT, (,))
 STRUCT_SECTION_ITERABLE_ARRAY(k_sem, dp_sync, CONFIG_CORE_COUNT) = { DP_SYNC_INIT_LIST };
 
+/* State of a DP task record */
+enum scheduler_dp_task_kobj_state {
+	DP_KOBJ_ALIVE = 0,	/* the DP thread is running, 0 so zeroed records are alive */
+	DP_KOBJ_FAULTED,	/* the DP thread faulted, queued for the fault recovery */
+};
+
 /*
  * Kernel-only record of the kernel objects owned by a DP task.
  *
@@ -96,13 +102,15 @@ struct scheduler_dp_task_kobj {
 	struct k_mem_domain *mdom;
 	struct vregion *vreg;		/* module region, a reference, or NULL */
 	struct k_heap *heap;		/* module heap of the task memory without vreg */
-	k_thread_stack_t *stack;
+	k_thread_stack_t *stack;	/* the DP thread stack, pdata->p_stack is user-writable */
 	sys_slist_t fast_get_refs;	/* struct dp_fast_get_ref of the module */
 	sys_slist_t shared_vregs;	/* struct dp_shared_vreg_ref mapped in mdom */
 	struct k_mem_partition mpart[SOF_DP_PART_TYPE_COUNT];
 	uint32_t comp_id;
 	uint16_t core;
 	uint32_t gen;			/* unique per record, see dp_task_kobj_take() */
+	enum scheduler_dp_task_kobj_state state;
+	sys_dnode_t faulted;		/* in dp_fault_wq::faulted while DP_KOBJ_FAULTED */
 };
 
 /* A fast_get() copy that a DP task holds a reference to */
@@ -118,6 +126,23 @@ struct dp_shared_vreg_ref {
 	struct vregion *vreg;
 	struct k_mem_partition mpart[2]; /* [0] uncached, [1] cached */
 };
+
+/*
+ * Per-core DP fault recovery work queue. Allocated from the kernel heap, not
+ * defined statically, so that its thread isn't a kernel object and doesn't
+ * use one of the few thread permission indices.
+ */
+struct dp_fault_wq {
+	struct k_work_q q;
+	struct k_work work;
+	struct k_thread thread;		/* runs q, see dp_fault_wq_thread() */
+	sys_dlist_t faulted;		/* faulted DP task records, under dp_task_kobj_lock */
+	uint16_t core;
+};
+
+static struct dp_fault_wq *dp_fault_wq[CONFIG_CORE_COUNT];
+static K_KERNEL_STACK_ARRAY_DEFINE(dp_fault_wq_stack, CONFIG_CORE_COUNT,
+				   CONFIG_ZEPHYR_DP_FAULT_WQ_STACK_SIZE);
 
 static sys_dlist_t dp_task_kobj_list = SYS_DLIST_STATIC_INIT(&dp_task_kobj_list);
 static struct k_spinlock dp_task_kobj_lock;
@@ -159,6 +184,21 @@ static struct scheduler_dp_task_kobj *dp_task_kobj_find_mod(const struct process
 	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
 		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
 		if (kobj->mod == mod)
+			return kobj;
+	}
+
+	return NULL;
+}
+
+/* Find the record of the DP thread @thread, caller holds dp_task_kobj_lock */
+static struct scheduler_dp_task_kobj *dp_task_kobj_find_thread(const struct k_thread *thread)
+{
+	struct scheduler_dp_task_kobj *kobj;
+	sys_dnode_t *item;
+
+	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
+		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
+		if (kobj->thread == thread)
 			return kobj;
 	}
 
@@ -535,8 +575,16 @@ dp_task_kobj_take(const struct task *task, const struct scheduler_dp_task_kobj *
 	if (kobj && expected && kobj->gen != expected->gen)
 		kobj = NULL;
 
-	if (kobj)
+	if (kobj) {
 		sys_dlist_remove(&kobj->list);
+		/*
+		 * A faulted record still queued for the fault recovery, the
+		 * recovery work must not find it after it is freed. Removing a
+		 * node that isn't linked would follow NULL links.
+		 */
+		if (sys_dnode_is_linked(&kobj->faulted))
+			sys_dlist_remove(&kobj->faulted);
+	}
 
 	k_spin_unlock(&dp_task_kobj_lock, key);
 
@@ -864,6 +912,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	kobj->heap = heap;
 	sys_slist_init(&kobj->fast_get_refs);
 	sys_slist_init(&kobj->shared_vregs);
+	sys_dnode_init(&kobj->faulted);
 	kobj->core = core;
 	kobj->comp_id = comp_id;
 
@@ -1155,7 +1204,8 @@ int z_impl_scheduler_dp_kick(const struct scheduler_dp_kick *kicks, uint32_t cou
 
 	for (i = 0; i < count; i++) {
 		kobj = dp_task_kobj_find(kicks[i].task);
-		if (!kobj || kobj->core != core) {
+		/* a faulted DP thread is dead, its objects are about to be freed */
+		if (!kobj || kobj->core != core || kobj->state != DP_KOBJ_ALIVE) {
 			skipped++;
 			continue;
 		}
@@ -1190,13 +1240,348 @@ unsigned int scheduler_dp_task_count(unsigned int core)
 	 */
 	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
 		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
-		if (kobj->core == core && task_is_active(kobj->task))
+		if (kobj->core == core && kobj->state == DP_KOBJ_ALIVE &&
+		    task_is_active(kobj->task))
 			count++;
 	}
 
 	k_spin_unlock(&dp_task_kobj_lock, key);
 
 	return count;
+}
+
+/*
+ * DP fault recovery
+ *
+ * When a DP thread faults, k_sys_fatal_error_handler() calls
+ * scheduler_dp_thread_faulted() and z_fatal_error() then aborts the thread.
+ * scheduler_dp_thread_faulted() only marks the record of the thread faulted and
+ * queues it on the recovery work queue of its core. The work then runs the task
+ * part of the module delete path, see scheduler_dp_task_free(), on the dead
+ * thread: it removes the task from the DP scheduler, joins the thread and
+ * frees the record like the module delete path, see
+ * scheduler_dp_internal_free_kobj().
+ * With a module region the task memory stays with the module until the host
+ * deletes it. The module's IPCs then don't reach a DP thread any more, see
+ * scheduler_dp_thread_ipc().
+ */
+
+/* A faulted DP thread is aborted before the fatal error handler returns */
+#define DP_FAULT_JOIN_TIMEOUT_MS	10
+
+/* DP scheduler data of the calling core, kernel context */
+static struct scheduler_dp_data *dp_fault_sch_get(void)
+{
+#if CONFIG_SOF_USERSPACE_LL
+	/* the kernel-only copy, user threads can write the published one */
+	struct schedulers **schedulers = arch_user_schedulers_get();
+
+	return schedulers ? scheduler_list_get_data(*schedulers, SOF_SCHEDULE_DP) : NULL;
+#else
+	return scheduler_get_data(SOF_SCHEDULE_DP);
+#endif
+}
+
+/*
+ * Whether @node can be a neighbour of the task of the @faulted record in the
+ * DP task list of @dp_sch: the list head, or the list item of another DP task
+ * of the same core. The list items are in task memory, which user threads can
+ * write, so they are checked before the kernel writes through them. Caller
+ * holds dp_task_kobj_lock.
+ */
+static bool dp_fault_list_node_valid(struct scheduler_dp_data *dp_sch,
+				     const struct scheduler_dp_task_kobj *faulted,
+				     const sys_dnode_t *node)
+{
+	struct scheduler_dp_task_kobj *kobj;
+	sys_dnode_t *item;
+
+	if (node == &dp_sch->tasks)
+		return true;
+
+	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
+		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
+		if (kobj != faulted && kobj->core == faulted->core &&
+		    node == &kobj->task->list)
+			return true;
+	}
+
+	return false;
+}
+
+/*
+ * Remove the faulted task from the DP scheduler, like scheduler_dp_task_stop(),
+ * and leave the module without a DP task.
+ *
+ * Unlike scheduler_dp_task_stop(), this doesn't cancel the DP tick source when
+ * the last DP task of the core is removed. That takes the LL scheduler lock,
+ * while the LL thread takes dp_lock with the LL scheduler lock held when it
+ * starts a DP task from a pipeline trigger: taking both here, asynchronously
+ * to IPC processing, could deadlock. The module delete path cancels it later,
+ * see scheduler_dp_tick_cancel_idle(), until then it keeps running a dummy LL
+ * task. Scheduling it again for a new DP task meanwhile is harmless.
+ *
+ * @return false if the task can't be removed safely: no DP scheduler, or list
+ *	   links that don't check out. Then nothing is changed.
+ */
+static bool dp_fault_task_unlink(struct scheduler_dp_task_kobj *kobj)
+{
+	struct scheduler_dp_data *dp_sch = dp_fault_sch_get();
+	sys_dnode_t *tlist = &kobj->task->list;
+	sys_dnode_t *next, *prev;
+	unsigned int lock_key;
+	k_spinlock_key_t key;
+	bool unlinked = true;
+
+	if (!dp_sch) {
+		LOG_ERR("comp %#x: no DP scheduler on core %u", kobj->comp_id, kobj->core);
+		return false;
+	}
+
+	lock_key = scheduler_dp_lock(kobj->core);
+
+	key = k_spin_lock(&dp_task_kobj_lock);
+
+	next = tlist->next;
+	prev = tlist->prev;
+
+	/* both NULL if not scheduled, see sys_dnode_init() and sys_dlist_remove() */
+	if (next || prev) {
+		if (dp_fault_list_node_valid(dp_sch, kobj, next) &&
+		    dp_fault_list_node_valid(dp_sch, kobj, prev) &&
+		    next->prev == tlist && prev->next == tlist)
+			sys_dlist_remove(tlist);
+		else
+			unlinked = false;
+	}
+
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	if (unlinked) {
+		/*
+		 * With dp_lock held, which scheduler_dp_task_shedule() also takes:
+		 * a pipeline START in the LL thread can't schedule the task again,
+		 * it rejects the FREE state, and after this finds no task for the
+		 * module. From here on the IPCs to the module return without using
+		 * the task too, and the module delete path skips it, see
+		 * scheduler_dp_thread_ipc() and pipeline_comp_dp_task_free(). The
+		 * IPC thread can preempt this work, so this happens before
+		 * anything it could still use is freed.
+		 */
+		kobj->task->state = SOF_TASK_STATE_FREE;
+		kobj->dev->task = NULL;
+	}
+
+	scheduler_dp_unlock(lock_key);
+
+	if (!unlinked)
+		LOG_ERR("comp %#x: DP task list corrupted, task not removed", kobj->comp_id);
+
+	return unlinked;
+}
+
+/*
+ * Free the DP task of a faulted DP thread. Called with the DP task freeing
+ * lock of its core held, after the record was taken off the faulted list.
+ */
+static void dp_fault_task_free(struct scheduler_dp_task_kobj *kobj)
+{
+	struct task *task = kobj->task;
+	uint32_t comp_id = kobj->comp_id;
+	int ret;
+
+	/*
+	 * 1. stop scheduling the task and leave the module without it. If that
+	 * can't be done safely, free nothing: the record stays faulted, and the
+	 * module delete path frees the task, with the checks it makes for a
+	 * live DP thread.
+	 */
+	if (!dp_fault_task_unlink(kobj)) {
+		LOG_ERR("comp %#x: faulted DP task left for the module delete path", comp_id);
+		return;
+	}
+
+	/*
+	 * 2. scheduler_dp_task_stop() sets DP_TASK_EVENT_CANCEL here to make a
+	 * live DP thread exit, a dead one doesn't need it.
+	 *
+	 * 3. the thread was aborted before the fatal error handler returned, so
+	 * this returns at once. Required before freeing the thread and its stack.
+	 * The record stays valid until it is freed below: the module delete path
+	 * and scheduler_dp_task_abort() only take it with the DP task freeing
+	 * lock, which this work holds.
+	 */
+	ret = k_thread_join(kobj->thread, K_MSEC(DP_FAULT_JOIN_TIMEOUT_MS));
+	if (ret < 0) {
+		LOG_ERR("comp %#x: faulted DP thread still alive (%d), aborting", comp_id, ret);
+		k_thread_abort(kobj->thread);
+	}
+
+	/*
+	 * 4. the record and everything it holds, the same way as the module
+	 * delete path, and all from the record, not from the memory of the
+	 * faulted module. The record is taken with dp_shared_vreg_lock held, so
+	 * no shared region can be mapped into the domain while it is freed. With
+	 * a module region the task memory goes with the region when the module
+	 * is deleted.
+	 */
+	if (!scheduler_dp_internal_free_kobj(task, kobj)) {
+		LOG_ERR("comp %#x: faulted DP task record not found", comp_id);
+		return;
+	}
+
+	LOG_INF("comp %#x: faulted DP task freed", comp_id);
+}
+
+static void dp_fault_work_fn(struct k_work *work)
+{
+	struct dp_fault_wq *wq = CONTAINER_OF(work, struct dp_fault_wq, work);
+	struct scheduler_dp_task_kobj *kobj;
+	k_spinlock_key_t key;
+
+	do {
+		/*
+		 * Serialized with the module delete path, see
+		 * pipeline_comp_dp_task_free(): whichever frees the task first,
+		 * the other one doesn't find it any more. Take the record off
+		 * the faulted list only with the lock held, so it can't be
+		 * freed by the delete path meanwhile.
+		 */
+		scheduler_dp_free_lock(wq->core);
+
+		key = k_spin_lock(&dp_task_kobj_lock);
+		kobj = SYS_DLIST_PEEK_HEAD_CONTAINER(&wq->faulted, kobj, faulted);
+		if (kobj)
+			sys_dlist_remove(&kobj->faulted);
+		k_spin_unlock(&dp_task_kobj_lock, key);
+
+		if (kobj)
+			dp_fault_task_free(kobj);
+
+		scheduler_dp_free_unlock(wq->core);
+	} while (kobj);
+}
+
+/* Thread of the recovery work queue of a core, runs the queue forever */
+static void dp_fault_wq_thread(void *p1, void *p2, void *p3)
+{
+	const struct k_work_queue_config cfg = {
+		.name = "dp_fault",
+	};
+	struct dp_fault_wq *wq = p1;
+	k_spinlock_key_t key;
+
+	ARG_UNUSED(p2);
+	ARG_UNUSED(p3);
+
+	/*
+	 * Publish the queue for scheduler_dp_thread_faulted() just before it
+	 * runs. No DP thread of this core can fault in between: they have a
+	 * lower priority, and this thread only blocks in k_work_queue_run().
+	 */
+	key = k_spin_lock(&dp_task_kobj_lock);
+	dp_fault_wq[wq->core] = wq;
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	k_work_queue_run(&wq->q, &cfg);
+}
+
+int scheduler_dp_fault_wq_init(void)
+{
+	unsigned int core = cpu_get_id();
+	struct dp_fault_wq *wq;
+	k_tid_t thread;
+
+	if (dp_fault_wq[core])
+		return 0;
+
+	wq = rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT, sizeof(*wq));
+	if (!wq)
+		return -ENOMEM;
+
+	wq->core = core;
+	sys_dlist_init(&wq->faulted);
+	k_work_init(&wq->work, dp_fault_work_fn);
+	k_work_queue_init(&wq->q);
+
+	/*
+	 * Above the DP threads, below LL, IPC and IDC. The work must run on
+	 * the faulting core, see dp_fault_sch_get(). Pin the thread before it
+	 * starts: this runs when a secondary core is brought up, where a thread
+	 * that already runs on another core can't be safely suspended to pin it.
+	 */
+	thread = k_thread_create(&wq->thread, dp_fault_wq_stack[core],
+				 K_KERNEL_STACK_SIZEOF(dp_fault_wq_stack[core]),
+				 dp_fault_wq_thread, wq, NULL, NULL,
+				 CONFIG_DP_THREAD_PRIORITY - 1, 0, K_FOREVER);
+#ifdef CONFIG_SCHED_CPU_MASK
+	int ret = k_thread_cpu_pin(thread, core);
+
+	if (ret < 0) {
+		/* DP faults on this core won't be recovered */
+		LOG_ERR("DP fault work queue pin to core %u failed %d", core, ret);
+		k_thread_abort(thread);
+		rfree(wq);
+		return ret;
+	}
+#endif
+
+	k_thread_start(thread);
+
+	return 0;
+}
+
+bool scheduler_dp_thread_faulted(k_tid_t thread)
+{
+	struct scheduler_dp_task_kobj *kobj;
+	struct dp_fault_wq *wq = NULL;
+	bool first_fault = false;
+	k_spinlock_key_t key;
+	uint32_t comp_id = 0;
+	bool dp_thread;
+
+	/*
+	 * Exception context on the faulting core. Other cores keep creating,
+	 * deleting and kicking DP tasks, so the record list is only walked
+	 * with dp_task_kobj_lock held. This core can't already hold it: the
+	 * fault came from user mode, and the kernel only holds the lock with
+	 * interrupts locked, outside of user code. Nothing is freed here, the
+	 * thread and its stack are still in use until z_fatal_error() aborts it.
+	 */
+	key = k_spin_lock(&dp_task_kobj_lock);
+
+	kobj = dp_task_kobj_find_thread(thread);
+	dp_thread = kobj != NULL;
+	if (kobj && kobj->state == DP_KOBJ_ALIVE) {
+		first_fault = true;
+		comp_id = kobj->comp_id;
+		wq = dp_fault_wq[kobj->core];
+		if (wq) {
+			kobj->state = DP_KOBJ_FAULTED;
+			sys_dlist_append(&wq->faulted, &kobj->faulted);
+		}
+	}
+
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	if (!first_fault)
+		return dp_thread;
+
+	if (wq) {
+		/*
+		 * Interrupts are locked here, so this doesn't reschedule. The
+		 * queue is pinned to this core: the work only runs after the
+		 * exception has returned, when the thread has been aborted.
+		 */
+		k_work_submit_to_queue(&wq->q, &wq->work);
+		LOG_ERR("DP thread %p of comp %#x faulted, freeing its DP task", thread, comp_id);
+	} else {
+		/* the delete path still frees it, the DP thread IPCs just time out */
+		LOG_ERR("DP thread %p of comp %#x faulted, no recovery work queue",
+			thread, comp_id);
+	}
+
+	return true;
 }
 
 #if CONFIG_SOF_BOOT_TEST_STANDALONE
@@ -1218,6 +1603,7 @@ int scheduler_dp_test_record_add(struct task *task, struct k_event *event,
 	kobj->mod = mod;
 	sys_slist_init(&kobj->fast_get_refs);
 	sys_slist_init(&kobj->shared_vregs);
+	sys_dnode_init(&kobj->faulted);
 	dp_task_kobj_add(kobj);
 
 	return 0;
