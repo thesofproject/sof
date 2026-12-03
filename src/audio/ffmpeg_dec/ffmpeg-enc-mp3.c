@@ -33,7 +33,10 @@ static int ffmpeg_enc_mp3_validate_params(struct processing_module *mod,
 			 codec_params->rate_control);
 		return -ENOTSUP;
 	}
-	if (codec_params->format != SND_AUDIOSTREAMFORMAT_UNDEFINED) {
+	uint32_t stream_format = ffmpeg_enc_normalize_stream_format(codec_params->format);
+
+	if (stream_format != SND_AUDIOSTREAMFORMAT_UNDEFINED &&
+	    stream_format != SND_AUDIOSTREAMFORMAT_RAW) {
 		comp_err(dev, "unsupported MP3 stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;

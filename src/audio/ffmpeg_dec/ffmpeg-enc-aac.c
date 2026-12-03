@@ -44,6 +44,7 @@ static int ffmpeg_enc_aac_validate_params(struct processing_module *mod,
 {
 	struct comp_dev *dev = mod->dev;
 	uint32_t ch = codec_params->ch_in ? codec_params->ch_in : codec_params->ch_out;
+	uint32_t stream_format;
 
 	if (codec_params->rate_control != 0 &&
 	    codec_params->rate_control != SND_RATECONTROLMODE_CONSTANTBITRATE) {
@@ -52,10 +53,13 @@ static int ffmpeg_enc_aac_validate_params(struct processing_module *mod,
 		return -ENOTSUP;
 	}
 	/* vo-aacenc writes the ADTS MPEG ID bit as 1 (MPEG-2 ADTS) unconditionally,
-	 * so only UNDEFINED and MP2ADTS can be honored accurately.
+	 * so only UNDEFINED, MP2ADTS, and RAW apply; translate crecord -F PCM
+	 * format codes to RAW at this boundary.
 	 */
-	if (codec_params->format != SND_AUDIOSTREAMFORMAT_UNDEFINED &&
-	    codec_params->format != SND_AUDIOSTREAMFORMAT_MP2ADTS) {
+	stream_format = ffmpeg_enc_normalize_stream_format(codec_params->format);
+	if (stream_format != SND_AUDIOSTREAMFORMAT_UNDEFINED &&
+	    stream_format != SND_AUDIOSTREAMFORMAT_MP2ADTS &&
+	    stream_format != SND_AUDIOSTREAMFORMAT_RAW) {
 		comp_err(dev, "unsupported AAC stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;
