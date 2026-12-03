@@ -15,9 +15,52 @@
 #if !defined(LLEXT_MODULE)
 #include <rtos/userspace_helper.h>
 static APP_SYSUSER_BSS struct processing_module *active_aec_mod;
+static APP_SYSUSER_BSS size_t webrtc_alloc_bytes;
 #else
 static struct processing_module *active_aec_mod;
+static size_t webrtc_alloc_bytes;
 #endif
+
+LOG_MODULE_DECLARE(webrtc_aec, CONFIG_SOF_LOG_LEVEL);
+
+/**
+ * \brief Get the bytes allocated by the WebRTC library since the last reset.
+ *
+ * Frees are not subtracted, so this is the allocated total, e.g. the
+ * footprint of a backend instance when read after its creation.
+ *
+ * \return Allocated bytes
+ */
+size_t webrtc_aec_get_alloc_bytes(void)
+{
+	return webrtc_alloc_bytes;
+}
+
+/**
+ * \brief Reset the allocated bytes counter, see webrtc_aec_get_alloc_bytes().
+ */
+void webrtc_aec_reset_alloc_bytes(void)
+{
+	webrtc_alloc_bytes = 0;
+}
+
+/**
+ * \brief Account an allocation and report a failed one.
+ *
+ * \param[in] p    Allocated memory, NULL if the allocation failed
+ * \param[in] size Requested size in bytes
+ * \return The p argument
+ */
+static void *webrtc_alloc_done(void *p, size_t size)
+{
+	if (p)
+		webrtc_alloc_bytes += size;
+	else if (active_aec_mod)
+		comp_err(active_aec_mod->dev,
+			 "webrtc_aec: alloc of %zu bytes failed, %zu bytes allocated before",
+			 size, webrtc_alloc_bytes);
+	return p;
+}
 
 void webrtc_aec_set_active_mod(struct processing_module *mod)
 {
@@ -35,8 +78,8 @@ void *webrtc_malloc(size_t size)
 		return NULL;
 
 	if (active_aec_mod)
-		return mod_alloc(active_aec_mod, size);
-	return rmalloc(SOF_MEM_FLAG_USER, size);
+		return webrtc_alloc_done(mod_alloc(active_aec_mod, size), size);
+	return webrtc_alloc_done(rmalloc(SOF_MEM_FLAG_USER, size), size);
 }
 
 void webrtc_free(void *ptr)
@@ -59,8 +102,8 @@ void *webrtc_calloc(size_t nmemb, size_t size)
 		return NULL;
 
 	if (active_aec_mod)
-		return mod_zalloc(active_aec_mod, total);
-	return rzalloc(SOF_MEM_FLAG_USER, total);
+		return webrtc_alloc_done(mod_zalloc(active_aec_mod, total), total);
+	return webrtc_alloc_done(rzalloc(SOF_MEM_FLAG_USER, total), total);
 }
 
 void *webrtc_realloc(void *ptr, size_t size)
