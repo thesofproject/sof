@@ -1290,8 +1290,11 @@ static void telemetry_update(uint32_t begin_stamp, uint32_t current_stamp)
 		telemetry_flush_hot_staging(wnd_data);
 		ticks = ++tel_state()->total_tick_counter;
 
-		if ((ticks & 0x3ff) == 0)
+		if ((ticks & 0x3ff) == 0) {
+			/* in a system call of the LL user thread with SOF_USERSPACE_LL */
+			telemetry_sample_ll_user_heap();
 			telemetry_bg_reschedule(K_NO_WAIT);
+		}
 	}
 #endif
 }
@@ -1316,6 +1319,9 @@ void z_impl_telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
 
 	if (core < 0 || core >= MIN(CONFIG_MAX_CORE_COUNT, SOF_TEL_MAX_CORES))
 		return;
+
+	/* streams allocate and free LL user memory when they start and stop */
+	telemetry_sample_ll_user_heap();
 
 	tel_state()->ll_task_count[core] = count;
 	if (telemetry_ext_ready && wnd) {
@@ -1342,6 +1348,11 @@ void z_impl_telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
 	(void)core;
 	(void)n_tasks;
 #endif
+}
+
+void z_impl_telemetry_sync_user(void)
+{
+	telemetry_sample_ll_user_heap();
 }
 
 #ifdef CONFIG_USERSPACE
@@ -1372,6 +1383,14 @@ void z_vrfy_telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
 	z_impl_telemetry_notify_ll_task_count(core, n_tasks);
 }
 #include <zephyr/syscalls/telemetry_notify_ll_task_count_mrsh.c>
+
+void z_vrfy_telemetry_sync_user(void)
+{
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+
+	z_impl_telemetry_sync_user();
+}
+#include <zephyr/syscalls/telemetry_sync_user_mrsh.c>
 #endif
 
 /*

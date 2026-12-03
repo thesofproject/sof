@@ -10,6 +10,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/common.h>
 #include <sof/debug/gdb/gdb.h>
+#include <sof/debug/telemetry/telemetry.h>
 #include <rtos/idc_msg.h>
 #include <rtos/symbol.h>
 #include <sof/ipc/topology.h>
@@ -315,6 +316,11 @@ void ipc_user_thread_fn(void *p1, void *p2, void *p3)
 			/* Signal completion — kernel side will finish IPC */
 			k_sem_give(ipc_user->sem);
 		}
+
+		/* the commands create and free LL resources, report their memory */
+		if (IS_ENABLED(CONFIG_SOF_TELEMETRY_MEMORY) &&
+		    (mask & (IPC_USER_EVENT_CMD | IPC_USER_EVENT_XCORE)))
+			telemetry_sync_user();
 
 		if (mask & IPC_USER_EVENT_STOP)
 			break;

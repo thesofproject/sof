@@ -1062,14 +1062,24 @@ static void fill_one_heap_telemetry(struct sof_tel_heap_info *dst, struct k_heap
 #ifdef CONFIG_SOF_USERSPACE_LL
 /*
  * The LL user heap metadata is user-writable, so do not parse it: report the
- * counters that the user-mode allocator keeps.
+ * counters that the user-mode allocator keeps. Those are in LL user memory,
+ * which kernel threads such as the telemetry work must not access: that
+ * leaves kernel-ring DTLB entries, on which the user threads of the same core
+ * then fault. So read a copy that the LL and IPC user threads make in system
+ * calls: every 1024 LL ticks, when LL tasks start and stop, and after the IPC
+ * commands, which create and free most LL resources.
  */
+static struct zephyr_ll_user_heap_stats ll_user_heap_stats_copy;
+
+void telemetry_sample_ll_user_heap(void)
+{
+	zephyr_ll_user_heap_stats_get(&ll_user_heap_stats_copy);
+}
+
 static void fill_ll_user_heap_telemetry(struct sof_tel_heap_info *dst, uint16_t fail_cnt)
 {
-	struct zephyr_ll_user_heap_stats stats;
+	struct zephyr_ll_user_heap_stats stats = ll_user_heap_stats_copy;
 	size_t total = zephyr_ll_user_heap_size();
-
-	zephyr_ll_user_heap_stats_get(&stats);
 
 	dst->heap_type = SOF_TEL_HEAP_LL_USER;
 	dst->alloc_fail_count = fail_cnt + stats.fail_count;
