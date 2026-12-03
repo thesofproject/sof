@@ -89,6 +89,41 @@ struct ffmpeg_dec_ffmpeg_data {
 	const AVCodec *codec;
 };
 
+static bool ffmpeg_dec_has_parser(enum AVCodecID id)
+{
+	const AVCodecParser *parser;
+	void *iter = NULL;
+
+	while ((parser = av_parser_iterate(&iter))) {
+		for (size_t i = 0; i < sizeof(parser->codec_ids) / sizeof(parser->codec_ids[0]);
+		     i++) {
+			if ((int)parser->codec_ids[i] == (int)id)
+				return true;
+		}
+	}
+
+	return false;
+}
+
+static int ffmpeg_dec_init_parser(struct comp_dev *dev,
+				  struct ffmpeg_dec_ffmpeg_data *ff,
+				  const char *phase)
+{
+	const char *name = ff->codec->name ? ff->codec->name : "?";
+
+	if (!ffmpeg_dec_has_parser(ff->codec->id))
+		return 0;
+
+	ff->parser = av_parser_init(ff->codec->id);
+	if (!ff->parser) {
+		comp_err(dev, "av_parser_init failed on %s for %s (id=%d)",
+			 phase, name, ff->codec->id);
+		return -ENOMEM;
+	}
+
+	return 0;
+}
+
 /* Map the SOF codec enum to a libavcodec decoder id. */
 static enum AVCodecID ffmpeg_dec_av_codec_id(const struct ffmpeg_dec_comp_data *cd)
 {
@@ -178,7 +213,11 @@ static int ffmpeg_dec_ff_init(struct processing_module *mod)
 		return -ENODEV;
 	}
 
-	ff->parser = av_parser_init(ff->codec->id);
+	/*
+	 * Defer av_parser_init() to ff_configure() on the DP thread so parser
+	 * buffers (e.g. 104 KiB FLAC fifo_buf) are allocated from the interim
+	 * heap after RUNNING rather than the non-reclaimable lifetime heap.
+	 */
 	ff->avctx = avcodec_alloc_context3(ff->codec);
 	ff->pkt = av_packet_alloc();
 	ff->frame = av_frame_alloc();
@@ -212,6 +251,12 @@ static int ffmpeg_dec_ff_configure(struct processing_module *mod)
 	int ret;
 
 	ffmpeg_dec_libc_bind(mod);
+
+	if (!ff->parser) {
+		ret = ffmpeg_dec_init_parser(dev, ff, "configure");
+		if (ret < 0)
+			return ret;
+	}
 
 	if (cd->codec_ops && cd->codec_ops->prepare_extradata)
 		cd->codec_ops->prepare_extradata(mod);
@@ -536,9 +581,8 @@ static int ffmpeg_dec_ff_reset(struct processing_module *mod)
 	 */
 	if (ff && ff->codec && ff->parser) {
 		av_parser_close(ff->parser);
-		ff->parser = av_parser_init(ff->codec->id);
-		if (!ff->parser)
-			return -ENOMEM;
+		ff->parser = NULL;
+		return ffmpeg_dec_init_parser(mod->dev, ff, "reset");
 	}
 
 	return 0;
