@@ -75,6 +75,16 @@ else()
         webrtc_aec3_shims.cpp
       )
 
+      # The Zephyr minimal C++ library (CONFIG_CPP, e.g. for MWW) also defines
+      # the global new and delete operators. Wrap them so that the AEC3
+      # allocations use the module heap versions in webrtc_aec3_shims.cpp.
+      if(CONFIG_MINIMAL_LIBCPP)
+        foreach(_sym _Znwj _Znaj _ZnwjRKSt9nothrow_t _ZnajRKSt9nothrow_t
+                     _ZdlPv _ZdaPv _ZdlPvj _ZdaPvj)
+          zephyr_link_libraries(-Wl,--wrap=${_sym})
+        endforeach()
+      endif()
+
       file(GLOB _aec3_srcs
         "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec3/*.cc"
       )

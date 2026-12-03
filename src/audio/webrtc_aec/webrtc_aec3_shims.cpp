@@ -22,6 +22,50 @@ void webrtc_free(void *ptr);
 
 #define SOF_MEM_FLAG_USER (1 << 8)
 
+#if defined(CONFIG_MINIMAL_LIBCPP)
+/*
+ * The Zephyr minimal C++ library, needed by other C++ modules such as MWW,
+ * defines the global new and delete operators with malloc() from the small
+ * libc arena. The AEC3 allocations must come from the module heap, so the
+ * linker wraps these symbols (see CMakeLists.txt) and every reference in the
+ * image resolves to the versions below. The names are the Itanium C++ ABI
+ * manglings for a 32-bit size_t.
+ */
+static void *webrtc_aec3_new(std::size_t size)
+{
+    void *p = webrtc_malloc(size);
+
+    if (!p)
+        k_panic();
+    return p;
+}
+
+extern "C" {
+void *__wrap__Znwj(std::size_t size) { return webrtc_aec3_new(size); }
+void *__wrap__Znaj(std::size_t size) { return webrtc_aec3_new(size); }
+void *__wrap__ZnwjRKSt9nothrow_t(std::size_t size, const std::nothrow_t &)
+{
+    return webrtc_malloc(size);
+}
+void *__wrap__ZnajRKSt9nothrow_t(std::size_t size, const std::nothrow_t &)
+{
+    return webrtc_malloc(size);
+}
+void __wrap__ZdlPv(void *ptr) { webrtc_free(ptr); }
+void __wrap__ZdaPv(void *ptr) { webrtc_free(ptr); }
+void __wrap__ZdlPvj(void *ptr, std::size_t) { webrtc_free(ptr); }
+void __wrap__ZdaPvj(void *ptr, std::size_t) { webrtc_free(ptr); }
+}
+
+/* Not defined by Zephyr, so no wrapping is needed for these */
+void operator delete(void* ptr, const std::nothrow_t&) noexcept {
+    webrtc_free(ptr);
+}
+
+void operator delete[](void* ptr, const std::nothrow_t&) noexcept {
+    webrtc_free(ptr);
+}
+#else
 void* operator new(std::size_t size) {
     void* p = webrtc_malloc(size);
     if (!p)
@@ -69,11 +113,15 @@ void operator delete(void* ptr, const std::nothrow_t&) noexcept {
 void operator delete[](void* ptr, const std::nothrow_t&) noexcept {
     webrtc_free(ptr);
 }
+#endif /* CONFIG_MINIMAL_LIBCPP */
 
 extern "C" {
 void* __dso_handle = nullptr;
+#if !defined(CONFIG_CPP)
+/* With CONFIG_CPP the Zephyr C++ runtime provides these */
 int __cxa_atexit(void (*)(void*), void*, void*) { return 0; }
 void __cxa_pure_virtual() { k_panic(); }
+#endif
 }
 
 namespace std {
