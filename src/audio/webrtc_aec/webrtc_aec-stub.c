@@ -58,8 +58,9 @@ static int webrtc_aec_stub_free(struct processing_module *mod)
 	return 0;
 }
 
-const struct webrtc_aec_backend webrtc_aec_backend = {
+const struct webrtc_aec_backend webrtc_aec_backend_stub = {
 	.name            = "stub",
+	.default_delay_ms = 0,
 	.init            = webrtc_aec_stub_init,
 	.configure       = webrtc_aec_stub_configure,
 	.set_suppression = webrtc_aec_stub_set_suppression,
