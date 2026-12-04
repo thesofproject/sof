@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
- * Prototypes of the math functions aec_core.c calls without declaring them, force-included by CMake.
+ * Prototypes of the math functions that aec_core.c and the webrtc_aec backends call without
+ * declaring them, force-included by CMake into the built-in module sources. The LLEXT build
+ * compiles the webrtc_aec sources without it, so the backends that call these include it.
  *
  * Zephyr's minimal libc math.h declares only sqrt(), and the float AEC sources are built with
  * -Wno-implicit-function-declaration. Without prototypes a call such as powf(x, y) or log(x) is
@@ -18,6 +20,7 @@ double sin(double x);
 double cos(double x);
 double floor(double x);
 float powf(float x, float y);
+float log10f(float x);
 float sinf(float x);
 float cosf(float x);
 
