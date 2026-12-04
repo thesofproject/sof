@@ -58,6 +58,54 @@
 #define WEBRTC_AEC_CTL_ID_HIGH_SUPPRESSION	1
 #define WEBRTC_AEC_CTL_NUM_ELEMS		1
 
+/* Maximum microphone delay in webrtc_aec_config.mic_delay_ms */
+#define WEBRTC_AEC_MIC_DELAY_MAX_MS		20
+
+/* IPC4 param_id of the bytes control with struct webrtc_aec_config */
+#define WEBRTC_AEC_CONFIG_PARAM_ID		1
+
+/** \brief Backend identifiers, also the values of webrtc_aec_config.backend. */
+enum webrtc_aec_backend_id {
+	WEBRTC_AEC_ID_AUTO = 0,		/**< Select by the echo reference channel count */
+	WEBRTC_AEC_ID_FLOAT = 1,	/**< Classic Float AEC */
+	WEBRTC_AEC_ID_AEC3 = 2,		/**< AEC3 */
+	WEBRTC_AEC_ID_AECM = 3,		/**< Fixed-point AECm */
+	WEBRTC_AEC_ID_STUB = 4,		/**< Pass-through stub, not selectable */
+};
+
+/**
+ * \brief Configuration of an instance, the payload of the bytes control.
+ *
+ * All fields are 32-bit little endian integers. Without a blob the
+ * defaults come from Kconfig. A blob shorter than this struct sets only the
+ * fields it contains, the rest keep the Kconfig defaults. The settings take
+ * effect in the next prepare(), i.e. at the next stream start. Boolean
+ * fields are zero for false and one for true. See tune/sof_webrtc_aec_blobs.m
+ * for the blob generator.
+ */
+struct webrtc_aec_config {
+	int32_t backend;		/**< enum webrtc_aec_backend_id */
+	int32_t suppression;		/**< 0 - 2, AECm comfort noise, Float NLP mode, 2 AEC3 high */
+	int32_t mic_delay_ms;		/**< 0 - 20, Float AEC and AEC3 microphone delay */
+	int32_t downmix_ref;		/**< Downmix a multi-channel reference to mono */
+	int32_t float_delay_ms;		/**< 0 - 15, Float AEC reference to echo delay */
+	int32_t float_ref_gain;		/**< 1 - 256, Float AEC linear reference gain */
+	int32_t float_linear_output;	/**< Float AEC without residual echo suppression */
+	int32_t float_mu_permille;	/**< 0 - 1000, Float AEC step size, 0 for the default */
+	int32_t float_delay_agnostic;	/**< Float AEC signal based delay estimation */
+	int32_t aec3_delay_ms;		/**< 0 - 500, AEC3 nominal echo path delay */
+	int32_t aec3_external_delay_est; /**< AEC3 uses aec3_delay_ms, no delay search */
+	int32_t aec3_filter_blocks;	/**< 1 - 30, AEC3 refined filter length in 4 ms blocks */
+	int32_t aec3_coarse_filter;	/**< AEC3 coarse filter output fallback */
+	int32_t aec3_coarse_filter_blocks; /**< 0 - 30, coarse filter length, 0 for refined */
+	int32_t aec3_linear_output;	/**< AEC3 without residual echo suppression */
+	int32_t aec3_adapt_rate_pct;	/**< 10 - 100, AEC3 converged state adaptation speed */
+	int32_t aec3_stereo_content_detect; /**< AEC3 stereo vs. dual mono content detector */
+	int32_t aec3_arena_kb;		/**< 0 - 4096, AEC3 arena size in kB, 0 for the heap */
+	int32_t aecm_delay_ms;		/**< 0 - 500, AECm nominal echo path delay */
+	int32_t aecm_filter_len_ms;	/**< 32, 64 or 128, AECm filter length */
+};
+
 enum webrtc_aec_resamp_mode {
 	WEBRTC_AEC_RESAMP_NONE = 0,
 	WEBRTC_AEC_RESAMP_32_TO_16,
@@ -92,7 +140,7 @@ union webrtc_aec_up_state {
 /* Temporary buffer length of WebRtcSpl_Resample48khzTo16khz() and back. */
 #define WEBRTC_AEC_RESAMP_TMP_LEN	512
 
-#if defined(CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE) && CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE > 0
+#if CONFIG_WEBRTC_AEC_BACKEND_AEC3
 #define WEBRTC_AEC_HAVE_ARENA 1
 #else
 #define WEBRTC_AEC_HAVE_ARENA 0
@@ -139,9 +187,7 @@ struct webrtc_aec_mem {
  */
 struct webrtc_aec_backend {
 	const char *name;
-
-	/* Echo path delay in ms given to set_delay() after configure(). */
-	int default_delay_ms;
+	enum webrtc_aec_backend_id id;
 
 	/* Allocate the backend data. Called from prepare(), before configure(). */
 	int (*init)(struct processing_module *mod);
@@ -214,7 +260,8 @@ struct webrtc_aec_comp_data {
 	/* Runtime ALSA mixer controls */
 	bool enabled;          /* master bypass switch (WEBRTC_AEC_CTL_ID_ENABLE) */
 	bool high_suppression; /* suppression switch (WEBRTC_AEC_CTL_ID_HIGH_SUPPRESSION) */
-	int delay_ms;          /* echo path delay (ms), backend default in prepare */
+	struct webrtc_aec_config config; /* bytes control, used in prepare() */
+	int delay_ms;          /* echo path delay (ms) of the backend, set in prepare */
 	bool downmix_ref;      /* downmix multi-ch ref to mono before backend */
 	bool downmix_mic;      /* average multi-ch mic to mono for a mono output */
 
