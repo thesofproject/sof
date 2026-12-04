@@ -150,6 +150,24 @@ config WEBRTC_AEC_AEC3_COARSE_FILTER
 	  Enable AEC3 coarse linear filter output selection when the refined
 	  filter temporarily diverges.
 
+config WEBRTC_AEC_NLP
+	bool "Float AEC residual echo suppressor (NLP)"
+	depends on WEBRTC_AEC_BACKEND_FLOAT
+	help
+	  The float AEC builds linear-only by default (WEBRTC_AEC_LINEAR_ONLY=1), so the
+	  suppression level has no effect. Select this to build the residual echo suppressor
+	  too; it costs more cycles.
+
+config WEBRTC_AEC_CONSTRAIN_PARTITIONS
+	int "Float AEC: filter partitions constrained per 64-sample block"
+	depends on WEBRTC_AEC_BACKEND_FLOAT
+	range 1 32
+	default 12
+	help
+	  Number of filter partitions constrained per block (in turn); the others take the plain
+	  gradient step. Constraining is most of the float AEC cost; 12 or more is the original
+	  behaviour. Needs the webrtc-apm change that adds AEC_CONSTRAIN_PER_BLOCK.
+
 config WEBRTC_AEC_DELAY_AGNOSTIC
 	bool "Enable delay-agnostic mode in Classic Float AEC"
 	default n
