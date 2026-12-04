@@ -103,9 +103,9 @@ static int webrtc_aec3_bufs_alloc(struct processing_module *mod, struct webrtc_a
 
 /**
  * webrtc_aec3_backend_create() - Create the AEC3 instance from rd->cfg.
- * With CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE the instance is created into the
- * arena of the instance, which is allocated first if needed. The previous
- * AEC3 instance must have been freed.
+ * With a non-zero webrtc_aec_config.aec3_arena_kb the instance is created
+ * into the arena of the instance, which is allocated first if needed. The
+ * previous AEC3 instance must have been freed.
  * @mod: processing module
  * @rd:  backend data
  *
@@ -115,12 +115,17 @@ static int webrtc_aec3_bufs_alloc(struct processing_module *mod, struct webrtc_a
 static int webrtc_aec3_backend_create(struct processing_module *mod,
 				      struct webrtc_aec3_data *rd)
 {
-#if WEBRTC_AEC_HAVE_ARENA
 	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
 	struct webrtc_aec_arena *arena = &cd->mem.arena;
+	size_t arena_size = (size_t)cd->config.aec3_arena_kb * 1024;
 	int ret;
 
-	ret = webrtc_aec_arena_alloc(&cd->mem, CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE);
+	if (!arena_size) {
+		rd->aec3 = webrtc_aec3_create_cfg(&rd->cfg);
+		return rd->aec3 ? 0 : -ENOMEM;
+	}
+
+	ret = webrtc_aec_arena_alloc(&cd->mem, arena_size);
 	if (ret < 0)
 		return ret;
 
@@ -131,11 +136,8 @@ static int webrtc_aec3_backend_create(struct processing_module *mod,
 		comp_warn(mod->dev, "webrtc_aec: AEC3 arena overflow, %zu bytes from heap, increase arena to %zu bytes",
 			  arena->overflow, arena->used + arena->overflow);
 	else
-		comp_info(mod->dev, "webrtc_aec: AEC3 arena used %zu of %d bytes",
-			  arena->used, CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE);
-#else
-	rd->aec3 = webrtc_aec3_create_cfg(&rd->cfg);
-#endif
+		comp_info(mod->dev, "webrtc_aec: AEC3 arena used %zu of %zu bytes",
+			  arena->used, arena_size);
 	return rd->aec3 ? 0 : -ENOMEM;
 }
 
@@ -152,18 +154,14 @@ static int webrtc_aec3_backend_configure(struct processing_module *mod, int samp
 		.num_capture_channels = (num_mic_channels > WEBRTC_AEC_CHANNELS_MAX) ?
 					 WEBRTC_AEC_CHANNELS_MAX : num_mic_channels,
 		.delay_ms = cd->delay_ms,
-#ifdef CONFIG_WEBRTC_AEC_AEC3_FILTER_BLOCKS
-		.filter_length_blocks = CONFIG_WEBRTC_AEC_AEC3_FILTER_BLOCKS,
-#else
-		.filter_length_blocks = 12,
-#endif
-		.coarse_filter_length_blocks = CONFIG_WEBRTC_AEC_AEC3_COARSE_FILTER_BLOCKS,
-		.linear_output = IS_ENABLED(CONFIG_WEBRTC_AEC_AEC3_LINEAR_OUTPUT),
-		.adapt_rate_pct = CONFIG_WEBRTC_AEC_AEC3_ADAPT_RATE_PCT,
-		.capture_delay_ms = CONFIG_WEBRTC_AEC_MIC_DELAY_MS,
-		.use_external_delay_estimator = IS_ENABLED(CONFIG_WEBRTC_AEC_AEC3_EXTERNAL_DELAY_EST),
-		.enable_coarse_filter = IS_ENABLED(CONFIG_WEBRTC_AEC_AEC3_COARSE_FILTER),
-		.detect_stereo_content = IS_ENABLED(CONFIG_WEBRTC_AEC_STEREO_CONTENT_DETECT),
+		.filter_length_blocks = cd->config.aec3_filter_blocks,
+		.coarse_filter_length_blocks = cd->config.aec3_coarse_filter_blocks,
+		.linear_output = cd->config.aec3_linear_output,
+		.adapt_rate_pct = cd->config.aec3_adapt_rate_pct,
+		.capture_delay_ms = cd->config.mic_delay_ms,
+		.use_external_delay_estimator = cd->config.aec3_external_delay_est,
+		.enable_coarse_filter = cd->config.aec3_coarse_filter,
+		.detect_stereo_content = cd->config.aec3_stereo_content_detect,
 		.high_suppression = (cd->high_suppression || suppression > 1),
 	};
 
@@ -460,9 +458,7 @@ static int webrtc_aec3_backend_free(struct processing_module *mod)
 		webrtc_aec3_free(rd->aec3);
 		rd->aec3 = NULL;
 	}
-#if WEBRTC_AEC_HAVE_ARENA
 	webrtc_aec_arena_free(&cd->mem);
-#endif
 	if (rd->bufs)
 		mod_free(mod, rd->bufs);
 	mod_free(mod, rd);
@@ -472,7 +468,7 @@ static int webrtc_aec3_backend_free(struct processing_module *mod)
 
 const struct webrtc_aec_backend webrtc_aec_backend_aec3 = {
 	.name            = "aec3",
-	.default_delay_ms = CONFIG_WEBRTC_AEC_AEC3_DELAY_MS,
+	.id              = WEBRTC_AEC_ID_AEC3,
 	.init            = webrtc_aec3_backend_init,
 	.configure       = webrtc_aec3_backend_configure,
 	.set_suppression = webrtc_aec3_backend_set_suppression,

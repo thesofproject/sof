@@ -67,11 +67,10 @@ struct webrtc_aec_float_data {
 	float   xc_ref[WEBRTC_AEC_XC_HIST];
 	float   xc_mic[WEBRTC_AEC_XC_HIST];
 #endif
-#if CONFIG_WEBRTC_AEC_MIC_DELAY_MS > 0
-	int     mic_dly_len;
+	int     mic_dly_len;	/* microphone delay in samples, 0 for none */
 	int     mic_dly_pos[WEBRTC_AEC_CHANNELS_MAX];
-	float   mic_dly[WEBRTC_AEC_CHANNELS_MAX][CONFIG_WEBRTC_AEC_MIC_DELAY_MS * 16];
-#endif
+	float   *mic_dly;	/* mic_dly_len samples per microphone channel */
+	float   ref_gain;	/* linear gain on the reference */
 	int     delay_ms;
 	float   ref_f[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FRAME_SAMPLES_16K];
 	float   mic_f[WEBRTC_AEC_FRAME_SAMPLES_16K];
@@ -102,9 +101,16 @@ static int webrtc_aec_float_apply_cfg(struct processing_module *mod,
 	AecConfig config;
 	int ret;
 
-	if (core && IS_ENABLED(CONFIG_WEBRTC_AEC_DELAY_AGNOSTIC)) {
-		WebRtcAec_enable_delay_agnostic(core, 1);
-		WebRtcAec_enable_extended_filter(core, 1);
+	if (core) {
+		if (cd->config.float_delay_agnostic) {
+			WebRtcAec_enable_delay_agnostic(core, 1);
+			WebRtcAec_enable_extended_filter(core, 1);
+		}
+
+		/* After WebRtcAec_Init() that sets the library defaults */
+		WebRtcAec_enable_linear_only(core, cd->config.float_linear_output);
+		if (cd->config.float_mu_permille)
+			WebRtcAec_set_normal_mu(core, cd->config.float_mu_permille / 1000.0f);
 	}
 
 	config.nlpMode = (cd->high_suppression || rd->suppression > 1) ? kAecNlpAggressive :
@@ -138,10 +144,26 @@ static int webrtc_aec_float_configure(struct processing_module *mod, int sample_
 			rd->aec[c] = NULL;
 		}
 	}
+	if (rd->mic_dly) {
+		mod_free(mod, rd->mic_dly);
+		rd->mic_dly = NULL;
+	}
 	rd->num_mic_channels = 0;
 	rd->num_ref_channels = num_ref_channels;
 	rd->suppression      = suppression;
 	rd->delay_ms         = cd->delay_ms;
+	rd->ref_gain         = (float)cd->config.float_ref_gain;
+
+	/* The microphone delay line, zeroed for a silent start */
+	rd->mic_dly_len = cd->config.mic_delay_ms * sample_rate_hz / 1000;
+	memset(rd->mic_dly_pos, 0, sizeof(rd->mic_dly_pos));
+	if (rd->mic_dly_len) {
+		rd->mic_dly = mod_zalloc(mod, sizeof(float) * rd->mic_dly_len * num_mic_channels);
+		if (!rd->mic_dly) {
+			comp_err(mod->dev, "webrtc_aec: mic delay allocation failed");
+			return -ENOMEM;
+		}
+	}
 
 	/* Classic Float AEC is single-capture-channel per handle, so allocate one per mic. */
 	for (c = 0; c < num_mic_channels; c++) {
@@ -167,15 +189,10 @@ static int webrtc_aec_float_configure(struct processing_module *mod, int sample_
 	rd->stats_frames = 0;
 	rd->ref_peak = 0;
 	rd->mic_peak = 0;
-#if CONFIG_WEBRTC_AEC_MIC_DELAY_MS > 0
-	rd->mic_dly_len = CONFIG_WEBRTC_AEC_MIC_DELAY_MS * sample_rate_hz / 1000;
-	memset(rd->mic_dly_pos, 0, sizeof(rd->mic_dly_pos));
-	memset(rd->mic_dly, 0, sizeof(rd->mic_dly));
-#endif
-	comp_info(mod->dev, "webrtc_aec: Float AEC rate=%d high_supp=%d mic_ch=%d ref_ch=%d delay=%d ms ref_gain=%d mic_delay=%d ms",
+	comp_info(mod->dev, "webrtc_aec: Float AEC rate=%d high_supp=%d mic_ch=%d ref_ch=%d delay=%d ms ref_gain=%d mic_delay=%d ms linear=%d mu=%d",
 		  sample_rate_hz, cd->high_suppression, num_mic_channels, num_ref_channels,
-		  rd->delay_ms, CONFIG_WEBRTC_AEC_REF_GAIN,
-		  CONFIG_WEBRTC_AEC_MIC_DELAY_MS);
+		  rd->delay_ms, cd->config.float_ref_gain, cd->config.mic_delay_ms,
+		  cd->config.float_linear_output, cd->config.float_mu_permille);
 	return 0;
 
 err:
@@ -230,7 +247,7 @@ static void webrtc_aec_float_erle(struct processing_module *mod,
 				  struct webrtc_aec_float_data *rd,
 				  const float *ref_f, int frame_samples)
 {
-	const float inv_gain = 1.0f / (float)CONFIG_WEBRTC_AEC_REF_GAIN;
+	const float inv_gain = 1.0f / rd->ref_gain;
 	float ref_e = 0.0f, mic_e = 0.0f, out_e = 0.0f;
 	float norm;
 	int i;
@@ -286,10 +303,10 @@ static float webrtc_aec_frame_db(const int16_t *x, int frame_samples)
 	return 10.0f * log10f(e);
 }
 
-/* Same for the float reference with the REF_GAIN removed */
-static float webrtc_aec_frame_db_f(const float *x, int frame_samples)
+/* Same for the float reference with the reference gain removed */
+static float webrtc_aec_frame_db_f(const float *x, int frame_samples, float ref_gain)
 {
-	const float inv_gain = 1.0f / (float)CONFIG_WEBRTC_AEC_REF_GAIN;
+	const float inv_gain = 1.0f / ref_gain;
 	float e = 1.0f;
 	int i;
 
@@ -311,7 +328,7 @@ static void webrtc_aec_float_xcorr(struct processing_module *mod,
 	int best_lag = 0;
 	int newest, start, lag, n, im, ir;
 
-	rd->xc_ref[rd->xc_pos] = webrtc_aec_frame_db_f(ref_f, frame_samples);
+	rd->xc_ref[rd->xc_pos] = webrtc_aec_frame_db_f(ref_f, frame_samples, rd->ref_gain);
 	rd->xc_mic[rd->xc_pos] = webrtc_aec_frame_db(mic, frame_samples);
 	newest = rd->xc_pos;
 	rd->xc_pos = (rd->xc_pos + 1) % h;
@@ -427,17 +444,18 @@ static int webrtc_aec_float_run_ch(struct processing_module *mod,
 #endif
 	}
 
-#if CONFIG_WEBRTC_AEC_MIC_DELAY_MS > 0
-	for (i = 0; i < frame_samples; i++) {
-		float x = rd->mic_f[i];
-		float *dly = rd->mic_dly[ch];
+	if (rd->mic_dly_len) {
+		float *dly = rd->mic_dly + ch * rd->mic_dly_len;
 
-		rd->mic_f[i] = dly[rd->mic_dly_pos[ch]];
-		dly[rd->mic_dly_pos[ch]] = x;
-		if (++rd->mic_dly_pos[ch] >= rd->mic_dly_len)
-			rd->mic_dly_pos[ch] = 0;
+		for (i = 0; i < frame_samples; i++) {
+			float x = rd->mic_f[i];
+
+			rd->mic_f[i] = dly[rd->mic_dly_pos[ch]];
+			dly[rd->mic_dly_pos[ch]] = x;
+			if (++rd->mic_dly_pos[ch] >= rd->mic_dly_len)
+				rd->mic_dly_pos[ch] = 0;
+		}
 	}
-#endif
 
 	ret = WebRtcAec_Process(rd->aec[ch], nearend, 1, out_ptrs,
 				(size_t)frame_samples, (int16_t)rd->delay_ms, 0);
@@ -494,7 +512,7 @@ static int webrtc_aec_float_process_frame(struct processing_module *mod,
 {
 	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
 	struct webrtc_aec_float_data *rd = cd->backend_data;
-	const float gain = (float)CONFIG_WEBRTC_AEC_REF_GAIN;
+	const float gain = rd->ref_gain;
 	int i, c, ret;
 
 	if (frame_samples <= 0 || frame_samples > WEBRTC_AEC_FRAME_SAMPLES_16K ||
@@ -514,7 +532,7 @@ static int webrtc_aec_float_process_frame(struct processing_module *mod,
 	/*
 	 * Convert reference to float once outside the mic loop: use per-channel ref
 	 * when ref and mic counts match, otherwise downmix multi-channel ref to mono.
-	 * The reference gain is applied here, see WEBRTC_AEC_REF_GAIN.
+	 * The reference gain is applied here, see webrtc_aec_config.float_ref_gain.
 	 */
 	if (num_ref_channels == num_mic_channels) {
 		for (c = 0; c < num_ref_channels; c++) {
@@ -560,7 +578,7 @@ static int webrtc_aec_float_process_ch(struct processing_module *mod,
 		return -EINVAL;
 
 	for (i = 0; i < frame_samples; i++) {
-		rd->ref_f[0][i] = (float)ref[i] * (float)CONFIG_WEBRTC_AEC_REF_GAIN;
+		rd->ref_f[0][i] = (float)ref[i] * rd->ref_gain;
 #ifdef CONFIG_WEBRTC_AEC_DELAY_DEBUG
 		if (ref[i] > rd->ref_peak)
 			rd->ref_peak = ref[i];
@@ -585,6 +603,8 @@ static int webrtc_aec_float_free(struct processing_module *mod)
 			rd->aec[c] = NULL;
 		}
 	}
+	if (rd->mic_dly)
+		mod_free(mod, rd->mic_dly);
 	mod_free(mod, rd);
 	cd->backend_data = NULL;
 	return 0;
@@ -592,7 +612,7 @@ static int webrtc_aec_float_free(struct processing_module *mod)
 
 const struct webrtc_aec_backend webrtc_aec_backend_float = {
 	.name            = "aec_float",
-	.default_delay_ms = CONFIG_WEBRTC_AEC_DELAY_MS,
+	.id              = WEBRTC_AEC_ID_FLOAT,
 	.init            = webrtc_aec_float_init,
 	.configure       = webrtc_aec_float_configure,
 	.set_suppression = webrtc_aec_float_set_suppression,

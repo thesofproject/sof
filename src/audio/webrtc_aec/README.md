@@ -80,7 +80,8 @@ option adds one. The backend of an instance is selected in prepare by
 `CONFIG_WEBRTC_AEC_BACKEND_SELECT`. With the default automatic selection a
 multi-channel echo reference uses AEC3 and a mono reference uses the Float AEC,
 so e.g. a stereo reference WoV capture and a mono reference VoIP capture can run
-side by side. A backend that the selection cannot pick is removed by the linker.
+side by side. The bytes control of an instance can also select the backend, see
+[Bytes Control](#bytes-control).
 
 ### 1. Modern WebRTC AEC3 (Panther Lake / ACE 3.0)
 
@@ -151,6 +152,38 @@ CONFIG_WEBRTC_AEC_SUPPRESSION_LEVEL=1
 | `CONFIG_WEBRTC_AEC_AEC3_LINEAR_OUTPUT` | n | bool (AEC3) | Output the linear filter result and skip the residual echo suppressor, 16 kHz only |
 | `CONFIG_WEBRTC_AEC_AEC3_ADAPT_RATE_PCT` | 100 | int (`10` - `100`, AEC3) | Converged state coarse filter step and refined filter leakage in percent |
 | `CONFIG_WEBRTC_AEC_DELAY_AGNOSTIC` | n | bool (Float) | Enable signal-based delay estimation and extended filter |
+| `CONFIG_WEBRTC_AEC_FLOAT_LINEAR_OUTPUT` | y | bool (Float) | Output the linear filter error without residual echo suppression (NLP) |
+
+The tuning options are the defaults of an instance, the bytes control below
+overrides them.
+
+## Bytes Control
+
+Each instance has a bytes control, IPC4 param_id 1, with `struct webrtc_aec_config`
+from `webrtc_aec.h`. It selects the backend (0 auto, 1 Float AEC, 2 AEC3, 3 AECm)
+and sets the tuning of each backend, e.g. whether the Float AEC and AEC3 suppress
+the residual echo, the echo path and microphone delays, the AEC3 filter lengths
+and arena size. Without a blob the Kconfig defaults are used. A blob shorter
+than the struct sets only its first fields. The blob is checked when it is
+received, and it takes effect in the next prepare, i.e. at the next stream
+start.
+
+The blobs are generated with `tune/sof_webrtc_aec_blobs.m`:
+
+| Blob | Use |
+|---|---|
+| `default` | The Kconfig defaults |
+| `wov` | Wake on voice, the Float AEC outputs the linear filter error for a mono reference, AEC3 for a stereo reference with the linear output, a fixed 8 ms delay, 8 + 4 filter blocks and a 640 kB arena |
+| `voip` | The defaults with residual echo suppression in the Float AEC and AEC3 |
+
+The topology blobs are in `tools/topology/topology2/include/components/webrtc-aec/`,
+selected for the SoundWire topologies with `SDW_DMIC_WOV_AEC_PARAMS` (default
+`wov`) and `SDW_SPK_AEC_PARAMS` (default `default`). The same blobs for `sof-ctl`
+are in `tools/ctl/ipc4/webrtc_aec/`, e.g.
+
+```sh
+sof-ctl -i 4 -c name='AEC config' -s tools/ctl/ipc4/webrtc_aec/voip.txt
+```
 
 ---
 
