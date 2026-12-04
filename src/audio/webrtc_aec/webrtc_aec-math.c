@@ -17,6 +17,11 @@
  * (triggering an InstFetchPrivilegeCause / PC=0 panic at runtime). Keep strong
  * linkage when building inside an LLEXT module until Zephyr is fixed.
  */
+/* the force-included webrtc_aec-fastmath.h renames these for aec_core.c, not for their own definitions */
+#undef sqrtf
+#undef sinf
+#undef cosf
+
 #ifdef LL_EXTENSION_BUILD
 #define WEBRTC_MATH_WEAK
 #else

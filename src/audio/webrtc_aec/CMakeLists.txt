@@ -105,6 +105,14 @@ else()
       )
     elseif(CONFIG_WEBRTC_AEC_BACKEND_FLOAT)
       add_local_sources(sof webrtc_aec-aec.c webrtc_aec-math.c)
+      set(_aec_core_defs "AEC_CONSTRAIN_PER_BLOCK=${CONFIG_WEBRTC_AEC_CONSTRAIN_PARTITIONS}")
+      if(CONFIG_WEBRTC_AEC_NLP)
+        list(APPEND _aec_core_defs "WEBRTC_AEC_LINEAR_ONLY=0")
+      endif()
+      set_source_files_properties(
+        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/aec_core.c"
+        TARGET_DIRECTORY modules_sof
+        PROPERTIES COMPILE_DEFINITIONS "${_aec_core_defs}")
       add_local_sources(sof
         "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/echo_cancellation.c"
         "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/aec_core.c"
@@ -200,7 +208,7 @@ else()
     set_source_files_properties(
       ${_webrtc_aec_srcs}
       TARGET_DIRECTORY modules_sof
-      PROPERTIES COMPILE_OPTIONS "-O3;${_clang_fp_flags};-include;${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-mathdecl.h;-Wno-double-promotion;-Wno-implicit-function-declaration;-Wno-unused-function;-Dmalloc=webrtc_malloc;-Dcalloc=webrtc_calloc;-Drealloc=webrtc_realloc;-Dfree=webrtc_free"
+      PROPERTIES COMPILE_OPTIONS "-O3;${_clang_fp_flags};-include;${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-mathdecl.h;-include;${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-fastmath.h;-Wno-double-promotion;-Wno-implicit-function-declaration;-Wno-unused-function;-Dmalloc=webrtc_malloc;-Dcalloc=webrtc_calloc;-Drealloc=webrtc_realloc;-Dfree=webrtc_free"
     )
   endif()
 endif()
