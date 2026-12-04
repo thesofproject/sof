@@ -20,6 +20,7 @@
 #define __SOF_AUDIO_WEBRTC_AEC_H__
 
 #include <sof/audio/module_adapter/module/generic.h>
+#include <rtos/kernel.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -32,7 +33,12 @@
 #define WEBRTC_AEC_FRAME_SAMPLES_32K	320
 #define WEBRTC_AEC_FRAME_SAMPLES_48K	480
 #define WEBRTC_AEC_FRAME_SAMPLES_MAX	WEBRTC_AEC_FRAME_SAMPLES_48K
-#define WEBRTC_AEC_FIFO_FRAMES		(WEBRTC_AEC_FRAME_SAMPLES_MAX * 2)
+
+/* Input and output FIFO capacity in 10 ms frames at the pipeline rate. */
+#define WEBRTC_AEC_FIFO_BLOCKS		2
+
+/* Alignment of the buffers carved from the prepare() allocation. */
+#define WEBRTC_AEC_BUF_ALIGN		8
 
 /* Maximum supported channel count per stream (mic or ref). */
 #define WEBRTC_AEC_CHANNELS_MAX		4
@@ -70,17 +76,74 @@ struct webrtc_aec_state_16_to_48 {
 	int32_t s_24_48[8];
 };
 
+/** \brief Per-channel downsampler state, 48 or 32 kHz to 16 kHz. */
+union webrtc_aec_down_state {
+	struct webrtc_aec_state_48_to_16 s48;	/**< WebRtcSpl_Resample48khzTo16khz() */
+	int32_t s32[8];				/**< WebRtcSpl_DownsampleBy2() */
+};
+
+/** \brief Per-channel upsampler state, 16 kHz to 48 or 32 kHz. */
+union webrtc_aec_up_state {
+	struct webrtc_aec_state_16_to_48 s48;	/**< WebRtcSpl_Resample16khzTo48khz() */
+	int32_t s32[8];				/**< WebRtcSpl_UpsampleBy2() */
+};
+
+/* Temporary buffer length of WebRtcSpl_Resample48khzTo16khz() and back. */
+#define WEBRTC_AEC_RESAMP_TMP_LEN	512
+
+#if defined(CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE) && CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE > 0
+#define WEBRTC_AEC_HAVE_ARENA 1
+#else
+#define WEBRTC_AEC_HAVE_ARENA 0
+#endif
+
+/* Maximum number of AEC3 instances with an arena at the same time. */
+#define WEBRTC_AEC_ARENAS_MAX		4
+
+/**
+ * \brief Bump allocator arena for one AEC3 instance.
+ *
+ * The WebRTC C++ code cannot report an allocation failure without
+ * exceptions, so a failed new panics the DSP. To fail gracefully the AEC3
+ * backend allocates the whole instance memory as one block in prepare, where
+ * a failure is returned as -ENOMEM, and builds the instance into it. Frees of
+ * arena memory are ignored, the arena is rewound when the instance is
+ * destroyed.
+ */
+struct webrtc_aec_arena {
+	char *base;		/**< Arena start, NULL if not allocated */
+	size_t size;		/**< Arena size in bytes */
+	size_t used;		/**< Bytes used since the last rewind */
+	size_t overflow;	/**< Bytes that did not fit and came from the heap */
+	bool open;		/**< Allocations of the instance thread are served */
+};
+
+/**
+ * \brief Memory context of one webrtc_aec instance.
+ *
+ * The WebRTC libraries call malloc() and free() without a context, so the
+ * module enters its memory context around every backend call that may
+ * allocate or free, see webrtc_aec_mem_enter(). The C library allocations
+ * then go to the module allocator of this instance and are accounted here.
+ */
+struct webrtc_aec_mem {
+	struct processing_module *mod;	/**< Module that owns the allocations */
+	k_tid_t thread;			/**< Thread that entered the context */
+	size_t alloc_bytes;		/**< Bytes allocated since the last reset */
+	struct webrtc_aec_arena arena;	/**< AEC3 arena, unused without one */
+};
+
 /**
  * struct webrtc_aec_backend - AEC backend operations.
  */
 struct webrtc_aec_backend {
 	const char *name;
 
-	/* One-time allocation, called from init(). */
+	/* Allocate the backend data. Called from prepare(), before configure(). */
 	int (*init)(struct processing_module *mod);
 
 	/**
-	 * Open/configure AEC state. Called from prepare().
+	 * Open/configure AEC state. Called from prepare() after init().
 	 * @sample_rate_hz:    8000 or 16000
 	 * @filter_len_ms:     adaptive filter length (32/64/128)
 	 * @suppression:       CNG/NLP level 0..2
@@ -130,10 +193,10 @@ struct webrtc_aec_backend {
 			     int frame_samples,
 			     int num_mic_channels, int num_ref_channels);
 
-	/* Reset adaptive filters (keep configuration). Called from reset(). */
-	int (*reset)(struct processing_module *mod);
-
-	/* Tear down all state from configure(). */
+	/*
+	 * Tear down all state from init() and configure(). Called from reset()
+	 * and free(), the next prepare() calls init() and configure() again.
+	 */
 	int (*free)(struct processing_module *mod);
 };
 
@@ -177,24 +240,27 @@ struct webrtc_aec_comp_data {
 	int buffered_in_frames;
 	int buffered_out_frames;
 
-	/* Per-channel S16 scratch buffers. */
-	int16_t mic_buf[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FIFO_FRAMES];
-	int16_t ref_buf[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FIFO_FRAMES];
-	int16_t out_fifo[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FIFO_FRAMES];
-	int16_t mic16[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FRAME_SAMPLES_16K];
-	int16_t ref16[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FRAME_SAMPLES_16K];
-	int16_t out16[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FRAME_SAMPLES_16K];
+	/*
+	 * Buffers allocated in prepare() as one block for the negotiated channel
+	 * counts and rate, freed in reset(). The FIFOs hold fifo_frames frames
+	 * at the pipeline rate, the 16 kHz buffers and the resampler states
+	 * exist only when resampling.
+	 */
+	void *bufs;           /* the single allocation that holds all below */
+	int fifo_frames;      /* per-channel capacity of mic_buf, ref_buf, out_fifo */
+	int16_t *mic_buf[WEBRTC_AEC_CHANNELS_MAX];  /* mic_channels */
+	int16_t *ref_buf[WEBRTC_AEC_CHANNELS_MAX];  /* ref_channels */
+	int16_t *out_fifo[WEBRTC_AEC_CHANNELS_MAX]; /* mic_channels */
+	int16_t *mic16[WEBRTC_AEC_CHANNELS_MAX];    /* mic_channels */
+	int16_t *ref16[WEBRTC_AEC_CHANNELS_MAX];    /* ref_channels */
+	int16_t *out16[WEBRTC_AEC_CHANNELS_MAX];    /* mic_channels */
+	union webrtc_aec_down_state *mic_down;      /* mic_channels */
+	union webrtc_aec_down_state *ref_down;      /* ref_channels */
+	union webrtc_aec_up_state *out_up;          /* mic_channels */
+	int32_t *resamp_tmpmem;   /* WEBRTC_AEC_RESAMP_TMP_LEN, 48 kHz only */
 
-	/* Resampler state for 48kHz <-> 16kHz */
-	struct webrtc_aec_state_48_to_16 mic_resamp[WEBRTC_AEC_CHANNELS_MAX];
-	struct webrtc_aec_state_48_to_16 ref_resamp[WEBRTC_AEC_CHANNELS_MAX];
-	struct webrtc_aec_state_16_to_48 out_resamp[WEBRTC_AEC_CHANNELS_MAX];
-	int32_t resamp_tmpmem[512];
-
-	/* Resampler state for 32kHz <-> 16kHz (WebRtcSpl_DownsampleBy2/UpsampleBy2) */
-	int32_t mic_resamp32[WEBRTC_AEC_CHANNELS_MAX][8];
-	int32_t ref_resamp32[WEBRTC_AEC_CHANNELS_MAX][8];
-	int32_t out_resamp32[WEBRTC_AEC_CHANNELS_MAX][8];
+	/* Memory context for the backend allocations. */
+	struct webrtc_aec_mem mem;
 
 	/* Ref stream liveness. */
 	bool last_ref_ok;
@@ -206,51 +272,64 @@ struct webrtc_aec_comp_data {
 /* Backend instance exported from the selected translation unit. */
 extern const struct webrtc_aec_backend webrtc_aec_backend;
 
-#if defined(CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE) && CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE > 0
-#define WEBRTC_AEC_HAVE_ARENA 1
+#if !defined(CONFIG_COMP_WEBRTC_AEC_STUB)
+/**
+ * \brief Enter the memory context of an instance in the current thread.
+ *
+ * Until webrtc_aec_mem_exit(), the WebRTC library allocations of this
+ * thread go to the instance. The calls are serialized by IPC, the thread
+ * check keeps other threads, e.g. processing of other instances, from using
+ * the context.
+ *
+ * \param[in] mem Memory context of the instance
+ * \return The previous context, pass it to webrtc_aec_mem_exit()
+ */
+struct webrtc_aec_mem *webrtc_aec_mem_enter(struct webrtc_aec_mem *mem);
 
 /**
- * \brief Allocate the AEC3 arena, keeps an existing arena of the same size.
- * \param[in] mod  Module that owns the arena memory
- * \param[in] size Arena size in bytes
- * \return 0 on success, -ENOMEM if the heap has no room for the arena
+ * \brief Restore the memory context that was current before entering.
+ * \param[in] prev Return value of the matching webrtc_aec_mem_enter()
  */
-int webrtc_aec_arena_alloc(struct processing_module *mod, size_t size);
+void webrtc_aec_mem_exit(struct webrtc_aec_mem *prev);
+#else
+static inline struct webrtc_aec_mem *webrtc_aec_mem_enter(struct webrtc_aec_mem *mem)
+{
+	(void)mem;
+	return NULL;
+}
+
+static inline void webrtc_aec_mem_exit(struct webrtc_aec_mem *prev) { (void)prev; }
+#endif
+
+#if WEBRTC_AEC_HAVE_ARENA
+/**
+ * \brief Allocate the AEC3 arena, keeps an existing arena of the same size.
+ * \param[in] mem  Memory context of the instance
+ * \param[in] size Arena size in bytes
+ * \return 0 on success, -ENOMEM if the heap has no room for the arena or
+ *         WEBRTC_AEC_ARENAS_MAX arenas exist already
+ */
+int webrtc_aec_arena_alloc(struct webrtc_aec_mem *mem, size_t size);
 
 /**
  * \brief Free the AEC3 arena. Destroy the instance in it first.
- * \param[in] mod Module that owns the arena memory
+ * \param[in] mem Memory context of the instance
  */
-void webrtc_aec_arena_free(struct processing_module *mod);
+void webrtc_aec_arena_free(struct webrtc_aec_mem *mem);
 
 /**
- * \brief Rewind the arena and serve the current thread allocations from it.
- * The previous instance in the arena must have been destroyed.
+ * \brief Rewind the arena and serve the context allocations from it.
+ * The previous instance in the arena must have been destroyed. The context
+ * must have been entered.
+ * \param[in] mem Memory context of the instance
  */
-void webrtc_aec_arena_open(void);
+void webrtc_aec_arena_open(struct webrtc_aec_mem *mem);
 
-/** \brief Stop serving allocations from the arena. */
-void webrtc_aec_arena_close(void);
-
-/** \return Arena bytes used since webrtc_aec_arena_open() */
-size_t webrtc_aec_arena_used(void);
-
-/** \return Bytes that did not fit to the arena and were taken from the heap */
-size_t webrtc_aec_arena_overflow(void);
-#else
-#define WEBRTC_AEC_HAVE_ARENA 0
-#endif
-
-#if !defined(CONFIG_COMP_WEBRTC_AEC_STUB)
-void webrtc_aec_set_active_mod(struct processing_module *mod);
-struct processing_module *webrtc_aec_get_active_mod(void);
-size_t webrtc_aec_get_alloc_bytes(void);
-void webrtc_aec_reset_alloc_bytes(void);
-#else
-static inline void webrtc_aec_set_active_mod(struct processing_module *mod) { (void)mod; }
-static inline struct processing_module *webrtc_aec_get_active_mod(void) { return NULL; }
-static inline size_t webrtc_aec_get_alloc_bytes(void) { return 0; }
-static inline void webrtc_aec_reset_alloc_bytes(void) {}
+/**
+ * \brief Stop serving allocations from the arena.
+ * \param[in] mem Memory context of the instance
+ */
+void webrtc_aec_arena_close(struct webrtc_aec_mem *mem);
 #endif
 
 #endif /* __SOF_AUDIO_WEBRTC_AEC_H__ */

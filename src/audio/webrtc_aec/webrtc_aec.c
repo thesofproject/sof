@@ -71,7 +71,7 @@ LOG_MODULE_REGISTER(webrtc_aec, CONFIG_SOF_LOG_LEVEL);
  * @is_s32: true if the pipeline format is S32_LE
  */
 static void src_to_s16(struct sof_source *src, int n,
-		       int16_t dst[][WEBRTC_AEC_FIFO_FRAMES],
+		       int16_t *const *dst,
 		       int frame0, int ch, bool is_s32)
 {
 	size_t sample_sz = is_s32 ? sizeof(int32_t) : sizeof(int16_t);
@@ -129,7 +129,7 @@ static void src_to_s16(struct sof_source *src, int n,
  * @is_s32: true if the pipeline format is S32_LE
  */
 static void src_to_s16_avg(struct sof_source *src, int n,
-			   int16_t dst[][WEBRTC_AEC_FIFO_FRAMES],
+			   int16_t *const *dst,
 			   int frame0, int ch, bool is_s32)
 {
 	size_t sample_sz = is_s32 ? sizeof(int32_t) : sizeof(int16_t);
@@ -188,7 +188,7 @@ static void src_to_s16_avg(struct sof_source *src, int n,
  * @ch:     number of channels
  * @is_s32: true if the pipeline format is S32_LE
  */
-static void s16_to_sink(struct sof_sink *dst, int16_t src[][WEBRTC_AEC_FIFO_FRAMES],
+static void s16_to_sink(struct sof_sink *dst, int16_t *const *src,
 			int n, int ch, bool is_s32)
 {
 	size_t sample_sz = is_s32 ? sizeof(int32_t) : sizeof(int16_t);
@@ -287,17 +287,17 @@ __cold static int webrtc_aec_init(struct processing_module *mod)
 	struct module_data *md = &mod->priv;
 	struct comp_dev *dev = mod->dev;
 	struct webrtc_aec_comp_data *cd;
-	int ret;
 
-	webrtc_aec_set_active_mod(mod);
 	assert_can_be_cold();
 	comp_info(dev, "webrtc_aec: init");
 
+	/* Buffers and backend state are allocated in prepare() for the formats. */
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
 		return -ENOMEM;
 
 	md->private = cd;
+	cd->mem.mod = mod;
 	cd->backend = &webrtc_aec_backend;
 	cd->enabled = false;
 	cd->high_suppression = false;
@@ -312,17 +312,112 @@ __cold static int webrtc_aec_init(struct processing_module *mod)
 	mod->max_sources = 2;
 
 	comp_info(dev, "webrtc_aec: backend '%s'", cd->backend->name);
+	return 0;
+}
 
-	if (cd->backend->init) {
-		ret = cd->backend->init(mod);
-		if (ret) {
-			comp_err(dev, "webrtc_aec: backend init failed %d", ret);
-			mod_free(mod, cd);
-			return ret;
-		}
+/**
+ * \brief Take a buffer from the prepare() allocation.
+ *
+ * \param[in]     base Allocation start, NULL to only compute the size
+ * \param[in,out] off  Offset of the next buffer in the allocation
+ * \param[in]     size Buffer size in bytes
+ * \return Buffer, NULL if base is NULL
+ */
+static void *webrtc_aec_take(uint8_t *base, size_t *off, size_t size)
+{
+	void *p = base ? base + *off : NULL;
+
+	*off += ALIGN_UP(size, WEBRTC_AEC_BUF_ALIGN);
+	return p;
+}
+
+/**
+ * \brief Lay out the buffers for the negotiated channel counts and rate.
+ *
+ * \param[in] cd   Module data with the formats set
+ * \param[in] base Allocation start to set the buffer pointers, NULL to only
+ *                 compute the size
+ * \return Allocation size in bytes
+ */
+static size_t webrtc_aec_bufs_layout(struct webrtc_aec_comp_data *cd, uint8_t *base)
+{
+	size_t fifo_bytes = (size_t)cd->fifo_frames * sizeof(int16_t);
+	size_t f16_bytes = WEBRTC_AEC_FRAME_SAMPLES_16K * sizeof(int16_t);
+	size_t off = 0;
+	int c;
+
+	for (c = 0; c < cd->mic_channels; c++) {
+		cd->mic_buf[c] = webrtc_aec_take(base, &off, fifo_bytes);
+		cd->out_fifo[c] = webrtc_aec_take(base, &off, fifo_bytes);
+	}
+	for (c = 0; c < cd->ref_channels; c++)
+		cd->ref_buf[c] = webrtc_aec_take(base, &off, fifo_bytes);
+
+	if (cd->resamp_mode == WEBRTC_AEC_RESAMP_NONE)
+		return off;
+
+	for (c = 0; c < cd->mic_channels; c++) {
+		cd->mic16[c] = webrtc_aec_take(base, &off, f16_bytes);
+		cd->out16[c] = webrtc_aec_take(base, &off, f16_bytes);
+	}
+	for (c = 0; c < cd->ref_channels; c++)
+		cd->ref16[c] = webrtc_aec_take(base, &off, f16_bytes);
+
+	cd->mic_down = webrtc_aec_take(base, &off, sizeof(*cd->mic_down) * cd->mic_channels);
+	cd->ref_down = webrtc_aec_take(base, &off, sizeof(*cd->ref_down) * cd->ref_channels);
+	cd->out_up = webrtc_aec_take(base, &off, sizeof(*cd->out_up) * cd->mic_channels);
+	if (cd->resamp_mode == WEBRTC_AEC_RESAMP_48_TO_16)
+		cd->resamp_tmpmem = webrtc_aec_take(base, &off,
+						    sizeof(int32_t) * WEBRTC_AEC_RESAMP_TMP_LEN);
+
+	return off;
+}
+
+/**
+ * \brief Allocate the buffers for the negotiated channel counts and rate.
+ *
+ * \param[in] mod Processing module with the formats set in its data
+ * \return 0 on success, -ENOMEM if the allocation fails
+ */
+static int webrtc_aec_bufs_alloc(struct processing_module *mod)
+{
+	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
+	size_t size;
+
+	cd->fifo_frames = WEBRTC_AEC_FIFO_BLOCKS * cd->frame_samples;
+	size = webrtc_aec_bufs_layout(cd, NULL);
+	cd->bufs = mod_zalloc(mod, size);
+	if (!cd->bufs) {
+		comp_err(mod->dev, "webrtc_aec: failed to allocate %zu bytes of buffers", size);
+		return -ENOMEM;
 	}
 
+	webrtc_aec_bufs_layout(cd, cd->bufs);
+	comp_info(mod->dev, "webrtc_aec: allocated %zu bytes of buffers", size);
 	return 0;
+}
+
+/**
+ * \brief Free the buffers and the backend state allocated in prepare().
+ *
+ * \param[in] mod Processing module
+ */
+static void webrtc_aec_release(struct processing_module *mod)
+{
+	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
+	struct webrtc_aec_mem *prev;
+
+	cd->configured = false;
+	if (cd->backend->free) {
+		prev = webrtc_aec_mem_enter(&cd->mem);
+		cd->backend->free(mod);
+		webrtc_aec_mem_exit(prev);
+	}
+
+	if (cd->bufs) {
+		mod_free(mod, cd->bufs);
+		cd->bufs = NULL;
+	}
 }
 
 static void webrtc_aec_reset_resamplers(struct webrtc_aec_comp_data *cd)
@@ -331,18 +426,15 @@ static void webrtc_aec_reset_resamplers(struct webrtc_aec_comp_data *cd)
 
 	if (cd->resamp_mode == WEBRTC_AEC_RESAMP_48_TO_16) {
 		for (c = 0; c < cd->mic_channels; c++) {
-			WebRtcSpl_ResetResample48khzTo16khz((void *)&cd->mic_resamp[c]);
-			WebRtcSpl_ResetResample16khzTo48khz((void *)&cd->out_resamp[c]);
+			WebRtcSpl_ResetResample48khzTo16khz((void *)&cd->mic_down[c].s48);
+			WebRtcSpl_ResetResample16khzTo48khz((void *)&cd->out_up[c].s48);
 		}
 		for (c = 0; c < cd->ref_channels; c++)
-			WebRtcSpl_ResetResample48khzTo16khz((void *)&cd->ref_resamp[c]);
+			WebRtcSpl_ResetResample48khzTo16khz((void *)&cd->ref_down[c].s48);
 	} else if (cd->resamp_mode == WEBRTC_AEC_RESAMP_32_TO_16) {
-		for (c = 0; c < cd->mic_channels; c++) {
-			memset(cd->mic_resamp32[c], 0, sizeof(cd->mic_resamp32[c]));
-			memset(cd->out_resamp32[c], 0, sizeof(cd->out_resamp32[c]));
-		}
-		for (c = 0; c < cd->ref_channels; c++)
-			memset(cd->ref_resamp32[c], 0, sizeof(cd->ref_resamp32[c]));
+		memset(cd->mic_down, 0, sizeof(*cd->mic_down) * cd->mic_channels);
+		memset(cd->out_up, 0, sizeof(*cd->out_up) * cd->mic_channels);
+		memset(cd->ref_down, 0, sizeof(*cd->ref_down) * cd->ref_channels);
 	}
 }
 
@@ -352,10 +444,13 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 {
 	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
+	struct webrtc_aec_mem *prev;
 	int mic_fmt, ref_fmt, out_fmt, mic_rate, ref_rate, ret;
 
-	webrtc_aec_set_active_mod(mod);
 	assert_can_be_cold();
+
+	/* Free the state of a previous prepare() without reset() */
+	webrtc_aec_release(mod);
 
 	if ((num_of_sources != 1 && num_of_sources != 2) || num_of_sinks != 1) {
 		comp_err(dev, "webrtc_aec: need 1 or 2 sources and 1 sink (got %d/%d)",
@@ -439,7 +534,6 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 			 cd->rate);
 		return -EINVAL;
 	}
-	webrtc_aec_reset_resamplers(cd);
 
 	out_fmt = sink_get_frm_fmt(sinks[0]);
 	if ((mic_fmt != SOF_IPC_FRAME_S16_LE && mic_fmt != SOF_IPC_FRAME_S32_LE) ||
@@ -471,35 +565,53 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 		  cd->ref_is_s32 ? "S32" : "S16", cd->out_is_s32 ? "S32" : "S16",
 		  cd->resamp_mode);
 
+	ret = webrtc_aec_bufs_alloc(mod);
+	if (ret)
+		return ret;
+
+	webrtc_aec_reset_resamplers(cd);
+
+	prev = webrtc_aec_mem_enter(&cd->mem);
+	cd->mem.alloc_bytes = 0;
+	ret = cd->backend->init ? cd->backend->init(mod) : 0;
+	if (ret) {
+		comp_err(dev, "webrtc_aec: backend init failed %d", ret);
+		goto err;
+	}
+
 	if (cd->backend->configure) {
-		webrtc_aec_reset_alloc_bytes();
 		ret = cd->backend->configure(mod, cd->proc_rate,
 					     CONFIG_WEBRTC_AEC_FILTER_LEN_MS,
 					     CONFIG_WEBRTC_AEC_SUPPRESSION_LEVEL,
 					     cd->mic_channels, cd->effective_ref_ch);
 		if (ret) {
 			comp_err(dev, "webrtc_aec: backend configure failed %d", ret);
-			return ret;
+			goto err;
 		}
-		comp_info(dev, "webrtc_aec: backend allocated %zu bytes",
-			  webrtc_aec_get_alloc_bytes());
 	}
 
 	if (cd->backend->set_delay)
 		cd->backend->set_delay(mod, cd->delay_ms);
 
+	webrtc_aec_mem_exit(prev);
+	comp_info(dev, "webrtc_aec: backend allocated %zu bytes", cd->mem.alloc_bytes);
+
 	/*
 	 * Prime output FIFO with one zeroed 10 ms frame so asymmetric sub-10 ms
 	 * pipeline periods can drain symmetrically on the first scheduling cycles.
+	 * The buffers are zeroed by the allocation.
 	 */
 	cd->buffered_in_frames = 0;
-	for (ret = 0; ret < cd->mic_channels; ret++)
-		memset(cd->out_fifo[ret], 0, sizeof(int16_t) * cd->frame_samples);
 	cd->buffered_out_frames = cd->frame_samples;
 	cd->last_ref_ok = true;
 	cd->ref_mismatch_warned = false;
 	cd->configured = true;
 	return 0;
+
+err:
+	webrtc_aec_mem_exit(prev);
+	webrtc_aec_release(mod);
+	return ret;
 }
 
 static int webrtc_aec_ref_surplus(struct sof_source *mic, struct sof_source *ref,
@@ -530,7 +642,7 @@ static int webrtc_aec_ref_surplus(struct sof_source *mic, struct sof_source *ref
 	return fref - MAX(fmic, ref_min);
 }
 
-static void webrtc_aec_downmix_ref_s16(int16_t dst[][WEBRTC_AEC_FIFO_FRAMES],
+static void webrtc_aec_downmix_ref_s16(int16_t *const *dst,
 				     int ref_channels, int nsamp)
 {
 	int i, c;
@@ -573,11 +685,11 @@ static void webrtc_aec_run_block(struct processing_module *mod,
 		for (c = 0; c < cd->mic_channels; c++) {
 			if (cd->resamp_mode == WEBRTC_AEC_RESAMP_48_TO_16)
 				WebRtcSpl_Resample48khzTo16khz(cd->mic_buf[c], cd->mic16[c],
-							      (void *)&cd->mic_resamp[c],
+							      (void *)&cd->mic_down[c].s48,
 							      cd->resamp_tmpmem);
 			else
 				WebRtcSpl_DownsampleBy2(cd->mic_buf[c], WEBRTC_AEC_FRAME_SAMPLES_32K,
-							cd->mic16[c], cd->mic_resamp32[c]);
+							cd->mic16[c], cd->mic_down[c].s32);
 			mic_ptrs[c] = cd->mic16[c];
 			out_ptrs[c] = cd->out16[c];
 		}
@@ -585,11 +697,11 @@ static void webrtc_aec_run_block(struct processing_module *mod,
 		for (c = 0; c < cd->effective_ref_ch; c++) {
 			if (cd->resamp_mode == WEBRTC_AEC_RESAMP_48_TO_16)
 				WebRtcSpl_Resample48khzTo16khz(cd->ref_buf[c], cd->ref16[c],
-							      (void *)&cd->ref_resamp[c],
+							      (void *)&cd->ref_down[c].s48,
 							      cd->resamp_tmpmem);
 			else
 				WebRtcSpl_DownsampleBy2(cd->ref_buf[c], WEBRTC_AEC_FRAME_SAMPLES_32K,
-							cd->ref16[c], cd->ref_resamp32[c]);
+							cd->ref16[c], cd->ref_down[c].s32);
 			ref_ptrs[c] = cd->ref16[c];
 		}
 
@@ -603,7 +715,8 @@ static void webrtc_aec_run_block(struct processing_module *mod,
 							 cd->mic_channels, cd->effective_ref_ch);
 			if (ret) {
 				for (c = 0; c < cd->mic_channels; c++)
-					memcpy(cd->out16[c], cd->mic16[c], sizeof(cd->out16[c]));
+					memcpy(cd->out16[c], cd->mic16[c],
+					       WEBRTC_AEC_FRAME_SAMPLES_16K * sizeof(int16_t));
 			}
 		} else {
 			/* Per-channel backends cannot map R != C directly, so average ref to mono. */
@@ -627,7 +740,8 @@ static void webrtc_aec_run_block(struct processing_module *mod,
 							      cd->out16[c],
 							      WEBRTC_AEC_FRAME_SAMPLES_16K, c);
 				if (ret)
-					memcpy(cd->out16[c], cd->mic16[c], sizeof(cd->out16[c]));
+					memcpy(cd->out16[c], cd->mic16[c],
+					       WEBRTC_AEC_FRAME_SAMPLES_16K * sizeof(int16_t));
 			}
 		}
 
@@ -636,12 +750,12 @@ static void webrtc_aec_run_block(struct processing_module *mod,
 			if (cd->resamp_mode == WEBRTC_AEC_RESAMP_48_TO_16)
 				WebRtcSpl_Resample16khzTo48khz(cd->out16[c],
 							      &cd->out_fifo[c][cd->buffered_out_frames],
-							      (void *)&cd->out_resamp[c],
+							      (void *)&cd->out_up[c].s48,
 							      cd->resamp_tmpmem);
 			else
 				WebRtcSpl_UpsampleBy2(cd->out16[c], WEBRTC_AEC_FRAME_SAMPLES_16K,
 						      &cd->out_fifo[c][cd->buffered_out_frames],
-						      cd->out_resamp32[c]);
+						      cd->out_up[c].s32);
 		}
 		return;
 	}
@@ -698,7 +812,7 @@ static int webrtc_aec_process(struct processing_module *mod,
 	int fmic, fref, n, drain, c, ref_min, surplus;
 	bool ref_s32;
 
-	if (num_of_sources < 1 || num_of_sinks < 1)
+	if (!cd->configured || num_of_sources < 1 || num_of_sinks < 1)
 		return 0;
 
 	webrtc_aec_resolve_sources(sources, num_of_sources, &mic_idx, &ref_idx);
@@ -712,7 +826,7 @@ static int webrtc_aec_process(struct processing_module *mod,
 	fref = ref ? (int)source_get_data_frames_available(ref) : 0;
 
 	/* Cap copy size to mic availability, input FIFO capacity, and free sink frames. */
-	n = MIN(fmic, WEBRTC_AEC_FIFO_FRAMES - cd->buffered_in_frames);
+	n = MIN(fmic, cd->fifo_frames - cd->buffered_in_frames);
 	n = MIN(n, (int)sink_get_free_frames(out));
 	if (n <= 0) {
 		/* Drain surplus reference data even when mic/sink stalls so render never blocks. */
@@ -776,7 +890,7 @@ static int webrtc_aec_process(struct processing_module *mod,
 
 	/* Process complete 10 ms blocks into out_fifo */
 	while (cd->buffered_in_frames >= cd->frame_samples &&
-	       cd->buffered_out_frames + cd->frame_samples <= WEBRTC_AEC_FIFO_FRAMES) {
+	       cd->buffered_out_frames + cd->frame_samples <= cd->fifo_frames) {
 		int fs = cd->frame_samples;
 
 		webrtc_aec_run_block(mod, cd, fs);
@@ -812,23 +926,14 @@ static int webrtc_aec_process(struct processing_module *mod,
 	return 0;
 }
 
+/*
+ * The stream stopped, free everything prepare() allocated so an idle
+ * instance holds no AEC memory. The next prepare() starts from scratch.
+ */
 static int webrtc_aec_reset(struct processing_module *mod)
 {
-	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
-	int c;
-
-	webrtc_aec_set_active_mod(mod);
 	comp_dbg(mod->dev, "webrtc_aec: reset");
-	cd->buffered_in_frames = 0;
-	cd->ref_mismatch_warned = false;
-	for (c = 0; c < cd->mic_channels; c++)
-		memset(cd->out_fifo[c], 0, sizeof(int16_t) * cd->frame_samples);
-	cd->buffered_out_frames = cd->frame_samples;
-	webrtc_aec_reset_resamplers(cd);
-
-	if (cd->backend->reset)
-		return cd->backend->reset(mod);
-
+	webrtc_aec_release(mod);
 	return 0;
 }
 
@@ -836,17 +941,14 @@ __cold static int webrtc_aec_free(struct processing_module *mod)
 {
 	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
 
-	webrtc_aec_set_active_mod(mod);
 	assert_can_be_cold();
 	comp_dbg(mod->dev, "webrtc_aec: free");
 
-	if (cd && cd->backend && cd->backend->free)
-		cd->backend->free(mod);
+	if (cd) {
+		webrtc_aec_release(mod);
+		mod_free(mod, cd);
+	}
 
-	if (webrtc_aec_get_active_mod() == mod)
-		webrtc_aec_set_active_mod(NULL);
-
-	mod_free(mod, cd);
 	return 0;
 }
 
@@ -861,12 +963,19 @@ static int webrtc_aec_apply_ctl(struct processing_module *mod,
 		cd->enabled = (value != 0);
 		comp_info(dev, "webrtc_aec: switch enable = %d", cd->enabled);
 		return 0;
-	case WEBRTC_AEC_CTL_ID_HIGH_SUPPRESSION:
+	case WEBRTC_AEC_CTL_ID_HIGH_SUPPRESSION: {
+		struct webrtc_aec_mem *prev;
+		int ret = 0;
+
 		cd->high_suppression = (value != 0);
 		comp_info(dev, "webrtc_aec: high suppression = %d", cd->high_suppression);
-		if (cd->backend && cd->backend->set_suppression)
-			return cd->backend->set_suppression(mod, cd->high_suppression);
-		return 0;
+		if (cd->backend && cd->backend->set_suppression) {
+			prev = webrtc_aec_mem_enter(&cd->mem);
+			ret = cd->backend->set_suppression(mod, cd->high_suppression);
+			webrtc_aec_mem_exit(prev);
+		}
+		return ret;
+	}
 	default:
 		comp_err(dev, "webrtc_aec: unknown control id %u", id);
 		return -EINVAL;
@@ -881,7 +990,6 @@ static int webrtc_aec_set_config(struct processing_module *mod, uint32_t param_i
 	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	webrtc_aec_set_active_mod(mod);
 	if (param_id == SOF_IPC4_SWITCH_CONTROL_PARAM_ID) {
 		const struct sof_ipc4_control_msg_payload *ctl =
 			(const struct sof_ipc4_control_msg_payload *)fragment;

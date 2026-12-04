@@ -46,9 +46,10 @@ struct webrtc_aec3_data {
 	float	erle_out_e;		/* output energy in the active frames */
 	float	erle_ref_e;		/* mean reference channel energy in the active frames */
 #endif
-	float   ref_f[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FRAME_SAMPLES_16K];
-	float   mic_f[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FRAME_SAMPLES_16K];
-	float   out_f[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FRAME_SAMPLES_16K];
+	float	*bufs;			/* one allocation for the frame buffers below */
+	float	*ref_f[WEBRTC_AEC_CHANNELS_MAX];	/* num_ref_channels */
+	float	*mic_f[WEBRTC_AEC_CHANNELS_MAX];	/* num_mic_channels */
+	float	*out_f[WEBRTC_AEC_CHANNELS_MAX];	/* num_mic_channels */
 };
 
 static int webrtc_aec3_backend_init(struct processing_module *mod)
@@ -66,10 +67,45 @@ static int webrtc_aec3_backend_init(struct processing_module *mod)
 }
 
 /**
+ * webrtc_aec3_bufs_alloc() - Allocate the float frame buffers.
+ * One 10 ms 16 kHz buffer per reference channel and two per microphone
+ * channel, for the input and the output.
+ * @mod:              processing module
+ * @rd:               backend data
+ * @num_mic_channels: microphone channel count
+ * @num_ref_channels: reference channel count
+ *
+ * Return: 0 on success, -ENOMEM if the allocation fails.
+ */
+static int webrtc_aec3_bufs_alloc(struct processing_module *mod, struct webrtc_aec3_data *rd,
+				  int num_mic_channels, int num_ref_channels)
+{
+	const int len = WEBRTC_AEC_FRAME_SAMPLES_16K;
+	float *p;
+	int ch;
+
+	if (rd->bufs)
+		mod_free(mod, rd->bufs);
+
+	rd->bufs = mod_alloc(mod, sizeof(float) * len * (num_ref_channels + 2 * num_mic_channels));
+	if (!rd->bufs)
+		return -ENOMEM;
+
+	p = rd->bufs;
+	for (ch = 0; ch < num_ref_channels; ch++, p += len)
+		rd->ref_f[ch] = p;
+	for (ch = 0; ch < num_mic_channels; ch++, p += len)
+		rd->mic_f[ch] = p;
+	for (ch = 0; ch < num_mic_channels; ch++, p += len)
+		rd->out_f[ch] = p;
+	return 0;
+}
+
+/**
  * webrtc_aec3_backend_create() - Create the AEC3 instance from rd->cfg.
  * With CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE the instance is created into the
- * arena, which is allocated first if needed. The previous instance must have
- * been freed.
+ * arena of the instance, which is allocated first if needed. The previous
+ * AEC3 instance must have been freed.
  * @mod: processing module
  * @rd:  backend data
  *
@@ -80,22 +116,23 @@ static int webrtc_aec3_backend_create(struct processing_module *mod,
 				      struct webrtc_aec3_data *rd)
 {
 #if WEBRTC_AEC_HAVE_ARENA
+	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
+	struct webrtc_aec_arena *arena = &cd->mem.arena;
 	int ret;
 
-	ret = webrtc_aec_arena_alloc(mod, CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE);
+	ret = webrtc_aec_arena_alloc(&cd->mem, CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE);
 	if (ret < 0)
 		return ret;
 
-	webrtc_aec_arena_open();
+	webrtc_aec_arena_open(&cd->mem);
 	rd->aec3 = webrtc_aec3_create_cfg(&rd->cfg);
-	webrtc_aec_arena_close();
-	if (webrtc_aec_arena_overflow())
+	webrtc_aec_arena_close(&cd->mem);
+	if (arena->overflow)
 		comp_warn(mod->dev, "webrtc_aec: AEC3 arena overflow, %zu bytes from heap, increase arena to %zu bytes",
-			  webrtc_aec_arena_overflow(),
-			  webrtc_aec_arena_used() + webrtc_aec_arena_overflow());
+			  arena->overflow, arena->used + arena->overflow);
 	else
 		comp_info(mod->dev, "webrtc_aec: AEC3 arena used %zu of %d bytes",
-			  webrtc_aec_arena_used(), CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE);
+			  arena->used, CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE);
 #else
 	rd->aec3 = webrtc_aec3_create_cfg(&rd->cfg);
 #endif
@@ -152,6 +189,12 @@ static int webrtc_aec3_backend_configure(struct processing_module *mod, int samp
 	rd->erle_ref_e = 0.0f;
 #endif
 	rd->cfg = cfg;
+
+	ret = webrtc_aec3_bufs_alloc(mod, rd, cfg.num_capture_channels, cfg.num_render_channels);
+	if (ret < 0) {
+		comp_err(mod->dev, "webrtc_aec: AEC3 frame buffer allocation failed");
+		return ret;
+	}
 
 	ret = webrtc_aec3_backend_create(mod, rd);
 	if (ret < 0) {
@@ -405,29 +448,6 @@ static int webrtc_aec3_backend_process_ch(struct processing_module *mod,
 						 frame_samples, 1, 1);
 }
 
-static int webrtc_aec3_backend_reset(struct processing_module *mod)
-{
-	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
-	struct webrtc_aec3_data *rd = cd->backend_data;
-
-	if (!rd || !rd->aec3)
-		return 0;
-
-#if WEBRTC_AEC_HAVE_ARENA
-	/*
-	 * The instance cannot be rebuilt in place in the arena. Destroy it and
-	 * create it again from the start of the arena, this needs no heap.
-	 */
-	webrtc_aec3_free(rd->aec3);
-	rd->aec3 = NULL;
-	rd->cfg.sample_rate_hz = cd->proc_rate;
-	return webrtc_aec3_backend_create(mod, rd);
-#else
-	webrtc_aec3_init(rd->aec3, cd->proc_rate);
-	return 0;
-#endif
-}
-
 static int webrtc_aec3_backend_free(struct processing_module *mod)
 {
 	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
@@ -441,8 +461,10 @@ static int webrtc_aec3_backend_free(struct processing_module *mod)
 		rd->aec3 = NULL;
 	}
 #if WEBRTC_AEC_HAVE_ARENA
-	webrtc_aec_arena_free(mod);
+	webrtc_aec_arena_free(&cd->mem);
 #endif
+	if (rd->bufs)
+		mod_free(mod, rd->bufs);
 	mod_free(mod, rd);
 	cd->backend_data = NULL;
 	return 0;
@@ -457,6 +479,5 @@ const struct webrtc_aec_backend webrtc_aec_backend = {
 	.get_metrics     = webrtc_aec3_backend_get_metrics,
 	.process_ch      = webrtc_aec3_backend_process_ch,
 	.process_frame   = webrtc_aec3_backend_process_frame,
-	.reset           = webrtc_aec3_backend_reset,
 	.free            = webrtc_aec3_backend_free,
 };

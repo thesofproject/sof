@@ -20,7 +20,8 @@ Wraps WebRTC's Acoustic Echo Cancellation algorithms behind the SOF `module_inte
 - **DSP Mathematical Accelerations**:
   - **Fast Ooura RDFT**: 128-point split-radix real discrete Fourier transform replacing generic recursive FFTs.
   - **Branchless Soft-Float**: Fast mantissa seed lookup + Newton-Raphson iterations (`FastFloatSqrt`, `FastFloatDiv`).
-  - **Zero Heap Allocations**: All frame buffers and filter states pre-allocated in static DSP heap during initialization.
+- **Memory Sized at Prepare**: `init()` allocates only a small module struct. `prepare()` allocates the FIFOs and resampler states for the negotiated channel counts and rate as one block, then creates the backend instance. `reset()` frees all of it, so a stopped stream holds no AEC memory and e.g. a mono Float AEC instance never pays for AEC3 sized buffers.
+- **Per-Instance Memory Context**: The WebRTC C libraries call `malloc()` and `free()` without a context. The module enters the memory context of the instance (`webrtc_aec_mem_enter()`) around backend calls, so these allocations go to the module allocator of that instance and are counted per instance. Each AEC3 instance has its own arena (`CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE`), up to `WEBRTC_AEC_ARENAS_MAX` instances at the same time.
 - **Cycle Telemetry**: Built-in microsecond cycle telemetry (`CONFIG_WEBRTC_AEC_PERF_TELEMETRY`) outputting real-time phase breakdowns (`[AEC3_P1]`, `[AEC3_P2]`), and a 1 s AEC3 trace of the delay estimate, ERL, ERLE and maximum frame load.
 
 ---
