@@ -32,6 +32,13 @@
 #include <rimage/sof/user/manifest.h>
 #endif
 
+#if CONFIG_IMX_IPC_MBOX
+#include <zephyr/device.h>
+#include <zephyr/drivers/mbox.h>
+#include <zephyr/drivers/mbox/mbox_nxp_imx_mu.h>
+#include <zephyr/kernel.h>
+#endif
+
 #include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -134,6 +141,40 @@ int imx_ipc4_boot_complete(uint32_t boot_message)
 }
 #endif /* CONFIG_IPC_MAJOR_4 */
 
+#if CONFIG_IMX_IPC_MBOX
+#define IMX_IPC_CH_HOST_CMD	0
+#define IMX_IPC_CH_HOST_DONE	1
+
+static const struct device *const imx_ipc_mu = DEVICE_DT_GET(SOF_IPC_MU_NODE);
+
+static void imx_ipc_mbox_cb(const struct device *dev, mbox_channel_id_t channel,
+			    void *user_data, struct mbox_msg *data)
+{
+	struct ipc *ipc = user_data;
+
+	ARG_UNUSED(dev);
+	ARG_UNUSED(data);
+
+	if (channel == IMX_IPC_CH_HOST_DONE) {
+		ipc->is_notification_pending = false;
+	} else if (channel == IMX_IPC_CH_HOST_CMD) {
+		ipc_schedule_process(ipc);
+	}
+}
+
+static int imx_ipc_wait_signal_done(mbox_channel_id_t channel)
+{
+	int retries = 100;
+
+	while (mbox_nxp_imx_mu_signal_pending(imx_ipc_mu, channel)) {
+		if (!retries--)
+			return -ETIME;
+		k_busy_wait(1);
+	}
+
+	return 0;
+}
+#else
 static void irq_handler(void *arg)
 {
 	struct ipc *ipc = arg;
@@ -166,6 +207,7 @@ static void irq_handler(void *arg)
 		ipc_schedule_process(ipc);
 	}
 }
+#endif /* CONFIG_IMX_IPC_MBOX */
 
 int ipc_platform_compact_write_msg(struct ipc_cmd_hdr *hdr, int words)
 {
@@ -206,6 +248,17 @@ void ipc_platform_complete_cmd(struct ipc *ipc)
 {
 	int ret;
 
+#if CONFIG_IMX_IPC_MBOX
+	ret = imx_ipc_wait_signal_done(0);
+	if (ret < 0)
+		tr_err(&ipc_tr, "failed poll for GIR0");
+
+	ret = imx_ipc_wait_signal_done(1);
+	if (ret < 0)
+		tr_err(&ipc_tr, "failed poll for GIR1");
+
+	mbox_send(imx_ipc_mu, 0, NULL);
+#else
 	/* make sure GIR0 and GIR1 are not already set before asserting GIR0 */
 	ret = poll_for_register_delay(MU_BASE + IMX_MU_xCR(IMX_MU_VERSION, IMX_MU_GCR),
 					IMX_MU_xCR_GIRn(IMX_MU_VERSION, 0),
@@ -224,6 +277,7 @@ void ipc_platform_complete_cmd(struct ipc *ipc)
 
 	/* request GP interrupt #0 - notify host that reply is ready */
 	imx_mu_xcr_rmw(IMX_MU_VERSION, IMX_MU_GCR, IMX_MU_xCR_GIRn(IMX_MU_VERSION, 0), 0);
+#endif /* CONFIG_IMX_IPC_MBOX */
 
 	// TODO: signal audio work to enter D3 in normal context
 	/* are we about to enter D3 ? */
@@ -243,11 +297,17 @@ void ipc_platform_complete_cmd(struct ipc *ipc)
 int ipc_platform_send_msg(const struct ipc_msg *msg)
 {
 	struct ipc *ipc = ipc_get();
-	uint32_t gir0_set, gir1_set, control;
+	uint32_t gir0_set, gir1_set;
 
-	control = imx_mu_read(IMX_MU_xCR(IMX_MU_VERSION, IMX_MU_GCR));
+#if CONFIG_IMX_IPC_MBOX
+	gir1_set = mbox_nxp_imx_mu_signal_pending(imx_ipc_mu, 1);
+	gir0_set = mbox_nxp_imx_mu_signal_pending(imx_ipc_mu, 0);
+#else
+	uint32_t control = imx_mu_read(IMX_MU_xCR(IMX_MU_VERSION, IMX_MU_GCR));
+
 	gir1_set = control & IMX_MU_xCR_GIRn(IMX_MU_VERSION, 1);
 	gir0_set = control & IMX_MU_xCR_GIRn(IMX_MU_VERSION, 0);
+#endif
 
 	/* can't send notification when one is in progress */
 	if (ipc->is_notification_pending || gir0_set || gir1_set)
@@ -266,7 +326,11 @@ int ipc_platform_send_msg(const struct ipc_msg *msg)
 	ipc->is_notification_pending = true;
 
 	/* now interrupt host to tell it we have sent a message */
+#if CONFIG_IMX_IPC_MBOX
+	mbox_send(imx_ipc_mu, 1, NULL);
+#else
 	imx_mu_xcr_rmw(IMX_MU_VERSION, IMX_MU_GCR, IMX_MU_xCR_GIRn(IMX_MU_VERSION, 1), 0);
+#endif
 	return 0;
 }
 
@@ -330,6 +394,16 @@ int platform_ipc_init(struct ipc *ipc)
 	}
 #endif
 
+#if CONFIG_IMX_IPC_MBOX
+	if (!device_is_ready(imx_ipc_mu)) {
+		tr_err(&ipc_tr, "MU mailbox device not ready");
+		return -ENODEV;
+	}
+
+	mbox_register_callback(imx_ipc_mu, IMX_IPC_CH_HOST_CMD, imx_ipc_mbox_cb, ipc);
+	mbox_register_callback(imx_ipc_mu, IMX_IPC_CH_HOST_DONE, imx_ipc_mbox_cb, ipc);
+	mbox_set_enabled(imx_ipc_mu, IMX_IPC_CH_HOST_CMD, true);
+#else
 	/* Disable interrupt for DSP Core */
 	interrupt_disable(PLATFORM_IPC_INTERRUPT, ipc);
 
@@ -364,6 +438,7 @@ int platform_ipc_init(struct ipc *ipc)
 	 */
 	imx_mu_xcr_rmw(IMX_MU_VERSION, IMX_MU_GIER, IMX_MU_xCR_GIEn(IMX_MU_VERSION, 0) |
 			IMX_MU_xCR_GIEn(IMX_MU_VERSION, 1), 0);
+#endif /* CONFIG_IMX_IPC_MBOX */
 
 	return 0;
 }

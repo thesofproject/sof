@@ -311,6 +311,17 @@ config IMX
 	  This has to be selected for every i.MX NXP platform.
 	  It enables NXP platforms-specific features.
 
+config IMX_IPC_MBOX
+	bool "Use the Zephyr MBOX driver for the host IPC signalling"
+	default y if IPC_MAJOR_4
+	depends on IMX && (IMX8 || IMX8X || IMX8M || IMX8ULP || IMX95) && !IPC_POLLING
+	select MBOX
+	help
+	  Signal the host and receive its notifications through the Zephyr
+	  nxp,mbox-imx-mu driver instead of accessing the Message Unit
+	  registers and its interrupt directly. The board devicetree must
+	  enable the MU node selected by SOF_IPC_MU_NODE.
+
 config AMD
 	bool
 	help
