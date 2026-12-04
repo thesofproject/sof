@@ -14,12 +14,20 @@ common:
     - unit_test
     - math
     - fft
-  integration_platforms:
-    - native_sim
-  arch_exclude: xtensa
 
 tests:
   sof.unit.math.dft3:
+    integration_platforms:
+      - native_sim
     platform_allow:
       - native_sim
+    build_only: false
+  # Cadence instruction-set simulator (xt-run), core only
+  sof.unit.math.dft3.iss:
+    platform_allow:
+      - intel_adsp_iss/ace20_lnl_iss
+      - intel_adsp_iss/ace30_ptl_iss
+      - intel_adsp_iss/ace40_nvl_iss
+    toolchain_allow:
+      - xt-clang
     build_only: false
