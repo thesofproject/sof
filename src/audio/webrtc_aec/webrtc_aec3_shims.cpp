@@ -16,64 +16,114 @@ extern "C" {
 void *rmalloc_align(uint32_t flags, size_t bytes, uint32_t alignment);
 void *rmalloc(uint32_t flags, size_t bytes);
 void rfree(void *ptr);
-void *webrtc_malloc(size_t size);
-void webrtc_free(void *ptr);
+void *webrtc_cxx_malloc(size_t size);
+void webrtc_cxx_free(void *ptr);
 }
 
 #define SOF_MEM_FLAG_USER (1 << 8)
 
+#if defined(CONFIG_MINIMAL_LIBCPP)
+/*
+ * The Zephyr minimal C++ library, needed by other C++ modules such as MWW,
+ * defines the global new and delete operators with malloc() from the small
+ * libc arena. That arena is too small for AEC3, so the linker wraps these
+ * symbols (see CMakeLists.txt) and every reference in the image resolves to
+ * the versions below. They serve also the other C++ modules, so they use the
+ * AEC3 arena only while it is open for the creating thread, and otherwise the
+ * system heap, never the allocator of the AEC module. The names are the
+ * Itanium C++ ABI manglings for a 32-bit size_t.
+ */
+static void *webrtc_aec3_new(std::size_t size)
+{
+    void *p = webrtc_cxx_malloc(size);
+
+    if (!p)
+        k_panic();
+    return p;
+}
+
+extern "C" {
+void *__wrap__Znwj(std::size_t size) { return webrtc_aec3_new(size); }
+void *__wrap__Znaj(std::size_t size) { return webrtc_aec3_new(size); }
+void *__wrap__ZnwjRKSt9nothrow_t(std::size_t size, const std::nothrow_t &)
+{
+    return webrtc_cxx_malloc(size);
+}
+void *__wrap__ZnajRKSt9nothrow_t(std::size_t size, const std::nothrow_t &)
+{
+    return webrtc_cxx_malloc(size);
+}
+void __wrap__ZdlPv(void *ptr) { webrtc_cxx_free(ptr); }
+void __wrap__ZdaPv(void *ptr) { webrtc_cxx_free(ptr); }
+void __wrap__ZdlPvj(void *ptr, std::size_t) { webrtc_cxx_free(ptr); }
+void __wrap__ZdaPvj(void *ptr, std::size_t) { webrtc_cxx_free(ptr); }
+}
+
+/* Not defined by Zephyr, so no wrapping is needed for these */
+void operator delete(void* ptr, const std::nothrow_t&) noexcept {
+    webrtc_cxx_free(ptr);
+}
+
+void operator delete[](void* ptr, const std::nothrow_t&) noexcept {
+    webrtc_cxx_free(ptr);
+}
+#else
 void* operator new(std::size_t size) {
-    void* p = webrtc_malloc(size);
+    void* p = webrtc_cxx_malloc(size);
     if (!p)
         k_panic();
     return p;
 }
 
 void* operator new[](std::size_t size) {
-    void* p = webrtc_malloc(size);
+    void* p = webrtc_cxx_malloc(size);
     if (!p)
         k_panic();
     return p;
 }
 
 void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
-    return webrtc_malloc(size);
+    return webrtc_cxx_malloc(size);
 }
 
 void* operator new[](std::size_t size, const std::nothrow_t&) noexcept {
-    return webrtc_malloc(size);
+    return webrtc_cxx_malloc(size);
 }
 
 void operator delete(void* ptr) noexcept {
-    webrtc_free(ptr);
+    webrtc_cxx_free(ptr);
 }
 
 void operator delete[](void* ptr) noexcept {
-    webrtc_free(ptr);
+    webrtc_cxx_free(ptr);
 }
 
 void operator delete(void* ptr, std::size_t size) noexcept {
     (void)size;
-    webrtc_free(ptr);
+    webrtc_cxx_free(ptr);
 }
 
 void operator delete[](void* ptr, std::size_t size) noexcept {
     (void)size;
-    webrtc_free(ptr);
+    webrtc_cxx_free(ptr);
 }
 
 void operator delete(void* ptr, const std::nothrow_t&) noexcept {
-    webrtc_free(ptr);
+    webrtc_cxx_free(ptr);
 }
 
 void operator delete[](void* ptr, const std::nothrow_t&) noexcept {
-    webrtc_free(ptr);
+    webrtc_cxx_free(ptr);
 }
+#endif /* CONFIG_MINIMAL_LIBCPP */
 
 extern "C" {
 void* __dso_handle = nullptr;
+#if !defined(CONFIG_CPP)
+/* With CONFIG_CPP the Zephyr C++ runtime provides these */
 int __cxa_atexit(void (*)(void*), void*, void*) { return 0; }
 void __cxa_pure_virtual() { k_panic(); }
+#endif
 }
 
 namespace std {
@@ -100,7 +150,7 @@ void* AlignedMalloc(size_t size, size_t alignment) {
     if (size == 0) return nullptr;
     if (alignment < sizeof(void*)) alignment = sizeof(void*);
     size_t total = size + alignment + sizeof(void*);
-    void* orig = webrtc_malloc(total);
+    void* orig = webrtc_cxx_malloc(total);
     if (!orig)
         k_panic();
     uintptr_t raw = reinterpret_cast<uintptr_t>(orig) + sizeof(void*);
@@ -112,7 +162,7 @@ void* AlignedMalloc(size_t size, size_t alignment) {
 void AlignedFree(void* mem_block) {
     if (!mem_block) return;
     void* orig = reinterpret_cast<void**>(mem_block)[-1];
-    webrtc_free(orig);
+    webrtc_cxx_free(orig);
 }
 
 namespace field_trial {

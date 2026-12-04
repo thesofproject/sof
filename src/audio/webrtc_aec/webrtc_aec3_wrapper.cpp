@@ -16,6 +16,7 @@ struct webrtc_aec3_inst {
     std::unique_ptr<webrtc::EchoCanceller3> aec3;
     std::unique_ptr<webrtc::AudioBuffer> render_buf;
     std::unique_ptr<webrtc::AudioBuffer> capture_buf;
+    std::unique_ptr<webrtc::AudioBuffer> linear_buf;	/* linear output, if enabled */
     webrtc_aec3_cfg cfg;
     std::atomic<int> pending_delay_ms{-1};
     std::atomic<bool> high_suppression{false};
@@ -36,9 +37,37 @@ static webrtc::EchoCanceller3Config build_aec3_config(const webrtc_aec3_cfg& cfg
     size_t init_blocks = std::min(blocks, (size_t)12);
     config.filter.refined.length_blocks = blocks;
     config.filter.refined_initial.length_blocks = init_blocks;
-    config.filter.coarse.length_blocks = blocks;
-    config.filter.coarse_initial.length_blocks = init_blocks;
+    /*
+     * The coarse filter is always adapted, also when its output is not used.
+     * A shorter coarse filter saves MCPS, it only needs to cover the main
+     * part of the echo path to detect the refined filter divergence.
+     */
+    size_t coarse_blocks = cfg.coarse_filter_length_blocks > 0 ?
+        std::min((size_t)cfg.coarse_filter_length_blocks, blocks) : blocks;
+    config.filter.coarse.length_blocks = coarse_blocks;
+    config.filter.coarse_initial.length_blocks = std::min(init_blocks, coarse_blocks);
     config.filter.enable_coarse_filter_output_usage = cfg.enable_coarse_filter;
+
+    /*
+     * Slow down the converged state adaptation for a more stable filter: the
+     * coarse filter NLMS step and the refined filter leakage, which limits how
+     * fast its step size can grow. The initial state is kept for convergence.
+     */
+    if (cfg.adapt_rate_pct > 0 && cfg.adapt_rate_pct < 100) {
+        const float scale = cfg.adapt_rate_pct / 100.f;
+
+        config.filter.coarse.rate *= scale;
+        config.filter.refined.leakage_converged *= scale;
+        config.filter.refined.leakage_diverged *= scale;
+    }
+
+    /* Delay the capture to keep the echo after the reference */
+    if (cfg.capture_delay_ms > 0)
+        config.delay.fixed_capture_delay_samples =
+            (size_t)cfg.capture_delay_ms * cfg.sample_rate_hz / 1000;
+
+    /* Export the linear filter output, before the suppressor and comfort noise */
+    config.filter.export_linear_aec_output = cfg.linear_output && cfg.sample_rate_hz == 16000;
 
     /* Keep single-section ERLE and disable nonlinear reverb modeling to fit DSP MCPS. */
     config.erle.num_sections = 1;
@@ -62,6 +91,10 @@ static webrtc::EchoCanceller3Config build_aec3_config(const webrtc_aec3_cfg& cfg
 }
 
 static void create_aec3_buffers(webrtc_aec3_inst* inst) {
+    /* Free the old buffers before allocating, as in create_aec3_engine() */
+    inst->render_buf.reset();
+    inst->capture_buf.reset();
+    inst->linear_buf.reset();
     inst->render_buf = std::make_unique<webrtc::AudioBuffer>(
         inst->cfg.sample_rate_hz, inst->cfg.num_render_channels,
         inst->cfg.sample_rate_hz, inst->cfg.num_render_channels,
@@ -70,6 +103,11 @@ static void create_aec3_buffers(webrtc_aec3_inst* inst) {
         inst->cfg.sample_rate_hz, inst->cfg.num_capture_channels,
         inst->cfg.sample_rate_hz, inst->cfg.num_capture_channels,
         inst->cfg.sample_rate_hz, inst->cfg.num_capture_channels);
+    if (inst->cfg.linear_output && inst->cfg.sample_rate_hz == 16000)
+        inst->linear_buf = std::make_unique<webrtc::AudioBuffer>(
+            16000, inst->cfg.num_capture_channels,
+            16000, inst->cfg.num_capture_channels,
+            16000, inst->cfg.num_capture_channels);
 }
 
 static void create_aec3_engine(webrtc_aec3_inst* inst) {
@@ -87,11 +125,22 @@ static void create_aec3_engine(webrtc_aec3_inst* inst) {
         inst->cfg.delay_ms = delay_ms;
     }
 
+    /*
+     * Destroy the previous instance first. The assignment below would free
+     * it only after the new one is constructed, needing heap for two
+     * instances, e.g. about 1.2 MB for 2R x 1C at 16 kHz.
+     */
+    inst->aec3.reset();
     inst->aec3 = std::make_unique<webrtc::EchoCanceller3>(
         config, mc_config, inst->cfg.sample_rate_hz,
         inst->cfg.num_render_channels, inst->cfg.num_capture_channels);
     inst->aec3->SetAudioBufferDelay(inst->cfg.delay_ms);
-    inst->aec3->SetCaptureOutputUsage(true);
+    /*
+     * With the linear output the suppressed capture signal is not used. AEC3
+     * then skips the residual echo estimation, suppression gain and filter.
+     */
+    inst->aec3->SetCaptureOutputUsage(!(inst->cfg.linear_output &&
+                                        inst->cfg.sample_rate_hz == 16000));
 }
 
 extern "C" {
@@ -165,10 +214,17 @@ int webrtc_aec3_process(webrtc_aec3_inst_t* inst, const float* const* mic, size_
         std::memcpy(dst, mic[ch], num_samples * sizeof(float));
     }
 
-    inst->aec3->ProcessCapture(inst->capture_buf.get(), false);
+    webrtc::AudioBuffer* result = inst->capture_buf.get();
+
+    if (inst->linear_buf) {
+        inst->aec3->ProcessCapture(inst->capture_buf.get(), inst->linear_buf.get(), false);
+        result = inst->linear_buf.get();
+    } else {
+        inst->aec3->ProcessCapture(inst->capture_buf.get(), false);
+    }
 
     for (size_t ch = 0; ch < num_capture_channels; ++ch) {
-        const float* src = inst->capture_buf->split_bands(ch)[0];
+        const float* src = result->split_bands(ch)[0];
         std::memcpy(out[ch], src, num_samples * sizeof(float));
     }
     return 0;
