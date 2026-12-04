@@ -22,10 +22,14 @@ struct webrtc_aec3_cfg {
 	int num_capture_channels;
 	int delay_ms;
 	int filter_length_blocks;
+	int coarse_filter_length_blocks;	/* 0 for the refined filter length */
 	bool use_external_delay_estimator;
 	bool enable_coarse_filter;
 	bool detect_stereo_content;
 	bool high_suppression;
+	bool linear_output;	/* output the linear filter result, 16 kHz only */
+	int adapt_rate_pct;	/* steady state adaptation speed in percent, 0 for 100 */
+	int capture_delay_ms;	/* fixed microphone delay to keep the echo causal */
 };
 
 webrtc_aec3_inst_t* webrtc_aec3_create_cfg(const struct webrtc_aec3_cfg* cfg);
