@@ -236,6 +236,12 @@ __cold static int copier_init(struct processing_module *mod)
 				ret = mic_privacy_configure(mod, cd);
 				if (ret < 0) {
 					comp_err(dev, "unable to configure mic privacy");
+					/* the host gateway is already set up and may have
+					 * joined an FPI sync group, which outlives this
+					 * module, so release it here: the shared error path
+					 * below only frees cd.
+					 */
+					copier_host_free(mod);
 					goto error;
 				}
 			}
