@@ -71,3 +71,10 @@ config TWB_IPC_TASK
 	depends on ZEPHYR_TWB_SCHEDULER
 	help
 	  Switch IPC task to TWB scheduler.
+
+config SOF_ZEPHYR_LL_STACK_SIZE
+	int "Stack size of the LL scheduler thread in bytes"
+	default 8192
+	help
+	  All LL pipelines share this thread, so the stack must fit the deepest process() of their
+	  modules (pipeline stack_bytes does not apply). WebRTC AECm and NS need much more than the default.
