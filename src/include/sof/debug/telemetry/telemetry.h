@@ -431,6 +431,18 @@ void telemetry_sample_ll_user_heap(void);
 static inline void telemetry_sample_ll_user_heap(void) {}
 #endif
 
+#if defined(CONFIG_SOF_TELEMETRY_VREGION) && defined(CONFIG_SOF_VREGION_USER_HEAP)
+/**
+ * \brief Copy the counters of the user-mode region heaps for telemetry.
+ *
+ * Must be called in a system call of an LL or IPC user thread: kernel threads
+ * must not access the region memory.
+ */
+void telemetry_sample_vregion_user_heaps(void);
+#else
+static inline void telemetry_sample_vregion_user_heaps(void) {}
+#endif
+
 #ifdef CONFIG_SOF_TELEMETRY_VREGION
 void telemetry_collect_vpage_stats(struct sof_tel_vregion_section *vsec);
 void telemetry_collect_vregion_stats(struct sof_tel_vregion_section *vsec);
