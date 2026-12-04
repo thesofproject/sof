@@ -25,6 +25,8 @@ struct timer;
 /* IPC Interrupt */
 #define PLATFORM_IPC_INTERRUPT		7
 
+#define SOF_IPC_MU_NODE		DT_NODELABEL(mailbox0)
+
 /* Host page size */
 #define HOST_PAGE_SIZE		4096
 #define PLATFORM_PAGE_TABLE_SIZE	256

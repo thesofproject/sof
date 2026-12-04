@@ -20,6 +20,8 @@
 /* WAKEUP domain MU7 side B */
 #define PLATFORM_IPC_INTERRUPT 207
 
+#define SOF_IPC_MU_NODE		DT_NODELABEL(mu7)
+
 #endif /* __PLATFORM_PLATFORM_H__ */
 
 #else

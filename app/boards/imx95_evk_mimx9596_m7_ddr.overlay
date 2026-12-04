@@ -42,3 +42,7 @@
 	/delete-property/ channels-shared-irq-mask;
 	status = "okay";
 };
+
+&mu7 {
+	status = "okay";
+};
