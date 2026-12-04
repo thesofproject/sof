@@ -31,6 +31,14 @@ config COMP_WEBRTC_NS_STUB
 	  the SOF module glue, LLEXT packaging, and topology wiring without
 	  needing the cross-built libwebrtc_ns archive.
 
+config WEBRTC_NS_BACKEND_NSX
+	bool "Fixed-point NSx backend"
+	depends on !COMP_WEBRTC_NS_STUB
+	help
+	  Use WebRTC's integer noise suppressor (noise_suppression_x) instead
+	  of the float one. The DSP toolchains emit soft-float code, which
+	  makes the float NS several times more expensive per 10 ms frame.
+
 config WEBRTC_NS_LEVEL
 	int "Noise suppression level (0=mild, 1=moderate, 2=aggressive, 3=very_aggressive)"
 	range 0 3

@@ -74,6 +74,22 @@ __cold static int webrtc_ns_init(struct processing_module *mod)
 	return 0;
 }
 
+/*
+ * Start the input half full of silence so NS frames complete 5 ms after AEC frames.
+ * Prime 5 ms of output silence to keep the 10 ms delay.
+ */
+static void webrtc_ns_prime(struct webrtc_ns_comp_data *cd)
+{
+	int c;
+
+	cd->buffered_in_frames = cd->proc_frame_samples / 2;
+	cd->buffered_out_frames = cd->proc_frame_samples / 2;
+	for (c = 0; c < cd->channels; c++) {
+		memset(cd->in_buf[c], 0, sizeof(float) * cd->buffered_in_frames);
+		memset(cd->out_fifo[c], 0, sizeof(float) * cd->buffered_out_frames);
+	}
+}
+
 /**
  * webrtc_ns_prepare() - Configure NS for the negotiated pipeline format.
  */
@@ -143,11 +159,7 @@ __cold static int webrtc_ns_prepare(struct processing_module *mod,
 		}
 	}
 
-	cd->buffered_in_frames = 0;
-	/* Prime lookahead output FIFO with silence to maintain symmetric period I/O */
-	for (ret = 0; ret < cd->channels; ret++)
-		memset(cd->out_fifo[ret], 0, sizeof(float) * cd->proc_frame_samples);
-	cd->buffered_out_frames = cd->proc_frame_samples;
+	webrtc_ns_prime(cd);
 	cd->configured = true;
 	return 0;
 }
@@ -386,13 +398,9 @@ static int webrtc_ns_process(struct processing_module *mod,
 static int webrtc_ns_reset(struct processing_module *mod)
 {
 	struct webrtc_ns_comp_data *cd = module_get_private_data(mod);
-	int c;
 
 	comp_dbg(mod->dev, "webrtc_ns: reset");
-	cd->buffered_in_frames = 0;
-	for (c = 0; c < cd->channels; c++)
-		memset(cd->out_fifo[c], 0, sizeof(float) * cd->proc_frame_samples);
-	cd->buffered_out_frames = cd->proc_frame_samples;
+	webrtc_ns_prime(cd);
 
 	webrtc_ns_set_active_mod(mod);
 
