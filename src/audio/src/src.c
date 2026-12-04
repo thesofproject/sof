@@ -75,7 +75,11 @@ static int src_prepare(struct processing_module *mod,
 static const struct module_interface src_interface = {
 	.init = src_init,
 	.prepare = src_prepare,
+#if CONFIG_COMP_SRC_DP_FAULT_INJECT
+	.process = src_process_fault_inject,
+#else
 	.process = src_process,
+#endif
 	.is_ready_to_process = src_is_ready_to_process,
 	.reset = src_reset,
 	.free = src_free,

@@ -171,6 +171,10 @@ struct comp_data {
 	int (*src_func)(struct comp_data *cd, struct sof_source *source,
 			struct sof_sink *sink);
 	void (*polyphase_func)(struct src_stage_prm *s);
+#if CONFIG_COMP_SRC_DP_FAULT_INJECT
+	/**< DEBUG ONLY: process() calls as DP, see src_process_fault_inject() */
+	uint32_t dp_fault_inject_count;
+#endif
 };
 
 #if CONFIG_IPC_MAJOR_4
@@ -245,6 +249,11 @@ bool src_is_ready_to_process(struct processing_module *mod,
 int src_process(struct processing_module *mod,
 		struct sof_source **sources, int num_of_sources,
 		struct sof_sink **sinks, int num_of_sinks);
+#if CONFIG_COMP_SRC_DP_FAULT_INJECT
+int src_process_fault_inject(struct processing_module *mod,
+			     struct sof_source **sources, int num_of_sources,
+			     struct sof_sink **sinks, int num_of_sinks);
+#endif
 
 int src_free(struct processing_module *mod);
 int src_reset(struct processing_module *mod);

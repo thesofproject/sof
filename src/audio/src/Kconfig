@@ -67,4 +67,25 @@ config COMP_SRC_IPC4_FULL_MATRIX
 
 endchoice
 
+config COMP_SRC_DP_FAULT_INJECT
+	bool "DEBUG: fault in SRC process() when it runs as DP"
+	default n
+	depends on ZEPHYR_DP_SCHEDULER && SOF_USERSPACE_APPLICATION
+	help
+	  DEBUG ONLY, never enable in production. An SRC instance in the
+	  DP processing domain executes an illegal instruction in its
+	  process() call number COMP_SRC_DP_FAULT_INJECT_PERIODS, to test
+	  the recovery from a faulting DP thread. Each instance counts its
+	  own calls, so a re-created instance faults again. With the
+	  sof-ptl-nocodec topology SRC runs as DP on the SSP2 PCMs.
+
+config COMP_SRC_DP_FAULT_INJECT_PERIODS
+	int "SRC process() call that faults"
+	default 1000
+	range 1 1000000
+	depends on COMP_SRC_DP_FAULT_INJECT
+	help
+	  Number of the process() call of an SRC instance running as DP
+	  that executes the illegal instruction.
+
 endif # SRC

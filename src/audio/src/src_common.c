@@ -676,6 +676,34 @@ int src_process(struct processing_module *mod,
 	return cd->src_func(cd, sources[0], sinks[0]);
 }
 
+#if CONFIG_COMP_SRC_DP_FAULT_INJECT
+/*
+ * DEBUG ONLY, not for upstream: test the DP fault recovery. An SRC instance
+ * running as DP raises an illegal instruction exception in its DP thread on
+ * its CONFIG_COMP_SRC_DP_FAULT_INJECT_PERIODS-th process() call. The counter
+ * is in the module's private data, so a re-created instance faults again.
+ */
+int src_process_fault_inject(struct processing_module *mod,
+			     struct sof_source **sources, int num_of_sources,
+			     struct sof_sink **sinks, int num_of_sinks)
+{
+	struct comp_data *cd = module_get_private_data(mod);
+
+	if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP &&
+	    ++cd->dp_fault_inject_count == CONFIG_COMP_SRC_DP_FAULT_INJECT_PERIODS) {
+		comp_err(mod->dev, "DP FAULT INJECT: illegal instruction in SRC process()");
+#if defined(__XTENSA__)
+		/* not __builtin_trap(): GCC emits "break 1, 15" for it on Xtensa */
+		__asm__ volatile("ill");
+#else
+		__builtin_trap();
+#endif
+	}
+
+	return src_process(mod, sources, num_of_sources, sinks, num_of_sinks);
+}
+#endif /* CONFIG_COMP_SRC_DP_FAULT_INJECT */
+
 int src_reset(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
