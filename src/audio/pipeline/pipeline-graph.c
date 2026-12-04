@@ -500,10 +500,22 @@ int pipeline_complete(struct pipeline *p, struct comp_dev *source,
 	p->sink_comp = sink;
 
 	if (p->alloc->vreg) {
+		int heap_ret;
+
 		vregion_set_interim(p->alloc->vreg);
 
-		/* like a region too small for a kernel interim heap, not fatal here */
-		if (vregion_user_heap_add(p->alloc->vreg) < 0)
+		/*
+		 * Like a region too small for a kernel interim heap, a too small
+		 * one is not fatal here. But without a free entry in the table of
+		 * the user-mode heaps, the interim range of the region could not
+		 * be used at all, also by the kernel: fail the completion.
+		 */
+		heap_ret = vregion_user_heap_add(p->alloc->vreg);
+		if (heap_ret == -ENOSPC) {
+			pipe_err(p, "no user-mode heap left for the region");
+			return heap_ret;
+		}
+		if (heap_ret < 0)
 			pipe_warn(p, "no interim heap");
 	}
 
