@@ -68,6 +68,21 @@ config WEBRTC_AEC_AEC3_HW_FPU
 	  library calls, which makes AEC3 too slow for real time 16 kHz
 	  processing with a stereo echo reference.
 
+config WEBRTC_AEC_AEC3_ARENA_SIZE
+	int "AEC3 instance memory arena size in bytes"
+	default 0
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Without C++ exceptions a failed allocation inside AEC3 panics the
+	  DSP. With a non-zero size the backend allocates this much memory as
+	  one block in prepare, which fails gracefully with -ENOMEM, and
+	  creates the AEC3 instance into it. The instance is re-created into
+	  the same arena on reset, so stopping a stream does not need more
+	  heap. The used size is printed after the creation. Allocations
+	  that do not fit come from the heap, as without the arena. E.g. 2R x
+	  1C at 16 kHz with 12 filter blocks needs about 600 kB. Zero
+	  allocates the instance directly from the heap.
+
 config WEBRTC_AEC_PERF_TELEMETRY
 	bool "Enable AEC3 cycle profiling telemetry via printk"
 	default y
