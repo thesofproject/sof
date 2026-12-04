@@ -75,7 +75,9 @@ config WEBRTC_AEC_PERF_TELEMETRY
 	depends on WEBRTC_AEC_BACKEND_AEC3
 	help
 	  Periodically emits [AEC3_P1] and [AEC3_P2] cycle count breakdowns
-	  every 200ms to monitor DSP cycle budgets.
+	  every 200ms to monitor DSP cycle budgets. Every 1 s the AEC3
+	  delay estimate, ERL, ERLE and the maximum frame load in the
+	  last second are traced too.
 
 config WEBRTC_AEC_FILTER_LEN_MS
 	int "AECm adaptive filter length in ms (32, 64 or 128)"
@@ -142,14 +144,17 @@ config WEBRTC_AEC_DELAY_DEBUG
 	  Costs a few MCPS.
 
 config WEBRTC_AEC_ERLE_TRACE
-	bool "Float AEC echo return loss enhancement trace"
-	depends on WEBRTC_AEC_BACKEND_FLOAT
+	bool "AEC echo return loss enhancement trace"
+	depends on WEBRTC_AEC_BACKEND_FLOAT || WEBRTC_AEC_BACKEND_AEC3
 	help
 	  Trace every 1 s the echo return loss enhancement (ERLE), the
 	  microphone and reference levels and the share of frames with an
 	  active reference. Only frames with the reference above -50 dBFS
 	  are counted. Near-end speech in those frames lowers the reported
-	  ERLE, so read it from far-end only periods.
+	  ERLE, so read it from far-end only periods. With AEC3 the mean
+	  of the reference channels is used, and with the linear output the
+	  value is the linear filter ERLE, so it is not comparable to the
+	  Float AEC ERLE that includes the nonlinear processing.
 
 config WEBRTC_AEC_SUPPRESSION_LEVEL
 	int "AECm comfort-noise suppression level (0=off, 1=low, 2=medium)"
