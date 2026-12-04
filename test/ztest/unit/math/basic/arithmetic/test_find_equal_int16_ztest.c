@@ -21,7 +21,7 @@
 ZTEST(math_arithmetic_suite, test_math_numbers_find_equal_int16_matches)
 {
 	int16_t r[4];
-	int16_t vec[] = {5, 123, 5, 10, 123, 500, 123};
+	const int16_t vec[] = {5, 123, 5, 10, 123, 500, 123};
 	int16_t template[] = {1, 4, 6};
 
 	int r_num = find_equal_int16(r, vec, 123, 7, 4);
@@ -40,7 +40,7 @@ ZTEST(math_arithmetic_suite, test_math_numbers_find_equal_int16_matches)
 ZTEST(math_arithmetic_suite, test_math_numbers_find_equal_int16_no_matches)
 {
 	int16_t r[4];
-	int16_t vec[] = {1, 2, 3, 4, 5};
+	const int16_t vec[] = {1, 2, 3, 4, 5};
 
 	int r_num = find_equal_int16(r, vec, 0, 5, 4);
 
