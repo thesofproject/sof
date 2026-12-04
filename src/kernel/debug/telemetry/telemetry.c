@@ -1405,8 +1405,8 @@ static int telemetry_late_init(void)
 		return 0;
 
 	telemetry_ext_ready = true;
-	dcache_writeback_region((__sparse_force void __sparse_cache *)&telemetry_ext_ready,
-				sizeof(telemetry_ext_ready));
+	sys_cache_data_flush_range(&telemetry_ext_ready,
+				   sizeof(telemetry_ext_ready));
 	telemetry_refresh_cold_sections();
 	telemetry_bg_reschedule(TELEMETRY_BG_REFRESH_PERIOD);
 #endif
