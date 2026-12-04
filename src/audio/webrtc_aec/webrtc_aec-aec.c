@@ -590,8 +590,9 @@ static int webrtc_aec_float_free(struct processing_module *mod)
 	return 0;
 }
 
-const struct webrtc_aec_backend webrtc_aec_backend = {
+const struct webrtc_aec_backend webrtc_aec_backend_float = {
 	.name            = "aec_float",
+	.default_delay_ms = CONFIG_WEBRTC_AEC_DELAY_MS,
 	.init            = webrtc_aec_float_init,
 	.configure       = webrtc_aec_float_configure,
 	.set_suppression = webrtc_aec_float_set_suppression,

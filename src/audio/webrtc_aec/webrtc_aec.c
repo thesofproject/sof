@@ -52,6 +52,11 @@ static inline void WebRtcSpl_UpsampleBy2(const int16_t *in, size_t len, int16_t 
 }
 #endif
 
+#if !CONFIG_COMP_WEBRTC_AEC_STUB && !CONFIG_WEBRTC_AEC_BACKEND_FLOAT && \
+	!CONFIG_WEBRTC_AEC_BACKEND_AEC3 && !CONFIG_WEBRTC_AEC_BACKEND_AECM
+#error "webrtc_aec: select at least one backend"
+#endif
+
 SOF_DEFINE_REG_UUID(webrtc_aec);
 LOG_MODULE_REGISTER(webrtc_aec, CONFIG_SOF_LOG_LEVEL);
 
@@ -298,21 +303,49 @@ __cold static int webrtc_aec_init(struct processing_module *mod)
 
 	md->private = cd;
 	cd->mem.mod = mod;
-	cd->backend = &webrtc_aec_backend;
 	cd->enabled = false;
 	cd->high_suppression = false;
-#ifdef CONFIG_WEBRTC_AEC_DELAY_MS
-	cd->delay_ms = CONFIG_WEBRTC_AEC_DELAY_MS;
-#else
-	cd->delay_ms = 20;
-#endif
 	cd->downmix_ref = IS_ENABLED(CONFIG_WEBRTC_AEC_STEREO_DOWNMIX_REF);
 
 	/* Two input pins: mic + echo reference. */
 	mod->max_sources = 2;
 
-	comp_info(dev, "webrtc_aec: backend '%s'", cd->backend->name);
 	return 0;
+}
+
+/**
+ * \brief Select the backend for the negotiated formats.
+ *
+ * See WEBRTC_AEC_BACKEND_SELECT in Kconfig for the selection rules.
+ *
+ * \param[in] cd Module data with effective_ref_ch set
+ * \return Backend
+ */
+static const struct webrtc_aec_backend *
+webrtc_aec_select_backend(const struct webrtc_aec_comp_data *cd)
+{
+#if CONFIG_COMP_WEBRTC_AEC_STUB
+	return &webrtc_aec_backend_stub;
+#elif CONFIG_WEBRTC_AEC_SELECT_FLOAT
+	return &webrtc_aec_backend_float;
+#elif CONFIG_WEBRTC_AEC_SELECT_AEC3
+	return &webrtc_aec_backend_aec3;
+#elif CONFIG_WEBRTC_AEC_SELECT_AECM
+	return &webrtc_aec_backend_aecm;
+#else
+#if CONFIG_WEBRTC_AEC_BACKEND_AEC3
+	/* AEC3 cancels a multi-channel reference jointly */
+	if (cd->effective_ref_ch > 1)
+		return &webrtc_aec_backend_aec3;
+#endif
+#if CONFIG_WEBRTC_AEC_BACKEND_FLOAT
+	return &webrtc_aec_backend_float;
+#elif CONFIG_WEBRTC_AEC_BACKEND_AECM
+	return &webrtc_aec_backend_aecm;
+#else
+	return &webrtc_aec_backend_aec3;
+#endif
+#endif
 }
 
 /**
@@ -408,11 +441,12 @@ static void webrtc_aec_release(struct processing_module *mod)
 	struct webrtc_aec_mem *prev;
 
 	cd->configured = false;
-	if (cd->backend->free) {
+	if (cd->backend && cd->backend->free) {
 		prev = webrtc_aec_mem_enter(&cd->mem);
 		cd->backend->free(mod);
 		webrtc_aec_mem_exit(prev);
 	}
+	cd->backend = NULL;
 
 	if (cd->bufs) {
 		mod_free(mod, cd->bufs);
@@ -565,9 +599,16 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 		  cd->ref_is_s32 ? "S32" : "S16", cd->out_is_s32 ? "S32" : "S16",
 		  cd->resamp_mode);
 
+	cd->backend = webrtc_aec_select_backend(cd);
+	cd->delay_ms = cd->backend->default_delay_ms;
+	comp_info(dev, "webrtc_aec: backend '%s' for %d reference channels",
+		  cd->backend->name, cd->effective_ref_ch);
+
 	ret = webrtc_aec_bufs_alloc(mod);
-	if (ret)
+	if (ret) {
+		cd->backend = NULL;
 		return ret;
+	}
 
 	webrtc_aec_reset_resamplers(cd);
 

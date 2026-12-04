@@ -73,8 +73,6 @@ else()
       # Minimal C++ runtime, new/delete, and exception stubs are provided in webrtc_aec3_shims.cpp.
 
       add_local_sources(sof
-        webrtc_aec-aec3.c
-        webrtc_aec-math.c
         webrtc_aec3_wrapper.cpp
         webrtc_aec3_shims.cpp
       )
@@ -117,22 +115,36 @@ else()
         TARGET_DIRECTORY modules_sof
         PROPERTIES COMPILE_OPTIONS "-std=c++17;-fno-exceptions;-fno-rtti;-O3;${_no_vectorize_flags};${_clang_fp_flags};-DWEBRTC_POSIX;-DWEBRTC_ARCH_GENERIC;-DWEBRTC_APM_DEBUG_DUMP=0;-DRTC_DISABLE_METRICS;-DNDEBUG;-Wno-macro-redefined;-Wno-unused-function;-Wno-double-promotion"
       )
-    elseif(CONFIG_WEBRTC_AEC_BACKEND_FLOAT)
-      add_local_sources(sof webrtc_aec-aec.c webrtc_aec-math.c)
-      add_local_sources(sof
+    endif()
+
+    # The C backends, all selected backends are built in. The module
+    # selects the backend of an instance in prepare().
+    set(_backend_glue "")
+    set(_backend_apm_srcs "")
+    if(CONFIG_WEBRTC_AEC_BACKEND_AEC3)
+      list(APPEND _backend_glue ${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-aec3.c)
+    endif()
+    if(CONFIG_WEBRTC_AEC_BACKEND_FLOAT)
+      list(APPEND _backend_glue ${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-aec.c)
+      list(APPEND _backend_apm_srcs
         "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/echo_cancellation.c"
         "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/aec_core.c"
         "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/aec_rdft.c"
         "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/aec_resampler.c"
       )
-    else()
-      add_local_sources(sof webrtc_aec-aecm.c)
-      add_local_sources(sof
+    endif()
+    if(CONFIG_WEBRTC_AEC_BACKEND_AEC3 OR CONFIG_WEBRTC_AEC_BACKEND_FLOAT)
+      list(APPEND _backend_glue ${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-math.c)
+    endif()
+    if(CONFIG_WEBRTC_AEC_BACKEND_AECM)
+      list(APPEND _backend_glue ${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-aecm.c)
+      list(APPEND _backend_apm_srcs
         "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aecm/echo_control_mobile.c"
         "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aecm/aecm_core.c"
         "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aecm/aecm_core_c.c"
       )
     endif()
+    add_local_sources(sof ${_backend_glue} ${_backend_apm_srcs})
 
     add_local_sources(sof webrtc_aec-shims.c)
     add_local_sources(sof
@@ -188,28 +200,7 @@ else()
       ${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-shims.c
     )
 
-    if(CONFIG_WEBRTC_AEC_BACKEND_AEC3)
-      list(APPEND _webrtc_aec_srcs
-        ${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-aec3.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-math.c
-      )
-    elseif(CONFIG_WEBRTC_AEC_BACKEND_FLOAT)
-      list(APPEND _webrtc_aec_srcs
-        ${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-aec.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-math.c
-        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/echo_cancellation.c"
-        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/aec_core.c"
-        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/aec_rdft.c"
-        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aec/aec_resampler.c"
-      )
-    else()
-      list(APPEND _webrtc_aec_srcs
-        ${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-aecm.c
-        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aecm/echo_control_mobile.c"
-        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aecm/aecm_core.c"
-        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/aecm/aecm_core_c.c"
-      )
-    endif()
+    list(APPEND _webrtc_aec_srcs ${_backend_glue} ${_backend_apm_srcs})
 
     set_source_files_properties(
       ${_webrtc_aec_srcs}

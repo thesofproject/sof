@@ -75,6 +75,13 @@ graph TD
 
 ## Build Configuration
 
+Several backends can be built into the module, each `CONFIG_WEBRTC_AEC_BACKEND_*`
+option adds one. The backend of an instance is selected in prepare by
+`CONFIG_WEBRTC_AEC_BACKEND_SELECT`. With the default automatic selection a
+multi-channel echo reference uses AEC3 and a mono reference uses the Float AEC,
+so e.g. a stereo reference WoV capture and a mono reference VoIP capture can run
+side by side. A backend that the selection cannot pick is removed by the linker.
+
 ### 1. Modern WebRTC AEC3 (Panther Lake / ACE 3.0)
 
 ```ini
@@ -83,6 +90,9 @@ CONFIG_COMP_WEBRTC_AEC_STUB=n
 CONFIG_WEBRTC_AEC_BACKEND_AEC3=y
 CONFIG_WEBRTC_AEC_PERF_TELEMETRY=y
 ```
+
+The Float AEC is enabled by default too, and is used for the instances with a
+mono echo reference.
 
 ### 2. Classic Float AEC (MDF)
 
@@ -114,24 +124,27 @@ CONFIG_WEBRTC_AEC_SUPPRESSION_LEVEL=1
 | Option | Default | Type / Range | Description |
 |---|---|---|---|
 | `CONFIG_COMP_WEBRTC_AEC` | n | tristate (`y`/`m`/`n`) | Enable WebRTC AEC module |
-| `CONFIG_COMP_WEBRTC_AEC_STUB` | y | bool | Build pass-through stub |
-| `CONFIG_WEBRTC_AEC_BACKEND_AEC3` | y | bool | Use modern WebRTC AEC3 (C++17) backend |
-| `CONFIG_WEBRTC_AEC_BACKEND_FLOAT` | n | bool | Use classic floating-point MDF AEC backend |
-| `CONFIG_WEBRTC_AEC_BACKEND_AECM` | n | bool | Use classic fixed-point integer AECm backend |
+| `CONFIG_COMP_WEBRTC_AEC_STUB` | n | bool | Build only the pass-through stub |
+| `CONFIG_WEBRTC_AEC_BACKEND_AEC3` | n | bool (`y` module only) | Build the modern WebRTC AEC3 (C++17) backend |
+| `CONFIG_WEBRTC_AEC_BACKEND_FLOAT` | y (built-in module) | bool | Build the classic floating-point MDF AEC backend |
+| `CONFIG_WEBRTC_AEC_BACKEND_AECM` | y (`m` module without Float) | bool | Build the classic fixed-point integer AECm backend |
+| `CONFIG_WEBRTC_AEC_BACKEND_SELECT` | `WEBRTC_AEC_SELECT_AUTO` | choice | Select the backend by the echo reference channel count, or always one backend |
 | `CONFIG_WEBRTC_AEC_PERF_TELEMETRY` | y | bool | Enable real-time cycle profiling via printk |
 | `CONFIG_WEBRTC_AEC_FILTER_LEN_MS` | 64 | int (`32`, `64`, `128`) | AECm adaptive filter length in ms |
 | `CONFIG_WEBRTC_AEC_SUPPRESSION_LEVEL` | 1 | int (`0` - `2`) | AECm comfort-noise suppression level |
 | `CONFIG_WEBRTC_AEC_SAMPLE_RATE_HZ` | 16000 | int (`8000`, `16000`) | Native AEC processing rate (32/48 kHz resampled) |
-| `CONFIG_WEBRTC_AEC_DELAY_MS` | 0 (Float), 20 | int (`0` - `15` Float, `0` - `500`) | Nominal echo path / soundcard buffer delay in ms; for Float the reference to echo delay, must not exceed the real delay |
+| `CONFIG_WEBRTC_AEC_DELAY_MS` | 0 | int (`0` - `15`, Float) | Float AEC reference to echo delay in ms, must not exceed the real delay |
+| `CONFIG_WEBRTC_AEC_AEC3_DELAY_MS` | 20 | int (`0` - `500`, AEC3) | AEC3 nominal echo path delay in ms, used with `WEBRTC_AEC_AEC3_EXTERNAL_DELAY_EST` |
+| `CONFIG_WEBRTC_AEC_AECM_DELAY_MS` | 20 | int (`0` - `500`, AECm) | AECm nominal echo path / soundcard buffer delay in ms |
 | `CONFIG_WEBRTC_AEC_MIC_DELAY_MS` | 8 | int (`0` - `20`, Float and AEC3) | Microphone delay to keep the echo after the reference, AEC3 fixed capture delay |
 | `CONFIG_WEBRTC_AEC_ERLE_TRACE` | n | bool (Float and AEC3) | 1 s ERLE, mic and reference level trace over far-end active frames; AEC3 with linear output reports the linear filter ERLE |
 | `CONFIG_WEBRTC_AEC_REF_GAIN` | 16 | int (`1` - `256`) | Float AEC linear gain on the reference, speeds up convergence |
 | `CONFIG_WEBRTC_AEC_DELAY_DEBUG` | n | bool | Float AEC delay estimate and level trace every 5 s |
 | `CONFIG_WEBRTC_AEC_STEREO_DOWNMIX_REF` | n | bool | Downmix multi-channel reference to mono before AEC |
 | `CONFIG_WEBRTC_AEC_STEREO_CONTENT_DETECT` | y | bool (AEC3) | Dynamic stereo vs. dual-mono content detector |
-| `CONFIG_WEBRTC_AEC_AEC3_EXTERNAL_DELAY_EST` | n | bool (AEC3) | Lock AEC3 to `WEBRTC_AEC_DELAY_MS` instead of matched filter |
+| `CONFIG_WEBRTC_AEC_AEC3_EXTERNAL_DELAY_EST` | n | bool (AEC3) | Lock AEC3 to `WEBRTC_AEC_AEC3_DELAY_MS` instead of matched filter |
 | `CONFIG_WEBRTC_AEC_AEC3_FILTER_BLOCKS` | 12 | int (`1` - `30`, AEC3) | AEC3 refined/coarse adaptive filter length in 4 ms blocks |
-| `CONFIG_WEBRTC_AEC_AEC3_HW_FPU` | n | bool (AEC3) | Build AEC3 with hardware FPU instructions instead of soft-float |
+| `CONFIG_WEBRTC_AEC_AEC3_HW_FPU` | n | bool (AEC3) | Build the webrtc_aec sources, also the Float AEC if built in, with hardware FPU instructions instead of soft-float |
 | `CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE` | 0 | int (bytes, AEC3) | Create AEC3 into one block allocated in prepare, to fail with -ENOMEM instead of a DSP panic, 0 to allocate from the heap |
 | `CONFIG_WEBRTC_AEC_AEC3_COARSE_FILTER` | y | bool (AEC3) | Enable AEC3 coarse filter output fallback |
 | `CONFIG_WEBRTC_AEC_AEC3_COARSE_FILTER_BLOCKS` | 0 | int (`0` - `30`, AEC3) | AEC3 coarse filter length in 4 ms blocks, 0 for the refined filter length |
