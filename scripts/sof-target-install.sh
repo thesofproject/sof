@@ -10,7 +10,6 @@ do
 	scp tools/build_tools/topology/*.tplg root@${host}:/lib/firmware/intel/sof-tplg/
 	scp tools/build_tools/logger/sof-logger \
 		build_*_*/src/arch/xtensa/sof-*.ldc \
-		tools/coredumper/* \
 		tools/build_tools/eqctl/sof-eqctl \
 		tools/kmod_scripts/* \
 		root@${host}:~/

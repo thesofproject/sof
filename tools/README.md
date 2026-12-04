@@ -107,33 +107,32 @@ set clock value to 19.9 (MHz).
 	$ sof-logger -l ldc_file -i trace_dump -o out_file -c 19.9
 
 
-### sof-coredump-reader
+### Core dumps
 
-Tool for processing FW stack dumps. In verbose mode it prints the stack leading
-to the core dump including DSP registers and function calls.
-It outputs unwrapped gdb command function call addresses to human readable
-function call format either to a file or stdout.
+The firmware uses the Zephyr core dump support (`CONFIG_DEBUG_COREDUMP`), so
+the Zephyr tools read its core dumps. See the Zephyr documentation in
+`zephyr/doc/services/debugging/coredump.rst`.
 
-```
-Usage sof-coredump-reader.py [-h] [-a ARCH] [-c] [-l COLUMNCOUNT] [-v]
-				(--stdout | -o OUTFILE) [--stdin | -i INFILE]
+On Intel ADSP platforms the dump goes to the telemetry slot of the debug memory
+window. After a firmware panic, the Linux SOF driver prints the registers and
+the stack, and `/sys/kernel/debug/sof/exception` returns the raw dump. Serve it
+to gdb with the Zephyr core dump gdb server:
 
--h			show this help message and exit
--a ARCH			determine architecture of dump file; valid archs are: LE64bit, LE32bit
--c			set output to be colourful
--l COLUMNCOUNT		set how many colums to group the output in
--v			increase output verbosity
---stdin			input is from stdin
--i INFILE		path to sys dump bin
---stdout		output is to stdout
--o OUTFILE		output is to FILE
+```bash
+cat /sys/kernel/debug/sof/exception > coredump.bin
+zephyr/scripts/coredump/coredump_gdbserver.py build-<platform>/zephyr/zephyr.elf coredump.bin
 ```
 
-**sof-coredump-to-gdb.sh** shows example usage of sof-coredump-reader.py
-We read from dump file into sof-coredump-reader.py,
-then we pipe its output to xt-gdb, which operates on given elf-file.
+Then connect the gdb of the platform toolchain to it:
 
-    $ ./sof-coredump-to-gdb.sh sof-tgl dump_file
+```bash
+<toolchain>-gdb build-<platform>/zephyr/zephyr.elf -ex "target remote :1234" -ex bt
+```
+
+On QEMU (`qemu_xtensa`), build with `CONFIG_DEBUG_COREDUMP=y` and
+`CONFIG_DEBUG_COREDUMP_BACKEND_LOGGING=y`. The dump then goes to the console, and
+`zephyr/scripts/coredump/coredump_serial_log_parser.py` turns the console log
+into a dump file for the gdb server.
 
 ### tests
 
