@@ -70,6 +70,8 @@ struct cadence_codec_data {
 	uint32_t api_id;
 	struct module_config setup_cfg;
 	uint32_t flac_max_blocksize;	/* FLAC: decoder output block size (samples) */
+	uint64_t stream_pos;		/* byte offset of the next input byte in the stream */
+	uint64_t stream_end;		/* byte offset of the end of the stream, 0 if not known */
 };
 
 enum cadence_api_id {
