@@ -90,6 +90,11 @@ CONFIG_COMP_WEBRTC_AEC_STUB=n
 CONFIG_WEBRTC_AEC_BACKEND_FLOAT=y
 ```
 
+The float backend outputs the linear filter error without residual echo
+suppression, which keeps the near-end talker intact for wake on voice
+and barge-in. The far-end buffers and delay search are sized for a
+reference to echo delay of at most 15 ms.
+
 ### 3. Classic Fixed-Point AECm (Mobile / Low-Power Integer)
 
 ```ini
@@ -115,7 +120,9 @@ CONFIG_WEBRTC_AEC_SUPPRESSION_LEVEL=1
 | `CONFIG_WEBRTC_AEC_FILTER_LEN_MS` | 64 | int (`32`, `64`, `128`) | AECm adaptive filter length in ms |
 | `CONFIG_WEBRTC_AEC_SUPPRESSION_LEVEL` | 1 | int (`0` - `2`) | AECm comfort-noise suppression level |
 | `CONFIG_WEBRTC_AEC_SAMPLE_RATE_HZ` | 16000 | int (`8000`, `16000`) | Native AEC processing rate (32/48 kHz resampled) |
-| `CONFIG_WEBRTC_AEC_DELAY_MS` | 20 | int (`0` - `500`) | Nominal echo path / soundcard buffer delay in ms |
+| `CONFIG_WEBRTC_AEC_DELAY_MS` | 0 (Float), 20 | int (`0` - `15` Float, `0` - `500`) | Nominal echo path / soundcard buffer delay in ms; for Float the reference to echo delay, must not exceed the real delay |
+| `CONFIG_WEBRTC_AEC_REF_GAIN` | 16 | int (`1` - `256`) | Float AEC linear gain on the reference, speeds up convergence |
+| `CONFIG_WEBRTC_AEC_DELAY_DEBUG` | n | bool | Float AEC delay estimate and level trace every 5 s |
 | `CONFIG_WEBRTC_AEC_STEREO_DOWNMIX_REF` | n | bool | Downmix multi-channel reference to mono before AEC |
 | `CONFIG_WEBRTC_AEC_STEREO_CONTENT_DETECT` | y | bool (AEC3) | Dynamic stereo vs. dual-mono content detector |
 | `CONFIG_WEBRTC_AEC_AEC3_EXTERNAL_DELAY_EST` | n | bool (AEC3) | Lock AEC3 to `WEBRTC_AEC_DELAY_MS` instead of matched filter |
