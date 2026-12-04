@@ -116,16 +116,17 @@ config WEBRTC_AEC_REF_GAIN
 	  reference level shortens that. No clipping risk, the AEC is float.
 
 config WEBRTC_AEC_MIC_DELAY_MS
-	int "Float AEC microphone delay in ms"
+	int "AEC microphone delay in ms"
 	range 0 20
 	default 8
-	depends on WEBRTC_AEC_BACKEND_FLOAT
+	depends on WEBRTC_AEC_BACKEND_FLOAT || WEBRTC_AEC_BACKEND_AEC3
 	help
 	  Delay the microphone signal before the AEC. The AEC cannot cancel
 	  echo that arrives before the reference, so if the reference path
 	  latency varies by a few ms between stream starts, a mic delay of
 	  a few ms keeps the echo causal. Adds the same latency to the
-	  capture.
+	  capture. With AEC3 this sets the fixed capture delay in the
+	  AEC3 delay configuration.
 
 config WEBRTC_AEC_DELAY_DEBUG
 	bool "Float AEC echo delay estimation trace"
@@ -214,6 +215,41 @@ config WEBRTC_AEC_AEC3_COARSE_FILTER
 	help
 	  Enable AEC3 coarse linear filter output selection when the refined
 	  filter temporarily diverges.
+
+config WEBRTC_AEC_AEC3_COARSE_FILTER_BLOCKS
+	int "AEC3 coarse adaptive filter length in 4 ms blocks"
+	range 0 30
+	default 0
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Length of the AEC3 coarse filter, 0 for the same length as the
+	  refined filter. The coarse filter is always adapted, also with
+	  WEBRTC_AEC_AEC3_COARSE_FILTER disabled, so a shorter coarse filter
+	  saves MCPS. A value larger than WEBRTC_AEC_AEC3_FILTER_BLOCKS is
+	  limited to it.
+
+config WEBRTC_AEC_AEC3_LINEAR_OUTPUT
+	bool "Output the AEC3 linear filter result"
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Output the echo cancelled signal of the AEC3 linear adaptive filter,
+	  without the residual echo suppression and comfort noise. This gives
+	  a more linear signal for e.g. keyword recognition, with more
+	  residual echo. Supported at 16 kHz processing rate only. The
+	  residual echo suppressor is not run, which also saves MCPS.
+
+config WEBRTC_AEC_AEC3_ADAPT_RATE_PCT
+	int "AEC3 converged state adaptation speed in percent"
+	range 10 100
+	default 100
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Scale the AEC3 coarse filter NLMS step and the refined filter
+	  leakage, which limits how fast the refined filter step size can
+	  grow, after the initial convergence. A smaller value gives a more
+	  stable filter with less misadjustment during double talk and music,
+	  but slower tracking of echo path changes. 100 keeps the WebRTC
+	  defaults.
 
 config WEBRTC_AEC_DELAY_AGNOSTIC
 	bool "Enable delay-agnostic mode in Classic Float AEC"

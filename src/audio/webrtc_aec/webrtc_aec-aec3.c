@@ -65,6 +65,10 @@ static int webrtc_aec3_backend_configure(struct processing_module *mod, int samp
 #else
 		.filter_length_blocks = 12,
 #endif
+		.coarse_filter_length_blocks = CONFIG_WEBRTC_AEC_AEC3_COARSE_FILTER_BLOCKS,
+		.linear_output = IS_ENABLED(CONFIG_WEBRTC_AEC_AEC3_LINEAR_OUTPUT),
+		.adapt_rate_pct = CONFIG_WEBRTC_AEC_AEC3_ADAPT_RATE_PCT,
+		.capture_delay_ms = CONFIG_WEBRTC_AEC_MIC_DELAY_MS,
 		.use_external_delay_estimator = IS_ENABLED(CONFIG_WEBRTC_AEC_AEC3_EXTERNAL_DELAY_EST),
 		.enable_coarse_filter = IS_ENABLED(CONFIG_WEBRTC_AEC_AEC3_COARSE_FILTER),
 		.detect_stereo_content = IS_ENABLED(CONFIG_WEBRTC_AEC_STEREO_CONTENT_DETECT),
@@ -92,10 +96,12 @@ static int webrtc_aec3_backend_configure(struct processing_module *mod, int samp
 
 	rd->num_mic_channels = cfg.num_capture_channels;
 	rd->num_ref_channels = cfg.num_render_channels;
-	comp_info(mod->dev, "webrtc_aec: AEC3 configured rate=%d mic=%d ref=%d blocks=%d ext_delay=%d stereo_det=%d",
+	comp_info(mod->dev, "webrtc_aec: AEC3 configured rate=%d mic=%d ref=%d blocks=%d coarse=%d ext_delay=%d stereo_det=%d linear=%d adapt=%d%% mic_delay=%d ms",
 		  sample_rate_hz, rd->num_mic_channels, rd->num_ref_channels,
-		  cfg.filter_length_blocks, cfg.use_external_delay_estimator,
-		  cfg.detect_stereo_content);
+		  cfg.filter_length_blocks, cfg.coarse_filter_length_blocks,
+		  cfg.use_external_delay_estimator, cfg.detect_stereo_content,
+		  cfg.linear_output && sample_rate_hz == 16000, cfg.adapt_rate_pct,
+		  cfg.capture_delay_ms);
 	return 0;
 }
 
