@@ -250,13 +250,14 @@ the rest of the region for the interim heap, and kernel code, including the `vre
 syscalls, refuses to allocate from or free to that range and logs the caller. When the
 pipeline is complete, the IPC user thread gets the range with the `vregion_interim_get()`
 syscall, which only the LL and IPC user threads may call, and initialises the heap in it. The
-heap header at the start of the range holds the usage counters, which telemetry reads as
-numbers each time it collects the region data, and the `sys_heap` object. The user threads
-find the header of a region in a table in the system user partition, under a `sys_mutex`
-there, so `sof_ctx_alloc()`, `sof_ctx_free()` and the object pools allocate from the heap
-with no syscall, through `vregion_user_alloc_align()` and `vregion_user_free()`. The heap is
-removed when the pipeline is freed, after its modules. The kernel still runs the interim heap
-of the DP module regions, which are mapped into the LL memory domain too.
+heap header at the start of the range holds the `sys_heap` object and the usage counters.
+Telemetry copies the counters as numbers in system calls of the LL and IPC user threads, as
+kernel threads must not access the region memory. The user threads find the header of a
+region in a table in the system user partition, under a `sys_mutex` there, so
+`sof_ctx_alloc()`, `sof_ctx_free()` and the object pools allocate from the heap with no
+syscall, through `vregion_user_alloc_align()` and `vregion_user_free()`. The heap is removed
+when the pipeline is freed, after its modules. The kernel still runs the interim heap of the
+DP module regions, which are mapped into the LL memory domain too.
 
 The fast_get area holds the `fast_get()` copies of the LL modules, such as SRC coefficients.
 LL and IPC user threads get them with the `fast_get_ll()` and `fast_put_ll()` syscalls, and all

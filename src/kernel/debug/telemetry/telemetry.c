@@ -1293,6 +1293,7 @@ static void telemetry_update(uint32_t begin_stamp, uint32_t current_stamp)
 		if ((ticks & 0x3ff) == 0) {
 			/* in a system call of the LL user thread with SOF_USERSPACE_LL */
 			telemetry_sample_ll_user_heap();
+			telemetry_sample_vregion_user_heaps();
 			telemetry_bg_reschedule(K_NO_WAIT);
 		}
 	}
@@ -1322,6 +1323,7 @@ void z_impl_telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
 
 	/* streams allocate and free LL user memory when they start and stop */
 	telemetry_sample_ll_user_heap();
+	telemetry_sample_vregion_user_heaps();
 
 	tel_state()->ll_task_count[core] = count;
 	if (telemetry_ext_ready && wnd) {
@@ -1353,6 +1355,7 @@ void z_impl_telemetry_notify_ll_task_count(int core, unsigned int n_tasks)
 void z_impl_telemetry_sync_user(void)
 {
 	telemetry_sample_ll_user_heap();
+	telemetry_sample_vregion_user_heaps();
 }
 
 #ifdef CONFIG_USERSPACE

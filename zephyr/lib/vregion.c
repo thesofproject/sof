@@ -14,6 +14,9 @@
 #include <zephyr/sys/dlist.h>
 #include <zephyr/app_memory/mem_domain.h>
 #include <zephyr/logging/log.h>
+#ifdef CONFIG_SOF_VREGION_USER_HEAP
+#include <zephyr/internal/syscall_handler.h>
+#endif
 #include <sof/kernel/lib/vpage.h>
 #include <sof/lib/vregion.h>
 #include <sof/debug/telemetry/telemetry.h>
@@ -142,7 +145,25 @@ static struct vregion *tel_vregions[SOF_TEL_MAX_VREGIONS];
 static struct sof_tel_vregion_info tel_vregion_snap[SOF_TEL_MAX_VREGIONS];
 static uint16_t tel_vregions_created;
 
-static void vregion_tel_fill_info(struct vregion *vr, struct sof_tel_vregion_info *info)
+/*
+ * The counters of a user-mode heap are in the region memory, which kernel
+ * threads such as the telemetry work must not access: that leaves kernel-ring
+ * DTLB entries, on which the user threads of the same core then fault. So
+ * read them only in the system calls of the user threads, which map the
+ * region, and keep the last values otherwise.
+ */
+static bool vregion_tel_user_readable(void)
+{
+#ifdef CONFIG_SOF_VREGION_USER_HEAP
+	return k_is_in_user_syscall();
+#else
+	return false;
+#endif
+}
+
+/* @prev: the last info of vr, for the values that can not be read now, or NULL */
+static void vregion_tel_fill_info(struct vregion *vr, struct sof_tel_vregion_info *info,
+				  const struct sof_tel_vregion_info *prev)
 {
 	memset(info, 0, sizeof(*info));
 	info->base_va = (uint32_t)POINTER_TO_UINT(vr->base);
@@ -152,7 +173,8 @@ static void vregion_tel_fill_info(struct vregion *vr, struct sof_tel_vregion_inf
 	info->lifetime_size_bytes = (uint32_t)vr->lifetime.size;
 	info->lifetime_used_bytes = (uint32_t)MIN(vr->lifetime.used, vr->lifetime.size);
 	info->lifetime_free_count = (uint16_t)MIN(vr->lifetime.free_count, UINT16_MAX);
-	if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_FLAG_USER_HEAP) {
+	if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_FLAG_USER_HEAP &&
+	    vregion_tel_user_readable()) {
 		/* user-writable counters at the start of the range, only copied as numbers */
 		const volatile struct vregion_user_heap_stats *stats =
 			sys_cache_uncached_ptr_get((__sparse_force void __sparse_cache *)
@@ -161,6 +183,10 @@ static void vregion_tel_fill_info(struct vregion *vr, struct sof_tel_vregion_inf
 
 		info->interim_alloc_bytes = (uint32_t)allocated;
 		info->interim_free_kb = (uint16_t)((vr->interim_size - allocated) >> 10);
+	} else if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_FLAG_USER_HEAP &&
+		   prev) {
+		info->interim_alloc_bytes = prev->interim_alloc_bytes;
+		info->interim_free_kb = prev->interim_free_kb;
 	}
 #if CONFIG_SYS_HEAP_RUNTIME_STATS
 	if (vr->type == VREGION_MEM_TYPE_INTERIM && !(vr->flags & VREGION_FLAG_USER_HEAP) &&
@@ -181,9 +207,9 @@ static void vregion_tel_sync_locked(struct vregion *vr)
 {
 	struct sof_tel_vregion_info info;
 
-	vregion_tel_fill_info(vr, &info);
 	for (int i = 0; i < SOF_TEL_MAX_VREGIONS; i++) {
 		if (tel_vregions[i] == vr) {
+			vregion_tel_fill_info(vr, &info, &tel_vregion_snap[i]);
 			tel_vregion_snap[i] = info;
 			break;
 		}
@@ -194,7 +220,7 @@ static void vregion_tel_register(struct vregion *vr)
 {
 	struct sof_tel_vregion_info info;
 
-	vregion_tel_fill_info(vr, &info);
+	vregion_tel_fill_info(vr, &info, NULL);
 	tel_vregions_created++;
 	for (int i = 0; i < SOF_TEL_MAX_VREGIONS; i++) {
 		if (!tel_vregions[i]) {
@@ -939,24 +965,31 @@ int vregion_pinned_put(struct vregion *vr)
 #endif
 
 #ifdef CONFIG_SOF_TELEMETRY_VREGION
+#ifdef CONFIG_SOF_VREGION_USER_HEAP
 /*
- * The user threads run the user-mode heaps without system calls, so read
- * their counters when telemetry is collected. The list lock keeps the
- * listed regions, and so their memory, from being freed meanwhile.
+ * The user threads run the user-mode heaps without system calls, so their
+ * system calls sample the counters from time to time, see
+ * vregion_tel_user_readable(). The list lock keeps the listed regions, and so
+ * their memory, from being freed meanwhile. A busy lock skips the sample, so
+ * that the LL thread is not held up.
  */
-static void vregion_tel_sync_user_heaps(void)
+void telemetry_sample_vregion_user_heaps(void)
 {
 	struct vregion *vr;
 
-	k_mutex_lock(&vregion_list_lock, K_FOREVER);
+	if (k_mutex_lock(&vregion_list_lock, K_NO_WAIT))
+		return;
+
 	SYS_DLIST_FOR_EACH_CONTAINER(&vregion_list, vr, node) {
-		k_mutex_lock(&vr->lock, K_FOREVER);
+		if (k_mutex_lock(&vr->lock, K_NO_WAIT))
+			continue;
 		if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_FLAG_USER_HEAP)
 			vregion_tel_sync_locked(vr);
 		k_mutex_unlock(&vr->lock);
 	}
 	k_mutex_unlock(&vregion_list_lock);
 }
+#endif
 
 void telemetry_collect_vregion_stats(struct sof_tel_vregion_section *vsec)
 {
@@ -964,9 +997,6 @@ void telemetry_collect_vregion_stats(struct sof_tel_vregion_section *vsec)
 
 	if (!vsec)
 		return;
-
-	if (IS_ENABLED(CONFIG_SOF_VREGION_USER_HEAP))
-		vregion_tel_sync_user_heaps();
 
 	for (int i = 0; i < SOF_TEL_MAX_VREGIONS; i++) {
 		if (!tel_vregions[i]) {

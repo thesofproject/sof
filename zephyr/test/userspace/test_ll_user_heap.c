@@ -571,6 +571,8 @@ enum vregion_heap_test_case {
 	VHEAP_ALLOC_CORRUPTED,
 	/* get the interim range */
 	VHEAP_INTERIM_GET,
+	/* copy the counters for telemetry */
+	VHEAP_TEL_SYNC,
 };
 
 static void check_vheap_alloc(bool coherent, size_t bytes, size_t align)
@@ -652,6 +654,9 @@ static void vheap_user_function(void *p1, void *p2, void *p3)
 	case VHEAP_INTERIM_GET:
 		(void)vregion_interim_get(test_vreg, &start, &size);
 		break;
+	case VHEAP_TEL_SYNC:
+		telemetry_sync_user();
+		return;
 	default:
 		zassert_unreachable("unknown test case");
 	}
@@ -739,6 +744,8 @@ static uint32_t tel_interim_alloc_bytes(void)
 {
 	int i;
 
+	/* the IPC user thread copies the counters, the kernel does not read them */
+	run_vheap_case(VHEAP_TEL_SYNC, true, false);
 	telemetry_collect_vregion_stats(&tel_vsec);
 	for (i = 0; i < SOF_TEL_MAX_VREGIONS; i++)
 		if (tel_vsec.vregions[i].base_va == test_vreg_base)
@@ -768,7 +775,7 @@ ZTEST(userspace_vregion_user_heap, kernel_use_refused)
 	allocated = stats->allocated_bytes;
 	zassert_true(allocated >= 64);
 #if CONFIG_SOF_TELEMETRY_VREGION
-	/* the allocation made no system call, telemetry reads it anyway */
+	/* the allocation made no system call, the user threads copy the counters */
 	zassert_equal(tel_interim_alloc_bytes(), allocated);
 #endif
 
