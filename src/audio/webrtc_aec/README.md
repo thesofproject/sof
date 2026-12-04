@@ -21,7 +21,7 @@ Wraps WebRTC's Acoustic Echo Cancellation algorithms behind the SOF `module_inte
   - **Fast Ooura RDFT**: 128-point split-radix real discrete Fourier transform replacing generic recursive FFTs.
   - **Branchless Soft-Float**: Fast mantissa seed lookup + Newton-Raphson iterations (`FastFloatSqrt`, `FastFloatDiv`).
   - **Zero Heap Allocations**: All frame buffers and filter states pre-allocated in static DSP heap during initialization.
-- **Cycle Telemetry**: Built-in microsecond cycle telemetry (`CONFIG_WEBRTC_AEC_PERF_TELEMETRY`) outputting real-time phase breakdowns (`[AEC3_P1]`, `[AEC3_P2]`).
+- **Cycle Telemetry**: Built-in microsecond cycle telemetry (`CONFIG_WEBRTC_AEC_PERF_TELEMETRY`) outputting real-time phase breakdowns (`[AEC3_P1]`, `[AEC3_P2]`), and a 1 s AEC3 trace of the delay estimate, ERL, ERLE and maximum frame load.
 
 ---
 
@@ -123,6 +123,7 @@ CONFIG_WEBRTC_AEC_SUPPRESSION_LEVEL=1
 | `CONFIG_WEBRTC_AEC_SAMPLE_RATE_HZ` | 16000 | int (`8000`, `16000`) | Native AEC processing rate (32/48 kHz resampled) |
 | `CONFIG_WEBRTC_AEC_DELAY_MS` | 0 (Float), 20 | int (`0` - `15` Float, `0` - `500`) | Nominal echo path / soundcard buffer delay in ms; for Float the reference to echo delay, must not exceed the real delay |
 | `CONFIG_WEBRTC_AEC_MIC_DELAY_MS` | 8 | int (`0` - `20`, Float and AEC3) | Microphone delay to keep the echo after the reference, AEC3 fixed capture delay |
+| `CONFIG_WEBRTC_AEC_ERLE_TRACE` | n | bool (Float and AEC3) | 1 s ERLE, mic and reference level trace over far-end active frames; AEC3 with linear output reports the linear filter ERLE |
 | `CONFIG_WEBRTC_AEC_REF_GAIN` | 16 | int (`1` - `256`) | Float AEC linear gain on the reference, speeds up convergence |
 | `CONFIG_WEBRTC_AEC_DELAY_DEBUG` | n | bool | Float AEC delay estimate and level trace every 5 s |
 | `CONFIG_WEBRTC_AEC_STEREO_DOWNMIX_REF` | n | bool | Downmix multi-channel reference to mono before AEC |

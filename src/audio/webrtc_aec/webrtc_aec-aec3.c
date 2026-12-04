@@ -15,10 +15,19 @@
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <errno.h>
+#include <math.h>
 #include "webrtc_aec.h"
 #include "webrtc_aec3_wrapper.h"
 
 LOG_MODULE_DECLARE(webrtc_aec, CONFIG_SOF_LOG_LEVEL);
+
+#ifdef CONFIG_WEBRTC_AEC_ERLE_TRACE
+/* 100 frames of 10 ms */
+#define WEBRTC_AEC3_ERLE_FRAMES		100
+/* Far-end active when the mean reference channel is above -50 dBFS */
+#define WEBRTC_AEC3_ERLE_REF_MIN	(32768.0f * 32768.0f * 1e-5f)
+#define WEBRTC_AEC3_FS_ENERGY		(32768.0f * 32768.0f)
+#endif
 
 struct webrtc_aec3_data {
 	webrtc_aec3_inst_t *aec3;
@@ -28,6 +37,14 @@ struct webrtc_aec3_data {
 	uint32_t aec3_frames;
 	uint64_t aec3_ref_cyc;
 	uint64_t aec3_mic_cyc;
+	uint32_t aec3_max_cyc;		/* maximum frame cycles in the trace period */
+#ifdef CONFIG_WEBRTC_AEC_ERLE_TRACE
+	int	erle_frames;		/* frames in the current trace period */
+	int	erle_active;		/* frames with an active reference */
+	float	erle_mic_e;		/* microphone energy in the active frames */
+	float	erle_out_e;		/* output energy in the active frames */
+	float	erle_ref_e;		/* mean reference channel energy in the active frames */
+#endif
 	float   ref_f[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FRAME_SAMPLES_16K];
 	float   mic_f[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FRAME_SAMPLES_16K];
 	float   out_f[WEBRTC_AEC_CHANNELS_MAX][WEBRTC_AEC_FRAME_SAMPLES_16K];
@@ -86,6 +103,14 @@ static int webrtc_aec3_backend_configure(struct processing_module *mod, int samp
 	rd->aec3_frames = 0;
 	rd->aec3_ref_cyc = 0;
 	rd->aec3_mic_cyc = 0;
+	rd->aec3_max_cyc = 0;
+#ifdef CONFIG_WEBRTC_AEC_ERLE_TRACE
+	rd->erle_frames = 0;
+	rd->erle_active = 0;
+	rd->erle_mic_e = 0.0f;
+	rd->erle_out_e = 0.0f;
+	rd->erle_ref_e = 0.0f;
+#endif
 
 	rd->aec3 = webrtc_aec3_create_cfg(&cfg);
 	if (!rd->aec3) {
@@ -140,6 +165,80 @@ static int webrtc_aec3_backend_get_metrics(struct processing_module *mod,
 
 	return webrtc_aec3_get_metrics(rd->aec3, erl_db, erle_db, delay_ms);
 }
+
+#ifdef CONFIG_WEBRTC_AEC_ERLE_TRACE
+/**
+ * webrtc_aec3_db_round() - Round a dB value to the nearest integer.
+ * @db: value in dB
+ *
+ * Return: rounded value
+ */
+static int webrtc_aec3_db_round(float db)
+{
+	return (int)(db + (db >= 0.0f ? 0.5f : -0.5f));
+}
+
+/**
+ * webrtc_aec3_erle() - Accumulate and trace the ERLE every 1 s.
+ * Same measure and trace format as the Float AEC: microphone energy versus
+ * output energy over the frames with an active reference. The microphone
+ * channel 0 is used, it is the downmix for a mono output. Near-end speech in
+ * the active frames lowers the value. With the linear output this is the
+ * linear filter ERLE, which is not comparable to the Float AEC ERLE with its
+ * nonlinear processing.
+ * @mod:              processing module
+ * @rd:               backend data with the float frame buffers
+ * @frame_samples:    samples per channel in the frame
+ * @num_ref_channels: reference channel count
+ */
+static void webrtc_aec3_erle(struct processing_module *mod,
+			     struct webrtc_aec3_data *rd, int frame_samples,
+			     int num_ref_channels)
+{
+	float ref_e = 0.0f, mic_e = 0.0f, out_e = 0.0f;
+	float norm;
+	int i, ch;
+
+	for (ch = 0; ch < num_ref_channels; ch++)
+		for (i = 0; i < frame_samples; i++)
+			ref_e += rd->ref_f[ch][i] * rd->ref_f[ch][i];
+	ref_e /= num_ref_channels;
+
+	for (i = 0; i < frame_samples; i++) {
+		mic_e += rd->mic_f[0][i] * rd->mic_f[0][i];
+		out_e += rd->out_f[0][i] * rd->out_f[0][i];
+	}
+
+	if (ref_e > WEBRTC_AEC3_ERLE_REF_MIN * frame_samples) {
+		rd->erle_ref_e += ref_e;
+		rd->erle_mic_e += mic_e;
+		rd->erle_out_e += out_e;
+		rd->erle_active++;
+	}
+
+	if (++rd->erle_frames < WEBRTC_AEC3_ERLE_FRAMES)
+		return;
+
+	if (rd->erle_active) {
+		float mic = rd->erle_mic_e > 1.0f ? rd->erle_mic_e : 1.0f;
+		float out = rd->erle_out_e > 1.0f ? rd->erle_out_e : 1.0f;
+
+		norm = WEBRTC_AEC3_FS_ENERGY * rd->erle_active * frame_samples;
+		comp_info(mod->dev,
+			  "webrtc_aec: ERLE %d dB mic %d ref %d dBFS active %d%%",
+			  webrtc_aec3_db_round(10.0f * log10f(mic / out)),
+			  webrtc_aec3_db_round(10.0f * log10f(mic / norm)),
+			  webrtc_aec3_db_round(10.0f * log10f(rd->erle_ref_e / norm)),
+			  rd->erle_active * 100 / WEBRTC_AEC3_ERLE_FRAMES);
+	}
+
+	rd->erle_frames = 0;
+	rd->erle_active = 0;
+	rd->erle_mic_e = 0.0f;
+	rd->erle_out_e = 0.0f;
+	rd->erle_ref_e = 0.0f;
+}
+#endif
 
 static int webrtc_aec3_backend_process_frame(struct processing_module *mod,
 					     const int16_t *const *mic,
@@ -211,7 +310,16 @@ static int webrtc_aec3_backend_process_frame(struct processing_module *mod,
 #if IS_ENABLED(CONFIG_WEBRTC_AEC_PERF_TELEMETRY)
 	rd->aec3_ref_cyc += (uint64_t)(t1 - t0);
 	rd->aec3_mic_cyc += (uint64_t)(t2 - t1);
+	rd->aec3_max_cyc = MAX(rd->aec3_max_cyc, t2 - t0);
 	rd->aec3_frames++;
+	if (rd->aec3_frames % 100 == 0) {
+		int erl = 0, erle = 0, delay = 0;
+
+		webrtc_aec3_get_metrics(rd->aec3, &erl, &erle, &delay);
+		comp_info(mod->dev, "webrtc_aec3 metrics: delay=%d ms erl=%d dB erle=%d dB max=%u kcyc",
+			  delay, erl, erle, rd->aec3_max_cyc / 1000);
+		rd->aec3_max_cyc = 0;
+	}
 	if (rd->aec3_frames % 20 == 0) {
 		comp_info(mod->dev, "webrtc_aec3 (%dx%d) perf: f=%u ref=%u kcyc mic=%u kcyc tot=%u kcyc",
 			  num_ref_channels, num_mic_channels, rd->aec3_frames,
@@ -234,6 +342,9 @@ static int webrtc_aec3_backend_process_frame(struct processing_module *mod,
 		}
 	}
 
+#ifdef CONFIG_WEBRTC_AEC_ERLE_TRACE
+	webrtc_aec3_erle(mod, rd, frame_samples, num_ref_channels);
+#endif
 	return 0;
 }
 
