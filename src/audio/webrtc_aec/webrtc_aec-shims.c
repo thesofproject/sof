@@ -4,8 +4,11 @@
 //
 // Memory allocator shims for WebRTC modules.
 //
-// Maps malloc/calloc/free to SOF's rmalloc/rzalloc/rfree on SOF_MEM_FLAG_USER heap.
+// Maps malloc/calloc/free to the module allocator of the webrtc_aec instance
+// whose memory context the current thread has entered, otherwise to SOF's
+// rmalloc/rzalloc/rfree on SOF_MEM_FLAG_USER heap.
 
+#include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -17,154 +20,180 @@
 #include "webrtc_aec.h"
 #if !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
 #include <rtos/userspace_helper.h>
-static APP_SYSUSER_BSS struct processing_module *active_aec_mod;
-static APP_SYSUSER_BSS size_t webrtc_alloc_bytes;
+#define WEBRTC_AEC_BSS APP_SYSUSER_BSS
 #else
-static struct processing_module *active_aec_mod;
-static size_t webrtc_alloc_bytes;
+#define WEBRTC_AEC_BSS
 #endif
 
 LOG_MODULE_DECLARE(webrtc_aec, CONFIG_SOF_LOG_LEVEL);
 
-#if WEBRTC_AEC_HAVE_ARENA
-/**
- * \brief Bump allocator arena for the AEC3 instance.
- *
- * The WebRTC C++ code cannot report an allocation failure without
- * exceptions, so a failed new panics the DSP. To fail gracefully the AEC3
- * backend allocates the whole instance memory as one block in prepare,
- * where a failure is returned as -ENOMEM, and builds the instance into it.
- * Frees of arena memory are ignored, the arena is rewound when the
- * instance is destroyed. Allocations are served from the arena only in the
- * thread that opened it, and when the arena is full they fall back to the
- * heap.
+/*
+ * Memory context entered by webrtc_aec_mem_enter() and the thread that
+ * entered it, NULL if none. Any thread allocates through the shims, e.g. a
+ * C++ new on another core, so a lookup compares only the owner with the
+ * current thread and does not dereference the context. Only the owner uses
+ * the context, which stays valid until the owner exits it.
  */
-struct webrtc_aec_arena {
-	char *base;		/**< Arena start, NULL if not allocated */
-	size_t size;		/**< Arena size in bytes */
-	size_t used;		/**< Bytes used since the last rewind */
-	size_t overflow;	/**< Bytes that did not fit and came from the heap */
-	k_tid_t owner;		/**< Thread that may allocate, NULL if closed */
-};
+static WEBRTC_AEC_BSS struct webrtc_aec_mem *webrtc_mem_cur;
+static WEBRTC_AEC_BSS struct k_thread *webrtc_mem_owner;
 
-#if !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
-static APP_SYSUSER_BSS struct webrtc_aec_arena webrtc_arena;
-#else
-static struct webrtc_aec_arena webrtc_arena;
-#endif
-
-#define WEBRTC_AEC_ARENA_ALIGN	16
-#endif
-
-/**
- * \brief Get the bytes allocated by the WebRTC library since the last reset.
- *
- * Frees are not subtracted, so this is the allocated total, e.g. the
- * footprint of a backend instance when read after its creation.
- *
- * \return Allocated bytes
- */
-size_t webrtc_aec_get_alloc_bytes(void)
+struct webrtc_aec_mem *webrtc_aec_mem_enter(struct webrtc_aec_mem *mem)
 {
-	return webrtc_alloc_bytes;
+	struct webrtc_aec_mem *prev = webrtc_mem_cur;
+
+	mem->prev_owner = webrtc_mem_owner;
+	webrtc_mem_cur = mem;
+	webrtc_mem_owner = k_current_get();
+	return prev;
+}
+
+void webrtc_aec_mem_exit(struct webrtc_aec_mem *prev)
+{
+	/* The context of this thread, entered by the matching enter */
+	struct webrtc_aec_mem *mem = webrtc_mem_cur;
+
+	webrtc_mem_owner = mem ? mem->prev_owner : NULL;
+	webrtc_mem_cur = prev;
 }
 
 /**
- * \brief Reset the allocated bytes counter, see webrtc_aec_get_alloc_bytes().
+ * \brief Get the memory context entered by the current thread.
+ *
+ * \return Memory context, NULL if the current thread has not entered one
  */
-void webrtc_aec_reset_alloc_bytes(void)
+static struct webrtc_aec_mem *webrtc_mem_get(void)
 {
-	webrtc_alloc_bytes = 0;
+	return webrtc_mem_owner == k_current_get() ? webrtc_mem_cur : NULL;
 }
 
 /**
  * \brief Account an allocation and report a failed one.
  *
+ * \param[in] mem  Memory context of the allocation
  * \param[in] p    Allocated memory, NULL if the allocation failed
  * \param[in] size Requested size in bytes
  * \return The p argument
  */
-static void *webrtc_alloc_done(void *p, size_t size)
+static void *webrtc_alloc_done(struct webrtc_aec_mem *mem, void *p, size_t size)
 {
 	if (p)
-		webrtc_alloc_bytes += size;
-	else if (active_aec_mod)
-		comp_err(active_aec_mod->dev,
+		mem->alloc_bytes += size;
+	else
+		comp_err(mem->mod->dev,
 			 "webrtc_aec: alloc of %zu bytes failed, %zu bytes allocated before",
-			 size, webrtc_alloc_bytes);
+			 size, mem->alloc_bytes);
 	return p;
 }
 
-void webrtc_aec_set_active_mod(struct processing_module *mod)
-{
-	active_aec_mod = mod;
-}
-
-struct processing_module *webrtc_aec_get_active_mod(void)
-{
-	return active_aec_mod;
-}
-
 #if WEBRTC_AEC_HAVE_ARENA
-int webrtc_aec_arena_alloc(struct processing_module *mod, size_t size)
-{
-	if (webrtc_arena.base && webrtc_arena.size == size)
-		return 0;
+#define WEBRTC_AEC_ARENA_ALIGN	16
 
-	webrtc_aec_arena_free(mod);
-	webrtc_arena.base = mod_alloc_align(mod, size, WEBRTC_AEC_ARENA_ALIGN);
-	if (!webrtc_arena.base) {
-		comp_err(mod->dev, "webrtc_aec: failed to allocate %zu bytes AEC3 arena", size);
-		return -ENOMEM;
+/*
+ * Arenas of all instances. C++ memory can be freed in any thread, e.g. in
+ * processing, so a free looks up all arenas. Changed only in IPC context.
+ * The lock keeps a looked up arena registered until the lookup is done, so
+ * an arena is not freed while another core checks a pointer against it.
+ * AEC3 is not available in userspace builds, so a spinlock can be used.
+ */
+static WEBRTC_AEC_BSS struct webrtc_aec_arena *webrtc_arenas[WEBRTC_AEC_ARENAS_MAX];
+static WEBRTC_AEC_BSS struct k_spinlock webrtc_arenas_lock;
+
+/**
+ * \brief Add an arena to the arena list.
+ *
+ * \param[in] arena Arena with allocated memory
+ * \return 0 on success, -ENOMEM if the list is full
+ */
+static int webrtc_arena_register(struct webrtc_aec_arena *arena)
+{
+	k_spinlock_key_t key;
+	int ret = -ENOMEM;
+	int i;
+
+	key = k_spin_lock(&webrtc_arenas_lock);
+	for (i = 0; i < WEBRTC_AEC_ARENAS_MAX; i++) {
+		if (!webrtc_arenas[i]) {
+			webrtc_arenas[i] = arena;
+			ret = 0;
+			break;
+		}
 	}
+	k_spin_unlock(&webrtc_arenas_lock, key);
 
-	webrtc_arena.size = size;
-	webrtc_arena.used = 0;
-	webrtc_arena.overflow = 0;
-	webrtc_arena.owner = NULL;
-	return 0;
-}
-
-void webrtc_aec_arena_free(struct processing_module *mod)
-{
-	if (webrtc_arena.base)
-		mod_free(mod, webrtc_arena.base);
-
-	webrtc_arena.base = NULL;
-	webrtc_arena.size = 0;
-	webrtc_arena.owner = NULL;
-}
-
-void webrtc_aec_arena_open(void)
-{
-	webrtc_arena.used = 0;
-	webrtc_arena.overflow = 0;
-	webrtc_arena.owner = webrtc_arena.base ? k_current_get() : NULL;
-}
-
-void webrtc_aec_arena_close(void)
-{
-	webrtc_arena.owner = NULL;
-}
-
-size_t webrtc_aec_arena_used(void)
-{
-	return webrtc_arena.used;
-}
-
-size_t webrtc_aec_arena_overflow(void)
-{
-	return webrtc_arena.overflow;
+	return ret;
 }
 
 /**
- * \brief Check if the arena is open for the current thread.
+ * \brief Remove an arena from the arena list.
  *
- * \return True if the current thread is creating an instance in the arena
+ * \param[in] arena Arena to remove
  */
-static bool webrtc_arena_owner_is_me(void)
+static void webrtc_arena_unregister(struct webrtc_aec_arena *arena)
 {
-	return webrtc_arena.owner && webrtc_arena.owner == k_current_get();
+	k_spinlock_key_t key;
+	int i;
+
+	key = k_spin_lock(&webrtc_arenas_lock);
+	for (i = 0; i < WEBRTC_AEC_ARENAS_MAX; i++)
+		if (webrtc_arenas[i] == arena)
+			webrtc_arenas[i] = NULL;
+	k_spin_unlock(&webrtc_arenas_lock, key);
+}
+
+int webrtc_aec_arena_alloc(struct webrtc_aec_mem *mem, size_t size)
+{
+	struct webrtc_aec_arena *arena = &mem->arena;
+	int ret;
+
+	if (arena->base && arena->size == size)
+		return 0;
+
+	webrtc_aec_arena_free(mem);
+	arena->base = mod_alloc_align(mem->mod, size, WEBRTC_AEC_ARENA_ALIGN);
+	if (!arena->base) {
+		comp_err(mem->mod->dev, "webrtc_aec: failed to allocate %zu bytes AEC3 arena",
+			 size);
+		return -ENOMEM;
+	}
+
+	arena->size = size;
+	arena->used = 0;
+	arena->overflow = 0;
+	arena->open = false;
+	ret = webrtc_arena_register(arena);
+	if (ret < 0) {
+		comp_err(mem->mod->dev, "webrtc_aec: more than %d AEC3 arenas",
+			 WEBRTC_AEC_ARENAS_MAX);
+		webrtc_aec_arena_free(mem);
+	}
+
+	return ret;
+}
+
+void webrtc_aec_arena_free(struct webrtc_aec_mem *mem)
+{
+	struct webrtc_aec_arena *arena = &mem->arena;
+
+	if (!arena->base)
+		return;
+
+	webrtc_arena_unregister(arena);
+	mod_free(mem->mod, arena->base);
+	arena->base = NULL;
+	arena->size = 0;
+	arena->open = false;
+}
+
+void webrtc_aec_arena_open(struct webrtc_aec_mem *mem)
+{
+	mem->arena.used = 0;
+	mem->arena.overflow = 0;
+	mem->arena.open = mem->arena.base != NULL;
+}
+
+void webrtc_aec_arena_close(struct webrtc_aec_mem *mem)
+{
+	mem->arena.open = false;
 }
 
 /**
@@ -175,42 +204,60 @@ static bool webrtc_arena_owner_is_me(void)
  */
 static void *webrtc_arena_get(size_t size)
 {
-	size_t start = ALIGN_UP(webrtc_arena.used, WEBRTC_AEC_ARENA_ALIGN);
+	struct webrtc_aec_mem *mem = webrtc_mem_get();
+	struct webrtc_aec_arena *arena;
+	size_t start;
 
-	if (!webrtc_arena_owner_is_me())
+	if (!mem || !mem->arena.open)
 		return NULL;
 
-	if (start > webrtc_arena.size || size > webrtc_arena.size - start) {
-		webrtc_arena.overflow += size;
+	arena = &mem->arena;
+	start = ALIGN_UP(arena->used, WEBRTC_AEC_ARENA_ALIGN);
+	if (start > arena->size || size > arena->size - start) {
+		arena->overflow += size;
 		return NULL;
 	}
 
-	webrtc_arena.used = start + size;
-	webrtc_alloc_bytes += size;
-	return webrtc_arena.base + start;
+	arena->used = start + size;
+	mem->alloc_bytes += size;
+	return arena->base + start;
 }
 
 /**
- * \brief Check if memory is in the arena.
+ * \brief Check if memory is in an arena.
  *
  * \param[in] ptr Memory to check
- * \return True if ptr is in the arena
+ * \return True if ptr is in the arena of any instance
  */
 static bool webrtc_arena_has(const void *ptr)
 {
+	const struct webrtc_aec_arena *arena;
 	const char *p = ptr;
+	k_spinlock_key_t key;
+	bool found = false;
+	int i;
 
-	return webrtc_arena.base && p >= webrtc_arena.base &&
-	       p < webrtc_arena.base + webrtc_arena.size;
+	key = k_spin_lock(&webrtc_arenas_lock);
+	for (i = 0; i < WEBRTC_AEC_ARENAS_MAX; i++) {
+		arena = webrtc_arenas[i];
+		if (arena && arena->base && p >= arena->base &&
+		    p < arena->base + arena->size) {
+			found = true;
+			break;
+		}
+	}
+	k_spin_unlock(&webrtc_arenas_lock, key);
+
+	return found;
 }
 #else
 static inline void *webrtc_arena_get(size_t size) { return NULL; }
-static inline bool webrtc_arena_owner_is_me(void) { return false; }
 static inline bool webrtc_arena_has(const void *ptr) { return false; }
 #endif
 
 void *webrtc_malloc(size_t size)
 {
+	struct webrtc_aec_mem *mem;
 	void *p;
 
 	if (size == 0)
@@ -220,9 +267,10 @@ void *webrtc_malloc(size_t size)
 	if (p)
 		return p;
 
-	if (active_aec_mod)
-		return webrtc_alloc_done(mod_alloc(active_aec_mod, size), size);
-	return webrtc_alloc_done(rmalloc(SOF_MEM_FLAG_USER, size), size);
+	mem = webrtc_mem_get();
+	if (mem)
+		return webrtc_alloc_done(mem, mod_alloc(mem->mod, size), size);
+	return rmalloc(SOF_MEM_FLAG_USER, size);
 }
 
 /**
@@ -238,6 +286,7 @@ void *webrtc_malloc(size_t size)
  */
 void *webrtc_cxx_malloc(size_t size)
 {
+	struct webrtc_aec_mem *mem;
 	void *p;
 
 	if (size == 0)
@@ -248,10 +297,11 @@ void *webrtc_cxx_malloc(size_t size)
 		return p;
 
 	p = rmalloc(SOF_MEM_FLAG_USER, size);
+	mem = webrtc_mem_get();
 	if (!p)
 		LOG_ERR("webrtc_aec: new of %zu bytes failed", size);
-	else if (webrtc_arena_owner_is_me())
-		webrtc_alloc_bytes += size;
+	else if (mem)
+		mem->alloc_bytes += size;
 	return p;
 }
 
@@ -270,12 +320,15 @@ void webrtc_cxx_free(void *ptr)
 
 void webrtc_free(void *ptr)
 {
+	struct webrtc_aec_mem *mem;
+
 	/* Arena memory is released by rewinding the whole arena */
 	if (!ptr || webrtc_arena_has(ptr))
 		return;
 
-	if (active_aec_mod) {
-		mod_free(active_aec_mod, ptr);
+	mem = webrtc_mem_get();
+	if (mem) {
+		mod_free(mem->mod, ptr);
 		return;
 	}
 	rfree(ptr);
@@ -283,6 +336,7 @@ void webrtc_free(void *ptr)
 
 void *webrtc_calloc(size_t nmemb, size_t size)
 {
+	struct webrtc_aec_mem *mem;
 	size_t total = nmemb * size;
 	void *p;
 
@@ -293,9 +347,10 @@ void *webrtc_calloc(size_t nmemb, size_t size)
 	if (p)
 		return memset(p, 0, total);
 
-	if (active_aec_mod)
-		return webrtc_alloc_done(mod_zalloc(active_aec_mod, total), total);
-	return webrtc_alloc_done(rzalloc(SOF_MEM_FLAG_USER, total), total);
+	mem = webrtc_mem_get();
+	if (mem)
+		return webrtc_alloc_done(mem, mod_zalloc(mem->mod, total), total);
+	return rzalloc(SOF_MEM_FLAG_USER, total);
 }
 
 void *webrtc_realloc(void *ptr, size_t size)

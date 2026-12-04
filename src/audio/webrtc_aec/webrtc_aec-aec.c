@@ -613,25 +613,6 @@ static int webrtc_aec_float_process_ch(struct processing_module *mod,
 	return webrtc_aec_float_run_ch(mod, rd, mic, rd->ref_f[0], out, frame_samples, ch);
 }
 
-static int webrtc_aec_float_reset(struct processing_module *mod)
-{
-	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
-	struct webrtc_aec_float_data *rd = cd->backend_data;
-	int c, ret;
-
-	for (c = 0; c < rd->num_mic_channels; c++) {
-		if (!rd->aec[c])
-			continue;
-		ret = WebRtcAec_Init(rd->aec[c], cd->proc_rate, cd->proc_rate);
-		if (ret) {
-			comp_warn(mod->dev, "webrtc_aec: reset ch%d failed %d", c, ret);
-			continue;
-		}
-		webrtc_aec_float_apply_cfg(mod, rd, rd->aec[c], c);
-	}
-	return 0;
-}
-
 static int webrtc_aec_float_free(struct processing_module *mod)
 {
 	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
@@ -661,6 +642,5 @@ const struct webrtc_aec_backend webrtc_aec_backend = {
 	.get_metrics     = webrtc_aec_float_get_metrics,
 	.process_ch      = webrtc_aec_float_process_ch,
 	.process_frame   = webrtc_aec_float_process_frame,
-	.reset           = webrtc_aec_float_reset,
 	.free            = webrtc_aec_float_free,
 };

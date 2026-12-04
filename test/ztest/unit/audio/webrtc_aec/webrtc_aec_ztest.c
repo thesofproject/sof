@@ -513,11 +513,29 @@ ZTEST(webrtc_aec_suite, test_bypass_48k_s32_and_controls)
 	zassert_equal(ctl_val, 1);
 	zassert_equal(get_switch_ctl(mod, WEBRTC_AEC_CTL_ID_HIGH_SUPPRESSION, &ctl_val), 0);
 	zassert_equal(ctl_val, 0);
-	if (cd->backend && cd->backend->set_delay)
-		zassert_equal(cd->backend->set_delay(mod, 18), 0);
 	zassert_true(cd->enabled);
 	zassert_false(cd->high_suppression);
+
+	/* Reset frees the prepare() allocations, the next prepare() allocates again. */
 	zassert_equal(mod->dev->drv->adapter_ops->reset(mod), 0);
+	zassert_false(cd->configured);
+	zassert_is_null(cd->bufs);
+	zassert_is_null(cd->backend_data);
+	{
+		struct sof_source *sources[2] = {
+			audio_buffer_get_source(&ctx->mic_buf->audio_buffer),
+			audio_buffer_get_source(&ctx->ref_buf->audio_buffer),
+		};
+		struct sof_sink *sinks[1] = {
+			audio_buffer_get_sink(&ctx->out_buf->audio_buffer),
+		};
+
+		zassert_equal(module_prepare(mod, sources, 2, sinks, 1), 0);
+	}
+	zassert_true(cd->configured);
+	zassert_true(cd->enabled);
+	if (cd->backend && cd->backend->set_delay)
+		zassert_equal(cd->backend->set_delay(mod, 18), 0);
 
 	for (int b = 0; b < 20; b++) {
 		for (int i = 0; i < fs; i++) {

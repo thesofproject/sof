@@ -197,25 +197,6 @@ static int webrtc_aec_real_process_ch(struct processing_module *mod,
 	return 0;
 }
 
-static int webrtc_aec_real_reset(struct processing_module *mod)
-{
-	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
-	struct webrtc_aec_real_data *rd = cd->backend_data;
-	int c, ret;
-
-	for (c = 0; c < rd->num_channels; c++) {
-		if (!rd->aecm[c])
-			continue;
-		ret = WebRtcAecm_Init(rd->aecm[c], cd->proc_rate);
-		if (ret) {
-			comp_warn(mod->dev, "webrtc_aec: reset ch%d failed %d", c, ret);
-			continue;
-		}
-		webrtc_aec_real_apply_cfg(mod, rd, rd->aecm[c], c);
-	}
-	return 0;
-}
-
 static int webrtc_aec_real_free(struct processing_module *mod)
 {
 	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
@@ -243,6 +224,5 @@ const struct webrtc_aec_backend webrtc_aec_backend = {
 	.set_suppression = webrtc_aec_real_set_suppression,
 	.set_delay       = webrtc_aec_real_set_delay,
 	.process_ch      = webrtc_aec_real_process_ch,
-	.reset           = webrtc_aec_real_reset,
 	.free            = webrtc_aec_real_free,
 };

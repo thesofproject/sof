@@ -52,12 +52,6 @@ static int webrtc_aec_stub_set_delay(struct processing_module *mod, int delay_ms
 	return 0;
 }
 
-static int webrtc_aec_stub_reset(struct processing_module *mod)
-{
-	(void)mod;
-	return 0;
-}
-
 static int webrtc_aec_stub_free(struct processing_module *mod)
 {
 	(void)mod;
@@ -71,6 +65,5 @@ const struct webrtc_aec_backend webrtc_aec_backend = {
 	.set_suppression = webrtc_aec_stub_set_suppression,
 	.set_delay       = webrtc_aec_stub_set_delay,
 	.process_ch      = webrtc_aec_stub_process_ch,
-	.reset           = webrtc_aec_stub_reset,
 	.free            = webrtc_aec_stub_free,
 };
