@@ -10,7 +10,8 @@
  * One output pin:
  *   sinks[0]          — echo-cancelled microphone
  *
- * Processing is delegated to a pluggable backend selected at build time:
+ * Processing is delegated to a pluggable backend. Several backends can be
+ * built in, the backend of an instance is selected in prepare():
  *   - Modern C++17 WebRTC AEC3 (webrtc_aec-aec3.c + webrtc_aec3_wrapper.cpp)
  *   - Classic Float MDF AEC    (webrtc_aec-aec.c)
  *   - Fixed-point AECm         (webrtc_aec-aecm.c)
@@ -139,6 +140,9 @@ struct webrtc_aec_mem {
 struct webrtc_aec_backend {
 	const char *name;
 
+	/* Echo path delay in ms given to set_delay() after configure(). */
+	int default_delay_ms;
+
 	/* Allocate the backend data. Called from prepare(), before configure(). */
 	int (*init)(struct processing_module *mod);
 
@@ -210,7 +214,7 @@ struct webrtc_aec_comp_data {
 	/* Runtime ALSA mixer controls */
 	bool enabled;          /* master bypass switch (WEBRTC_AEC_CTL_ID_ENABLE) */
 	bool high_suppression; /* suppression switch (WEBRTC_AEC_CTL_ID_HIGH_SUPPRESSION) */
-	int delay_ms;          /* echo path / soundcard buffer delay (ms) */
+	int delay_ms;          /* echo path delay (ms), backend default in prepare */
 	bool downmix_ref;      /* downmix multi-ch ref to mono before backend */
 	bool downmix_mic;      /* average multi-ch mic to mono for a mono output */
 
@@ -269,8 +273,11 @@ struct webrtc_aec_comp_data {
 	bool configured;
 };
 
-/* Backend instance exported from the selected translation unit. */
-extern const struct webrtc_aec_backend webrtc_aec_backend;
+/* Backends exported by the built backend translation units. */
+extern const struct webrtc_aec_backend webrtc_aec_backend_float;
+extern const struct webrtc_aec_backend webrtc_aec_backend_aec3;
+extern const struct webrtc_aec_backend webrtc_aec_backend_aecm;
+extern const struct webrtc_aec_backend webrtc_aec_backend_stub;
 
 #if !defined(CONFIG_COMP_WEBRTC_AEC_STUB)
 /**

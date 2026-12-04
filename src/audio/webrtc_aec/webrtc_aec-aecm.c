@@ -217,8 +217,9 @@ static int webrtc_aec_real_free(struct processing_module *mod)
 	return 0;
 }
 
-const struct webrtc_aec_backend webrtc_aec_backend = {
+const struct webrtc_aec_backend webrtc_aec_backend_aecm = {
 	.name            = "aecm",
+	.default_delay_ms = CONFIG_WEBRTC_AEC_AECM_DELAY_MS,
 	.init            = webrtc_aec_real_init,
 	.configure       = webrtc_aec_real_configure,
 	.set_suppression = webrtc_aec_real_set_suppression,
