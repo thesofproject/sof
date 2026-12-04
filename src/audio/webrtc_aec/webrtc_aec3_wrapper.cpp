@@ -62,6 +62,9 @@ static webrtc::EchoCanceller3Config build_aec3_config(const webrtc_aec3_cfg& cfg
 }
 
 static void create_aec3_buffers(webrtc_aec3_inst* inst) {
+    /* Free the old buffers before allocating, as in create_aec3_engine() */
+    inst->render_buf.reset();
+    inst->capture_buf.reset();
     inst->render_buf = std::make_unique<webrtc::AudioBuffer>(
         inst->cfg.sample_rate_hz, inst->cfg.num_render_channels,
         inst->cfg.sample_rate_hz, inst->cfg.num_render_channels,
@@ -87,6 +90,12 @@ static void create_aec3_engine(webrtc_aec3_inst* inst) {
         inst->cfg.delay_ms = delay_ms;
     }
 
+    /*
+     * Destroy the previous instance first. The assignment below would free
+     * it only after the new one is constructed, needing heap for two
+     * instances, e.g. about 1.2 MB for 2R x 1C at 16 kHz.
+     */
+    inst->aec3.reset();
     inst->aec3 = std::make_unique<webrtc::EchoCanceller3>(
         config, mc_config, inst->cfg.sample_rate_hz,
         inst->cfg.num_render_channels, inst->cfg.num_capture_channels);
