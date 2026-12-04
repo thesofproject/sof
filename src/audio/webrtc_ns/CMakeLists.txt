@@ -24,18 +24,50 @@ else()
       WEBRTC_ARCH_LITTLE_ENDIAN
     )
 
-    add_local_sources(sof webrtc_ns-webrtc.c webrtc_ns-shims.c)
-    add_local_sources(sof
-      "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/ns/noise_suppression.c"
-      "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/ns/ns_core.c"
-      "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/common_audio/fft4g.c"
-    )
-    set_source_files_properties(
-      "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/ns/noise_suppression.c"
-      "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/ns/ns_core.c"
-      "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/common_audio/fft4g.c"
-      TARGET_DIRECTORY modules_sof
-      PROPERTIES COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/webrtc_ns-mathdecl.h;-Wno-double-promotion;-Wno-implicit-function-declaration;-Dmalloc=webrtc_ns_malloc;-Dcalloc=webrtc_ns_calloc;-Dfree=webrtc_ns_free"
-    )
+    if(CONFIG_WEBRTC_NS_BACKEND_NSX)
+      set(_ns_dir "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/ns")
+      set(_spl_dir "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/common_audio/signal_processing")
+      set(_ns_srcs
+        "${_ns_dir}/noise_suppression_x.c"
+        "${_ns_dir}/nsx_core.c"
+        "${_ns_dir}/nsx_core_c.c"
+        "${_spl_dir}/energy.c"
+        "${_spl_dir}/copy_set_operations.c"
+        "${_spl_dir}/get_scaling_square.c"
+      )
+
+      zephyr_include_directories("${_ns_dir}/include")
+      add_local_sources(sof webrtc_ns-nsx.c webrtc_ns-shims.c ${_ns_srcs})
+
+      # The built-in real AEC already builds the rest of the signal processing
+      # library, and one copy of each file is enough.
+      if(NOT CONFIG_COMP_WEBRTC_AEC OR CONFIG_COMP_WEBRTC_AEC_STUB)
+        foreach(_f complex_bit_reverse complex_fft real_fft min_max_operations
+                   spl_sqrt_floor division_operations vector_scaling_operations spl_init)
+          add_local_sources(sof "${_spl_dir}/${_f}.c")
+          list(APPEND _ns_srcs "${_spl_dir}/${_f}.c")
+        endforeach()
+      endif()
+
+      set_source_files_properties(
+        ${_ns_srcs}
+        TARGET_DIRECTORY modules_sof
+        PROPERTIES COMPILE_OPTIONS "-Wno-double-promotion;-Wno-implicit-function-declaration;-Dmalloc=webrtc_ns_malloc;-Dcalloc=webrtc_ns_calloc;-Dfree=webrtc_ns_free"
+      )
+    else()
+      add_local_sources(sof webrtc_ns-webrtc.c webrtc_ns-shims.c)
+      add_local_sources(sof
+        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/ns/noise_suppression.c"
+        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/ns/ns_core.c"
+        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/common_audio/fft4g.c"
+      )
+      set_source_files_properties(
+        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/ns/noise_suppression.c"
+        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/modules/audio_processing/ns/ns_core.c"
+        "${SOF_WEBRTC_APM_SRC_DIR}/webrtc/common_audio/fft4g.c"
+        TARGET_DIRECTORY modules_sof
+        PROPERTIES COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/webrtc_ns-mathdecl.h;-Wno-double-promotion;-Wno-implicit-function-declaration;-Dmalloc=webrtc_ns_malloc;-Dcalloc=webrtc_ns_calloc;-Dfree=webrtc_ns_free"
+      )
+    endif()
   endif()
 endif()
