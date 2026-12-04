@@ -69,6 +69,16 @@ STATIC_ASSERT(sizeof(struct ipc4_modules_info) < SOF_IPC_MSG_MAX_SIZE,
 
 LOG_MODULE_REGISTER(basefw_intel, CONFIG_SOF_LOG_LEVEL);
 
+#if CONFIG_UAOL_INTEL_ADSP
+/*
+ * Set when the host confirms with an IPC4_UAOL_SUPPORT FW_CONFIG set that
+ * the UAOL registers can be accessed. Older hosts do not enable UAOL and
+ * accessing the UAOL registers (reading the capabilities) causes a DSP
+ * panic with them.
+ */
+static bool uaol_host_enabled;
+#endif
+
 __cold int basefw_vendor_fw_config(uint32_t *data_offset, char *data)
 {
 	struct sof_tlv *tuple = (struct sof_tlv *)data;
@@ -133,12 +143,14 @@ __cold int basefw_vendor_hw_config(uint32_t *data_offset, char *data)
 
 	/* Linux 7.0 and older do not enable UAOL for any Intel
 	 * hardware, so below capability check will lead to a DSP
-	 * panic. UAOL is therefore disabled by default and must be
-	 * enabled explicitly with CONFIG_UAOL.
+	 * panic. Only report the capabilities if the host enabled
+	 * the UAOL access or the firmware is built to always report them.
 	 */
 #if CONFIG_UAOL_INTEL_ADSP
-	tuple = tlv_next(tuple);
-	tlv_value_set_uaol_caps(tuple, IPC4_UAOL_CAPS_HW_CFG);
+	if (uaol_host_enabled || IS_ENABLED(CONFIG_SOF_UAOL_ALWAYS_ENABLED)) {
+		tuple = tlv_next(tuple);
+		tlv_value_set_uaol_caps(tuple, IPC4_UAOL_CAPS_HW_CFG);
+	}
 #endif
 
 	tuple = tlv_next(tuple);
@@ -431,6 +443,16 @@ __cold static int basefw_set_fw_config(bool first_block, bool last_block,
 			return IPC4_INVALID_CONFIG_DATA_LEN;
 		}
 		return fw_config_set_force_l1_exit(tlv);
+#if CONFIG_UAOL_INTEL_ADSP
+	case IPC4_UAOL_SUPPORT:
+		if (tlv->length < sizeof(uint32_t)) {
+			tr_err(&basefw_comp_tr, "UAOL_SUPPORT value too small: %u", tlv->length);
+			return IPC4_INVALID_CONFIG_DATA_LEN;
+		}
+		uaol_host_enabled = !!tlv->value[0];
+		tr_info(&basefw_comp_tr, "FW config set UAOL host support: %u", uaol_host_enabled);
+		return 0;
+#endif
 	default:
 		break;
 	}
