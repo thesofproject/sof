@@ -9,6 +9,10 @@ config COMP_WEBRTC_AEC
 	  audio processing library. It requires no floating-point unit and is
 	  well suited to Xtensa HiFi3/HiFi4 class DSPs.
 
+	  The tuning options below are the defaults of an instance. The
+	  bytes control of the instance, struct webrtc_aec_config in
+	  webrtc_aec.h, overrides them, e.g. from the topology.
+
 	  The module accepts two input streams (2 input pins):
 	    Pin 0 — microphone capture (same pipeline as the output)
 	    Pin 1 — playback echo reference (from the render pipeline)
@@ -66,7 +70,8 @@ choice WEBRTC_AEC_BACKEND_SELECT
 	depends on !COMP_WEBRTC_AEC_STUB
 	help
 	  Several backends can be built into the module. The backend of an
-	  instance is selected in prepare from the negotiated formats.
+	  instance is selected in prepare from the negotiated formats. This
+	  is the default of the backend field of the bytes control.
 
 config WEBRTC_AEC_SELECT_AUTO
 	bool "By echo reference channel count"
@@ -109,14 +114,14 @@ config WEBRTC_AEC_AEC3_ARENA_SIZE
 	depends on WEBRTC_AEC_BACKEND_AEC3
 	help
 	  Without C++ exceptions a failed allocation inside AEC3 panics the
-	  DSP. With a non-zero size the backend allocates this much memory as
-	  one block in prepare, which fails gracefully with -ENOMEM, and
+	  DSP. With a non-zero size the backend allocates this much memory
+	  as one block in prepare, which fails gracefully with -ENOMEM, and
 	  creates the AEC3 instance into it. Each AEC3 instance has its own
 	  arena, it is freed on reset. The used size is printed after the
-	  creation. Allocations
-	  that do not fit come from the heap, as without the arena. E.g. 2R x
-	  1C at 16 kHz with 12 filter blocks needs about 600 kB. Zero
-	  allocates the instance directly from the heap.
+	  creation. Allocations that do not fit come from the heap, as
+	  without the arena. E.g. 2R x 1C at 16 kHz with 12 filter blocks
+	  needs about 600 kB. Zero allocates the instance directly from the
+	  heap. The bytes control default is this size rounded up to kB.
 
 config WEBRTC_AEC_PERF_TELEMETRY
 	bool "Enable AEC3 cycle profiling telemetry via printk"
@@ -168,6 +173,16 @@ config WEBRTC_AEC_AECM_DELAY_MS
 	help
 	  Nominal delay in milliseconds between echo reference playback and
 	  microphone capture, reported to AECm (msInSndCardBuf).
+
+config WEBRTC_AEC_FLOAT_LINEAR_OUTPUT
+	bool "Float AEC outputs the linear filter error"
+	default y
+	depends on WEBRTC_AEC_BACKEND_FLOAT
+	help
+	  Output the linear filter error of the Float AEC without the
+	  residual echo suppression (NLP). This keeps the near-end talker
+	  intact for wake on voice and barge-in. Disable for e.g. a VoIP
+	  capture where the residual echo must be suppressed.
 
 config WEBRTC_AEC_REF_GAIN
 	int "Float AEC echo reference linear gain"
