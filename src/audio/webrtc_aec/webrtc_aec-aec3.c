@@ -31,6 +31,7 @@ LOG_MODULE_DECLARE(webrtc_aec, CONFIG_SOF_LOG_LEVEL);
 
 struct webrtc_aec3_data {
 	webrtc_aec3_inst_t *aec3;
+	struct webrtc_aec3_cfg cfg;	/* configuration for re-creation in reset */
 	int     num_mic_channels;
 	int     num_ref_channels;
 	int     suppression;
@@ -64,6 +65,43 @@ static int webrtc_aec3_backend_init(struct processing_module *mod)
 	return 0;
 }
 
+/**
+ * webrtc_aec3_backend_create() - Create the AEC3 instance from rd->cfg.
+ * With CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE the instance is created into the
+ * arena, which is allocated first if needed. The previous instance must have
+ * been freed.
+ * @mod: processing module
+ * @rd:  backend data
+ *
+ * Return: 0 on success, -ENOMEM if the arena or the instance cannot be
+ * allocated.
+ */
+static int webrtc_aec3_backend_create(struct processing_module *mod,
+				      struct webrtc_aec3_data *rd)
+{
+#if WEBRTC_AEC_HAVE_ARENA
+	int ret;
+
+	ret = webrtc_aec_arena_alloc(mod, CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE);
+	if (ret < 0)
+		return ret;
+
+	webrtc_aec_arena_open();
+	rd->aec3 = webrtc_aec3_create_cfg(&rd->cfg);
+	webrtc_aec_arena_close();
+	if (webrtc_aec_arena_overflow())
+		comp_warn(mod->dev, "webrtc_aec: AEC3 arena overflow, %zu bytes from heap, increase arena to %zu bytes",
+			  webrtc_aec_arena_overflow(),
+			  webrtc_aec_arena_used() + webrtc_aec_arena_overflow());
+	else
+		comp_info(mod->dev, "webrtc_aec: AEC3 arena used %zu of %d bytes",
+			  webrtc_aec_arena_used(), CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE);
+#else
+	rd->aec3 = webrtc_aec3_create_cfg(&rd->cfg);
+#endif
+	return rd->aec3 ? 0 : -ENOMEM;
+}
+
 static int webrtc_aec3_backend_configure(struct processing_module *mod, int sample_rate_hz,
 					 int filter_len_ms, int suppression,
 					 int num_mic_channels, int num_ref_channels)
@@ -92,6 +130,8 @@ static int webrtc_aec3_backend_configure(struct processing_module *mod, int samp
 		.high_suppression = (cd->high_suppression || suppression > 1),
 	};
 
+	int ret;
+
 	if (rd->aec3) {
 		webrtc_aec3_free(rd->aec3);
 		rd->aec3 = NULL;
@@ -111,12 +151,13 @@ static int webrtc_aec3_backend_configure(struct processing_module *mod, int samp
 	rd->erle_out_e = 0.0f;
 	rd->erle_ref_e = 0.0f;
 #endif
+	rd->cfg = cfg;
 
-	rd->aec3 = webrtc_aec3_create_cfg(&cfg);
-	if (!rd->aec3) {
-		comp_err(mod->dev, "webrtc_aec: webrtc_aec3_create_cfg() failed rate=%d mic=%d ref=%d",
+	ret = webrtc_aec3_backend_create(mod, rd);
+	if (ret < 0) {
+		comp_err(mod->dev, "webrtc_aec: AEC3 creation failed rate=%d mic=%d ref=%d",
 			 sample_rate_hz, cfg.num_capture_channels, cfg.num_render_channels);
-		return -ENOMEM;
+		return ret;
 	}
 
 	rd->num_mic_channels = cfg.num_capture_channels;
@@ -138,6 +179,7 @@ static int webrtc_aec3_backend_set_suppression(struct processing_module *mod, bo
 	if (!rd || !rd->aec3)
 		return 0;
 
+	rd->cfg.high_suppression = high_suppression;
 	webrtc_aec3_set_suppression(rd->aec3, high_suppression);
 	comp_info(mod->dev, "webrtc_aec: updated AEC3 suppression high=%d", high_suppression);
 	return 0;
@@ -151,6 +193,8 @@ static int webrtc_aec3_backend_set_delay(struct processing_module *mod, int dela
 	if (!rd || !rd->aec3)
 		return 0;
 
+	if (delay_ms >= 0)
+		rd->cfg.delay_ms = delay_ms;
 	return webrtc_aec3_set_delay(rd->aec3, delay_ms);
 }
 
@@ -366,9 +410,22 @@ static int webrtc_aec3_backend_reset(struct processing_module *mod)
 	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
 	struct webrtc_aec3_data *rd = cd->backend_data;
 
-	if (rd && rd->aec3)
-		webrtc_aec3_init(rd->aec3, cd->proc_rate);
+	if (!rd || !rd->aec3)
+		return 0;
+
+#if WEBRTC_AEC_HAVE_ARENA
+	/*
+	 * The instance cannot be rebuilt in place in the arena. Destroy it and
+	 * create it again from the start of the arena, this needs no heap.
+	 */
+	webrtc_aec3_free(rd->aec3);
+	rd->aec3 = NULL;
+	rd->cfg.sample_rate_hz = cd->proc_rate;
+	return webrtc_aec3_backend_create(mod, rd);
+#else
+	webrtc_aec3_init(rd->aec3, cd->proc_rate);
 	return 0;
+#endif
 }
 
 static int webrtc_aec3_backend_free(struct processing_module *mod)
@@ -383,6 +440,9 @@ static int webrtc_aec3_backend_free(struct processing_module *mod)
 		webrtc_aec3_free(rd->aec3);
 		rd->aec3 = NULL;
 	}
+#if WEBRTC_AEC_HAVE_ARENA
+	webrtc_aec_arena_free(mod);
+#endif
 	mod_free(mod, rd);
 	cd->backend_data = NULL;
 	return 0;

@@ -206,6 +206,41 @@ struct webrtc_aec_comp_data {
 /* Backend instance exported from the selected translation unit. */
 extern const struct webrtc_aec_backend webrtc_aec_backend;
 
+#if defined(CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE) && CONFIG_WEBRTC_AEC_AEC3_ARENA_SIZE > 0
+#define WEBRTC_AEC_HAVE_ARENA 1
+
+/**
+ * \brief Allocate the AEC3 arena, keeps an existing arena of the same size.
+ * \param[in] mod  Module that owns the arena memory
+ * \param[in] size Arena size in bytes
+ * \return 0 on success, -ENOMEM if the heap has no room for the arena
+ */
+int webrtc_aec_arena_alloc(struct processing_module *mod, size_t size);
+
+/**
+ * \brief Free the AEC3 arena. Destroy the instance in it first.
+ * \param[in] mod Module that owns the arena memory
+ */
+void webrtc_aec_arena_free(struct processing_module *mod);
+
+/**
+ * \brief Rewind the arena and serve the current thread allocations from it.
+ * The previous instance in the arena must have been destroyed.
+ */
+void webrtc_aec_arena_open(void);
+
+/** \brief Stop serving allocations from the arena. */
+void webrtc_aec_arena_close(void);
+
+/** \return Arena bytes used since webrtc_aec_arena_open() */
+size_t webrtc_aec_arena_used(void);
+
+/** \return Bytes that did not fit to the arena and were taken from the heap */
+size_t webrtc_aec_arena_overflow(void);
+#else
+#define WEBRTC_AEC_HAVE_ARENA 0
+#endif
+
 #if !defined(CONFIG_COMP_WEBRTC_AEC_STUB)
 void webrtc_aec_set_active_mod(struct processing_module *mod);
 struct processing_module *webrtc_aec_get_active_mod(void);
