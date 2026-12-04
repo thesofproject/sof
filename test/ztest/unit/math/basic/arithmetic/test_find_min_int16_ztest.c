@@ -20,7 +20,7 @@
  */
 ZTEST(math_arithmetic_suite, test_math_numbers_find_min_int16_for_2_equals_2)
 {
-	int16_t vec[] = {2};
+	const int16_t vec[] = {2};
 	int r = find_min_int16(vec, ARRAY_SIZE(vec));
 
 	zassert_equal(r, 2, "find_min_int16([2]) should return 2");
@@ -33,7 +33,7 @@ ZTEST(math_arithmetic_suite, test_math_numbers_find_min_int16_for_2_equals_2)
  */
 ZTEST(math_arithmetic_suite, test_math_numbers_find_min_int16_for_5_2_3_4_1_equals_1)
 {
-	int16_t vec[] = {5, 2, 3, 4, 1};
+	const int16_t vec[] = {5, 2, 3, 4, 1};
 	int r = find_min_int16(vec, ARRAY_SIZE(vec));
 
 	zassert_equal(r, 1, "find_min_int16([5, 2, 3, 4, 1]) should return 1");

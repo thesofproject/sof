@@ -51,7 +51,19 @@
 /* Zephyr added gcd() in 2025/Nov to sys/util.h */
 #ifndef gcd
 #define USE_SOF_GCD 1
-int gcd(int a, int b); /* Calculate greatest common divisor for a and b */
+/**
+ * \brief Calculate the greatest common divisor of two integers
+ *
+ * If one of the arguments is zero, the other one is returned as such, so
+ * gcd(0, 0) returns 0. Otherwise the signs of the arguments are ignored and
+ * the result is positive. INT_MIN is not supported when both arguments are
+ * nonzero, because its negation overflows.
+ *
+ * \param[in]	a	first value
+ * \param[in]	b	second value
+ * \return greatest common divisor of a and b
+ */
+int gcd(int a, int b);
 #endif
 
 /* This is a divide function that returns ceil of the quotient.
@@ -102,21 +114,69 @@ static inline void cross_product_s16(int32_t *px, int32_t *py, int32_t *pz,
 	*pz = (int32_t)a * e - (int32_t)b * d;
 }
 
-/* Find indices of equal values in a vector of integer values */
-int find_equal_int16(int16_t idx[], int16_t vec[], int n, int vec_length,
-	int max_results);
+/**
+ * \brief Find the indices of the values equal to n in a vector
+ *
+ * The indices are stored to idx[] in ascending order. The search stops when
+ * max_results matches have been found. With max_results set to 1 only the
+ * first match is returned, and idx can point to a single variable.
+ *
+ * \param[out]	idx		indices of the matching values, with room for
+ *				max_results entries, or for vec_length entries
+ *				if max_results is zero or negative
+ * \param[in]	vec		vector to search from
+ * \param[in]	n		value to search for
+ * \param[in]	vec_length	number of values in vec, from 0 to INT16_MAX + 1
+ * \param[in]	max_results	maximum number of matches to return, zero or
+ *				negative to return all matches
+ * \return number of matches stored to idx
+ */
+int find_equal_int16(int16_t idx[], const int16_t vec[], int n, int vec_length,
+		     int max_results);
 
-/* Return the smallest value found in a vector */
-int16_t find_min_int16(int16_t vec[], int vec_length);
+/**
+ * \brief Find the smallest value in a vector
+ *
+ * \param[in]	vec		vector of values
+ * \param[in]	vec_length	number of values in vec, at least one
+ * \return smallest value in vec
+ */
+int16_t find_min_int16(const int16_t vec[], int vec_length);
 
-/* Return the largest absolute value found in a vector */
-int32_t find_max_abs_int32(int32_t vec[], int vec_length);
+/**
+ * \brief Find the largest absolute value in a vector
+ *
+ * \note The value INT32_MIN is not supported in vec, its negation overflows.
+ *
+ * \param[in]	vec		vector of values
+ * \param[in]	vec_length	number of values in vec, at least one
+ * \return largest absolute value in vec
+ */
+int32_t find_max_abs_int32(const int32_t vec[], int vec_length);
 
-/* Count the left shift amount to normalize a 32 bit signed integer value
- * without causing overflow. Input value 0 will result to 31.
+/**
+ * \brief Count the left shift that normalizes a 32 bit signed integer
+ *
+ * The result is the number of bits the value can be shifted left without
+ * overflow, i.e. the number of redundant sign bits.
+ *
+ * \param[in]	val	value to normalize
+ * \return shift amount, from 0 to 31. Both 0 and -1 return 31.
  */
 int norm_int32(int32_t val);
 
+/**
+ * \brief Calculate the CRC-32 checksum of a block of data
+ *
+ * Uses the reversed polynomial 0xEDB88320. To continue the checksum of data
+ * that is processed in several blocks, pass the result of the previous block
+ * as base.
+ *
+ * \param[in]	base	initial checksum value, zero to start a new checksum
+ * \param[in]	data	data to calculate the checksum for
+ * \param[in]	bytes	size of the data in bytes
+ * \return CRC-32 checksum
+ */
 uint32_t crc32(uint32_t base, const void *data, uint32_t bytes);
 
 /* merges two 16-bit values into a single 32-bit value */
