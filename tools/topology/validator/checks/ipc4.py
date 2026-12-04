@@ -71,13 +71,15 @@ def dai_type(ctx, widget):
 
 def kernel_routes(ctx):
     """Routes that can reach sof_ipc4_route_setup(): both ends exist and are
-    IPC4 modules. Virtual widgets are skipped by sof_route_setup(), widgets
-    without IPC4 widget ops (e.g. siggen) have no firmware module."""
+    IPC4 modules. Virtual widgets (including hostless aif_in/aif_out with no
+    private data) are skipped by sof_route_setup(), widgets without IPC4
+    widget ops (e.g. siggen) have no firmware module."""
     t = ctx.tplg
     for r in t.routes:
         src, sink = t.widget(r.source), t.widget(r.sink)
         if src and sink and src.type_name in kt.IPC4_WIDGET_TOKEN_LISTS and \
-           sink.type_name in kt.IPC4_WIDGET_TOKEN_LISTS:
+           sink.type_name in kt.IPC4_WIDGET_TOKEN_LISTS and \
+           not ctx.kw(src).hostless and not ctx.kw(sink).hostless:
             yield r, src, sink
 
 
@@ -157,7 +159,7 @@ def widget_pipeline(ctx):
                 yield w.label, f"{scheds[w.index]} scheduler widgets share pipeline " \
                                f"index {w.index}", WARNING
         elif w.index not in scheds and w.index not in base_scheds and \
-                w.type_name in kt.IPC4_WIDGET_TOKEN_LISTS:
+                w.type_name in kt.IPC4_WIDGET_TOKEN_LISTS and not ctx.kw(w).hostless:
             # only widgets with IPC4 widget ops are set up in the firmware,
             # DAPM-only widgets like mux, adc and dac need no pipeline
             yield w.label, (f"no scheduler widget for pipeline index {w.index}; the widget "
@@ -206,7 +208,8 @@ def widget_basics(ctx):
 def audio_format_counts(ctx):
     for w in ctx.tplg.widgets:
         kw = ctx.kw(w)
-        if kw.error or w.type_name not in AUDIO_FMT_TYPES or ctx.pipeline_widget(w) is None:
+        if kw.error or kw.hostless or w.type_name not in AUDIO_FMT_TYPES or \
+           ctx.pipeline_widget(w) is None:
             continue
         n_in, n_out, _, _ = kw.audio_formats()
         if not n_in and not n_out:
@@ -220,9 +223,10 @@ def audio_format_counts(ctx):
       "module widgets have a UUID to look up the firmware module")
 def module_uuid(ctx):
     for w in ctx.tplg.widgets:
-        if w.type_name not in AUDIO_FMT_TYPES or ctx.pipeline_widget(w) is None:
+        kw = ctx.kw(w)
+        if kw.hostless or w.type_name not in AUDIO_FMT_TYPES or ctx.pipeline_widget(w) is None:
             continue
-        uuid = ctx.kw(w).comp_ext.get(TKN_COMP_UUID)
+        uuid = kw.comp_ext.get(TKN_COMP_UUID)
         if not uuid or not any(uuid):
             yield w.label, "no module UUID, the firmware module lookup will fail"
 
@@ -419,7 +423,7 @@ def copier_output_selection(ctx):
             continue
         kw = ctx.kw(w)
         sched = ctx.pipeline_widget(w)
-        if kw.error or (sched is not None and pipeline_info(ctx, sched)[0]):
+        if kw.error or kw.hostless or (sched is not None and pipeline_info(ctx, sched)[0]):
             continue
         ni, no, ins, outs = kw.audio_formats()
         pins = {f.get(TKN_OUT_PIN_INDEX, 0) for f in outs}
