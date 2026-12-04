@@ -115,13 +115,19 @@ the Zephyr tools read its core dumps. See the Zephyr documentation in
 
 On Intel ADSP platforms the dump goes to the telemetry slot of the debug memory
 window. After a firmware panic, the Linux SOF driver prints the registers and
-the stack, and `/sys/kernel/debug/sof/exception` returns the raw dump. Serve it
-to gdb with the Zephyr core dump gdb server:
+the stack, and `/sys/kernel/debug/sof/exception` returns the whole slot. The
+dump does not record its length, and the Zephyr parser rejects the rest of the
+slot, so cut the dump out with `sof-coredump-trim.py`, then serve it to gdb with
+the Zephyr core dump gdb server:
 
 ```bash
-cat /sys/kernel/debug/sof/exception > coredump.bin
+cat /sys/kernel/debug/sof/exception > capture.bin
+sof/tools/coredumper/sof-coredump-trim.py capture.bin coredump.bin
 zephyr/scripts/coredump/coredump_gdbserver.py build-<platform>/zephyr/zephyr.elf coredump.bin
 ```
+
+`sof-coredump-trim.py` uses the Zephyr core dump parser. It finds the Zephyr
+tree from `--zephyr-base`, `$ZEPHYR_BASE` or the west workspace.
 
 Then connect the gdb of the platform toolchain to it:
 
