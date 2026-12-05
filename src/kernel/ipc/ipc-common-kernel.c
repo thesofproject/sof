@@ -734,7 +734,7 @@ __cold static void ipc_user_init(void)
 
 	if (!ipc_user) {
 		LOG_ERR("user IPC pdata alloc failed");
-		sof_panic(SOF_IPC_PANIC_IPC);
+		k_panic();
 	}
 
 	/* the allocation is not zeroed, start with clean state (e.g. ppl_phase) */
@@ -800,14 +800,14 @@ __cold static void ipc_user_init(void)
 	ret = ipc_user_init_thread(ipc_user, PLATFORM_PRIMARY_CORE_ID);
 	if (ret < 0) {
 		LOG_ERR("user IPC thread initialization failed");
-		sof_panic(SOF_IPC_PANIC_IPC);
+		k_panic();
 	}
 
 	ret = user_access_to_mailbox(zephyr_ll_mem_domain(),
 				     ipc_user_kthread[PLATFORM_PRIMARY_CORE_ID]);
 	if (ret < 0) {
 		LOG_ERR("ipc user: mailbox access grant failed: %d", ret);
-		sof_panic(SOF_IPC_PANIC_IPC);
+		k_panic();
 	}
 
 	/* Store references in ipc struct so kernel handler can forward commands */
@@ -867,7 +867,7 @@ __cold int ipc_init(struct sof *sof)
 					      sizeof(*ipc->ll_alloc), 0);
 	if (!ipc->ll_alloc) {
 		tr_err(&ipc_tr, "Unable to allocate IPC ll_alloc");
-		sof_panic(SOF_IPC_PANIC_IPC);
+		k_panic();
 	}
 	ipc->ll_alloc->heap = heap;
 	ipc->ll_alloc->vreg = NULL;
@@ -892,7 +892,7 @@ __cold int ipc_init(struct sof *sof)
 #endif
 	if (!ipc->comp_data) {
 		tr_err(&ipc_tr, "Unable to allocate IPC component data");
-		sof_panic(SOF_IPC_PANIC_IPC);
+		k_panic();
 	}
 	memset(ipc->comp_data, 0, SOF_IPC_MSG_MAX_SIZE);
 #ifdef CONFIG_SOF_USERSPACE_LL
