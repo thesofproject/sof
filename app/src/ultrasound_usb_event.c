@@ -31,18 +31,21 @@
 
 LOG_MODULE_REGISTER(ultrasound_usb, LOG_LEVEL_INF);
 
-#define US_HID_REPORT_SIZE	32U
+#define US_HID_REPORT_SIZE	48U
 #define US_TX_COMP_ID		1U
 #define US_RX_COMP_ID		4U
 
 /**
- * Packed 32-byte USB HID Input Report sent over the Interrupt IN endpoint
- * whenever ultrasound_rx detects a gesture or presence change.
+ * Packed 48-byte USB HID Input Report (ABI v2) sent over the Interrupt IN
+ * endpoint whenever ultrasound_rx detects a gesture or presence change.
+ * The first 32 bytes are backward-compatible with ABI v1; bytes 32..47 carry
+ * duration, integrated radial displacement, lateral balance, zero-crossing
+ * lag, and coarse reflection proximity.
  * Linux exposes this automatically on /dev/hidrawX with no custom driver.
  */
 struct sof_ultrasound_usb_hid_report {
 	uint8_t magic[4];	/* 'S', 'O', 'F', 'U' */
-	uint8_t version;	/* SOF_ULTRASOUND_ABI_VERSION */
+	uint8_t version;	/* SOF_ULTRASOUND_EVENT_ABI_VERSION (2) */
 	uint8_t event_type;	/* enum sof_ultrasound_event_type */
 	uint16_t confidence;	/* 0..1000 (0.0%..100.0%) */
 	uint32_t seq;		/* monotonic event sequence counter */
@@ -51,13 +54,20 @@ struct sof_ultrasound_usb_hid_report {
 	uint32_t snr_db_q8;	/* peak SNR above noise floor in Q24.8 dB */
 	uint32_t carrier_hz;	/* carrier frequency in Hz */
 	uint32_t timestamp_ms;	/* DSP stream timestamp in ms */
+	/* ABI v2 gesture kinematics & coarse position (bytes 32..47) */
+	uint32_t duration_ms;	/* active gesture / presence duration in ms */
+	int32_t displacement_mm;/* integrated radial travel in mm (+closer, -farther) */
+	int16_t pos_x_permille;	/* coarse lateral balance -1000 (L) .. +1000 (R) */
+	int16_t zc_lag_ms_q2;	/* stereo (+ -> -) zero-crossing lag (0.25 ms LSB) */
+	uint16_t proximity;	/* coarse reflection proximity 0..1000 (far..near) */
+	uint16_t reserved;	/* alignment padding (0) */
 } __packed;
 
 BUILD_ASSERT(sizeof(struct sof_ultrasound_usb_hid_report) == US_HID_REPORT_SIZE,
-	     "USB HID ultrasound report must be exactly 32 bytes");
+	     "USB HID ultrasound report must be exactly 48 bytes");
 
 #if IS_ENABLED(CONFIG_USBD_HID_SUPPORT)
-/* Vendor-defined HID Report Descriptor: 32-byte Input Report (Usage Page 0xFF00) */
+/* Vendor-defined HID Report Descriptor: 48-byte Input Report (Usage Page 0xFF00) */
 static const uint8_t s_us_hid_report_desc[] = {
 	0x06, 0x00, 0xFF,	/* Usage Page (Vendor Defined 0xFF00) */
 	0x09, 0x01,		/* Usage (0x01) */
@@ -66,7 +76,7 @@ static const uint8_t s_us_hid_report_desc[] = {
 	0x15, 0x00,		/*   Logical Minimum (0) */
 	0x26, 0xFF, 0x00,	/*   Logical Maximum (255) */
 	0x75, 0x08,		/*   Report Size (8 bits) */
-	0x95, US_HID_REPORT_SIZE, /* Report Count (32 bytes) */
+	0x95, US_HID_REPORT_SIZE, /* Report Count (48 bytes) */
 	0x81, 0x02,		/*   Input (Data, Var, Abs) */
 	0xC0,			/* End Collection */
 };
@@ -131,18 +141,24 @@ static void us_evt_work_handler(struct k_work *work)
 		uint32_t ts_ms = (uint32_t)(ev.dsp_timestamp_us / 1000ULL);
 		uint32_t snr_int = ev.snr_db_q8 >> 8;
 		uint32_t snr_frac = ((ev.snr_db_q8 & 0xFFU) * 100U) >> 8;
+		int32_t lag_abs = (ev.zc_lag_ms_q2 < 0) ? -ev.zc_lag_ms_q2 : ev.zc_lag_ms_q2;
 
 		s_evt_tx_count++;
 
 		/* 1. Emit structured machine-readable event over USB CDC-ACM */
 		printk("US_EVENT seq=%u type=%s id=%u doppler=%d mHz vel=%d mm/s "
-		       "snr=%u.%02u dB conf=%u carrier=%u Hz ts=%u ms\n",
+		       "snr=%u.%02u dB conf=%u dur=%u ms disp=%d mm pos_x=%d "
+		       "zc_lag=%s%d.%02d ms prox=%u carrier=%u Hz ts=%u ms\n",
 		       ev.seq, ultrasound_event_type_str(ev.event_type),
 		       ev.event_type, ev.doppler_mhz, ev.velocity_mm_s,
-		       snr_int, snr_frac, ev.confidence, ev.carrier_hz, ts_ms);
+		       snr_int, snr_frac, ev.confidence, ev.duration_ms,
+		       ev.displacement_mm, ev.pos_x_permille,
+		       (ev.zc_lag_ms_q2 < 0) ? "-" : "+",
+		       lag_abs / 4, (lag_abs % 4) * 25,
+		       ev.proximity, ev.carrier_hz, ts_ms);
 
 #if IS_ENABLED(CONFIG_USBD_HID_SUPPORT)
-		/* 2. Send binary 32-byte USB HID Input Report to host (/dev/hidrawX) */
+		/* 2. Send binary 48-byte USB HID Input Report to host (/dev/hidrawX) */
 		struct sof_ultrasound_usb_hid_report rpt = {
 			.magic = { 'S', 'O', 'F', 'U' },
 			.version = (uint8_t)ev.version,
@@ -154,6 +170,12 @@ static void us_evt_work_handler(struct k_work *work)
 			.snr_db_q8 = ev.snr_db_q8,
 			.carrier_hz = ev.carrier_hz,
 			.timestamp_ms = ts_ms,
+			.duration_ms = ev.duration_ms,
+			.displacement_mm = ev.displacement_mm,
+			.pos_x_permille = ev.pos_x_permille,
+			.zc_lag_ms_q2 = ev.zc_lag_ms_q2,
+			.proximity = ev.proximity,
+			.reserved = 0,
 		};
 
 		s_last_report = rpt;
@@ -264,7 +286,8 @@ int ultrasound_usb_event_init(void)
 		return ret;
 	}
 
-	LOG_INF("USB HID ultrasound event reporter registered (32-byte IN report)");
+	LOG_INF("USB HID ultrasound event reporter registered (%u-byte IN report)",
+		US_HID_REPORT_SIZE);
 #endif
 	return 0;
 }
@@ -508,15 +531,21 @@ static int cmd_us_test(const struct shell *sh, size_t argc, char **argv)
 {
 	uint32_t etype = (argc >= 2) ? (uint32_t)strtoul(argv[1], NULL, 0) : SOF_US_EVT_PUSH;
 	struct sof_ultrasound_event ev = {
-		.version = SOF_ULTRASOUND_ABI_VERSION,
+		.version = SOF_ULTRASOUND_EVENT_ABI_VERSION,
 		.event_type = etype,
 		.doppler_mhz = 125000,
 		.velocity_mm_s = 1071,
 		.confidence = 900,
 		.snr_db_q8 = (18U << 8) + 128U,
-		.carrier_hz = 20000,
+		.carrier_hz = 19500,
 		.seq = s_evt_tx_count + 1,
 		.dsp_timestamp_us = (uint64_t)k_uptime_get() * 1000ULL,
+		.duration_ms = 240,
+		.displacement_mm = 120,
+		.pos_x_permille = 0,
+		.zc_lag_ms_q2 = 0,
+		.proximity = 750,
+		.reserved = 0,
 	};
 
 	us_event_cb(&ev);
@@ -551,6 +580,20 @@ static int cmd_us_loop(const struct shell *sh, size_t argc, char **argv)
 	shell_print(sh, "I2S0 digital loopback %s (DIN <- GPIO %d)", en ? "ON" : "OFF", en ? 14 : 13);
 	return 0;
 }
+
+static int cmd_us_mic(const struct shell *sh, size_t argc, char **argv)
+{
+	if (argc < 2) {
+		shell_print(sh, "Usage: us mic <mask 0..3> (bit0=MIC1/L, bit1=MIC2/R)");
+		return -EINVAL;
+	}
+	uint8_t mask = (uint8_t)strtoul(argv[1], NULL, 0) & 0x03U;
+	int ret = waveshare_mic_mask(mask);
+
+	shell_print(sh, "ES7210 mic mask=0x%x (MIC1=%s MIC2=%s, ret=%d)",
+		    mask, (mask & 1U) ? "ON" : "MUTE", (mask & 2U) ? "ON" : "MUTE", ret);
+	return ret;
+}
 #endif
 
 SHELL_STATIC_SUBCMD_SET_CREATE(us_cmds,
@@ -567,6 +610,7 @@ SHELL_STATIC_SUBCMD_SET_CREATE(us_cmds,
 #if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU) && defined(CONFIG_I2C)
 	SHELL_CMD(pa, NULL, "Enable/disable Waveshare speaker PA (us pa <0|1>)", cmd_us_pa),
 	SHELL_CMD(loop, NULL, "I2S0 digital DOUT->DIN loopback (us loop <0|1>)", cmd_us_loop),
+	SHELL_CMD(mic, NULL, "ES7210 mic enable mask (us mic <0..3>)", cmd_us_mic),
 #endif
 	SHELL_SUBCMD_SET_END
 );
