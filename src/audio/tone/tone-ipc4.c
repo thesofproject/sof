@@ -6,9 +6,12 @@
 //         Liam Girdwood <liam.r.girdwood@linux.intel.com>
 //         Keyon Jie <yang.jie@linux.intel.com>
 
+#include <ipc4/module.h>
+#include <module/audio/source_api.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>
+#include <sof/audio/sink_source_utils.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/ipc-config.h>
@@ -142,11 +145,21 @@ static int tone_process(struct processing_module *mod,
 			struct sof_sink **sinks, int num_of_sinks)
 {
 	struct comp_data *cd = module_get_private_data(mod);
+	struct sof_source *playback = NULL;
+	int i;
+
+	for (i = 0; i < num_of_sources; i++) {
+		if (IPC4_SINK_QUEUE_ID(source_get_id(sources[i])) == 0 &&
+		    source_get_data_available(sources[i]) > 0)
+			playback = sources[i];
+		else
+			source_drop_data(sources[i], source_get_data_available(sources[i]));
+	}
 
 	if (num_of_sources > 0)
-		return cd->tone_func(mod, sinks[0], sources[0]);
+		cd->mode = playback ? TONE_MODE_PASSTHROUGH : TONE_MODE_SILENCE;
 
-	return cd->tone_func(mod, sinks[0], NULL);
+	return cd->tone_func(mod, sinks[0], playback);
 }
 
 static int tone_prepare(struct processing_module *mod, struct sof_source **sources,
