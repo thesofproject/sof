@@ -34,6 +34,9 @@ struct ultrasound_tx_data {
 	int32_t target_env_q31;
 	int32_t ramp_step_q31;
 
+	/* 4th-order (2-biquad) 14 kHz ultrasonic-guard LPF state per channel (Q27) */
+	int32_t lpf_z[SOF_ULTRASOUND_MAX_CHANNELS][2][2];
+
 	/* Approach B click-free duty-cycle burst generator */
 	uint32_t duty_period_samples;
 	uint32_t duty_on_samples;
