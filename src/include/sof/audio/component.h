@@ -922,6 +922,7 @@ void sys_comp_module_tdfb_interface_init(void);
 void sys_comp_module_tone_interface_init(void);
 void sys_comp_module_template_interface_init(void);
 void sys_comp_module_tester_interface_init(void);
+void sys_comp_module_up_down_mixer_interface_init(void);
 void sys_comp_module_volume_interface_init(void);
 /* End of modules in alphabetical order */
 
