@@ -47,6 +47,13 @@ sequenceDiagram
     deactivate ModAd
 ```
 
+`module_adapter_new()` does not stop at `module_init()`: it still resets the module data and,
+on IPC4, retrieves the stream params. A failure in any of those steps runs the same teardown as
+`comp_free()`, `module_free()` included, because `ops->init()` may have taken ownership of state
+that does not live in the module allocation context and so is not reclaimed by releasing it. A
+host copier joining an FPI sync group is one such case: the group sits on the system user heap
+and is freed by its last member, so `ops->free()` has to run for the membership to be dropped.
+
 ## Configuration and Binding Flow
 
 Connection establishes buffer relationships (`comp_buffer`) connecting the component sources and sinks to the rest of the generic pipeline graph.

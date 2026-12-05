@@ -278,6 +278,7 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 					       struct userspace_context *user_ctx)
 {
 	int ret;
+	bool module_initialised = false;
 	struct module_config *dst;
 	struct ipc_config_process spec =
 		*((const struct ipc_config_process *) const_spec);
@@ -389,6 +390,8 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 		goto err;
 	}
 
+	module_initialised = true;
+
 	module_adapter_reset_data(dst);
 
 	dev->state = COMP_STATE_READY;
@@ -417,6 +420,14 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 	return dev;
 
 err:
+	/* A module's .init() can take ownership of state that outlives the module
+	 * allocation context released below, for example the FPI sync group a host
+	 * copier joins in copier_host_create(). Once module_init() has succeeded the
+	 * only thing that undoes that is the module's own .free(), so run it before
+	 * tearing the rest down, and while the DP thread is still alive.
+	 */
+	if (module_initialised)
+		module_free(mod);
 #if CONFIG_ZEPHYR_DP_SCHEDULER
 	if (dev->task)
 		schedule_task_free(dev->task);

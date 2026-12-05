@@ -4,6 +4,7 @@
 //
 // Author: Baofeng Tian <baofeng.tian@intel.com>
 
+#include <rtos/alloc.h>
 #include <sof/lib/cold.h>
 #include <sof/tlv.h>
 #include <sof/trace/trace.h>
@@ -50,7 +51,6 @@ __cold static int add_to_fpi_sync_group(struct comp_dev *parent_dev,
 					struct ipc4_copier_sync_group *sync_group)
 {
 	struct fpi_sync_group *group = find_group_by_id(sync_group->group_id);
-	struct processing_module *mod = comp_mod(parent_dev);
 
 	assert_can_be_cold();
 
@@ -63,8 +63,13 @@ __cold static int add_to_fpi_sync_group(struct comp_dev *parent_dev,
 
 		group->ref_count++;
 	} else {
-		group = mod_alloc_ext(mod, SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
-				      sizeof(*group), 0);
+		/* The group is shared by every gateway that joins it, so it is not a
+		 * resource of the module that creates it: mod_free_all() would release
+		 * it with that module while the other members are still linked to it.
+		 */
+		group = sof_heap_alloc(sof_sys_user_heap_get(),
+				       SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
+				       sizeof(*group), 0);
 		if (!group) {
 			comp_err(parent_dev, "Failed to alloc memory for new group");
 			return -ENOMEM;
@@ -84,10 +89,9 @@ __cold static int add_to_fpi_sync_group(struct comp_dev *parent_dev,
 	return 0;
 }
 
-__cold static void delete_from_fpi_sync_group(struct processing_module *mod)
+__cold static void delete_from_fpi_sync_group(struct host_data *hd)
 {
-	struct copier_data *cd = module_get_private_data(mod);
-	struct fpi_sync_group *group = find_group_by_id(cd->hd->group_id);
+	struct fpi_sync_group *group = find_group_by_id(hd->group_id);
 
 	assert_can_be_cold();
 
@@ -97,7 +101,7 @@ __cold static void delete_from_fpi_sync_group(struct processing_module *mod)
 	group->ref_count--;
 	if (group->ref_count == 0) {
 		list_item_del(&group->item);
-		mod_free(mod, group);
+		sof_heap_free(sof_sys_user_heap_get(), group);
 	}
 }
 #endif
@@ -254,6 +258,10 @@ __cold int copier_host_create(struct processing_module *mod,
 	return 0;
 
 e_conv:
+#if CONFIG_HOST_DMA_STREAM_SYNCHRONIZATION
+	if (hd->is_grouped)
+		delete_from_fpi_sync_group(hd);
+#endif
 	host_common_free(hd);
 e_data:
 	mod_free(mod, hd);
@@ -269,7 +277,7 @@ __cold void copier_host_free(struct processing_module *mod)
 
 #if CONFIG_HOST_DMA_STREAM_SYNCHRONIZATION
 	if (cd->hd->is_grouped)
-		delete_from_fpi_sync_group(mod);
+		delete_from_fpi_sync_group(cd->hd);
 #endif
 	host_common_free(cd->hd);
 	mod_free(mod, cd->hd);
