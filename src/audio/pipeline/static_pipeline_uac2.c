@@ -318,8 +318,8 @@ int sof_static_kcontrol_get_by_uac2(uint8_t entity_id, uint8_t channel, int32_t 
  */
 int sof_static_pipeline_trigger_by_uac2_term(uint8_t terminal_id, bool start)
 {
-#if defined(CONFIG_PLATFORM_NRF54LM20)
-	/* Full-duplex TDM TX and RX must keep running continuously once started */
+#if defined(CONFIG_PLATFORM_NRF54LM20) || defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
+	/* Full-duplex TDM / continuous ultrasonic TX must keep running once started */
 	if (!start)
 		return 0;
 #endif
@@ -493,6 +493,10 @@ static void sof_uac2_terminal_update_cb(const struct device *dev, uint8_t termin
 			} else if (cdesc->direction == SOF_IPC_STREAM_PLAYBACK) {
 				s_uac2_playback_pipe_id = cdesc->pipeline_id;
 				s_uac2_playback_active = enabled;
+#if defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
+				if (!enabled)
+					usb_audio_flush_playback();
+#endif
 				break;
 			}
 		}
