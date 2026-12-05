@@ -938,6 +938,9 @@ SOF_MODULE_INIT(gain, sys_comp_module_gain_interface_init);
 
 #if CONFIG_STATIC_PIPELINE
 #include <sof/audio/pipeline/static_pipeline.h>
+#include <zephyr/spinlock.h>
+
+static struct k_spinlock s_vol_static_lock;
 
 #if CONFIG_IPC_MAJOR_4
 #include "peak_volume.h"
@@ -984,6 +987,27 @@ static struct comp_dev *vol_static_create(const struct comp_driver *drv,
 #endif
 }
 
+static void vol_static_commit_gain(struct comp_dev *dev,
+				   struct processing_module *mod,
+				   uint32_t channels)
+{
+	struct vol_data *cd = module_get_private_data(mod);
+
+	if (!cd)
+		return;
+
+	cd->is_passthrough = false;
+	cd->copy_gain = true;
+	volume_set_ramp_channel_counter(cd, cd->channels ? cd->channels : channels);
+	if (cd->scale_vol)
+		set_volume_process(cd, dev, false);
+	/* For immediate (non-ramped) static controls, volume_set_chan() already
+	 * updated cd->volume[]; keep ramp_finished=true to avoid flapping back
+	 * into passthrough mode at 0 dB while live audio is running.
+	 */
+	cd->ramp_finished = (!cd->initial_ramp || cd->ramp_type == SOF_VOLUME_WINDOWS_NO_FADE);
+}
+
 static int vol_static_apply_volume(struct comp_dev *dev, uint32_t channels, int32_t val)
 {
 	/* Validate component pointer */
@@ -1003,10 +1027,14 @@ static int vol_static_apply_volume(struct comp_dev *dev, uint32_t channels, int3
 		return -EINVAL;
 	}
 
-	/* Apply volume gain value to each specified channel */
+	/* Apply volume gain value atomically across all specified channels */
+	k_spinlock_key_t key = k_spin_lock(&s_vol_static_lock);
+
 	for (uint32_t ch = 0; ch < channels; ch++)
 		volume_set_chan(mod, ch, val, true);
 
+	vol_static_commit_gain(dev, mod, channels);
+	k_spin_unlock(&s_vol_static_lock, key);
 	return 0;
 }
 
@@ -1029,8 +1057,12 @@ static int vol_static_apply_volume_chan(struct comp_dev *dev, uint32_t channel, 
 		return -EINVAL;
 	}
 
-	/* Apply volume gain value to single specified channel */
+	/* Apply volume gain value atomically to single specified channel */
+	k_spinlock_key_t key = k_spin_lock(&s_vol_static_lock);
+
 	volume_set_chan(mod, channel, val, true);
+	vol_static_commit_gain(dev, mod, channel + 1);
+	k_spin_unlock(&s_vol_static_lock, key);
 	return 0;
 }
 
@@ -1053,7 +1085,9 @@ static int vol_static_apply_switch(struct comp_dev *dev, uint32_t channels, int3
 		return -EINVAL;
 	}
 
-	/* Apply mute/unmute state to each specified channel */
+	/* Apply mute/unmute state atomically across all specified channels */
+	k_spinlock_key_t key = k_spin_lock(&s_vol_static_lock);
+
 	for (uint32_t ch = 0; ch < channels; ch++) {
 		if (val == 0)
 			volume_set_chan_mute(mod, ch);
@@ -1061,6 +1095,8 @@ static int vol_static_apply_switch(struct comp_dev *dev, uint32_t channels, int3
 			volume_set_chan_unmute(mod, ch);
 	}
 
+	vol_static_commit_gain(dev, mod, channels);
+	k_spin_unlock(&s_vol_static_lock, key);
 	return 0;
 }
 
