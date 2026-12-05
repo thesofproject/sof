@@ -3,7 +3,8 @@ name: sof
 samples:
     - app/
 
-# Default values:
-# build:
-#  cmake: ./zephyr
-#  kconfig: ./zephyr/Kconfig
+build:
+    cmake: ./zephyr
+    kconfig: ./zephyr/Kconfig
+    settings:
+        dts_root: .

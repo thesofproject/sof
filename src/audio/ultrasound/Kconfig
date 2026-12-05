@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config COMP_ULTRASOUND_TX
+	tristate "Ultrasonic carrier generator (TX) component"
+	depends on COMP_MODULE_ADAPTER && IPC_MAJOR_4
+	select MATH_LUT_SINE_FIXED
+	help
+	  Select for ultrasonic carrier generator component. Injects an inaudible
+	  ultrasonic tone (>= 19 kHz) with smooth ramping onto an audio stream
+	  for acoustic gesture and presence sensing, and supports hostless
+	  generator mode with low-power duty cycling.
+
+config COMP_ULTRASOUND_RX
+	tristate "Ultrasonic Doppler gesture and presence detector (RX) component"
+	depends on COMP_MODULE_ADAPTER && IPC_MAJOR_4
+	select BINARY_LOGARITHM_FIXED
+	select MATH_32BIT_FFT
+	select MATH_DECIBELS
+	select MATH_FFT
+	select MATH_LUT_SINE_FIXED
+	select MATH_WINDOW
+	select NUMBERS_NORM
+	select SQRT_FIXED
+	help
+	  Select for ultrasonic Doppler gesture and presence detector component.
+	  Demodulates ultrasonic carrier sidebands, classifies push/pull/tap/swipe
+	  gestures and user presence, and emits notifications to the host.
+
+config ULTRASOUND_USB_EVENTS
+	bool "Report ultrasonic gesture and presence events to host over USB"
+	depends on COMP_ULTRASOUND_RX && USB_DEVICE_STACK_NEXT
+	help
+	  Forward detected ultrasonic gestures and presence transitions to the
+	  USB host via USB HID input reports (readable on Linux /dev/hidrawX
+	  with no custom driver) and structured event lines over USB CDC-ACM.
+
+config ESP32S3_ULTRASOUND_STATIC_PIPELINE
+	bool "ESP32-S3 standalone hostless ultrasonic sensing static pipeline"
+	depends on PLATFORM_ESP32S3 && STATIC_PIPELINE && COMP_ULTRASOUND_TX && COMP_ULTRASOUND_RX
+	help
+	  Build the Waveshare ESP32-S3-CAM static topology with autonomous
+	  in-device ultrasonic TX (ULTRASOUND_TX -> I2S0 Speaker) and RX
+	  (I2S0 Dual DMIC -> ULTRASOUND_RX) pipelines started automatically at
+	  boot without host audio streaming.
