@@ -205,6 +205,73 @@ static int ultrasound_tx_generate_s32(struct ultrasound_tx_data *cd,
 	return 0;
 }
 
+/*
+ * 4th-order Butterworth ultrasonic-guard LPF (fc = 14 kHz @ 48 kHz, Q28):
+ * Flat (<0.5 dB) through 12 kHz while attenuating 19.25..20.5 kHz playback
+ * audio content by >30..38 dB so bright music/speech cannot mask Doppler shifts.
+ */
+static inline int32_t ultrasound_tx_biquad_q28(int32_t x, int32_t z[2],
+					       int32_t b0, int32_t b1, int32_t b2,
+					       int32_t a1, int32_t a2)
+{
+	int64_t y64 = (((int64_t)b0 * x) >> 28) + z[0];
+	int32_t y = (int32_t)CLAMP(y64, (int64_t)INT32_MIN / 2, (int64_t)INT32_MAX / 2);
+
+	z[0] = (int32_t)CLAMP((((int64_t)b1 * x - (int64_t)a1 * y) >> 28) + z[1],
+			      (int64_t)INT32_MIN / 2, (int64_t)INT32_MAX / 2);
+	z[1] = (int32_t)CLAMP(((int64_t)b2 * x - (int64_t)a2 * y) >> 28,
+			      (int64_t)INT32_MIN / 2, (int64_t)INT32_MAX / 2);
+	return y;
+}
+
+static inline int32_t ultrasound_tx_guard_lpf_q27(struct ultrasound_tx_data *cd,
+						  uint32_t ch, int32_t x_q27)
+{
+	/* Section 0: Q = 0.5412 */
+	int32_t s = ultrasound_tx_biquad_q28(x_q27, cd->lpf_z[ch][0],
+					     89281290, 178562579, 89281290,
+					     73426592, 15263110);
+
+	/* Section 1: Q = 1.3066 */
+	return ultrasound_tx_biquad_q28(s, cd->lpf_z[ch][1],
+					123357497, 246714994, 123357497,
+					101451498, 123543033);
+}
+
+static inline int32_t ultrasound_tx_guard_lpf_s16(struct ultrasound_tx_data *cd,
+						  uint32_t ch, int32_t x_s16)
+{
+	if (cd->sample_rate != 48000 || ch >= SOF_ULTRASOUND_MAX_CHANNELS)
+		return x_s16;
+
+	/* Process at 28-bit Q12 working precision for clean low-noise biquad states */
+	int32_t s = ultrasound_tx_guard_lpf_q27(cd, ch, x_s16 << 12);
+
+	return (s + (1 << 11)) >> 12;
+}
+
+static inline int32_t ultrasound_tx_guard_lpf_s24(struct ultrasound_tx_data *cd,
+						  uint32_t ch, int32_t x_s24)
+{
+	if (cd->sample_rate != 48000 || ch >= SOF_ULTRASOUND_MAX_CHANNELS)
+		return x_s24;
+
+	int32_t s = ultrasound_tx_guard_lpf_q27(cd, ch, x_s24 << 4);
+
+	return (s + (1 << 3)) >> 4;
+}
+
+static inline int32_t ultrasound_tx_guard_lpf_s32(struct ultrasound_tx_data *cd,
+						  uint32_t ch, int32_t x_s32)
+{
+	if (cd->sample_rate != 48000 || ch >= SOF_ULTRASOUND_MAX_CHANNELS)
+		return x_s32;
+
+	int32_t s = ultrasound_tx_guard_lpf_q27(cd, ch, x_s32 >> 4);
+
+	return sat_int32((int64_t)s << 4);
+}
+
 static int ultrasound_tx_process_s16(struct ultrasound_tx_data *cd,
 				     struct sof_source *source,
 				     struct sof_sink *sink,
@@ -245,10 +312,13 @@ static int ultrasound_tx_process_s16(struct ultrasound_tx_data *cd,
 				int32_t tone = (int32_t)(((int64_t)s_q15 * env) >> 31);
 
 				cd->phase[ch] += cd->phase_inc[ch];
-				if (cd->cfg.mode == SOF_US_TX_MODE_REPLACE)
+				if (cd->cfg.mode == SOF_US_TX_MODE_REPLACE) {
 					*y = sat_int16(tone);
-				else
-					*y = sat_int16((int32_t)(*x) + tone);
+				} else {
+					int32_t aud = ultrasound_tx_guard_lpf_s16(cd, ch, *x);
+
+					*y = sat_int16(aud + tone);
+				}
 			} else if (ch < SOF_ULTRASOUND_MAX_CHANNELS &&
 				   cd->cfg.mode == SOF_US_TX_MODE_REPLACE) {
 				*y = 0;
@@ -320,15 +390,21 @@ static int ultrasound_tx_process_s32(struct ultrasound_tx_data *cd,
 					int32_t in24 = sign_extend_s24(*x);
 					int32_t tone24 = (int32_t)(tone31 >> 8);
 
-					if (cd->cfg.mode == SOF_US_TX_MODE_REPLACE)
+					if (cd->cfg.mode == SOF_US_TX_MODE_REPLACE) {
 						*y = sat_int24(tone24);
-					else
-						*y = sat_int24(in24 + tone24);
+					} else {
+						int32_t aud24 = ultrasound_tx_guard_lpf_s24(cd, ch, in24);
+
+						*y = sat_int24(aud24 + tone24);
+					}
 				} else {
-					if (cd->cfg.mode == SOF_US_TX_MODE_REPLACE)
+					if (cd->cfg.mode == SOF_US_TX_MODE_REPLACE) {
 						*y = sat_int32(tone31);
-					else
-						*y = sat_int32((int64_t)(*x) + tone31);
+					} else {
+						int32_t aud32 = ultrasound_tx_guard_lpf_s32(cd, ch, *x);
+
+						*y = sat_int32((int64_t)aud32 + tone31);
+					}
 				}
 			} else if (ch < SOF_ULTRASOUND_MAX_CHANNELS &&
 				   cd->cfg.mode == SOF_US_TX_MODE_REPLACE) {
@@ -424,6 +500,7 @@ static int ultrasound_tx_prepare(struct processing_module *mod,
 	cd->phase[0] = 0;
 	cd->phase[1] = 0;
 	cd->env_q31 = 0;
+	memset(cd->lpf_z, 0, sizeof(cd->lpf_z));
 	cd->duty_sample_pos = 0;
 	cd->presence_boost = false;
 	cd->last_boosted = false;
@@ -608,6 +685,7 @@ static int ultrasound_tx_reset(struct processing_module *mod)
 	cd->phase[0] = 0;
 	cd->phase[1] = 0;
 	cd->env_q31 = 0;
+	memset(cd->lpf_z, 0, sizeof(cd->lpf_z));
 	cd->duty_sample_pos = 0;
 	cd->presence_boost = false;
 	cd->last_boosted = false;
