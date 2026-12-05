@@ -76,10 +76,14 @@ struct us_rx_channel {
 	uint32_t pos_hops;
 	uint32_t neg_hops;
 	bool had_pos;
+	uint64_t first_pos_ms;
 	uint64_t last_pos_ms;
 	int32_t last_pos_mhz;
 	int32_t peak_pos_mhz;
 	uint32_t last_pos_snr;
+	uint32_t pos_peak_mag;
+	uint64_t pos_ex_sum;
+	int64_t pos_disp_um;
 	uint64_t first_neg_ms;
 	int32_t first_neg_mhz;
 	int32_t peak_neg_mhz;
@@ -88,6 +92,7 @@ struct us_rx_channel {
 	uint64_t zc_confirm_ms;
 	uint32_t zc_gap_ms;
 	uint32_t zc_snr_db_q8;
+	uint32_t zc_peak_mag;
 };
 
 struct us_rx_pending_stroke {
@@ -98,7 +103,10 @@ struct us_rx_pending_stroke {
 	uint32_t both_ch_hops;
 	int32_t peak_doppler_mhz;
 	uint32_t peak_snr_db_q8;
+	uint32_t peak_mag;
 	uint32_t carrier_hz;
+	int64_t disp_um;
+	uint64_t ch_ex_sum[SOF_ULTRASOUND_MAX_CHANNELS];
 };
 
 struct ultrasound_rx_data {
@@ -129,6 +137,7 @@ struct ultrasound_rx_data {
 	/* Presence tracking */
 	bool present;
 	uint32_t presence_consec;
+	uint64_t presence_start_ms;
 	uint64_t last_activity_ms;
 
 	/* Gesture state machine */
