@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #define SOF_ULTRASOUND_ABI_VERSION		1
+#define SOF_ULTRASOUND_EVENT_ABI_VERSION	2
 #define SOF_ULTRASOUND_MAX_CHANNELS		2
 
 /* Lower 16 bits of event_id (upper 16 bits = SOF_IPC4_NOTIFY_MODULE_EVENTID_GESTURE_MAGIC_VAL) */
@@ -49,7 +50,7 @@ enum sof_ultrasound_event_type {
  * struct sof_ipc4_notify_module_data.event_data[]
  */
 struct sof_ultrasound_event {
-	uint32_t version;		/* SOF_ULTRASOUND_ABI_VERSION */
+	uint32_t version;		/* SOF_ULTRASOUND_EVENT_ABI_VERSION */
 	uint32_t event_type;		/* enum sof_ultrasound_event_type */
 	int32_t doppler_mhz;		/* signed peak Doppler shift in millihertz */
 	int32_t velocity_mm_s;		/* radial velocity in mm/s (+approach, -recede) */
@@ -58,6 +59,13 @@ struct sof_ultrasound_event {
 	uint32_t carrier_hz;		/* carrier frequency in Hz */
 	uint32_t seq;			/* monotonic sequence counter */
 	uint64_t dsp_timestamp_us;	/* monotonic DSP stream timestamp in us */
+	/* Event ABI v2: gesture duration, integrated travel & coarse position */
+	uint32_t duration_ms;		/* active gesture (or presence) duration in ms */
+	int32_t displacement_mm;	/* integrated radial travel in mm (+closer, -farther) */
+	int16_t pos_x_permille;		/* coarse lateral balance -1000 (L) .. +1000 (R) */
+	int16_t zc_lag_ms_q2;		/* stereo (+ -> -) zero-crossing lag (0.25 ms LSB) */
+	uint16_t proximity;		/* coarse reflection proximity score 0..1000 (far..near) */
+	uint16_t reserved;		/* alignment padding (0) */
 } __attribute__((packed, aligned(4)));
 
 /**
