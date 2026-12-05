@@ -5,14 +5,13 @@
 // Author: Bartosz Kokoszko <bartoszx.kokoszko@intel.com>
 
 /*
- * HiFi3 mix kernel of the up/down mixer, also used on HiFi4 and HiFi5. It is
+ * HiFi3 mix kernel of the up/down mixer, also used on HiFi4. It is
  * bit-exact with the generic C kernel in up_down_mixer_generic.c.
  */
 
 #include "up_down_mixer.h"
 
-#if SOF_USE_HIFI(3, UP_DOWN_MIXER) || SOF_USE_HIFI(4, UP_DOWN_MIXER) || \
-	SOF_USE_HIFI(5, UP_DOWN_MIXER)
+#if SOF_USE_HIFI(3, UP_DOWN_MIXER) || SOF_USE_HIFI(4, UP_DOWN_MIXER)
 
 #include <xtensa/tie/xt_hifi3.h>
 #include <stdint.h>
@@ -196,4 +195,4 @@ void up_down_mixer_mix_s16(const struct up_down_mixer_matrix *m, const int16_t *
 	}
 }
 
-#endif /* SOF_USE_HIFI(3/4/5, UP_DOWN_MIXER) */
+#endif /* SOF_USE_HIFI(3/4, UP_DOWN_MIXER) */
