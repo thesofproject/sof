@@ -19,9 +19,9 @@ enum up_down_mix_coeff_select {
 	DEFAULT_COEFFICIENTS = 0,
 	/**< custom coeffs are required */
 	CUSTOM_COEFFICIENTS,
-	/**< module will use default coeffs */
+	/**< module will use default coeffs and channel_map as the output channel map */
 	DEFAULT_COEFFICIENTS_WITH_CHANNEL_MAP,
-	/**< custom coeffs are required */
+	/**< custom coeffs are required, channel_map is the output channel map */
 	CUSTOM_COEFFICIENTS_WITH_CHANNEL_MAP
 };
 
@@ -32,9 +32,8 @@ struct ipc4_up_down_mixer_module_cfg {
 	struct ipc4_base_module_cfg base_cfg;
 
 	/*
-	 * Output Channel Configuration.
-	 * Together with audio_fmt.channel_config determines module conversion ratio.
-	 * Please note that UpDownMixer module does not support all conversions.
+	 * Output Channel Configuration: mono, stereo, 5.1 or 7.1.
+	 * Together with base_cfg.audio_fmt.ch_cfg it determines the conversion.
 	 */
 	enum ipc4_channel_config out_channel_config;
 
@@ -42,26 +41,30 @@ struct ipc4_up_down_mixer_module_cfg {
 	enum up_down_mix_coeff_select coefficients_select;
 
 	/*
-	 * Optional, when coefficients_select == #CUSTOM_COEFFICIENTS. For
-	 * #CUSTOM_COEFFICIENTS expect coeffs array in quantity equal to
-	 * #UP_DOWN_MIX_COEFFS_LENGTH. Values in this array should be
-	 * in range <#MIN_COEFF_VALUE, #MAX_COEFF_VALUE>.
-	 *
-	 * Coefficients should be in order:
-	 * 1. Left
-	 * 2. Center
-	 * 3. Right
-	 * 4. Left Surround
-	 * 5. Right Surround
-	 * 6. Low Frequency Effects
+	 * Used when coefficients_select is CUSTOM_COEFFICIENTS or
+	 * CUSTOM_COEFFICIENTS_WITH_CHANNEL_MAP: Q1.31 downmix weights for the
+	 * mono and stereo outputs, indexed by enum ipc4_channel_index:
+	 * 0 Left, 1 Center, 2 Right, 3 Left Surround (Center Surround for 4.0),
+	 * 4 Right Surround, 5 Left Side, 6 Right Side, 7 Low Frequency Effects.
+	 * For a stereo output each left channel goes to the left output, each
+	 * right channel to the right output, and the center, the 4.0 center
+	 * surround and the LFE go to both outputs with the same weight. For a
+	 * mono output all channels are summed with their weights. A 5.0 or 5.1
+	 * input whose channel map names the side pair instead of the surround
+	 * pair uses weights 5 and 6 for it. Any Q1.31
+	 * value is accepted; outputs whose weights sum above 1.0 saturate.
+	 * Custom coefficients are rejected for 5.1 and 7.1 outputs, and they
+	 * are not used to copy mono, dual mono and stereo to stereo, or mono
+	 * to mono.
 	 */
 	int32_t coefficients[UP_DOWN_MIX_COEFFS_LENGTH];
 
 	/*
-	 * Optional, When coefficients_select is set to
-	 * #DEFAULT_COEFFICIENTS_WITH_CHANNEL_MAP or
-	 * #CUSTOM_COEFFICIENTS_WITH_CHANNEL_MAP, then it will be used for
-	 * channel decoding.
+	 * Used when coefficients_select is DEFAULT_COEFFICIENTS_WITH_CHANNEL_MAP
+	 * or CUSTOM_COEFFICIENTS_WITH_CHANNEL_MAP: the output channel map,
+	 * which must contain every channel of out_channel_config. Otherwise
+	 * the default map of out_channel_config is used. The input channel map
+	 * is base_cfg.audio_fmt.ch_map.
 	 */
 	channel_map channel_map;
 } __packed __aligned(8);

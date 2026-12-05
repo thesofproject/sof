@@ -2,13 +2,15 @@
 
 config COMP_UP_DOWN_MIXER
 	bool "UP_DOWN_MIXER component"
-        depends on IPC_MAJOR_4
-        help
-         Select for Up Down Mixer component Conversions supported:
-         Up/Downmixing for stereo output:
-         1, 2, 2.1, 3.0, 3.1, Quatro, 4.0, 5.0, 5.1, 7.1 -> 2
-         Upmixing for multichannel output:
-         1, 2 -> 5.1
-         2 -> 7.1
-         Downmixing for mono output:
-         4.0, Quatro, 3.1, 2 -> 1
+	depends on IPC_MAJOR_4
+	help
+	  Select for the up/down mixer component. It converts mono, dual mono,
+	  stereo, 2.1, 3.0, 3.1, quatro, 4.0, 5.0, 5.1 and 7.1 input to mono,
+	  stereo, 5.1 or 7.1 output with a mix matrix built at init. The input
+	  is 16-bit, 24-bit or 32-bit integer PCM and the output is 32-bit.
+	  Downmixing uses ITU-R BS.775 style weights, or custom coefficients
+	  for stereo and mono output. Upmixing copies the channels that both
+	  configurations have; mono goes to the front and surround pairs, and
+	  stereo goes to the front and surround pairs.
+
+rsource "Kconfig.simd"
