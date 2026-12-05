@@ -9,6 +9,7 @@
 #include <sof/audio/format.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/pipeline.h>
+#include <sof/audio/sink_source_utils.h>
 #include <rtos/panic.h>
 #include <sof/ipc/msg.h>
 #include <rtos/cache.h>
@@ -488,50 +489,77 @@ err:
 	return ret;
 }
 
+/*
+ * Mix frames from the read position of the input circular buffer to the
+ * write position of the output circular buffer. The mix routines work on
+ * contiguous spans, so the frames are split at the wrap points of both
+ * buffers. The buffers hold whole frames, so a frame never straddles a wrap
+ * point.
+ */
 static int
 up_down_mixer_process(struct processing_module *mod,
 		      struct sof_source **input_buffers, int num_input_buffers,
 		      struct sof_sink **output_buffers, int num_output_buffers)
 {
 	struct up_down_mixer_data *cd = module_get_private_data(mod);
+	struct sof_source *source = input_buffers[0];
+	struct sof_sink *sink = output_buffers[0];
 	struct comp_dev *dev = mod->dev;
-
-	size_t output_frames, input_frames, ret, input_cirbuf_size, output_cirbuf_size;
-	const uint8_t *input0_pos, *input0_start;
-	uint8_t *output_pos, *output_start;
+	const size_t in_frame_bytes = source_get_frame_bytes(source);
+	const size_t out_frame_bytes = sink_get_frame_bytes(sink);
+	const uint8_t *x, *x_start, *x_end;
+	uint8_t *y, *y_start, *y_end;
+	size_t x_size, y_size;
+	uint32_t frames, remaining, n;
+	int ret = 0;
+	int ret2;
 
 	comp_dbg(dev, "entry");
 
-	output_frames = sink_get_free_frames(output_buffers[0]);
-	input_frames = source_get_data_frames_available(input_buffers[0]);
+	if (!in_frame_bytes || !out_frame_bytes) {
+		return -EINVAL;
+	}
 
-	const size_t output_frame_bytes = sink_get_frame_bytes(output_buffers[0]);
+	frames = MIN(source_get_data_frames_available(source), sink_get_free_frames(sink));
+	if (!frames) {
+		return 0;
+	}
 
-	ret = sink_get_buffer(output_buffers[0], output_frames * output_frame_bytes,
-			      (void **)&output_pos, (void **)&output_start, &output_cirbuf_size);
-	if (ret)
-		return -ENODATA;
-
-	const size_t input0_frame_bytes = source_get_frame_bytes(input_buffers[0]);
-
-	ret = source_get_data(input_buffers[0], input_frames * input0_frame_bytes,
-			      (const void **)&input0_pos, (const void **)&input0_start,
-			      &input_cirbuf_size);
+	ret = source_get_data(source, frames * in_frame_bytes, (const void **)&x,
+			      (const void **)&x_start, &x_size);
 	if (ret) {
-		sink_commit_buffer(output_buffers[0], 0);
 		return -ENODATA;
 	}
 
-	cd->mix_routine(cd, (const void *)input0_start, input_cirbuf_size, (void *)output_start);
+	ret = sink_get_buffer(sink, frames * out_frame_bytes, (void **)&y,
+			      (void **)&y_start, &y_size);
+	if (ret) {
+		source_release_data(source, 0);
+		return -ENODATA;
+	}
 
-	ret = sink_commit_buffer(output_buffers[0], output_frames * output_frame_bytes);
-	if (ret)
-		return ret;
+	x_end = x_start + x_size;
+	y_end = y_start + y_size;
 
-	ret = source_release_data(input_buffers[0], input_frames * input0_frame_bytes);
-	if (ret)
-		return ret;
-	return 0;
+	for (remaining = frames; remaining; remaining -= n) {
+		n = MIN(remaining, cir_buf_bytes_without_wrap(x, x_end) / in_frame_bytes);
+		n = MIN(n, cir_buf_bytes_without_wrap(y, y_end) / out_frame_bytes);
+		if (!n) {
+			comp_err(dev, "a frame straddles the buffer wrap point");
+			frames -= remaining;
+			ret = -EINVAL;
+			break;
+		}
+
+		cd->mix_routine(cd, x, n * in_frame_bytes, y);
+		x = source_cir_buf_wrap(x + n * in_frame_bytes, x_start, x_end);
+		y = cir_buf_wrap(y + n * out_frame_bytes, y_start, y_end);
+	}
+
+	ret2 = release_source_and_commit_sink(source, frames * in_frame_bytes,
+					      sink, frames * out_frame_bytes);
+
+	return ret ? ret : ret2;
 }
 
 static const struct module_interface up_down_mixer_interface = {
