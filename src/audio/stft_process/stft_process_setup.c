@@ -167,14 +167,14 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	if (!fft->fft_buf) {
 		comp_err(dev, "Failed FFT buffer allocate");
 		ret = -ENOMEM;
-		goto free_buffers;
+		goto cleanup;
 	}
 
 	fft->fft_out = mod_balloc_align(mod, fft->fft_buffer_size, sizeof(struct icomplex32));
 	if (!fft->fft_out) {
 		comp_err(dev, "Failed FFT output allocate");
 		ret = -ENOMEM;
-		goto free_fft_buf;
+		goto cleanup;
 	}
 
 	/* Share the fft_out buffer for polar format */
@@ -186,7 +186,7 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	if (!fft->fft_plan) {
 		comp_err(dev, "Failed FFT init");
 		ret = -EINVAL;
-		goto free_fft_out;
+		goto cleanup;
 	}
 
 	fft->ifft_plan = mod_fft_multi_plan_new(mod, fft->fft_out, fft->fft_buf,
@@ -194,14 +194,14 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	if (!fft->ifft_plan) {
 		comp_err(dev, "Failed IFFT init");
 		ret = -EINVAL;
-		goto free_ifft_out;
+		goto cleanup;
 	}
 
 	/* Setup window */
 	ret = stft_process_get_window(state, config->window);
 	if (ret < 0) {
 		comp_err(dev, "Failed Window function");
-		goto free_window_out;
+		goto cleanup;
 	}
 
 	/* Need to compensate the window function gain */
@@ -214,20 +214,8 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	comp_dbg(dev, "done");
 	return 0;
 
-free_window_out:
-	mod_free(mod, fft->ifft_plan);
-
-free_ifft_out:
-	mod_free(mod, fft->fft_plan);
-
-free_fft_out:
-	mod_free(mod, fft->fft_out);
-
-free_fft_buf:
-	mod_free(mod, fft->fft_buf);
-
-free_buffers:
-	mod_free(mod, state->buffers);
+cleanup:
+	stft_process_free_buffers(mod);
 
 exit:
 	return ret;
@@ -239,9 +227,19 @@ void stft_process_free_buffers(struct processing_module *mod)
 	struct stft_process_state *state = &cd->state;
 	struct stft_process_fft *fft = &state->fft;
 
+	/* All free helpers tolerate NULL; clear the pointers so that a failed
+	 * setup() and the reset() that follows it do not release the same
+	 * allocation twice.
+	 */
 	mod_fft_multi_plan_free(mod, fft->ifft_plan);
+	fft->ifft_plan = NULL;
 	mod_fft_multi_plan_free(mod, fft->fft_plan);
-	mod_free(mod, cd->state.fft.fft_buf);
-	mod_free(mod, cd->state.fft.fft_out);
-	mod_free(mod, cd->state.buffers);
+	fft->fft_plan = NULL;
+	mod_free(mod, fft->fft_buf);
+	fft->fft_buf = NULL;
+	mod_free(mod, fft->fft_out);
+	fft->fft_out = NULL;
+	fft->fft_polar = NULL;
+	mod_free(mod, state->buffers);
+	state->buffers = NULL;
 }
