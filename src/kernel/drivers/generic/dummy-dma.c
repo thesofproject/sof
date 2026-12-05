@@ -108,7 +108,7 @@ static ssize_t dummy_dma_copy_crt_elem(struct dma_chan_pdata *pdata,
 
 	/* Perform the copy, being careful if we overflow the elem */
 	ret = memcpy_s((void *)wptr, remaining_size, (void *)rptr, copy_size);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	/* On capture, writeback the host buffer (it may lie in a cached area).
 	 * On playback, also writeback because host.c does an invalidate to

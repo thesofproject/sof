@@ -45,7 +45,7 @@ int dai_config_dma_channel(struct dai_data *dd, struct comp_dev *dev, const void
 	int channel;
 	int handshake;
 
-	assert(config);
+	__ASSERT_NO_MSG(config);
 
 	switch (config->type) {
 	case SOF_DAI_INTEL_SSP:

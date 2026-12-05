@@ -83,18 +83,18 @@ LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 		int ___ret;						\
 		if (rx_size > tx->size) {				\
 			___ret = memcpy_s(rx, rx_size, tx, tx->size);	\
-			assert(!___ret);				\
+			__ASSERT_NO_MSG(!___ret);			\
 			bzero((char *)rx + tx->size, rx_size - tx->size);\
 			tr_dbg(&ipc_tr, "ipc: hdr 0x%x rx (%zu) > tx (%d)",\
 			       rx->cmd, rx_size, tx->size);		\
 		} else if (tx->size > rx_size) {			\
 			___ret = memcpy_s(rx, rx_size, tx, rx_size);	\
-			assert(!___ret);				\
+			__ASSERT_NO_MSG(!___ret);			\
 			tr_warn(&ipc_tr, "ipc: hdr 0x%x tx (%d) > rx (%zu)",\
 				rx->cmd, tx->size, rx_size);		\
 		} else	{						\
 			___ret = memcpy_s(rx, rx_size, tx, rx_size);	\
-			assert(!___ret);				\
+			__ASSERT_NO_MSG(!___ret);			\
 		}							\
 	} while (0)
 
