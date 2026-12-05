@@ -106,6 +106,10 @@ index = __COUNTER__
 #include <audio/aria/aria.toml>
 #endif
 
+#if defined(CONFIG_COMP_DOLBY_DAX_AUDIO_PROCESSING) || defined(LLEXT_FORCE_ALL_MODULAR)
+#include <audio/module_adapter/module/dolby/dax.toml>
+#endif
+
 #if defined(CONFIG_COMP_DRC) || defined(LLEXT_FORCE_ALL_MODULAR)
 #include <audio/drc/drc.toml>
 #endif
@@ -126,8 +130,16 @@ index = __COUNTER__
 #include <audio/google/google_rtc_audio_processing.toml>
 #endif
 
+#if defined(CONFIG_COMP_GOOGLE_CTC_AUDIO_PROCESSING) || defined(LLEXT_FORCE_ALL_MODULAR)
+#include <audio/google/google_ctc_audio_processing.toml>
+#endif
+
 #if defined(CONFIG_COMP_TDFB) || defined(LLEXT_FORCE_ALL_MODULAR)
 #include <audio/tdfb/tdfb.toml>
+#endif
+
+#if defined(CONFIG_DTS_CODEC) || defined(LLEXT_FORCE_ALL_MODULAR)
+#include <audio/codec/dts/dts.toml>
 #endif
 
 #if defined(CONFIG_COMP_RTNR) || defined(LLEXT_FORCE_ALL_MODULAR)
