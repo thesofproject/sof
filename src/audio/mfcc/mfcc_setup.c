@@ -269,14 +269,14 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	if (!fft->fft_buf) {
 		comp_err(dev, "Failed FFT buffer allocate");
 		ret = -ENOMEM;
-		goto free_buffers;
+		goto cleanup;
 	}
 
 	fft->fft_out = mod_zalloc(mod, fft->fft_buffer_size);
 	if (!fft->fft_out) {
 		comp_err(dev, "Failed FFT output allocate");
 		ret = -ENOMEM;
-		goto free_fft_buf;
+		goto cleanup;
 	}
 
 	fft->fft_fill_start_idx = 0; /* From config pad_type */
@@ -287,7 +287,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	if (!fft->fft_plan) {
 		comp_err(dev, "Failed FFT init");
 		ret = -EINVAL;
-		goto free_fft_out;
+		goto cleanup;
 	}
 
 	comp_info(dev, "window = %d, num_mel_bins = %d, num_ceps = %d, norm = %d",
@@ -299,7 +299,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	ret = mfcc_get_window(state, config->window);
 	if (ret < 0) {
 		comp_err(dev, "Failed Window function");
-		goto free_fft_plan;
+		goto cleanup;
 	}
 
 	/* Setup Mel auditory filterbank. FFT input and output buffers are used
@@ -321,7 +321,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	ret = mod_psy_get_mel_filterbank(mod, fb);
 	if (ret < 0) {
 		comp_err(dev, "Failed Mel filterbank");
-		goto free_fft_plan;
+		goto cleanup;
 	}
 
 	/* Setup DCT and cepstral lifter only when num_ceps > 0.
@@ -336,7 +336,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 		ret = mod_dct_initialize_16(mod, dct);
 		if (ret < 0) {
 			comp_err(dev, "Failed DCT init");
-			goto free_melfb_data;
+			goto cleanup;
 		}
 
 		state->lifter.num_ceps = config->num_ceps;
@@ -345,7 +345,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 			ret = mfcc_get_cepstral_lifter(mod, &state->lifter);
 			if (ret < 0) {
 				comp_err(dev, "Failed cepstral lifter");
-				goto free_dct_matrix;
+				goto cleanup;
 			}
 		} else {
 			state->lifter.matrix = NULL;
@@ -391,7 +391,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 		comp_err(dev, "num_mel_bins %d exceeds mel_log_32 scratch space %d",
 			 config->num_mel_bins, mel_log_32_space);
 		ret = -EINVAL;
-		goto free_lifter;
+		goto cleanup;
 	}
 
 	state->mel_spectra = (struct mat_matrix_16b *)&fft->fft_out[0];
@@ -422,7 +422,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 		comp_err(dev, "Output %d int32 per hop exceeds sink capacity %d (hop %d x ch %d)",
 			 out_per_hop, sink_per_hop, fft->fft_hop_size, channels);
 		ret = -EINVAL;
-		goto free_lifter;
+		goto cleanup;
 	}
 
 	/* Staging buffer for pending output. Decouples committed data from
@@ -434,7 +434,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	if (!state->out_stage) {
 		comp_err(dev, "Failed output staging buffer allocate");
 		ret = -ENOMEM;
-		goto free_lifter;
+		goto cleanup;
 	}
 
 	/* Set initial state for STFT */
@@ -455,36 +455,15 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 		ret = mfcc_vad_init(&cd->vad, config->num_mel_bins, sample_rate, mod);
 		if (ret < 0) {
 			comp_err(dev, "Failed VAD init");
-			goto free_out_stage;
+			goto cleanup;
 		}
 	}
 
 	comp_dbg(dev, "done");
 	return 0;
 
-free_out_stage:
-	mod_free(mod, state->out_stage);
-
-free_lifter:
-	mod_free(mod, state->lifter.matrix);
-
-free_dct_matrix:
-	mod_free(mod, state->dct.matrix);
-
-free_melfb_data:
-	mod_free(mod, fb->data);
-
-free_fft_plan:
-	mod_fft_plan_free(mod, fft->fft_plan);
-
-free_fft_out:
-	mod_free(mod, fft->fft_out);
-
-free_fft_buf:
-	mod_free(mod, fft->fft_buf);
-
-free_buffers:
-	mod_free(mod, state->buffers);
+cleanup:
+	mfcc_free_buffers(mod);
 
 exit:
 	return ret;
