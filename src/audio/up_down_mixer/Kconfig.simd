@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+comment "up/down mixer optimization level select"
+
+choice "UP_DOWN_MIXER_SIMD_LEVEL_SELECT"
+	prompt "choose which SIMD level used for the up/down mixer module"
+	depends on COMP_UP_DOWN_MIXER
+	default UP_DOWN_MIXER_HIFI_MAX if XTENSA
+	default UP_DOWN_MIXER_HIFI_NONE
+
+	config UP_DOWN_MIXER_HIFI_MAX
+		prompt "SIMD will selected by toolchain pre-defined header"
+		bool
+		help
+			When this was selected, optimization level will be determined
+			by toolchain pre-defined macros in core isa header file: the
+			kernel for the HiFi level of the core, or the generic C kernel
+			when the toolchain does not support HiFi intrinsics.
+
+	config UP_DOWN_MIXER_HIFI_5
+		prompt "choose HIFI5 intrinsic optimized up/down mixer module"
+		bool
+		help
+			This option used to build HIFI5 optimized up/down mixer code.
+			The toolchain and the core must support HiFi5. The output is
+			bit-exact with the generic C kernel. Use it to force the HiFi5
+			level instead of the one chosen from the core isa header.
+
+	config UP_DOWN_MIXER_HIFI_4
+		prompt "choose HIFI4 intrinsic optimized up/down mixer module"
+		bool
+		help
+			This option used to build HIFI4 optimized up/down mixer code.
+			The HiFi3 kernel is used at this level. The toolchain and the
+			core must support HiFi4. The output is bit-exact with the
+			generic C kernel.
+
+	config UP_DOWN_MIXER_HIFI_3
+		prompt "choose HIFI3 intrinsic optimized up/down mixer module"
+		bool
+		help
+			This option used to build HIFI3 intrinsic optimized up/down
+			mixer code. The toolchain and the core must support HiFi3. The
+			output is bit-exact with the generic C kernel. Use it to force
+			the HiFi3 kernel on a core with a higher HiFi level.
+
+	config UP_DOWN_MIXER_HIFI_NONE
+		prompt "choose generic C up/down mixer module, no HIFI SIMD involved"
+		bool
+		help
+			This option used to build up/down mixer generic code. The
+			generic C kernel is portable to any architecture and is the
+			reference that the HiFi kernels match bit for bit. It is the
+			default when the toolchain does not support HiFi intrinsics.
+endchoice
