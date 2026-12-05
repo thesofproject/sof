@@ -436,6 +436,11 @@ __cold static int up_down_mixer_init(struct processing_module *mod)
 
 	assert_can_be_cold();
 
+	if (!UP_DOWN_MIXER_HAVE_ROUTINES) {
+		comp_err(dev, "not supported: built without the HiFi3 mix routines");
+		return -ENOTSUP;
+	}
+
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
 		return -ENOMEM;
