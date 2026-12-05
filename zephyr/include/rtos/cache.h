@@ -26,7 +26,6 @@
  * TODO: if possible, move these to Zephyr.
  */
 #define SRAM_UNCACHED_ALIAS 0x20000000
-#define is_cached(address) (!!((uintptr_t)(address) & SRAM_UNCACHED_ALIAS))
 
 #endif /* defined(CONFIG_XTENSA) && defined(CONFIG_INTEL) */
 

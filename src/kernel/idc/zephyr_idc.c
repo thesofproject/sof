@@ -81,7 +81,7 @@ static void idc_handler(struct k_p4wq_work *work)
 	int payload = -1;
 	k_spinlock_key_t key;
 
-	__ASSERT_NO_MSG(!is_cached(msg));
+	__ASSERT_NO_MSG(!sys_cache_is_ptr_cached(msg));
 
 	if (msg->size == sizeof(int)) {
 		const int idc_handler_memcpy_err __unused =
@@ -173,7 +173,7 @@ static int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode)
 	/* Temporarily store sender core ID */
 	msg_cp->core = cpu_get_id();
 
-	__ASSERT_NO_MSG(!is_cached(msg_cp));
+	__ASSERT_NO_MSG(!sys_cache_is_ptr_cached(msg_cp));
 
 	k_p4wq_submit(q_zephyr_idc + target_cpu, work);
 
