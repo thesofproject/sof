@@ -1,0 +1,61 @@
+/*
+ * Overlay for Waveshare ESP32-S3-CAM-OV5640 concurrent UAC2 playback + ultrasonic sensing:
+ * - Keeps UAC2 Playback (ISO OUT -> USB_PB -> VOL_PB -> ULTRASOUND_TX -> ES8311 speaker)
+ * - Removes UAC2 Capture ISO IN so ESP32-S3 DWC2's 3 IN TX FIFOs cleanly serve:
+ *     EP1 IN: CDC-ACM Int (16 B)
+ *     EP2 IN: CDC-ACM Bulk (64 B)
+ *     EP3 IN: USB HID Int (48 B ABI v2 gesture/presence reports -> /dev/hidrawX)
+ *   while EP1 OUT (CDC Bulk) and EP2 OUT (UAC2 ISO OUT, 192 B) share the 384 B RX FIFO.
+ */
+
+&uac2_card {
+	status = "okay";
+
+	/delete-node/ i2s_mic;
+	/delete-node/ i2s_in_fu;
+	/delete-node/ i2s_in_terminal;
+	/delete-node/ as_i2s_in;
+};
+
+&i2s_speaker {
+	/delete-property/ assoc-terminal;
+};
+
+/ {
+	hid_dev_0: hid_dev_0 {
+		compatible = "zephyr,hid-device";
+		label = "SOF Ultrasound HID";
+		protocol-code = "none";
+		in-report-size = <48>;
+		in-polling-period-us = <10000>;
+	};
+
+	/*
+	 * Per-board acoustic & geometry calibration for Waveshare ESP32-S3-CAM-OV5640:
+	 * - Geometry: dual ES7210 MEMS mics 34 mm apart; ES8311 mono speaker centered
+	 *   45 mm below their midpoint (~48.1 mm symmetric direct speaker-to-mic path).
+	 * - 19.5 kHz avoids a -14 dB standing-wave null on ch1 at 20 kHz.
+	 * - tx-mode = <1> (SOF_US_TX_MODE_ADDITIVE) sums the 13% (-17.7 dBFS) carrier
+	 *   onto scaled UAC2 playback audio downstream of VOL_PB.
+	 */
+	ultrasound_cfg: ultrasound-sensing {
+		compatible = "sof,ultrasound-config";
+		carrier-hz = <19500 19500>;
+		tx-mode = <1>;
+		tx-amplitude-q31 = <429496730>;
+		tx-ramp-ms = <20>;
+		tx-duty-period-ms = <0>;
+		tx-duty-on-ms = <96>;
+		tx-auto-boost;
+		rx-enable = <1>;
+		rx-snr-threshold-q8 = <3584>;
+		rx-min-peak-level = <900>;
+		rx-cooldown-ms = <350>;
+		rx-tap-window-ms = <360>;
+		rx-swipe-min-lag-ms = <10>;
+		rx-swipe-max-lag-ms = <280>;
+		rx-presence-timeout-ms = <3000>;
+		rx-input-gain-shift = <2>;
+		rx-start-delay-ms = <50>;
+	};
+};

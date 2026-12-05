@@ -73,6 +73,7 @@ static const struct es7210_clk_coeff s_es7210_coeffs[] = {
 static const struct device *s_i2c_dev;
 static uint8_t s_ch32_out_val = 0x67; /* EXIO0,1,2,5,6 HIGH; EXIO4 (PA_EN) LOW */
 static bool s_codec_ready;
+static uint32_t s_codec_rate;
 
 static int reg_write(uint16_t addr, uint8_t reg, uint8_t val)
 {
@@ -217,16 +218,16 @@ static int es8311_init(uint32_t sample_rate)
 	ret |= reg_write(ES8311_I2C_ADDR, 0x1C, 0x6A);
 	ret |= reg_write(ES8311_I2C_ADDR, 0x37, 0x08);
 
-	/* Unmute DAC and set output volume (~80%, 0xCC) */
+	/* Unmute DAC and set output volume to 0.0 dB unity (0xBF) to avoid internal DAC clipping */
 	ret |= reg_write(ES8311_I2C_ADDR, 0x31, 0x00);
-	ret |= reg_write(ES8311_I2C_ADDR, 0x32, 0xCC);
+	ret |= reg_write(ES8311_I2C_ADDR, 0x32, 0xBF);
 
 	if (ret < 0) {
 		LOG_ERR("ES8311 configuration failed");
 		return -EIO;
 	}
 
-	LOG_INF("ES8311 initialized (%u Hz, 16-bit I2S slave, vol=0xCC)", sample_rate);
+	LOG_INF("ES8311 initialized (%u Hz, 16-bit I2S slave, vol=0xBF)", sample_rate);
 	return 0;
 }
 
@@ -356,17 +357,21 @@ int waveshare_codec_init(uint32_t sample_rate)
 	}
 
 	s_codec_ready = true;
+	s_codec_rate = sample_rate;
 	return 0;
 }
 
 int waveshare_codec_set_rate(uint32_t sample_rate)
 {
-	if (!s_codec_ready) {
+	if (!s_codec_ready || sample_rate == s_codec_rate) {
 		return 0;
 	}
 
 	int ret = es8311_set_rate(sample_rate);
 	ret |= es7210_set_rate(sample_rate);
+	if (!ret) {
+		s_codec_rate = sample_rate;
+	}
 	return ret ? -EIO : 0;
 }
 

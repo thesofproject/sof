@@ -16,7 +16,8 @@
 #if defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
 extern const struct sof_uuid ultrasound_tx_uuid;
 extern const struct sof_uuid ultrasound_rx_uuid;
-#else
+#endif
+#if defined(CONFIG_COMP_USB_AUDIO) || !defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
 extern const struct sof_uuid usb_audio_uuid;
 #if CONFIG_IPC_MAJOR_4
 extern const struct sof_uuid volume4_uuid;
@@ -28,16 +29,25 @@ extern const struct sof_uuid volume_uuid;
 extern const struct sof_uuid dai_uuid;
 
 /* UAC2 Device Tree Entity IDs */
-#if DT_NODE_EXISTS(DT_NODELABEL(i2s_fu))
 #define UAC2_STATIC_ENTITY_ID(node) (DT_NODE_CHILD_IDX(node) + 1)
+#if DT_NODE_EXISTS(DT_NODELABEL(i2s_fu))
 #define PLAYBACK_FU_ID       UAC2_STATIC_ENTITY_ID(DT_NODELABEL(i2s_fu))
-#define CAPTURE_FU_ID        UAC2_STATIC_ENTITY_ID(DT_NODELABEL(i2s_in_fu))
-#define PLAYBACK_TERM_ID     UAC2_STATIC_ENTITY_ID(DT_NODELABEL(i2s_out_terminal))
-#define CAPTURE_TERM_ID      UAC2_STATIC_ENTITY_ID(DT_NODELABEL(i2s_in_terminal))
 #else
 #define PLAYBACK_FU_ID       1
+#endif
+#if DT_NODE_EXISTS(DT_NODELABEL(i2s_in_fu))
+#define CAPTURE_FU_ID        UAC2_STATIC_ENTITY_ID(DT_NODELABEL(i2s_in_fu))
+#else
 #define CAPTURE_FU_ID        2
+#endif
+#if DT_NODE_EXISTS(DT_NODELABEL(i2s_out_terminal))
+#define PLAYBACK_TERM_ID     UAC2_STATIC_ENTITY_ID(DT_NODELABEL(i2s_out_terminal))
+#else
 #define PLAYBACK_TERM_ID     1
+#endif
+#if DT_NODE_EXISTS(DT_NODELABEL(i2s_in_terminal))
+#define CAPTURE_TERM_ID      UAC2_STATIC_ENTITY_ID(DT_NODELABEL(i2s_in_terminal))
+#else
 #define CAPTURE_TERM_ID      2
 #endif
 
@@ -53,6 +63,93 @@ extern const struct sof_uuid dai_uuid;
  * 1. Component / Module Declarations
  * ------------------------------------------------------------------------- */
 #if defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
+#if defined(CONFIG_COMP_USB_AUDIO)
+/*
+ * Concurrent UAC2 Speaker Playback + Ultrasonic Gesture & Presence Sensing:
+ *   Pipeline 1 (TX): USB_PB (5) -> [buf 1] -> VOL_PB (6) -> [buf 3] ->
+ *                    ULTRASOUND_TX (1, additive) -> [buf 4] -> DAI_I2S_PB (2)
+ *   Pipeline 2 (RX): DAI_I2S_CAP (3) -> [buf 2] -> ULTRASOUND_RX (4)
+ * VOL_PB scales host audio upstream of ULTRASOUND_TX so muting or lowering host
+ * playback never disrupts the calibrated ultrasonic carrier or gesture sensing.
+ */
+static const struct sof_static_comp esp32s3_comps[] = {
+	/* --- Playback + Additive Ultrasonic TX Pipeline (Pipeline 1) --- */
+	SOF_STATIC_COMP_HOST(
+		.id = 5, .pipeline_id = 1, .name = "USB_PB",
+		.uuid = &usb_audio_uuid, .direction = SOF_IPC_STREAM_PLAYBACK,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2),
+		.ep.usb.terminal_id = PLAYBACK_TERM_ID
+	),
+	SOF_STATIC_COMP_MODULE(
+		.id = 6, .pipeline_id = 1, .name = "VOL_PB",
+		.uuid = &volume_uuid, .direction = SOF_IPC_STREAM_PLAYBACK,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2)
+	),
+	SOF_STATIC_COMP_MODULE(
+		.id = 1, .pipeline_id = 1, .name = "ULTRASOUND_TX",
+		.uuid = &ultrasound_tx_uuid, .direction = SOF_IPC_STREAM_PLAYBACK,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2)
+	),
+	SOF_STATIC_COMP_DAI(
+		.id = 2, .pipeline_id = 1, .name = "DAI_I2S_PB",
+		.uuid = &dai_uuid, .direction = SOF_IPC_STREAM_PLAYBACK,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2),
+		.ep.dai.dai_type = SOF_DAI_ESP32_I2S,
+		.ep.dai.dai_index = 0,
+		.ep.dai.format = ESP32S3_I2S_DEFAULT_FORMAT
+	),
+
+	/* --- Autonomous Ultrasonic RX Pipeline (Pipeline 2) --- */
+	SOF_STATIC_COMP_DAI(
+		.id = 3, .pipeline_id = 2, .name = "DAI_I2S_CAP",
+		.uuid = &dai_uuid, .direction = SOF_IPC_STREAM_CAPTURE,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2),
+		.ep.dai.dai_type = SOF_DAI_ESP32_I2S,
+		.ep.dai.dai_index = 0,
+		.ep.dai.format = ESP32S3_I2S_DEFAULT_FORMAT
+	),
+	SOF_STATIC_COMP_MODULE(
+		.id = 4, .pipeline_id = 2, .name = "ULTRASOUND_RX",
+		.uuid = &ultrasound_rx_uuid, .direction = SOF_IPC_STREAM_CAPTURE,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2)
+	),
+};
+
+static const struct sof_static_buffer esp32s3_buffers[] = {
+	SOF_STATIC_BUFFER(.id = 1, .size = 3072, .fmt = SOF_IPC_FRAME_S16_LE),
+	SOF_STATIC_BUFFER(.id = 3, .size = 3072, .fmt = SOF_IPC_FRAME_S16_LE),
+	SOF_STATIC_BUFFER(.id = 4, .size = 3072, .fmt = SOF_IPC_FRAME_S16_LE),
+	SOF_STATIC_BUFFER(.id = 2, .size = 3072, .fmt = SOF_IPC_FRAME_S16_LE),
+};
+
+static const struct sof_static_route esp32s3_routes[] = {
+	/* TX Route: USB_PB (5) -> [1] -> VOL_PB (6) -> [3] -> ULTRASOUND_TX (1) -> [4] -> DAI_I2S_PB (2) */
+	SOF_STATIC_ROUTE(.src_comp_id = 5, .buffer_id = 1, .sink_comp_id = 6),
+	SOF_STATIC_ROUTE(.src_comp_id = 6, .buffer_id = 3, .sink_comp_id = 1),
+	SOF_STATIC_ROUTE(.src_comp_id = 1, .buffer_id = 4, .sink_comp_id = 2),
+	/* RX Route: DAI_I2S_CAP (3) -> [2] -> ULTRASOUND_RX (4) */
+	SOF_STATIC_ROUTE(.src_comp_id = 3, .buffer_id = 2, .sink_comp_id = 4),
+};
+
+static const struct sof_static_pcm esp32s3_pcms[] = {
+	SOF_STATIC_PCM(
+		.pcm_id = 0,
+		.name = "Speaker + Ultrasound TX",
+		.direction = SOF_IPC_STREAM_PLAYBACK,
+		.pipeline_id = 1,
+		.host_comp_id = 5,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2)
+	),
+	SOF_STATIC_PCM(
+		.pcm_id = 1,
+		.name = "Ultrasound RX Hostless",
+		.direction = SOF_IPC_STREAM_CAPTURE,
+		.pipeline_id = 2,
+		.host_comp_id = 4,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2)
+	),
+};
+#else
 /*
  * Standalone hostless ultrasonic gesture & presence sensing topology:
  *   Pipeline 1 (TX): ULTRASOUND_TX (1) -> [buf 1] -> DAI_I2S_PB  (2) (ES8311 Speaker)
@@ -121,6 +218,7 @@ static const struct sof_static_pcm esp32s3_pcms[] = {
 		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2)
 	),
 };
+#endif /* CONFIG_COMP_USB_AUDIO */
 
 #if DT_HAS_COMPAT_STATUS_OKAY(sof_ultrasound_config)
 #define US_DT_NODE			DT_COMPAT_GET_ANY_STATUS_OKAY(sof_ultrasound_config)
@@ -163,6 +261,14 @@ static const struct sof_static_kcontrol esp32s3_controls[] = {
 		.min = 0, .max = INT32_MAX, .def = US_DT_TX_AMP_DEF, .channels = 2,
 		.uac2_entity_id = 0
 	),
+#if defined(CONFIG_COMP_USB_AUDIO)
+	SOF_STATIC_KCONTROL_VOLUME(
+		.id = 7, .name = "Master Playback Volume",
+		.target_comp_id = 6,
+		.min = 0, .max = INT32_MAX, .def = INT32_MAX, .channels = 2,
+		.uac2_entity_id = PLAYBACK_FU_ID
+	),
+#endif
 };
 #else
 static const struct sof_static_comp esp32s3_comps[] = {
@@ -380,8 +486,13 @@ static const struct sof_static_pipeline_desc esp32s3_pipelines[] = {
 		.period = 1000, /* 1ms */
 		.frames_per_sched = 48,
 		.time_domain = SOF_TIME_DOMAIN_TIMER,
+#if defined(CONFIG_COMP_USB_AUDIO)
+		.sched_comp_id = 5,
+		.source_comp_id = 5,
+#else
 		.sched_comp_id = 1,
 		.source_comp_id = 1,
+#endif
 		.sink_comp_id = 2,
 	},
 	{

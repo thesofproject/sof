@@ -403,6 +403,21 @@ void usb_audio_feed_playback_data(const void *src, size_t bytes)
 	k_spin_unlock(&ring->lock, key);
 }
 
+void usb_audio_flush_playback(void)
+{
+	if (!g_playback_data)
+		return;
+
+	struct usb_audio_ring_buffer *ring = &g_playback_data->ring;
+	k_spinlock_key_t key = k_spin_lock(&ring->lock);
+
+	ring->head = 0;
+	ring->tail = 0;
+	ring->count = 0;
+	g_playback_data->started = false;
+	k_spin_unlock(&ring->lock, key);
+}
+
 bool usb_audio_has_capture_data(size_t min_bytes)
 {
 	if (!g_capture_data || !g_capture_data->active)
