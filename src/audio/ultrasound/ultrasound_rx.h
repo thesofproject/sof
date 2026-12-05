@@ -56,6 +56,9 @@ struct us_rx_channel {
 	uint32_t noise_floor_pos;
 	uint32_t noise_floor_neg;
 
+	/* Slow per-bin stationary background tracker (Q24.8, notches out steady fans/spurs) */
+	uint32_t bin_bg_q8[US_FFT_SIZE];
+
 	/* Per-hop instantaneous detection */
 	int8_t hop_dir;		/* +1 approach, -1 recede, 0 none */
 	int32_t hop_doppler_mhz;
@@ -64,18 +67,30 @@ struct us_rx_channel {
 	uint32_t hop_snr_db_q8;
 	uint32_t hop_peak_mag;
 
-	/* Swipe onset tracking */
-	uint32_t active_hops;
-	uint32_t quiet_hops;
-	bool triggered;
-	uint64_t onset_ms;
-	int32_t onset_doppler_mhz;
-	uint32_t onset_snr_db_q8;
+	/* Per-channel + -> - Doppler zero-crossing tracker (stereo swipe & tap disambiguation) */
+	uint32_t pos_hops;
+	uint32_t neg_hops;
+	bool had_pos;
+	uint64_t last_pos_ms;
+	int32_t last_pos_mhz;
+	int32_t peak_pos_mhz;
+	uint32_t last_pos_snr;
+	uint64_t first_neg_ms;
+	int32_t first_neg_mhz;
+	int32_t peak_neg_mhz;
+	bool zc_valid;
+	uint64_t zc_ms_q2;	/* Sub-hop linearly interpolated zero-crossing time (0.25 ms LSB) */
+	uint64_t zc_confirm_ms;
+	uint32_t zc_gap_ms;
+	uint32_t zc_snr_db_q8;
 };
 
 struct us_rx_pending_stroke {
 	bool active;
 	uint64_t start_ms;
+	uint64_t last_active_ms;
+	uint32_t active_hops;
+	uint32_t both_ch_hops;
 	int32_t peak_doppler_mhz;
 	uint32_t peak_snr_db_q8;
 	uint32_t carrier_hz;
@@ -113,6 +128,8 @@ struct ultrasound_rx_data {
 
 	/* Gesture state machine */
 	uint64_t cooldown_until_ms;
+	int8_t tail_suppress_dir;
+	uint32_t tail_quiet_hops;
 	int8_t stroke_dir;
 	int32_t prev_best_doppler_mhz;
 	uint32_t stroke_hops;

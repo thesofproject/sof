@@ -44,7 +44,7 @@ static void ultrasound_tx_update_params(struct ultrasound_tx_data *cd)
 	ramp_samples = (cd->cfg.ramp_ms * cd->sample_rate) / 1000;
 	if (ramp_samples < 1)
 		ramp_samples = 1;
-	cd->ramp_step_q31 = cd->cfg.amplitude_q31 / (int32_t)ramp_samples;
+	cd->ramp_step_q31 = MAX(cd->cfg.amplitude_q31, cd->env_q31) / (int32_t)ramp_samples;
 	if (cd->ramp_step_q31 < 1)
 		cd->ramp_step_q31 = 1;
 
@@ -556,7 +556,14 @@ __cold static int ultrasound_tx_set_config(struct processing_module *mod,
 	}
 
 	if (param_id == SOF_US_TX_PARAM_CONFIG) {
-		if (fragment_size != sizeof(cd->cfg))
+		const struct sof_ultrasound_tx_config *new_cfg =
+			(const struct sof_ultrasound_tx_config *)fragment;
+
+		if (pos != MODULE_CFG_FRAGMENT_SINGLE || fragment_size != sizeof(cd->cfg))
+			return -EINVAL;
+		if (new_cfg->version != SOF_ULTRASOUND_ABI_VERSION ||
+		    new_cfg->mode > SOF_US_TX_MODE_REPLACE ||
+		    new_cfg->amplitude_q31 < 0)
 			return -EINVAL;
 
 		memcpy_s(&cd->cfg, sizeof(cd->cfg), fragment, fragment_size);
@@ -577,13 +584,15 @@ __cold static int ultrasound_tx_get_config(struct processing_module *mod,
 					   size_t fragment_size)
 {
 	struct ultrasound_tx_data *cd = module_get_private_data(mod);
+	size_t max_len = (data_offset_size && *data_offset_size) ?
+			 *data_offset_size : fragment_size;
 
 	assert_can_be_cold();
 
 	if (param_id == SOF_US_TX_PARAM_CONFIG) {
-		if (fragment_size < sizeof(cd->cfg))
+		if (max_len < sizeof(cd->cfg))
 			return -EINVAL;
-		memcpy_s(fragment, fragment_size, &cd->cfg, sizeof(cd->cfg));
+		memcpy_s(fragment, max_len, &cd->cfg, sizeof(cd->cfg));
 		*data_offset_size = sizeof(cd->cfg);
 		return 0;
 	}
