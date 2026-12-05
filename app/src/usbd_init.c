@@ -16,6 +16,9 @@
 
 #if defined(CONFIG_SOC_SERIES_ESP32S3)
 #include <soc/rtc_cntl_reg.h>
+#include <soc/usb_wrap_reg.h>
+#include <soc/usb_serial_jtag_reg.h>
+#include <esp_rom_sys.h>
 #include <esp_system.h>
 #include <zephyr/drivers/uart.h>
 #endif
@@ -135,8 +138,22 @@ static void usbd_internal_msg_cb(struct usbd_context *const ctx,
 		    baud == 1200) {
 			printk("[USB CDC-ACM] 1200 baud touch: entering ROM download mode\n");
 			k_msleep(50);
+			/* Force USB SE0 disconnect and return internal PHY to USB-Serial-JTAG */
+			CLEAR_PERI_REG_MASK(USB_WRAP_OTG_CONF_REG, USB_WRAP_USB_PAD_ENABLE);
+			CLEAR_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG,
+					    RTC_CNTL_SW_HW_USB_PHY_SEL | RTC_CNTL_SW_USB_PHY_SEL);
+			CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_DP_PULLUP);
+			SET_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG,
+					  USB_SERIAL_JTAG_USB_PAD_ENABLE |
+					  USB_SERIAL_JTAG_PAD_PULL_OVERRIDE |
+					  USB_SERIAL_JTAG_DP_PULLDOWN);
+			k_msleep(100);
+			CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG,
+					    USB_SERIAL_JTAG_PAD_PULL_OVERRIDE |
+					    USB_SERIAL_JTAG_DP_PULLDOWN);
+			SET_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_DP_PULLUP);
 			REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
-			esp_restart();
+			esp_rom_software_reset_system();
 		}
 	}
 #endif

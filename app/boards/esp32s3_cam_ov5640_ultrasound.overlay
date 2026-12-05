@@ -1,0 +1,55 @@
+/*
+ * Overlay for Waveshare ESP32-S3-CAM-OV5640 standalone ultrasonic sensing:
+ * - Disables UAC2 (no host audio streaming; speaker carrier is DSP-generated)
+ * - Adds USB HID device (32-byte vendor Input Report -> Linux /dev/hidrawX)
+ * - Keeps USB CDC-ACM console/shell & structured US_EVENT text stream
+ */
+
+&uac2_card {
+	status = "disabled";
+};
+
+/ {
+	hid_dev_0: hid_dev_0 {
+		compatible = "zephyr,hid-device";
+		label = "SOF Ultrasound HID";
+		protocol-code = "none";
+		in-report-size = <32>;
+		in-polling-period-us = <10000>;
+	};
+
+	/*
+	 * Per-board acoustic & geometry calibration for Waveshare ESP32-S3-CAM-OV5640:
+	 * - Geometry: dual ES7210 MEMS mics 34 mm apart; ES8311 mono speaker centered
+	 *   45 mm below their midpoint (~48.1 mm symmetric direct speaker-to-mic path).
+	 * - 19.5 kHz avoids a -14 dB standing-wave null on ch1 at 20 kHz, giving strong
+	 *   balanced carrier lock on both mics ([~44k, ~24k] vs nf [~175, ~185]).
+	 * - 13% (-17.7 dBFS, Q31 279172874) stays strictly linear below the 20% PA knee.
+	 * - min_peak = 900 (~5x noise floor) aligned with SNR = 14.0 dB (Q8 3584) so
+	 *   medium-range reflections (+14..22 dB) are not clipped by an overly high floor.
+	 * - Stereo swipe uses sub-hop (+ -> -) Doppler zero-crossing lag (dx = d/2 = 17 mm);
+	 *   swipe_min_lag = 10 ms separates straight taps (|zc_lag| <= 6 ms) from brisk lateral
+	 *   swipes up to ~1.7 m/s (measured 32..96 ms at normal hand speeds).
+	 * - 50 ms RX start delay allows I2S0 MCLK to stabilize before codec init & RX DMA.
+	 */
+	ultrasound_cfg: ultrasound-sensing {
+		compatible = "sof,ultrasound-config";
+		carrier-hz = <19500 19500>;
+		tx-mode = <1>;
+		tx-amplitude-q31 = <279172874>;
+		tx-ramp-ms = <20>;
+		tx-duty-period-ms = <0>;
+		tx-duty-on-ms = <96>;
+		tx-auto-boost;
+		rx-enable = <1>;
+		rx-snr-threshold-q8 = <3584>;
+		rx-min-peak-level = <900>;
+		rx-cooldown-ms = <350>;
+		rx-tap-window-ms = <360>;
+		rx-swipe-min-lag-ms = <10>;
+		rx-swipe-max-lag-ms = <280>;
+		rx-presence-timeout-ms = <3000>;
+		rx-input-gain-shift = <2>;
+		rx-start-delay-ms = <50>;
+	};
+};

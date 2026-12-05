@@ -34,8 +34,13 @@ target_sources_ifdef(CONFIG_USB_DEVICE_STACK_NEXT app PRIVATE
     src/usbd_init.c
   )
 
+target_sources_ifdef(CONFIG_ULTRASOUND_USB_EVENTS app PRIVATE
+    src/ultrasound_usb_event.c
+  )
+
 zephyr_library_include_directories(app PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/audio/ultrasound
   )
 
 if(CONFIG_XTENSA)

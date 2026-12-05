@@ -13,12 +13,17 @@
 #include <zephyr/drivers/dai.h>
 
 /* UUID External Declarations */
+#if defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
+extern const struct sof_uuid ultrasound_tx_uuid;
+extern const struct sof_uuid ultrasound_rx_uuid;
+#else
 extern const struct sof_uuid usb_audio_uuid;
 #if CONFIG_IPC_MAJOR_4
 extern const struct sof_uuid volume4_uuid;
 #define volume_uuid volume4_uuid
 #else
 extern const struct sof_uuid volume_uuid;
+#endif
 #endif
 extern const struct sof_uuid dai_uuid;
 
@@ -47,6 +52,119 @@ extern const struct sof_uuid dai_uuid;
 /* -------------------------------------------------------------------------
  * 1. Component / Module Declarations
  * ------------------------------------------------------------------------- */
+#if defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
+/*
+ * Standalone hostless ultrasonic gesture & presence sensing topology:
+ *   Pipeline 1 (TX): ULTRASOUND_TX (1) -> [buf 1] -> DAI_I2S_PB  (2) (ES8311 Speaker)
+ *   Pipeline 2 (RX): DAI_I2S_CAP   (3) -> [buf 2] -> ULTRASOUND_RX (4) (ES7210 2x DMIC)
+ * Zero host audio streaming; events are signaled over USB HID + CDC-ACM.
+ */
+static const struct sof_static_comp esp32s3_comps[] = {
+	/* --- Autonomous Ultrasonic TX Pipeline (Pipeline 1) --- */
+	SOF_STATIC_COMP_MODULE(
+		.id = 1, .pipeline_id = 1, .name = "ULTRASOUND_TX",
+		.uuid = &ultrasound_tx_uuid, .direction = SOF_IPC_STREAM_PLAYBACK,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2)
+	),
+	SOF_STATIC_COMP_DAI(
+		.id = 2, .pipeline_id = 1, .name = "DAI_I2S_PB",
+		.uuid = &dai_uuid, .direction = SOF_IPC_STREAM_PLAYBACK,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2),
+		.ep.dai.dai_type = SOF_DAI_ESP32_I2S,
+		.ep.dai.dai_index = 0,
+		.ep.dai.format = ESP32S3_I2S_DEFAULT_FORMAT
+	),
+
+	/* --- Autonomous Ultrasonic RX Pipeline (Pipeline 2) --- */
+	SOF_STATIC_COMP_DAI(
+		.id = 3, .pipeline_id = 2, .name = "DAI_I2S_CAP",
+		.uuid = &dai_uuid, .direction = SOF_IPC_STREAM_CAPTURE,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2),
+		.ep.dai.dai_type = SOF_DAI_ESP32_I2S,
+		.ep.dai.dai_index = 0,
+		.ep.dai.format = ESP32S3_I2S_DEFAULT_FORMAT
+	),
+	SOF_STATIC_COMP_MODULE(
+		.id = 4, .pipeline_id = 2, .name = "ULTRASOUND_RX",
+		.uuid = &ultrasound_rx_uuid, .direction = SOF_IPC_STREAM_CAPTURE,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2)
+	),
+};
+
+static const struct sof_static_buffer esp32s3_buffers[] = {
+	SOF_STATIC_BUFFER(.id = 1, .size = 3072, .fmt = SOF_IPC_FRAME_S16_LE),
+	SOF_STATIC_BUFFER(.id = 2, .size = 3072, .fmt = SOF_IPC_FRAME_S16_LE),
+};
+
+static const struct sof_static_route esp32s3_routes[] = {
+	/* TX Route: ULTRASOUND_TX (1) -> [1] -> DAI_I2S_PB (2) */
+	SOF_STATIC_ROUTE(.src_comp_id = 1, .buffer_id = 1, .sink_comp_id = 2),
+	/* RX Route: DAI_I2S_CAP (3) -> [2] -> ULTRASOUND_RX (4) */
+	SOF_STATIC_ROUTE(.src_comp_id = 3, .buffer_id = 2, .sink_comp_id = 4),
+};
+
+static const struct sof_static_pcm esp32s3_pcms[] = {
+	SOF_STATIC_PCM(
+		.pcm_id = 0,
+		.name = "Ultrasound TX Hostless",
+		.direction = SOF_IPC_STREAM_PLAYBACK,
+		.pipeline_id = 1,
+		.host_comp_id = 1,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2)
+	),
+	SOF_STATIC_PCM(
+		.pcm_id = 1,
+		.name = "Ultrasound RX Hostless",
+		.direction = SOF_IPC_STREAM_CAPTURE,
+		.pipeline_id = 2,
+		.host_comp_id = 4,
+		.caps = SOF_STATIC_CAPS(SOF_IPC_FRAME_S16_LE, 48000, 2)
+	),
+};
+
+#if DT_HAS_COMPAT_STATUS_OKAY(sof_ultrasound_config)
+#define US_DT_NODE			DT_COMPAT_GET_ANY_STATUS_OKAY(sof_ultrasound_config)
+#define US_DT_TX_ENABLE_DEF		(DT_PROP_OR(US_DT_NODE, tx_mode, 1) != 0 ? 1 : 0)
+#define US_DT_TX_LP_DEF			(DT_PROP_OR(US_DT_NODE, tx_duty_period_ms, 0) > 0 ? 1 : 0)
+#define US_DT_TX_AMP_DEF		DT_PROP_OR(US_DT_NODE, tx_amplitude_q31, 270349788)
+#define US_DT_RX_ENABLE_DEF		(DT_PROP_OR(US_DT_NODE, rx_enable, 1) != 0 ? 1 : 0)
+#else
+#define US_DT_TX_ENABLE_DEF		1
+#define US_DT_TX_LP_DEF			0
+#define US_DT_TX_AMP_DEF		270349788
+#define US_DT_RX_ENABLE_DEF		1
+#endif
+
+static const struct sof_static_kcontrol esp32s3_controls[] = {
+	SOF_STATIC_KCONTROL_SWITCH(
+		.id = 1, .name = "Ultrasound TX Enable",
+		.target_comp_id = 1, .def = US_DT_TX_ENABLE_DEF, .uac2_entity_id = 0
+	),
+	SOF_STATIC_KCONTROL_ENUM(
+		.id = 2, .name = "Ultrasound TX Low Power",
+		.target_comp_id = 1, .min = 0, .max = 1, .def = US_DT_TX_LP_DEF, .channels = 1
+	),
+	SOF_STATIC_KCONTROL_ENUM(
+		.id = 3, .name = "I2S Clock Mode",
+		.target_comp_id = 0, .min = 0, .max = 1,
+		.def = ESP32S3_I2S_DEFAULT_MASTER, .channels = 1
+	),
+	SOF_STATIC_KCONTROL_SWITCH(
+		.id = 4, .name = "Ultrasound RX Enable",
+		.target_comp_id = 4, .def = US_DT_RX_ENABLE_DEF, .uac2_entity_id = 0
+	),
+	SOF_STATIC_KCONTROL_ENUM(
+		.id = 5, .name = "Ultrasound RX Diag",
+		.target_comp_id = 4, .min = 0, .max = 2, .def = 0, .channels = 1
+	),
+	SOF_STATIC_KCONTROL_VOLUME(
+		.id = 6, .name = "Ultrasound TX Amplitude",
+		.target_comp_id = 1,
+		.min = 0, .max = INT32_MAX, .def = US_DT_TX_AMP_DEF, .channels = 2,
+		.uac2_entity_id = 0
+	),
+};
+#else
 static const struct sof_static_comp esp32s3_comps[] = {
 	/* --- Playback Pipeline (Pipeline 1) --- */
 	SOF_STATIC_COMP_HOST(
@@ -187,6 +305,7 @@ static const struct sof_static_kcontrol esp32s3_controls[] = {
 	),
 #endif
 };
+#endif /* CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE */
 
 static int esp32s3_set_clock_mode(bool master)
 {
@@ -250,6 +369,36 @@ static int esp32s3_control_callback(const struct sof_static_kcontrol *ctl,
 /* -------------------------------------------------------------------------
  * 6. Pipeline Descriptors
  * ------------------------------------------------------------------------- */
+#if defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
+static const struct sof_static_pipeline_desc esp32s3_pipelines[] = {
+	{
+		.pipeline_id = 1,
+		.name = "Ultrasound TX Pipeline",
+		.direction = SOF_IPC_STREAM_PLAYBACK,
+		.priority = 0,
+		.core = 0,
+		.period = 1000, /* 1ms */
+		.frames_per_sched = 48,
+		.time_domain = SOF_TIME_DOMAIN_TIMER,
+		.sched_comp_id = 1,
+		.source_comp_id = 1,
+		.sink_comp_id = 2,
+	},
+	{
+		.pipeline_id = 2,
+		.name = "Ultrasound RX Pipeline",
+		.direction = SOF_IPC_STREAM_CAPTURE,
+		.priority = 0,
+		.core = 0,
+		.period = 1000, /* 1ms */
+		.frames_per_sched = 48,
+		.time_domain = SOF_TIME_DOMAIN_TIMER,
+		.sched_comp_id = 4,
+		.source_comp_id = 3,
+		.sink_comp_id = 4,
+	},
+};
+#else
 static const struct sof_static_pipeline_desc esp32s3_pipelines[] = {
 	{
 		.pipeline_id = 1,
@@ -278,6 +427,7 @@ static const struct sof_static_pipeline_desc esp32s3_pipelines[] = {
 		.sink_comp_id = 6,
 	},
 };
+#endif /* CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE */
 
 /* -------------------------------------------------------------------------
  * Top-Level Exported Topology
