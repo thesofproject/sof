@@ -33,8 +33,9 @@ of its configuration within the frame.
   outputs. A 5.0 or 5.1 input whose map names the side pair uses the side
   coefficients for it.
 
-The mix kernels are `up_down_mixer_generic.c` (reference C) and
-`up_down_mixer_hifi3.c` (HiFi3, HiFi4 and HiFi5), selected with the
+The mix kernels are `up_down_mixer_generic.c` (reference C),
+`up_down_mixer_hifi3.c` (HiFi3 and HiFi4) and `up_down_mixer_hifi5.c`
+(HiFi5, two frames per iteration), selected with the
 `UP_DOWN_MIXER_HIFI_*` options in `Kconfig.simd`. All kernels give
 bit-exact results.
 
