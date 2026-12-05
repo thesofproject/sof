@@ -370,4 +370,18 @@ int waveshare_codec_set_rate(uint32_t sample_rate)
 	return ret ? -EIO : 0;
 }
 
+int waveshare_mic_mask(uint8_t mask)
+{
+	if (!s_codec_ready) {
+		return -EAGAIN;
+	}
+
+	int ret = 0;
+
+	/* ES7210 MIC1/MIC2 PGA gain: 0x1A = 30 dB enabled, 0x00 = PGA disabled (~-30 dB) */
+	ret |= reg_write(ES7210_I2C_ADDR, 0x43, (mask & 0x01U) ? 0x1A : 0x00);
+	ret |= reg_write(ES7210_I2C_ADDR, 0x44, (mask & 0x02U) ? 0x1A : 0x00);
+	return ret ? -EIO : 0;
+}
+
 #endif /* CONFIG_I2C */

@@ -35,4 +35,12 @@ int waveshare_codec_set_rate(uint32_t sample_rate);
  */
 int waveshare_pa_enable(bool enable);
 
+/**
+ * @brief Enable or mute individual ES7210 microphone channels via analog PGA gain.
+ *
+ * @param mask Bitmask of enabled mics (bit 0 = MIC1/Left, bit 1 = MIC2/Right; 3 = both).
+ * @return 0 on success, negative errno on failure.
+ */
+int waveshare_mic_mask(uint8_t mask);
+
 #endif /* __PLATFORM_WAVESHARE_CODEC_H__ */

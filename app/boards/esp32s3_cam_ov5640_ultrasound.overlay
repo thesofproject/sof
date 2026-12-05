@@ -14,7 +14,7 @@
 		compatible = "zephyr,hid-device";
 		label = "SOF Ultrasound HID";
 		protocol-code = "none";
-		in-report-size = <32>;
+		in-report-size = <48>;
 		in-polling-period-us = <10000>;
 	};
 
