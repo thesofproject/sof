@@ -18,6 +18,17 @@
 
 #include "up_down_mixer_ipc4.h"
 
+/*
+ * The mix routines are only implemented with the HiFi3 intrinsics of the
+ * Cadence compiler. Other builds have no mix routines, and the module cannot
+ * be instantiated there.
+ */
+#if defined(__XCC__) && XCHAL_HAVE_HIFI3
+#define UP_DOWN_MIXER_HAVE_ROUTINES 1
+#else
+#define UP_DOWN_MIXER_HAVE_ROUTINES 0
+#endif
+
 /** This type is introduced for better readability. */
 typedef const int32_t *downmix_coefficients;
 
