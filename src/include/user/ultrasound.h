@@ -74,6 +74,9 @@ struct sof_ultrasound_tx_config {
 	uint32_t auto_boost_on_presence;		/* 1 = force continuous on RX presence */
 } __attribute__((packed, aligned(4)));
 
+/* RX configuration flags */
+#define SOF_US_RX_FLAG_SWAP_LR			(1U << 0) /* Swap ch0/ch1 for L/R swipe polarity */
+
 /**
  * struct sof_ultrasound_rx_config - Runtime configuration for ultrasound_rx
  */
@@ -81,7 +84,7 @@ struct sof_ultrasound_rx_config {
 	uint32_t version;
 	uint32_t enable;				/* 1 = active, 0 = bypass */
 	uint32_t carrier_hz[SOF_ULTRASOUND_MAX_CHANNELS]; /* Hz per channel (default 20000) */
-	uint32_t snr_threshold_q8;			/* Q24.8 dB above noise floor (default 10 dB) */
+	uint32_t snr_threshold_q8;			/* Q24.8 dB above noise floor (default 13.5 dB) */
 	uint32_t min_peak_level;			/* minimum FFT bin magnitude floor */
 	uint32_t cooldown_ms;				/* post-gesture debounce in ms */
 	uint32_t tap_window_ms;				/* max PUSH->PULL interval for TAP */
@@ -89,6 +92,7 @@ struct sof_ultrasound_rx_config {
 	uint32_t swipe_max_lag_ms;			/* max stereo channel lag for swipe */
 	uint32_t presence_timeout_ms;			/* idle timeout before PRESENCE_LOST */
 	uint32_t input_gain_shift;			/* 0..4 extra post-CIC shift bits (default 2) */
+	uint32_t flags;					/* SOF_US_RX_FLAG_* bitmask */
 } __attribute__((packed, aligned(4)));
 
 #endif /* __USER_ULTRASOUND_H__ */

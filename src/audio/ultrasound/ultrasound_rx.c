@@ -61,6 +61,8 @@ static void ultrasound_rx_reset_detector(struct ultrasound_rx_data *cd, bool res
 	cd->presence_consec = 0;
 	cd->last_activity_ms = 0;
 	cd->cooldown_until_ms = 0;
+	cd->tail_suppress_dir = 0;
+	cd->tail_quiet_hops = 0;
 	cd->stroke_dir = 0;
 	cd->stroke_hops = 0;
 	memset(&cd->pending_push, 0, sizeof(cd->pending_push));
@@ -201,9 +203,21 @@ static void ultrasound_rx_analyze_channel(struct ultrasound_rx_data *cd, uint32_
 		}
 	}
 
-	/* Positive Doppler band: bins 2..16 (+31.25 Hz .. +250 Hz) */
+	/*
+	 * Positive Doppler band: bins 2..16 (+31.25 Hz .. +250 Hz).
+	 * Score each bin by excess ratio above both broadband floor and slow per-bin
+	 * stationary background so steady narrowband clutter (cooling fans, board AM
+	 * spurs) cannot mask transient hand reflections or trigger false gestures.
+	 */
+	uint64_t best_pos_ratio = 0;
+	uint64_t best_neg_ratio = 0;
+
 	for (k = 2; k <= 16; k++) {
-		if (mag[k] > pos_mag) {
+		uint32_t floor_k = MAX(MAX(c->noise_floor_pos, c->bin_bg_q8[k] >> 8), 1U);
+		uint64_t ratio_q16 = ((uint64_t)mag[k] << 16) / floor_k;
+
+		if (ratio_q16 > best_pos_ratio) {
+			best_pos_ratio = ratio_q16;
 			pos_mag = mag[k];
 			pos_bin = k;
 		}
@@ -211,7 +225,11 @@ static void ultrasound_rx_analyze_channel(struct ultrasound_rx_data *cd, uint32_
 
 	/* Negative Doppler band: bins 48..62 (-250 Hz .. -31.25 Hz) */
 	for (k = 48; k <= 62; k++) {
-		if (mag[k] > neg_mag) {
+		uint32_t floor_k = MAX(MAX(c->noise_floor_neg, c->bin_bg_q8[k] >> 8), 1U);
+		uint64_t ratio_q16 = ((uint64_t)mag[k] << 16) / floor_k;
+
+		if (ratio_q16 > best_neg_ratio) {
+			best_neg_ratio = ratio_q16;
 			neg_mag = mag[k];
 			neg_bin = k;
 		}
@@ -239,14 +257,34 @@ static void ultrasound_rx_analyze_channel(struct ultrasound_rx_data *cd, uint32_
 	cur_nf_pos = nf_pos_cnt ? (uint32_t)(nf_pos_sum / nf_pos_cnt) : 1U;
 	cur_nf_neg = nf_neg_cnt ? (uint32_t)(nf_neg_sum / nf_neg_cnt) : 1U;
 
+	/*
+	 * Track steady-state per-sideband noise floor with slew-limited upward growth
+	 * so wide-band Doppler smear from strong hand gestures cannot inflate one
+	 * sideband's steady floor above the other or blind subsequent hops, while
+	 * eff_nf = MAX(steady_nf, cur_nf) still provides instant broadband clap gating.
+	 */
 	if (c->noise_floor_pos == 0 || cd->bb_ms < cd->warmup_until_ms) {
 		c->noise_floor_pos = c->noise_floor_pos ?
 			((3U * c->noise_floor_pos) + cur_nf_pos) >> 2 : cur_nf_pos;
 		c->noise_floor_neg = c->noise_floor_neg ?
 			((3U * c->noise_floor_neg) + cur_nf_neg) >> 2 : cur_nf_neg;
 	} else {
-		c->noise_floor_pos = ((15U * c->noise_floor_pos) + cur_nf_pos) >> 4;
-		c->noise_floor_neg = ((15U * c->noise_floor_neg) + cur_nf_neg) >> 4;
+		if (cur_nf_pos <= c->noise_floor_pos) {
+			c->noise_floor_pos -= (c->noise_floor_pos - cur_nf_pos) >> 4;
+		} else {
+			uint32_t step = (cur_nf_pos - c->noise_floor_pos) >> 4;
+			uint32_t cap = MAX(c->noise_floor_pos >> 5, 4U);
+
+			c->noise_floor_pos += MIN(step, cap);
+		}
+		if (cur_nf_neg <= c->noise_floor_neg) {
+			c->noise_floor_neg -= (c->noise_floor_neg - cur_nf_neg) >> 4;
+		} else {
+			uint32_t step = (cur_nf_neg - c->noise_floor_neg) >> 4;
+			uint32_t cap = MAX(c->noise_floor_neg >> 5, 4U);
+
+			c->noise_floor_neg += MIN(step, cap);
+		}
 	}
 	c->noise_floor = (c->noise_floor_pos + c->noise_floor_neg) >> 1;
 
@@ -254,10 +292,79 @@ static void ultrasound_rx_analyze_channel(struct ultrasound_rx_data *cd, uint32_
 	eff_nf_pos = MAX(MAX(c->noise_floor_pos, cur_nf_pos), 1U);
 	eff_nf_neg = MAX(MAX(c->noise_floor_neg, cur_nf_neg), 1U);
 
-	if (pos_bin > 0)
-		pos_snr = us_snr_db_q8(pos_mag, eff_nf_pos);
-	if (neg_bin > 0)
-		neg_snr = us_snr_db_q8(neg_mag, eff_nf_neg);
+	uint32_t pos_bg = (pos_bin > 0) ? (c->bin_bg_q8[pos_bin] >> 8) : 1U;
+	uint32_t neg_bg = (neg_bin > 0) ? (c->bin_bg_q8[neg_bin] >> 8) : 1U;
+	uint32_t pos_floor = MAX(eff_nf_pos, pos_bg);
+	uint32_t neg_floor = MAX(eff_nf_neg, neg_bg);
+	uint32_t pos_rel_floor = MAX(MAX(c->noise_floor_pos, pos_bg), 1U);
+	uint32_t neg_rel_floor = MAX(MAX(c->noise_floor_neg, neg_bg), 1U);
+	uint32_t pos_rel_snr = 0, neg_rel_snr = 0;
+
+	if (pos_bin > 0) {
+		pos_snr = us_snr_db_q8(pos_mag, pos_floor);
+		pos_rel_snr = us_snr_db_q8(pos_mag, pos_rel_floor);
+	}
+	if (neg_bin > 0) {
+		neg_snr = us_snr_db_q8(neg_mag, neg_floor);
+		neg_rel_snr = us_snr_db_q8(neg_mag, neg_rel_floor);
+	}
+
+	/*
+	 * Update per-bin stationary background tracker after scoring the current hop:
+	 * - Warmup: fast convergence (~128 ms tau) to learn steady fans/board spurs.
+	 * - Steady state: fast downward recovery (~0.5 s tau) and strictly slew-limited
+	 *   upward tracking (~steady_nf/32 per hop) so strong transient hand gestures
+	 *   never inflate bin_bg and blind subsequent gestures, while continuous
+	 *   narrowband fans/spurs are still notched out cleanly.
+	 */
+	{
+		bool in_warmup = (cd->bb_ms < cd->warmup_until_ms);
+		uint32_t max_up_pos_q8 = MAX(c->noise_floor_pos << 3, 1024U);
+		uint32_t max_up_neg_q8 = MAX(c->noise_floor_neg << 3, 1024U);
+
+		for (k = 2; k <= 16; k++) {
+			uint64_t m_q8 = (uint64_t)mag[k] << 8;
+			uint32_t clamped = (m_q8 > UINT32_MAX) ? UINT32_MAX : (uint32_t)m_q8;
+			uint32_t cur = c->bin_bg_q8[k];
+
+			if (cur == 0) {
+				c->bin_bg_q8[k] = clamped;
+			} else if (in_warmup) {
+				c->bin_bg_q8[k] = (uint32_t)((int64_t)cur +
+							     (((int64_t)clamped - (int64_t)cur) >> 3));
+			} else if (clamped <= cur) {
+				c->bin_bg_q8[k] = cur - ((cur - clamped) >> 5);
+			} else {
+				uint32_t step = (clamped - cur) >> 7;
+
+				if (step > max_up_pos_q8)
+					step = max_up_pos_q8;
+				c->bin_bg_q8[k] = (cur > UINT32_MAX - step) ?
+						  UINT32_MAX : (cur + step);
+			}
+		}
+		for (k = 48; k <= 62; k++) {
+			uint64_t m_q8 = (uint64_t)mag[k] << 8;
+			uint32_t clamped = (m_q8 > UINT32_MAX) ? UINT32_MAX : (uint32_t)m_q8;
+			uint32_t cur = c->bin_bg_q8[k];
+
+			if (cur == 0) {
+				c->bin_bg_q8[k] = clamped;
+			} else if (in_warmup) {
+				c->bin_bg_q8[k] = (uint32_t)((int64_t)cur +
+							     (((int64_t)clamped - (int64_t)cur) >> 3));
+			} else if (clamped <= cur) {
+				c->bin_bg_q8[k] = cur - ((cur - clamped) >> 5);
+			} else {
+				uint32_t step = (clamped - cur) >> 7;
+
+				if (step > max_up_neg_q8)
+					step = max_up_neg_q8;
+				c->bin_bg_q8[k] = (cur > UINT32_MAX - step) ?
+						  UINT32_MAX : (cur + step);
+			}
+		}
+	}
 
 	c->hop_dir = 0;
 	c->hop_doppler_mhz = 0;
@@ -265,13 +372,15 @@ static void ultrasound_rx_analyze_channel(struct ultrasound_rx_data *cd, uint32_
 	c->hop_peak_mag = 0;
 
 	/*
-	 * Require >= 3.0 dB normalized sideband SNR asymmetry (rejects symmetric broadband
-	 * impulses/claps, Approach B TX burst AM envelopes, and DMIC passband tilt).
+	 * Compare sidebands using steady-floor normalized SNR (pos_rel_snr vs neg_rel_snr)
+	 * so wide-band Doppler spread on the active sideband cannot let a weak opposite-side
+	 * artifact invert hop_dir, while still requiring >= snr_threshold_q8 against the
+	 * instantaneous broadband floor (eff_nf) and >= 3.0 dB sideband asymmetry.
 	 */
-	if (pos_snr >= neg_snr && pos_bin > 0) {
+	if (pos_rel_snr >= neg_rel_snr && pos_bin > 0) {
 		if (pos_mag >= cd->cfg.min_peak_level &&
 		    pos_snr >= cd->cfg.snr_threshold_q8 &&
-		    pos_snr >= neg_snr + (3U << 8)) {
+		    pos_rel_snr >= neg_rel_snr + (3U << 8)) {
 			int64_t m_prev = mag[(pos_bin - 1) & (US_FFT_SIZE - 1)];
 			int64_t m_cur = mag[pos_bin];
 			int64_t m_next = mag[(pos_bin + 1) & (US_FFT_SIZE - 1)];
@@ -293,10 +402,10 @@ static void ultrasound_rx_analyze_channel(struct ultrasound_rx_data *cd, uint32_
 						       US_BASEBAND_RATE_HZ * 1000LL /
 						       (US_FFT_SIZE * 1024LL));
 		}
-	} else if (neg_snr > pos_snr && neg_bin > 0) {
+	} else if (neg_rel_snr > pos_rel_snr && neg_bin > 0) {
 		if (neg_mag >= cd->cfg.min_peak_level &&
 		    neg_snr >= cd->cfg.snr_threshold_q8 &&
-		    neg_snr >= pos_snr + (3U << 8)) {
+		    neg_rel_snr >= pos_rel_snr + (3U << 8)) {
 			int64_t m_prev = mag[(neg_bin - 1) & (US_FFT_SIZE - 1)];
 			int64_t m_cur = mag[neg_bin];
 			int64_t m_next = mag[(neg_bin + 1) & (US_FFT_SIZE - 1)];
@@ -332,8 +441,10 @@ static void ultrasound_rx_clear_gestures(struct ultrasound_rx_data *cd)
 	cd->pending_pull.active = false;
 
 	for (ch = 0; ch < SOF_ULTRASOUND_MAX_CHANNELS; ch++) {
-		cd->ch[ch].triggered = false;
-		cd->ch[ch].active_hops = 0;
+		cd->ch[ch].pos_hops = 0;
+		cd->ch[ch].neg_hops = 0;
+		cd->ch[ch].had_pos = false;
+		cd->ch[ch].zc_valid = false;
 	}
 }
 
@@ -346,7 +457,8 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 	uint32_t best_carrier = cd->cfg.carrier_hz[0];
 	bool any_activity = false;
 	bool coherent_activity = false;
-	bool swipe_pending = false;
+	bool zc_pending = false;
+	uint32_t push_quiet_ms;
 	uint32_t ch;
 
 	for (ch = 0; ch < cd->active_channels; ch++) {
@@ -406,85 +518,173 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 					 0, 0, cd->cfg.carrier_hz[0]);
 	}
 
-	/* 2. Cooldown guard between gesture events */
-	if (now_ms < cd->cooldown_until_ms) {
+	/*
+	 * Track continuous trailing motion after emitting a gesture so a single long
+	 * pull or swipe exit tail cannot re-fire duplicate PULL events once cooldown
+	 * elapses; re-arms after 4 hops (64 ms) without that trailing direction.
+	 */
+	if (cd->tail_suppress_dir != 0) {
+		if (best_dir == cd->tail_suppress_dir) {
+			cd->tail_quiet_hops = 0;
+		} else {
+			cd->tail_quiet_hops++;
+			if (cd->tail_quiet_hops >= 4) {
+				cd->tail_suppress_dir = 0;
+				cd->tail_quiet_hops = 0;
+			}
+		}
+	}
+
+	/* 2. Cooldown guard & continuous-stroke tail suppression */
+	if (now_ms < cd->cooldown_until_ms ||
+	    (cd->tail_suppress_dir != 0 && best_dir == cd->tail_suppress_dir)) {
 		ultrasound_rx_clear_gestures(cd);
 		return;
 	}
 
-	/* 3. Stereo inter-channel swipe detection (with hop-to-hop Doppler coherence) */
+	/*
+	 * 3. Stereo (+ -> -) Doppler zero-crossing swipe & tap classifier.
+	 * As a hand swipes laterally past mic 0 then mic 1, the ellipsoidal path length
+	 * (tx -> hand -> mic_i) reaches its minimum (Doppler crosses + -> -) at mic 0
+	 * before mic 1 (zc_lag = t_zc1 - t_zc0 > 0 for L->R, < 0 for R->L), whereas a
+	 * radial Tap crosses simultaneously on both mics (|zc_lag| <= 6 ms).
+	 * Unlike onset/envelope lag, Doppler zero-crossing time is invariant to acoustic
+	 * standing-wave amplitude fringes and never misfires on pure Push/Pull strokes.
+	 */
 	if (cd->active_channels == 2) {
 		for (ch = 0; ch < 2; ch++) {
 			struct us_rx_channel *c = &cd->ch[ch];
 
-			if (c->hop_dir != 0) {
-				int32_t cdf = c->hop_doppler_mhz - c->prev_hop_doppler_mhz;
+			if (c->hop_dir > 0) {
+				c->pos_hops++;
+				c->neg_hops = 0;
+				if (c->pos_hops >= 2 || (c->had_pos && !c->zc_valid)) {
+					if (!c->had_pos || c->zc_valid) {
+						c->last_pos_snr = c->hop_snr_db_q8;
+						c->peak_pos_mhz = c->hop_doppler_mhz;
+					} else {
+						c->last_pos_snr = MAX(c->last_pos_snr,
+								      c->hop_snr_db_q8);
+						if (c->hop_doppler_mhz > c->peak_pos_mhz)
+							c->peak_pos_mhz = c->hop_doppler_mhz;
+					}
+					c->had_pos = true;
+					c->last_pos_ms = now_ms;
+					c->last_pos_mhz = c->hop_doppler_mhz;
+					c->zc_valid = false;
+				}
+			} else if (c->hop_dir < 0) {
+				int32_t neg_abs = -c->hop_doppler_mhz;
 
-				if (cdf < 0)
-					cdf = -cdf;
-				if (c->active_hops > 0 && c->hop_dir == c->prev_hop_dir &&
-				    cdf <= US_RX_MAX_HOP_FREQ_JUMP_MHZ)
-					c->active_hops++;
-				else
-					c->active_hops = 1;
-				c->prev_hop_doppler_mhz = c->hop_doppler_mhz;
-				c->prev_hop_dir = c->hop_dir;
-				c->quiet_hops = 0;
-				if (!c->triggered && c->active_hops >= 3) {
-					c->triggered = true;
-					c->onset_ms = now_ms;
-					c->onset_doppler_mhz = c->hop_doppler_mhz;
-					c->onset_snr_db_q8 = c->hop_snr_db_q8;
+				c->pos_hops = 0;
+				c->neg_hops++;
+				if (c->neg_hops == 1) {
+					c->first_neg_ms = now_ms;
+					c->first_neg_mhz = c->hop_doppler_mhz;
+					c->peak_neg_mhz = neg_abs;
+				} else if (neg_abs > c->peak_neg_mhz) {
+					c->peak_neg_mhz = neg_abs;
+				}
+				if (c->had_pos && !c->zc_valid && c->neg_hops >= 2) {
+					uint64_t gap = c->first_neg_ms - c->last_pos_ms;
+					uint32_t max_gap = MIN(cd->cfg.tap_window_ms, 160U);
+
+					if (gap > 0 && gap <= max_gap) {
+						uint64_t fp = (uint64_t)MAX(c->last_pos_mhz, 1);
+						uint64_t fn = (uint64_t)MAX(-c->first_neg_mhz, 1);
+
+						c->zc_ms_q2 = (c->last_pos_ms << 2) +
+							      ((gap << 2) * fp) / (fp + fn);
+						c->zc_valid = true;
+						c->zc_confirm_ms = now_ms;
+						c->zc_gap_ms = (uint32_t)gap;
+						c->zc_snr_db_q8 = MAX(c->last_pos_snr,
+								      c->hop_snr_db_q8);
+					}
 				}
 			} else {
-				c->active_hops = 0;
-				c->prev_hop_dir = 0;
-				c->quiet_hops++;
+				c->pos_hops = 0;
+				c->neg_hops = 0;
 			}
+
+			if (c->had_pos && !c->zc_valid &&
+			    (now_ms - c->last_pos_ms) > cd->cfg.tap_window_ms)
+				c->had_pos = false;
 		}
 
-		if (cd->ch[0].triggered && cd->ch[1].triggered) {
-			int64_t lag = (int64_t)cd->ch[1].onset_ms - (int64_t)cd->ch[0].onset_ms;
-			int32_t avg_doppler = (cd->ch[0].onset_doppler_mhz +
-					       cd->ch[1].onset_doppler_mhz) / 2;
-			uint32_t max_snr = MAX(cd->ch[0].onset_snr_db_q8,
-					       cd->ch[1].onset_snr_db_q8);
+		if (cd->ch[0].zc_valid && cd->ch[1].zc_valid) {
+			int64_t lag_q2 = (int64_t)cd->ch[1].zc_ms_q2 - (int64_t)cd->ch[0].zc_ms_q2;
+			int64_t abs_lag_q2 = (lag_q2 < 0) ? -lag_q2 : lag_q2;
+			int64_t min_lag_q2 = (int64_t)cd->cfg.swipe_min_lag_ms << 2;
+			int64_t max_lag_q2 = (int64_t)cd->cfg.swipe_max_lag_ms << 2;
+			int64_t tap_max_lag_q2 = (int64_t)MIN(cd->cfg.swipe_min_lag_ms, 6U) << 2;
+			int32_t avg_doppler = (cd->ch[0].peak_pos_mhz +
+					       cd->ch[1].peak_pos_mhz) / 2;
+			uint32_t max_snr = MAX(cd->ch[0].zc_snr_db_q8, cd->ch[1].zc_snr_db_q8);
+			uint32_t min_snr = MIN(cd->ch[0].zc_snr_db_q8, cd->ch[1].zc_snr_db_q8);
+			enum sof_ultrasound_event_type evt = SOF_US_EVT_NONE;
+			uint32_t carrier = best_carrier;
 
-			if (lag >= (int64_t)cd->cfg.swipe_min_lag_ms &&
-			    lag <= (int64_t)cd->cfg.swipe_max_lag_ms) {
-				ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_SWIPE_RIGHT,
-							 avg_doppler, max_snr,
-							 cd->cfg.carrier_hz[0]);
+			if (cd->cfg.flags & SOF_US_RX_FLAG_SWAP_LR)
+				lag_q2 = -lag_q2;
+
+			if (lag_q2 >= min_lag_q2 && lag_q2 <= max_lag_q2) {
+				evt = SOF_US_EVT_SWIPE_RIGHT;
+				carrier = cd->cfg.carrier_hz[0];
+			} else if (-lag_q2 >= min_lag_q2 && -lag_q2 <= max_lag_q2) {
+				evt = SOF_US_EVT_SWIPE_LEFT;
+				carrier = cd->cfg.carrier_hz[1];
+			} else if (abs_lag_q2 <= tap_max_lag_q2 &&
+				   cd->ch[0].peak_pos_mhz >= 40000 &&
+				   cd->ch[1].peak_pos_mhz >= 40000 &&
+				   cd->ch[0].peak_neg_mhz >= 35000 &&
+				   cd->ch[1].peak_neg_mhz >= 35000 &&
+				   min_snr >= cd->cfg.snr_threshold_q8 + (4U << 8)) {
+				/*
+				 * Deliberate radial TAP: simultaneous crossing on both mics
+				 * (<= 6 ms lag), brisk in-and-back velocity (>= 40/35 Hz),
+				 * and strong stereo SNR (+4 dB above base threshold).
+				 */
+				evt = SOF_US_EVT_TAP;
+			}
+
+			if (evt != SOF_US_EVT_NONE) {
+				ultrasound_rx_emit_event(mod, cd, evt, avg_doppler, max_snr,
+							 carrier);
 				ultrasound_rx_clear_gestures(cd);
 				cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
+				cd->tail_suppress_dir = -1;
+				cd->tail_quiet_hops = 0;
 				return;
 			}
-			if (-lag >= (int64_t)cd->cfg.swipe_min_lag_ms &&
-			    -lag <= (int64_t)cd->cfg.swipe_max_lag_ms) {
-				ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_SWIPE_LEFT,
-							 avg_doppler, max_snr,
-							 cd->cfg.carrier_hz[1]);
-				ultrasound_rx_clear_gestures(cd);
-				cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
-				return;
+
+			/* Ambiguous or sluggish crossing: suppress without firing false TAP */
+			ultrasound_rx_clear_gestures(cd);
+			return;
+		}
+
+		if (cd->ch[0].zc_valid != cd->ch[1].zc_valid) {
+			struct us_rx_channel *c_done = cd->ch[0].zc_valid ?
+						       &cd->ch[0] : &cd->ch[1];
+			struct us_rx_channel *c_wait = cd->ch[0].zc_valid ?
+						       &cd->ch[1] : &cd->ch[0];
+			uint32_t wait_limit = c_wait->had_pos ? cd->cfg.swipe_max_lag_ms : 128U;
+
+			if ((now_ms - c_done->zc_confirm_ms) < wait_limit) {
+				zc_pending = true;
+			} else {
+				/*
+				 * In stereo mode a 1-channel (+ -> -) crossing is off-axis
+				 * repositioning rather than a radial Tap; discard cleanly.
+				 */
+				c_done->zc_valid = false;
+				c_done->had_pos = false;
+				cd->pending_push.active = false;
 			}
-		}
-
-		if (cd->ch[0].quiet_hops >= 5 && cd->ch[1].quiet_hops >= 5) {
-			cd->ch[0].triggered = false;
-			cd->ch[1].triggered = false;
-		}
-
-		if (cd->ch[0].triggered != cd->ch[1].triggered) {
-			uint64_t first_ms = cd->ch[0].triggered ?
-					    cd->ch[0].onset_ms : cd->ch[1].onset_ms;
-
-			if ((now_ms - first_ms) < cd->cfg.swipe_max_lag_ms)
-				swipe_pending = true;
 		}
 	}
 
-	/* 4. Push / Pull / Tap stroke classification (require coherent frequency trajectory) */
+	/* 4. Push / Pull / Mono-Tap stroke classification (require coherent frequency trajectory) */
 	if (best_dir != 0 && best_dir == cd->stroke_dir && cd->presence_consec >= 2) {
 		cd->stroke_hops++;
 	} else if (best_dir != 0) {
@@ -496,22 +696,39 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 	}
 
 	if (cd->stroke_hops >= 3) {
+		bool stereo_agree = (cd->active_channels < 2) ||
+				    (cd->ch[0].hop_dir == cd->stroke_dir &&
+				     cd->ch[1].hop_dir == cd->stroke_dir);
+
 		if (cd->stroke_dir > 0) {
 			if (!cd->pending_push.active) {
 				cd->pending_push.active = true;
 				cd->pending_push.start_ms = now_ms;
+				cd->pending_push.last_active_ms = now_ms;
+				cd->pending_push.active_hops = cd->stroke_hops;
+				cd->pending_push.both_ch_hops = stereo_agree ? cd->stroke_hops : 0;
 				cd->pending_push.peak_doppler_mhz = best_doppler;
 				cd->pending_push.peak_snr_db_q8 = best_snr;
 				cd->pending_push.carrier_hz = best_carrier;
 				cd->pending_pull.active = false;
-			} else if (best_snr > cd->pending_push.peak_snr_db_q8) {
-				cd->pending_push.peak_doppler_mhz = best_doppler;
-				cd->pending_push.peak_snr_db_q8 = best_snr;
-				cd->pending_push.carrier_hz = best_carrier;
+			} else {
+				cd->pending_push.last_active_ms = now_ms;
+				cd->pending_push.active_hops++;
+				if (stereo_agree)
+					cd->pending_push.both_ch_hops++;
+				if (best_doppler > cd->pending_push.peak_doppler_mhz)
+					cd->pending_push.peak_doppler_mhz = best_doppler;
+				if (best_snr > cd->pending_push.peak_snr_db_q8) {
+					cd->pending_push.peak_snr_db_q8 = best_snr;
+					cd->pending_push.carrier_hz = best_carrier;
+				}
 			}
 		} else {
-			if (cd->pending_push.active && !swipe_pending &&
-			    (now_ms - cd->pending_push.start_ms) <= cd->cfg.tap_window_ms) {
+			if (cd->active_channels == 1 && cd->pending_push.active &&
+			    (now_ms - cd->pending_push.last_active_ms) <=
+			    MIN(cd->cfg.tap_window_ms, 160U) &&
+			    cd->pending_push.peak_doppler_mhz >= 40000 &&
+			    -best_doppler >= 35000) {
 				int32_t peak_d = cd->pending_push.peak_doppler_mhz;
 				uint32_t peak_s = MAX(cd->pending_push.peak_snr_db_q8, best_snr);
 
@@ -519,43 +736,80 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 							 peak_d, peak_s, best_carrier);
 				ultrasound_rx_clear_gestures(cd);
 				cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
+				cd->tail_suppress_dir = -1;
+				cd->tail_quiet_hops = 0;
 				return;
 			}
 
-			if (!cd->pending_pull.active) {
+			if (!cd->pending_pull.active && !cd->pending_push.active) {
 				cd->pending_pull.active = true;
 				cd->pending_pull.start_ms = now_ms;
+				cd->pending_pull.last_active_ms = now_ms;
+				cd->pending_pull.active_hops = cd->stroke_hops;
+				cd->pending_pull.both_ch_hops = stereo_agree ? cd->stroke_hops : 0;
 				cd->pending_pull.peak_doppler_mhz = best_doppler;
 				cd->pending_pull.peak_snr_db_q8 = best_snr;
 				cd->pending_pull.carrier_hz = best_carrier;
-			} else if (best_snr > cd->pending_pull.peak_snr_db_q8) {
-				cd->pending_pull.peak_doppler_mhz = best_doppler;
-				cd->pending_pull.peak_snr_db_q8 = best_snr;
-				cd->pending_pull.carrier_hz = best_carrier;
+			} else if (cd->pending_pull.active) {
+				cd->pending_pull.last_active_ms = now_ms;
+				cd->pending_pull.active_hops++;
+				if (stereo_agree)
+					cd->pending_pull.both_ch_hops++;
+				if (best_doppler < cd->pending_pull.peak_doppler_mhz)
+					cd->pending_pull.peak_doppler_mhz = best_doppler;
+				if (best_snr > cd->pending_pull.peak_snr_db_q8) {
+					cd->pending_pull.peak_snr_db_q8 = best_snr;
+					cd->pending_pull.carrier_hz = best_carrier;
+				}
 			}
 		}
 	}
 
-	/* Deferred emission once tap/swipe disambiguation window elapses */
-	if (cd->pending_push.active && !swipe_pending &&
-	    (now_ms - cd->pending_push.start_ms) >= cd->cfg.tap_window_ms) {
-		ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PUSH,
-					 cd->pending_push.peak_doppler_mhz,
-					 cd->pending_push.peak_snr_db_q8,
-					 cd->pending_push.carrier_hz);
-		ultrasound_rx_clear_gestures(cd);
-		cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
-		return;
+	/* Expire short aborted pull strokes so brief hand twitches cannot accumulate */
+	if (cd->pending_pull.active && (now_ms - cd->pending_pull.last_active_ms) >= 96U)
+		cd->pending_pull.active = false;
+
+	/*
+	 * Deferred PUSH emission: wait until approach pauses without reversing (avoids
+	 * firing PUSH mid-swipe during a slow approach lead-in) and require a deliberate
+	 * push (>= 8 active hops ~128 ms, peak >= 30 Hz, stereo agreement >= 4 hops).
+	 */
+	push_quiet_ms = MIN(MAX(cd->cfg.tap_window_ms / 2U, 128U), 240U);
+	if (cd->pending_push.active && !zc_pending &&
+	    ((now_ms - cd->pending_push.last_active_ms) >= push_quiet_ms ||
+	     (now_ms - cd->pending_push.start_ms) >= 1200U)) {
+		if (cd->pending_push.active_hops >= 8U &&
+		    cd->pending_push.peak_doppler_mhz >= 30000 &&
+		    (cd->active_channels < 2 || cd->pending_push.both_ch_hops >= 4U)) {
+			ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PUSH,
+						 cd->pending_push.peak_doppler_mhz,
+						 cd->pending_push.peak_snr_db_q8,
+						 cd->pending_push.carrier_hz);
+			ultrasound_rx_clear_gestures(cd);
+			cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
+			cd->tail_suppress_dir = 1;
+			cd->tail_quiet_hops = 0;
+			return;
+		}
+		cd->pending_push.active = false;
 	}
 
-	if (cd->pending_pull.active && !swipe_pending &&
-	    (now_ms - cd->pending_pull.start_ms) >= 96U) {
+	/*
+	 * Deliberate PULL emission: require sustained continuous recede (>= 8 active
+	 * hops ~128 ms, peak <= -30 Hz, stereo agreement >= 4 hops).
+	 */
+	if (cd->pending_pull.active && !zc_pending &&
+	    cd->pending_pull.active_hops >= 8U &&
+	    cd->pending_pull.peak_doppler_mhz <= -30000 &&
+	    (cd->active_channels < 2 || cd->pending_pull.both_ch_hops >= 4U)) {
 		ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PULL,
 					 cd->pending_pull.peak_doppler_mhz,
 					 cd->pending_pull.peak_snr_db_q8,
 					 cd->pending_pull.carrier_hz);
 		ultrasound_rx_clear_gestures(cd);
 		cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
+		cd->tail_suppress_dir = -1;
+		cd->tail_quiet_hops = 0;
 	}
 }
 
@@ -941,7 +1195,13 @@ __cold static int ultrasound_rx_set_config(struct processing_module *mod,
 	}
 
 	if (param_id == SOF_US_RX_PARAM_CONFIG) {
-		if (fragment_size != sizeof(cd->cfg))
+		const struct sof_ultrasound_rx_config *new_cfg =
+			(const struct sof_ultrasound_rx_config *)fragment;
+
+		if (pos != MODULE_CFG_FRAGMENT_SINGLE || fragment_size != sizeof(cd->cfg))
+			return -EINVAL;
+		if (new_cfg->version != SOF_ULTRASOUND_ABI_VERSION ||
+		    new_cfg->input_gain_shift > 4)
 			return -EINVAL;
 
 		if (cd->present) {
@@ -952,9 +1212,10 @@ __cold static int ultrasound_rx_set_config(struct processing_module *mod,
 		}
 		memcpy_s(&cd->cfg, sizeof(cd->cfg), fragment, fragment_size);
 		ultrasound_rx_reset_detector(cd, false);
-		comp_info(dev, "ultrasound_rx cfg updated: en=%u f0=%u f1=%u snr_q8=%u shift=%u",
+		comp_info(dev, "ultrasound_rx cfg updated: en=%u f0=%u f1=%u snr_q8=%u pk=%u shift=%u flags=%#x",
 			  cd->cfg.enable, cd->cfg.carrier_hz[0], cd->cfg.carrier_hz[1],
-			  cd->cfg.snr_threshold_q8, cd->cfg.input_gain_shift);
+			  cd->cfg.snr_threshold_q8, cd->cfg.min_peak_level,
+			  cd->cfg.input_gain_shift, cd->cfg.flags);
 		return 0;
 	}
 
@@ -968,13 +1229,15 @@ __cold static int ultrasound_rx_get_config(struct processing_module *mod,
 					   size_t fragment_size)
 {
 	struct ultrasound_rx_data *cd = module_get_private_data(mod);
+	size_t max_len = (data_offset_size && *data_offset_size) ?
+			 *data_offset_size : fragment_size;
 
 	assert_can_be_cold();
 
 	if (param_id == SOF_US_RX_PARAM_CONFIG) {
-		if (fragment_size < sizeof(cd->cfg))
+		if (max_len < sizeof(cd->cfg))
 			return -EINVAL;
-		memcpy_s(fragment, fragment_size, &cd->cfg, sizeof(cd->cfg));
+		memcpy_s(fragment, max_len, &cd->cfg, sizeof(cd->cfg));
 		*data_offset_size = sizeof(cd->cfg);
 		return 0;
 	}
