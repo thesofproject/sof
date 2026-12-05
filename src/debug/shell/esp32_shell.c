@@ -19,12 +19,17 @@ extern int esp32p4_set_clock_mode(bool is_pdm, int mode);
 #include <soc/pcr_struct.h>
 #elif defined(CONFIG_SOC_SERIES_ESP32S3)
 #include <soc/rtc_cntl_reg.h>
+#include <soc/usb_wrap_reg.h>
+#include <soc/usb_serial_jtag_reg.h>
+#include <esp_rom_sys.h>
 #include <esp_system.h>
 #include <esp_rom_gpio.h>
 #include <hal/gpio_ll.h>
 #endif
 #include <soc/gpio_sig_map.h>
+#if defined(CONFIG_COMP_USB_AUDIO)
 #include <sof/audio/usb_audio.h>
+#endif
 #if defined(CONFIG_COMP_BT_AUDIO)
 #include <sof/audio/bt_service.h>
 #include <sof/audio/bt_audio.h>
@@ -255,6 +260,7 @@ static int cmd_sof_play(const struct shell *sh, size_t argc, char **argv)
 
 static int cmd_sof_tone(const struct shell *sh, size_t argc, char **argv)
 {
+#if defined(CONFIG_COMP_USB_AUDIO)
 	if (argc < 2) {
 		shell_print(sh, "Test tone generator is currently %s.",
 			    usb_audio_get_tone() ? "ON" : "OFF");
@@ -266,6 +272,12 @@ static int cmd_sof_tone(const struct shell *sh, size_t argc, char **argv)
 	usb_audio_set_tone(enable);
 	shell_print(sh, "Test tone generator set to %s.", enable ? "ON" : "OFF");
 	return 0;
+#else
+	ARG_UNUSED(argc);
+	ARG_UNUSED(argv);
+	shell_print(sh, "USB audio test tone disabled (hostless static build). Use 'us' commands.");
+	return -ENOTSUP;
+#endif
 }
 
 static inline uint32_t shell_isqrt(uint64_t val)
@@ -293,6 +305,7 @@ static int cmd_sof_cap(const struct shell *sh, size_t argc, char **argv)
 	}
 
 	if (strcmp(argv[1], "dump") == 0) {
+#if defined(CONFIG_COMP_USB_AUDIO)
 		int count = 32;
 		if (argc >= 3) {
 			count = atoi(argv[2]);
@@ -312,9 +325,14 @@ static int cmd_sof_cap(const struct shell *sh, size_t argc, char **argv)
 				    samples[2 * i + 1], (uint16_t)samples[2 * i + 1]);
 		}
 		return 0;
+#else
+		shell_print(sh, "USB capture ring buffer not enabled in this build.");
+		return -ENOTSUP;
+#endif
 	}
 
 	if (strcmp(argv[1], "stats") == 0) {
+#if defined(CONFIG_COMP_USB_AUDIO)
 		int16_t samples[480]; /* 240 stereo frames = 5ms @ 48kHz */
 		bool ok = usb_audio_peek_capture_data(samples, sizeof(samples));
 		if (!ok) {
@@ -358,6 +376,10 @@ static int cmd_sof_cap(const struct shell *sh, size_t argc, char **argv)
 		shell_print(sh, "  Zero Crossings: %d (in 5ms window)", zero_cross_l);
 		shell_print(sh, "==============================");
 		return 0;
+#else
+		shell_print(sh, "USB capture ring buffer not enabled in this build.");
+		return -ENOTSUP;
+#endif
 	}
 
 	bool start = (strcmp(argv[1], "start") == 0);
@@ -823,8 +845,22 @@ static int cmd_sof_bootloader(const struct shell *sh, size_t argc, char **argv)
 	ARG_UNUSED(argv);
 	shell_print(sh, "Rebooting to ROM download bootloader...");
 	k_msleep(100);
+	/* Force USB SE0 disconnect and return internal PHY to USB-Serial-JTAG */
+	CLEAR_PERI_REG_MASK(USB_WRAP_OTG_CONF_REG, USB_WRAP_USB_PAD_ENABLE);
+	CLEAR_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG,
+			    RTC_CNTL_SW_HW_USB_PHY_SEL | RTC_CNTL_SW_USB_PHY_SEL);
+	CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_DP_PULLUP);
+	SET_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG,
+			  USB_SERIAL_JTAG_USB_PAD_ENABLE |
+			  USB_SERIAL_JTAG_PAD_PULL_OVERRIDE |
+			  USB_SERIAL_JTAG_DP_PULLDOWN);
+	k_msleep(100);
+	CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG,
+			    USB_SERIAL_JTAG_PAD_PULL_OVERRIDE |
+			    USB_SERIAL_JTAG_DP_PULLDOWN);
+	SET_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_DP_PULLUP);
 	REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
-	esp_restart();
+	esp_rom_software_reset_system();
 	return 0;
 }
 

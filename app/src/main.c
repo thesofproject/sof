@@ -36,6 +36,10 @@ static const struct gpio_dt_spec s_led0 = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios
 #endif
 #endif
 
+#if defined(CONFIG_ULTRASOUND_USB_EVENTS)
+#include "ultrasound_usb_event.h"
+#endif
+
 LOG_MODULE_REGISTER(main, LOG_LEVEL_DBG);
 
 /* define qemu boot tests if any qemu target is defined, add targets to end */
@@ -132,7 +136,8 @@ static int sof_app_main(void)
 	ret = sof_static_topology_init(&g_esp32p4_static_topology);
 #elif defined(CONFIG_PLATFORM_ESP32S3)
 	ret = sof_static_topology_init(&g_esp32s3_static_topology);
-#if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU) && defined(CONFIG_I2C)
+#if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU) && defined(CONFIG_I2C) && \
+	!defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
 	if (ret == 0) {
 		int codec_ret = waveshare_codec_init(48000);
 
@@ -161,6 +166,15 @@ static int sof_app_main(void)
 	}
 #endif
 
+#if defined(CONFIG_ULTRASOUND_USB_EVENTS)
+	if (topo_ret == 0) {
+		int us_ret = ultrasound_usb_event_init();
+
+		if (us_ret < 0)
+			LOG_ERR("Ultrasound USB event init failed: %d", us_ret);
+	}
+#endif
+
 #if defined(CONFIG_USB_DEVICE_STACK_NEXT)
 	struct usbd_context *sample_usbd = sample_usbd_init_device(NULL);
 
@@ -178,8 +192,26 @@ static int sof_app_main(void)
 
 #if defined(CONFIG_PLATFORM_NRF54L15)
 	sof_static_pipeline_start(1);
-#elif defined(CONFIG_PLATFORM_NRF54LM20)
+#elif defined(CONFIG_PLATFORM_NRF54LM20) || defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
 	sof_static_pipeline_start(1);
+#if DT_HAS_COMPAT_STATUS_OKAY(sof_ultrasound_config)
+	{
+		uint32_t rx_delay = DT_PROP_OR(DT_COMPAT_GET_ANY_STATUS_OKAY(sof_ultrasound_config),
+					       rx_start_delay_ms, 0);
+		if (rx_delay > 0)
+			k_msleep(rx_delay);
+	}
+#endif
+#if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU) && defined(CONFIG_I2C) && \
+	defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE)
+	{
+		/* Initialize ES8311 + ES7210 after I2S0 MCLK/BCLK/WS are active for clean DLL lock */
+		int codec_ret = waveshare_codec_init(48000);
+
+		if (codec_ret < 0)
+			LOG_ERR("Waveshare codec initialization failed: %d", codec_ret);
+	}
+#endif
 	sof_static_pipeline_start(2);
 #endif
 
