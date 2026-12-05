@@ -178,6 +178,8 @@ a62de1af-5964-4e2e-b1677fdc97279a29 template
 c51dc642-a2e1-48df-a490e2748cb6363e tflmcly
 04e3f894-2c5c-4f2e-8dc1694eeaab53fa tone
 e93326d8-0d14-4bf0-bcb9e063d3d80136 twb_sched
+b17625cc-0d17-49d7-acf769b054dc3d56 ultrasound_rx
+4f9d054f-f47a-4d4f-b89dffc404187f5a ultrasound_tx
 42f8060c-832f-4dbf-b24751e961997b34 up_down_mixer
 9a84b5e2-63b7-4c59-bf0c9103c847de12 usb_audio
 6f6b6f4b-6f73-7466-20e1e62b9779f003 userspace_proxy

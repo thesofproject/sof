@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 Sound Open Firmware (SOF) Project
+
+description: |
+  Per-board acoustic and geometry tuning parameters for SOF standalone
+  ultrasonic gesture and presence sensing (ultrasound_tx / ultrasound_rx)
+  on static-pipeline MCU targets.
+
+compatible: "sof,ultrasound-config"
+
+properties:
+  carrier-hz:
+    type: array
+    default: [20000, 20000]
+    description: |
+      Carrier frequencies in Hz for channels 0 and 1 (typically 18000..22000 Hz
+      at 48 kHz sample rate).
+
+  tx-mode:
+    type: int
+    default: 1
+    enum:
+      - 0
+      - 1
+      - 2
+    description: |
+      TX operating mode: 0 = bypass, 1 = additive (default), 2 = replace.
+
+  tx-amplitude-q31:
+    type: int
+    default: 270349788
+    description: |
+      Carrier amplitude in Q1.31 fixed-point (default 270349788 = -18 dBFS;
+      lower on near-field boards where speaker and mics are close together).
+
+  tx-ramp-ms:
+    type: int
+    default: 20
+    description: Carrier fade-in/out ramp duration in milliseconds.
+
+  tx-duty-period-ms:
+    type: int
+    default: 0
+    description: |
+      Low-power pulsed carrier period in ms (0 = Approach A continuous,
+      >0 = Approach B duty-cycled, e.g. 250 ms).
+
+  tx-duty-on-ms:
+    type: int
+    default: 96
+    description: Active burst duration in ms when tx-duty-period-ms > 0.
+
+  tx-auto-boost:
+    type: boolean
+    description: |
+      Force continuous carrier automatically while ultrasound_rx reports
+      active presence in Approach B pulsed mode.
+
+  rx-enable:
+    type: int
+    default: 1
+    description: Initial RX detector state (1 = enabled, 0 = bypassed).
+
+  rx-snr-threshold-q8:
+    type: int
+    default: 3456
+    description: |
+      Doppler sideband SNR threshold in Q24.8 dB (default 3456 = 13.5 dB).
+
+  rx-min-peak-level:
+    type: int
+    default: 600
+    description: |
+      Minimum FFT bin magnitude floor in Q21 (typically 3x..5x the board's
+      quiet ambient noise floor reported by ultrasound_rx diag).
+
+  rx-cooldown-ms:
+    type: int
+    default: 400
+    description: Post-gesture debounce window in milliseconds.
+
+  rx-tap-window-ms:
+    type: int
+    default: 350
+    description: Maximum PUSH-to-PULL interval classified as TAP in ms.
+
+  rx-swipe-min-lag-ms:
+    type: int
+    default: 40
+    description: |
+      Minimum inter-microphone onset lag in ms for SWIPE_LEFT/SWIPE_RIGHT
+      (scale down for tightly spaced board microphones).
+
+  rx-swipe-max-lag-ms:
+    type: int
+    default: 350
+    description: Maximum inter-microphone onset lag in ms for swipe detection.
+
+  rx-presence-timeout-ms:
+    type: int
+    default: 3000
+    description: Idle timeout in ms before emitting PRESENCE_LOST.
+
+  rx-input-gain-shift:
+    type: int
+    default: 2
+    description: Extra post-CIC shift bits (0..4) scaling RX sensitivity.
+
+  rx-swap-lr:
+    type: boolean
+    description: |
+      Swap microphone channels 0 and 1 for SWIPE_LEFT/SWIPE_RIGHT polarity
+      when Mic 0 is physically mounted on the right side of the board.
+
+  rx-start-delay-ms:
+    type: int
+    default: 0
+    description: |
+      Delay in ms between starting TX (MCLK/BCLK/WS) and RX DMA at boot
+      so external I2S ADCs (e.g. ES7210) lock cleanly to MCLK.
