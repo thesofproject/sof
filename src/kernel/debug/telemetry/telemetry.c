@@ -97,7 +97,7 @@ static struct telemetry_shared_state tel_state_storage __aligned(64);
 
 static inline struct telemetry_shared_state *tel_state(void)
 {
-	return (struct telemetry_shared_state *)cache_to_uncache(
+	return (struct telemetry_shared_state *)sys_cache_uncached_ptr_get(
 		(__sparse_force void __sparse_cache *)&tel_state_storage);
 }
 
