@@ -66,6 +66,7 @@ static void ultrasound_rx_reset_detector(struct ultrasound_rx_data *cd, bool res
 	cd->warmup_logged = false;
 	cd->present = false;
 	cd->presence_consec = 0;
+	cd->presence_start_ms = 0;
 	cd->last_activity_ms = 0;
 	cd->cooldown_until_ms = 0;
 	cd->tail_suppress_dir = 0;
@@ -90,22 +91,78 @@ static void ultrasound_rx_reset_state(struct ultrasound_rx_data *cd)
 	ultrasound_rx_reset_detector(cd, true);
 }
 
+struct us_rx_evt_meta {
+	uint32_t duration_ms;
+	int32_t displacement_mm;
+	int16_t pos_x_permille;
+	int16_t zc_lag_ms_q2;
+	uint32_t peak_mag;
+};
+
+static inline int32_t ultrasound_rx_doppler_to_vel_mm_s(int32_t doppler_mhz, uint32_t carrier_hz)
+{
+	if (!carrier_hz)
+		return 0;
+
+	return (int32_t)(((int64_t)doppler_mhz * SPEED_OF_SOUND) /
+			 (2LL * (int64_t)carrier_hz));
+}
+
+static int16_t ultrasound_rx_calc_pos_x(const struct ultrasound_rx_data *cd,
+					uint64_t w0, uint64_t w1)
+{
+	int64_t sum, diff, val;
+
+	if (cd->active_channels < 2)
+		return 0;
+
+	sum = (int64_t)w0 + (int64_t)w1;
+	if (sum <= 0)
+		return 0;
+
+	diff = (int64_t)w1 - (int64_t)w0;
+	if (cd->cfg.flags & SOF_US_RX_FLAG_SWAP_LR)
+		diff = -diff;
+
+	val = (diff * 1000LL) / sum;
+	if (val > 1000)
+		val = 1000;
+	else if (val < -1000)
+		val = -1000;
+
+	return (int16_t)val;
+}
+
+static uint16_t ultrasound_rx_calc_proximity(const struct ultrasound_rx_data *cd,
+					     uint32_t peak_mag)
+{
+	uint32_t db_q8, base;
+
+	if (!peak_mag)
+		return 0;
+
+	base = MAX(cd->cfg.min_peak_level, 1U);
+	if (peak_mag <= base)
+		return 0;
+
+	db_q8 = us_snr_db_q8(peak_mag, base);
+	return (uint16_t)MIN(1000U, (db_q8 * 1000U) / (55U << 8));
+}
+
 static void ultrasound_rx_emit_event(struct processing_module *mod,
 				     struct ultrasound_rx_data *cd,
 				     enum sof_ultrasound_event_type evt_type,
 				     int32_t doppler_mhz,
 				     uint32_t snr_db_q8,
-				     uint32_t carrier_hz)
+				     uint32_t carrier_hz,
+				     const struct us_rx_evt_meta *meta)
 {
 	struct sof_ultrasound_event ev;
 	uint32_t subtype;
 	uint32_t event_id;
 	uint32_t conf;
-	int32_t vel_mm_s = 0;
-
-	if (carrier_hz)
-		vel_mm_s = (int32_t)(((int64_t)doppler_mhz * SPEED_OF_SOUND) /
-				     (2LL * (int64_t)carrier_hz));
+	int32_t vel_mm_s = ultrasound_rx_doppler_to_vel_mm_s(doppler_mhz, carrier_hz);
+	uint16_t prox = meta ? ultrasound_rx_calc_proximity(cd, meta->peak_mag) : 0;
 
 	/* Map SNR margin above threshold (0..20 dB) into 500..1000 confidence */
 	if (snr_db_q8 >= cd->cfg.snr_threshold_q8) {
@@ -116,7 +173,7 @@ static void ultrasound_rx_emit_event(struct processing_module *mod,
 		conf = (snr_db_q8 * 500U) / MAX(1U, cd->cfg.snr_threshold_q8);
 	}
 
-	ev.version = SOF_ULTRASOUND_ABI_VERSION;
+	ev.version = SOF_ULTRASOUND_EVENT_ABI_VERSION;
 	ev.event_type = evt_type;
 	ev.doppler_mhz = doppler_mhz;
 	ev.velocity_mm_s = vel_mm_s;
@@ -126,15 +183,22 @@ static void ultrasound_rx_emit_event(struct processing_module *mod,
 	ev.seq = ++cd->event_seq;
 	ev.dsp_timestamp_us = cd->sample_rate ?
 		(cd->total_frames * 1000000ULL) / cd->sample_rate : 0;
+	ev.duration_ms = meta ? meta->duration_ms : 0;
+	ev.displacement_mm = meta ? meta->displacement_mm : 0;
+	ev.pos_x_permille = meta ? meta->pos_x_permille : 0;
+	ev.zc_lag_ms_q2 = meta ? meta->zc_lag_ms_q2 : 0;
+	ev.proximity = prox;
+	ev.reserved = 0;
 
 	subtype = (evt_type == SOF_US_EVT_PRESENCE_DETECTED ||
 		   evt_type == SOF_US_EVT_PRESENCE_LOST) ?
 		  SOF_US_EVENT_SUBTYPE_PRESENCE : SOF_US_EVENT_SUBTYPE_GESTURE;
 
 	comp_info(mod->dev,
-		  "ultrasound evt=%u (%s) seq=%u doppler=%d mHz vel=%d mm/s snr=%u.%02u dB conf=%u",
+		  "ultrasound evt=%u (%s) seq=%u doppler=%d mHz vel=%d mm/s snr=%u.%02u dB conf=%u dur=%u ms disp=%d mm pos_x=%d prox=%u",
 		  evt_type, ultrasound_event_type_str(evt_type), ev.seq, doppler_mhz, vel_mm_s,
-		  snr_db_q8 >> 8, ((snr_db_q8 & 0xFFU) * 100U) >> 8, conf);
+		  snr_db_q8 >> 8, ((snr_db_q8 & 0xFFU) * 100U) >> 8, conf,
+		  ev.duration_ms, ev.displacement_mm, ev.pos_x_permille, ev.proximity);
 
 	ultrasound_notify_event(&ev);
 
@@ -474,12 +538,46 @@ static void ultrasound_rx_clear_gestures(struct ultrasound_rx_data *cd)
 	}
 }
 
+static inline bool ultrasound_rx_push_qualified(const struct ultrasound_rx_data *cd)
+{
+	return cd->pending_push.active &&
+	       cd->pending_push.active_hops >= 6U &&
+	       cd->pending_push.peak_doppler_mhz >= 25000 &&
+	       (cd->active_channels < 2 || cd->pending_push.both_ch_hops >= 3U);
+}
+
+static void ultrasound_rx_emit_pending_push(struct processing_module *mod,
+					    struct ultrasound_rx_data *cd,
+					    uint64_t now_ms,
+					    int8_t tail_dir)
+{
+	struct us_rx_evt_meta meta = {
+		.duration_ms = (uint32_t)(cd->pending_push.last_active_ms -
+			cd->pending_push.start_ms + US_RX_HOP_SAMPLES),
+		.displacement_mm = (int32_t)(cd->pending_push.disp_um / 1000LL),
+		.pos_x_permille = ultrasound_rx_calc_pos_x(
+			cd, cd->pending_push.ch_ex_sum[0],
+			cd->pending_push.ch_ex_sum[1]),
+		.peak_mag = cd->pending_push.peak_mag,
+	};
+
+	ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PUSH,
+				 cd->pending_push.peak_doppler_mhz,
+				 cd->pending_push.peak_snr_db_q8,
+				 cd->pending_push.carrier_hz, &meta);
+	ultrasound_rx_clear_gestures(cd);
+	cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
+	cd->tail_suppress_dir = tail_dir;
+	cd->tail_quiet_hops = 0;
+}
+
 static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasound_rx_data *cd)
 {
 	uint64_t now_ms = cd->bb_ms;
 	int8_t best_dir = 0;
 	int32_t best_doppler = 0;
 	uint32_t best_snr = 0;
+	uint32_t best_peak_mag = 0;
 	uint32_t best_carrier = cd->cfg.carrier_hz[0];
 	bool any_activity = false;
 	bool coherent_activity = false;
@@ -495,6 +593,7 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 				best_snr = cd->ch[ch].hop_snr_db_q8;
 				best_dir = cd->ch[ch].hop_dir;
 				best_doppler = cd->ch[ch].hop_doppler_mhz;
+				best_peak_mag = cd->ch[ch].hop_peak_mag;
 				best_carrier = cd->cfg.carrier_hz[ch];
 			}
 		}
@@ -541,10 +640,18 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 		}
 
 		if (!cd->present && cd->presence_consec >= 3) {
+			struct us_rx_evt_meta meta = {
+				.pos_x_permille = ultrasound_rx_calc_pos_x(
+					cd, cd->ch[0].hop_excess_mag,
+					cd->active_channels > 1 ? cd->ch[1].hop_excess_mag : 0),
+				.peak_mag = best_peak_mag,
+			};
+
 			cd->present = true;
+			cd->presence_start_ms = now_ms;
 			ultrasound_set_presence(true);
 			ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PRESENCE_DETECTED,
-						 best_doppler, best_snr, best_carrier);
+						 best_doppler, best_snr, best_carrier, &meta);
 		}
 	} else {
 		cd->presence_consec = 0;
@@ -552,10 +659,16 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 
 	if (cd->present && !coherent_activity &&
 	    (now_ms - cd->last_activity_ms) >= cd->cfg.presence_timeout_ms) {
+		struct us_rx_evt_meta meta = {
+			.duration_ms = (cd->presence_start_ms && now_ms >= cd->presence_start_ms) ?
+				       (uint32_t)(now_ms - cd->presence_start_ms) : 0U,
+		};
+
 		cd->present = false;
+		cd->presence_start_ms = 0;
 		ultrasound_set_presence(false);
 		ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PRESENCE_LOST,
-					 0, 0, cd->cfg.carrier_hz[0]);
+					 0, 0, cd->cfg.carrier_hz[0], &meta);
 	}
 
 	/*
@@ -587,7 +700,7 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 	 * As a hand swipes laterally past mic 0 then mic 1, the ellipsoidal path length
 	 * (tx -> hand -> mic_i) reaches its minimum (Doppler crosses + -> -) at mic 0
 	 * before mic 1 (zc_lag = t_zc1 - t_zc0 > 0 for L->R, < 0 for R->L), whereas a
-	 * radial Tap crosses simultaneously on both mics (|zc_lag| < swipe_min_lag_ms).
+	 * radial Tap crosses simultaneously on both mics (|zc_lag| <= 6 ms).
 	 * Unlike onset/envelope lag, Doppler zero-crossing time is invariant to acoustic
 	 * standing-wave amplitude fringes and never misfires on pure Push/Pull strokes.
 	 */
@@ -596,17 +709,30 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 			struct us_rx_channel *c = &cd->ch[ch];
 
 			if (c->hop_dir > 0) {
+				int64_t hop_disp = (int64_t)ultrasound_rx_doppler_to_vel_mm_s(
+					c->hop_doppler_mhz, cd->cfg.carrier_hz[ch]) *
+					US_RX_HOP_SAMPLES;
+
 				c->pos_hops++;
 				c->neg_hops = 0;
 				if (c->pos_hops >= 2 || (c->had_pos && !c->zc_valid)) {
 					if (!c->had_pos || c->zc_valid) {
+						c->first_pos_ms = (now_ms >= US_RX_HOP_SAMPLES) ?
+								  (now_ms - US_RX_HOP_SAMPLES) : 0;
 						c->last_pos_snr = c->hop_snr_db_q8;
 						c->peak_pos_mhz = c->hop_doppler_mhz;
+						c->pos_peak_mag = c->hop_peak_mag;
+						c->pos_ex_sum = c->hop_excess_mag;
+						c->pos_disp_um = 2LL * hop_disp;
 					} else {
 						c->last_pos_snr = MAX(c->last_pos_snr,
 								      c->hop_snr_db_q8);
 						if (c->hop_doppler_mhz > c->peak_pos_mhz)
 							c->peak_pos_mhz = c->hop_doppler_mhz;
+						if (c->hop_peak_mag > c->pos_peak_mag)
+							c->pos_peak_mag = c->hop_peak_mag;
+						c->pos_ex_sum += c->hop_excess_mag;
+						c->pos_disp_um += hop_disp;
 					}
 					c->had_pos = true;
 					c->last_pos_ms = now_ms;
@@ -640,6 +766,8 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 						c->zc_gap_ms = (uint32_t)gap;
 						c->zc_snr_db_q8 = MAX(c->last_pos_snr,
 								      c->hop_snr_db_q8);
+						c->zc_peak_mag = MAX(c->pos_peak_mag,
+								     c->hop_peak_mag);
 					}
 				}
 			} else {
@@ -662,6 +790,7 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 					       cd->ch[1].peak_pos_mhz) / 2;
 			uint32_t max_snr = MAX(cd->ch[0].zc_snr_db_q8, cd->ch[1].zc_snr_db_q8);
 			uint32_t min_snr = MIN(cd->ch[0].zc_snr_db_q8, cd->ch[1].zc_snr_db_q8);
+			uint64_t start_ms = MIN(cd->ch[0].first_pos_ms, cd->ch[1].first_pos_ms);
 			enum sof_ultrasound_event_type evt = SOF_US_EVT_NONE;
 			uint32_t carrier = best_carrier;
 
@@ -679,11 +808,13 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 				   cd->ch[1].peak_pos_mhz >= 40000 &&
 				   cd->ch[0].peak_neg_mhz >= 35000 &&
 				   cd->ch[1].peak_neg_mhz >= 35000 &&
-				   min_snr >= cd->cfg.snr_threshold_q8 + (4U << 8)) {
+				   min_snr >= cd->cfg.snr_threshold_q8 + (4U << 8) &&
+				   (!cd->pending_push.active ||
+				    cd->pending_push.active_hops <= 10U)) {
 				/*
-				 * Deliberate radial TAP: simultaneous crossing on both mics
-				 * (<= 6 ms lag), brisk in-and-back velocity (>= 40/35 Hz),
-				 * and strong stereo SNR (+4 dB above base threshold).
+				 * Deliberate radial TAP: brief in-and-back jab (<= 160 ms
+				 * approach), simultaneous crossing on both mics (<= 6 ms lag),
+				 * brisk velocity (>= 40/35 Hz), and +4 dB SNR margin.
 				 */
 				evt = SOF_US_EVT_TAP;
 			}
@@ -703,12 +834,43 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 			}
 
 			if (evt != SOF_US_EVT_NONE) {
+				int64_t clamped_lag = lag_q2;
+
+				if (clamped_lag > INT16_MAX)
+					clamped_lag = INT16_MAX;
+				else if (clamped_lag < INT16_MIN)
+					clamped_lag = INT16_MIN;
+
+				struct us_rx_evt_meta meta = {
+					.duration_ms = (now_ms >= start_ms) ?
+						(uint32_t)(now_ms - start_ms + US_RX_HOP_SAMPLES) :
+						US_RX_HOP_SAMPLES,
+					.displacement_mm = (int32_t)(((cd->ch[0].pos_disp_um +
+								       cd->ch[1].pos_disp_um) / 2LL) /
+								     1000LL),
+					.pos_x_permille = ultrasound_rx_calc_pos_x(
+						cd, cd->ch[0].pos_ex_sum, cd->ch[1].pos_ex_sum),
+					.zc_lag_ms_q2 = (int16_t)clamped_lag,
+					.peak_mag = MAX(cd->ch[0].zc_peak_mag,
+							cd->ch[1].zc_peak_mag),
+				};
+
 				ultrasound_rx_emit_event(mod, cd, evt, avg_doppler, max_snr,
-							 carrier);
+							 carrier, &meta);
 				ultrasound_rx_clear_gestures(cd);
 				cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
 				cd->tail_suppress_dir = -1;
 				cd->tail_quiet_hops = 0;
+				return;
+			}
+
+			/*
+			 * Radial deceleration/recoil after a sustained PUSH (|lag| < swipe_min_lag,
+			 * not a brisk TAP): emit PUSH and suppress trailing withdrawal rather than
+			 * discarding the completed push stroke.
+			 */
+			if (abs_lag_q2 < min_lag_q2 && ultrasound_rx_push_qualified(cd)) {
+				ultrasound_rx_emit_pending_push(mod, cd, now_ms, -1);
 				return;
 			}
 
@@ -728,9 +890,13 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 				zc_pending = true;
 			} else {
 				/*
-				 * In stereo mode a 1-channel (+ -> -) crossing is off-axis
-				 * repositioning rather than a radial Tap; discard cleanly.
+				 * A 1-channel (+ -> -) wobble after a sustained 2-channel PUSH
+				 * should still emit the completed PUSH rather than dropping it.
 				 */
+				if (ultrasound_rx_push_qualified(cd)) {
+					ultrasound_rx_emit_pending_push(mod, cd, now_ms, -1);
+					return;
+				}
 				c_done->zc_valid = false;
 				c_done->had_pos = false;
 				cd->pending_push.active = false;
@@ -753,17 +919,58 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 		bool stereo_agree = (cd->active_channels < 2) ||
 				    (cd->ch[0].hop_dir == cd->stroke_dir &&
 				     cd->ch[1].hop_dir == cd->stroke_dir);
+		int64_t hop_disp = (int64_t)ultrasound_rx_doppler_to_vel_mm_s(
+			best_doppler, best_carrier) * US_RX_HOP_SAMPLES;
+		uint64_t ex0 = cd->ch[0].hop_excess_mag;
+		uint64_t ex1 = (cd->active_channels > 1) ? cd->ch[1].hop_excess_mag : 0;
 
 		if (cd->stroke_dir > 0) {
 			if (!cd->pending_push.active) {
+				/*
+				 * If a deliberate PULL already qualified and the user reverses
+				 * forward before the 64 ms quiet timeout expires, emit the PULL
+				 * immediately instead of dropping it.
+				 */
+				if (cd->pending_pull.active && !zc_pending &&
+				    cd->pending_pull.active_hops >= 8U &&
+				    cd->pending_pull.peak_doppler_mhz <= -30000 &&
+				    (cd->active_channels < 2 || cd->pending_pull.both_ch_hops >= 4U)) {
+					struct us_rx_evt_meta meta = {
+						.duration_ms = (uint32_t)(cd->pending_pull.last_active_ms -
+							cd->pending_pull.start_ms + US_RX_HOP_SAMPLES),
+						.displacement_mm = (int32_t)(cd->pending_pull.disp_um / 1000LL),
+						.pos_x_permille = ultrasound_rx_calc_pos_x(
+							cd, cd->pending_pull.ch_ex_sum[0],
+							cd->pending_pull.ch_ex_sum[1]),
+						.peak_mag = cd->pending_pull.peak_mag,
+					};
+
+					ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PULL,
+								 cd->pending_pull.peak_doppler_mhz,
+								 cd->pending_pull.peak_snr_db_q8,
+								 cd->pending_pull.carrier_hz, &meta);
+					ultrasound_rx_clear_gestures(cd);
+					cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
+					cd->tail_suppress_dir = -1;
+					cd->tail_quiet_hops = 0;
+					return;
+				}
+
+				uint64_t back = (uint64_t)(cd->stroke_hops - 1U) *
+						US_RX_HOP_SAMPLES;
+
 				cd->pending_push.active = true;
-				cd->pending_push.start_ms = now_ms;
+				cd->pending_push.start_ms = (now_ms >= back) ? (now_ms - back) : 0;
 				cd->pending_push.last_active_ms = now_ms;
 				cd->pending_push.active_hops = cd->stroke_hops;
 				cd->pending_push.both_ch_hops = stereo_agree ? cd->stroke_hops : 0;
 				cd->pending_push.peak_doppler_mhz = best_doppler;
 				cd->pending_push.peak_snr_db_q8 = best_snr;
+				cd->pending_push.peak_mag = best_peak_mag;
 				cd->pending_push.carrier_hz = best_carrier;
+				cd->pending_push.disp_um = (int64_t)cd->stroke_hops * hop_disp;
+				cd->pending_push.ch_ex_sum[0] = ex0;
+				cd->pending_push.ch_ex_sum[1] = ex1;
 				cd->pending_pull.active = false;
 			} else {
 				cd->pending_push.last_active_ms = now_ms;
@@ -776,6 +983,11 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 					cd->pending_push.peak_snr_db_q8 = best_snr;
 					cd->pending_push.carrier_hz = best_carrier;
 				}
+				if (best_peak_mag > cd->pending_push.peak_mag)
+					cd->pending_push.peak_mag = best_peak_mag;
+				cd->pending_push.disp_um += hop_disp;
+				cd->pending_push.ch_ex_sum[0] += ex0;
+				cd->pending_push.ch_ex_sum[1] += ex1;
 			}
 		} else {
 			if (cd->active_channels == 1 && cd->pending_push.active &&
@@ -785,9 +997,16 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 			    -best_doppler >= 35000) {
 				int32_t peak_d = cd->pending_push.peak_doppler_mhz;
 				uint32_t peak_s = MAX(cd->pending_push.peak_snr_db_q8, best_snr);
+				struct us_rx_evt_meta meta = {
+					.duration_ms = (uint32_t)(now_ms -
+						cd->pending_push.start_ms + US_RX_HOP_SAMPLES),
+					.displacement_mm = (int32_t)(cd->pending_push.disp_um /
+								     1000LL),
+					.peak_mag = MAX(cd->pending_push.peak_mag, best_peak_mag),
+				};
 
 				ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_TAP,
-							 peak_d, peak_s, best_carrier);
+							 peak_d, peak_s, best_carrier, &meta);
 				ultrasound_rx_clear_gestures(cd);
 				cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
 				cd->tail_suppress_dir = -1;
@@ -796,14 +1015,21 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 			}
 
 			if (!cd->pending_pull.active && !cd->pending_push.active) {
+				uint64_t back = (uint64_t)(cd->stroke_hops - 1U) *
+						US_RX_HOP_SAMPLES;
+
 				cd->pending_pull.active = true;
-				cd->pending_pull.start_ms = now_ms;
+				cd->pending_pull.start_ms = (now_ms >= back) ? (now_ms - back) : 0;
 				cd->pending_pull.last_active_ms = now_ms;
 				cd->pending_pull.active_hops = cd->stroke_hops;
 				cd->pending_pull.both_ch_hops = stereo_agree ? cd->stroke_hops : 0;
 				cd->pending_pull.peak_doppler_mhz = best_doppler;
 				cd->pending_pull.peak_snr_db_q8 = best_snr;
+				cd->pending_pull.peak_mag = best_peak_mag;
 				cd->pending_pull.carrier_hz = best_carrier;
+				cd->pending_pull.disp_um = (int64_t)cd->stroke_hops * hop_disp;
+				cd->pending_pull.ch_ex_sum[0] = ex0;
+				cd->pending_pull.ch_ex_sum[1] = ex1;
 			} else if (cd->pending_pull.active) {
 				cd->pending_pull.last_active_ms = now_ms;
 				cd->pending_pull.active_hops++;
@@ -815,55 +1041,64 @@ static void ultrasound_rx_run_hop(struct processing_module *mod, struct ultrasou
 					cd->pending_pull.peak_snr_db_q8 = best_snr;
 					cd->pending_pull.carrier_hz = best_carrier;
 				}
+				if (best_peak_mag > cd->pending_pull.peak_mag)
+					cd->pending_pull.peak_mag = best_peak_mag;
+				cd->pending_pull.disp_um += hop_disp;
+				cd->pending_pull.ch_ex_sum[0] += ex0;
+				cd->pending_pull.ch_ex_sum[1] += ex1;
 			}
 		}
 	}
 
-	/* Expire short aborted pull strokes so brief hand twitches cannot accumulate */
-	if (cd->pending_pull.active && (now_ms - cd->pending_pull.last_active_ms) >= 96U)
-		cd->pending_pull.active = false;
-
 	/*
-	 * Deferred PUSH emission: wait until approach pauses without reversing (avoids
-	 * firing PUSH mid-swipe during a slow approach lead-in) and require a deliberate
-	 * push (>= 8 active hops ~128 ms, peak >= 30 Hz, stereo agreement >= 4 hops).
+	 * Deferred PUSH emission: wait briefly (~96..100 ms) after approach pauses without
+	 * reversing (avoids firing PUSH mid-swipe during a slow approach lead-in) and require
+	 * >= 6 active hops (~96 ms, accounting for far-to-near 1/R^4 onset), peak >= 25 Hz,
+	 * and stereo agreement >= 3 hops.
 	 */
-	push_quiet_ms = MIN(MAX(cd->cfg.tap_window_ms / 2U, 128U), 240U);
+	push_quiet_ms = MIN(MAX(cd->cfg.tap_window_ms / 3U, 80U), 128U);
 	if (cd->pending_push.active && !zc_pending &&
 	    ((now_ms - cd->pending_push.last_active_ms) >= push_quiet_ms ||
 	     (now_ms - cd->pending_push.start_ms) >= 1200U)) {
-		if (cd->pending_push.active_hops >= 8U &&
-		    cd->pending_push.peak_doppler_mhz >= 30000 &&
-		    (cd->active_channels < 2 || cd->pending_push.both_ch_hops >= 4U)) {
-			ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PUSH,
-						 cd->pending_push.peak_doppler_mhz,
-						 cd->pending_push.peak_snr_db_q8,
-						 cd->pending_push.carrier_hz);
-			ultrasound_rx_clear_gestures(cd);
-			cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
-			cd->tail_suppress_dir = 1;
-			cd->tail_quiet_hops = 0;
+		if (ultrasound_rx_push_qualified(cd)) {
+			ultrasound_rx_emit_pending_push(mod, cd, now_ms, 1);
 			return;
 		}
 		cd->pending_push.active = false;
 	}
 
 	/*
-	 * Deliberate PULL emission: require sustained continuous recede (>= 8 active
-	 * hops ~128 ms, peak <= -30 Hz, stereo agreement >= 4 hops).
+	 * Deliberate PULL emission: wait until recede pauses (64 ms) or hits 1200 ms cap
+	 * so full pull duration and integrated radial displacement are captured, requiring
+	 * >= 8 active hops (~128 ms), peak <= -30 Hz, and stereo agreement >= 4 hops.
 	 */
 	if (cd->pending_pull.active && !zc_pending &&
-	    cd->pending_pull.active_hops >= 8U &&
-	    cd->pending_pull.peak_doppler_mhz <= -30000 &&
-	    (cd->active_channels < 2 || cd->pending_pull.both_ch_hops >= 4U)) {
-		ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PULL,
-					 cd->pending_pull.peak_doppler_mhz,
-					 cd->pending_pull.peak_snr_db_q8,
-					 cd->pending_pull.carrier_hz);
-		ultrasound_rx_clear_gestures(cd);
-		cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
-		cd->tail_suppress_dir = -1;
-		cd->tail_quiet_hops = 0;
+	    ((now_ms - cd->pending_pull.last_active_ms) >= 64U ||
+	     (now_ms - cd->pending_pull.start_ms) >= 1200U)) {
+		if (cd->pending_pull.active_hops >= 8U &&
+		    cd->pending_pull.peak_doppler_mhz <= -30000 &&
+		    (cd->active_channels < 2 || cd->pending_pull.both_ch_hops >= 4U)) {
+			struct us_rx_evt_meta meta = {
+				.duration_ms = (uint32_t)(cd->pending_pull.last_active_ms -
+					cd->pending_pull.start_ms + US_RX_HOP_SAMPLES),
+				.displacement_mm = (int32_t)(cd->pending_pull.disp_um / 1000LL),
+				.pos_x_permille = ultrasound_rx_calc_pos_x(
+					cd, cd->pending_pull.ch_ex_sum[0],
+					cd->pending_pull.ch_ex_sum[1]),
+				.peak_mag = cd->pending_pull.peak_mag,
+			};
+
+			ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PULL,
+						 cd->pending_pull.peak_doppler_mhz,
+						 cd->pending_pull.peak_snr_db_q8,
+						 cd->pending_pull.carrier_hz, &meta);
+			ultrasound_rx_clear_gestures(cd);
+			cd->cooldown_until_ms = now_ms + cd->cfg.cooldown_ms;
+			cd->tail_suppress_dir = -1;
+			cd->tail_quiet_hops = 0;
+			return;
+		}
+		cd->pending_pull.active = false;
 	}
 }
 
@@ -1204,10 +1439,16 @@ static void ultrasound_rx_handle_bypass(struct processing_module *mod,
 					struct ultrasound_rx_data *cd)
 {
 	if (cd->present) {
+		struct us_rx_evt_meta meta = {
+			.duration_ms = (cd->presence_start_ms && cd->bb_ms >= cd->presence_start_ms) ?
+				       (uint32_t)(cd->bb_ms - cd->presence_start_ms) : 0U,
+		};
+
 		cd->present = false;
+		cd->presence_start_ms = 0;
 		ultrasound_set_presence(false);
 		ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PRESENCE_LOST,
-					 0, 0, cd->cfg.carrier_hz[0]);
+					 0, 0, cd->cfg.carrier_hz[0], &meta);
 	}
 	ultrasound_rx_reset_detector(cd, false);
 }
@@ -1264,10 +1505,17 @@ __cold static int ultrasound_rx_set_config(struct processing_module *mod,
 			return -EINVAL;
 
 		if (cd->present) {
+			struct us_rx_evt_meta meta = {
+				.duration_ms = (cd->presence_start_ms &&
+						cd->bb_ms >= cd->presence_start_ms) ?
+					       (uint32_t)(cd->bb_ms - cd->presence_start_ms) : 0U,
+			};
+
 			cd->present = false;
+			cd->presence_start_ms = 0;
 			ultrasound_set_presence(false);
 			ultrasound_rx_emit_event(mod, cd, SOF_US_EVT_PRESENCE_LOST,
-						 0, 0, cd->cfg.carrier_hz[0]);
+						 0, 0, cd->cfg.carrier_hz[0], &meta);
 		}
 		memcpy_s(&cd->cfg, sizeof(cd->cfg), fragment, fragment_size);
 		ultrasound_rx_reset_detector(cd, false);
