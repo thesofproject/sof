@@ -96,7 +96,7 @@ static inline void ipc4_send_reply(struct ipc4_message_reply *reply)
 	/* copy the extension from the message reply */
 	reply->extension.dat = msg_reply.extension;
 	ret = memcpy_s(ipc->comp_data, sizeof(*reply), reply, sizeof(*reply));
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 }
 #else /* CONFIG_LIBRARY */
 static inline struct ipc4_message_request *ipc4_get_message_request(void)
@@ -339,7 +339,7 @@ __cold static int ipc4_module_process_d0ix(struct ipc4_message_request *ipc4)
 __cold static void ipc_sec_core_sync_boot(uint32_t core_id)
 {
 #ifdef CONFIG_SOF_USERSPACE_LL
-	assert(core_id != PLATFORM_PRIMARY_CORE_ID);
+	__ASSERT_NO_MSG(core_id != PLATFORM_PRIMARY_CORE_ID);
 
 	ipc_user_wait_core_init(core_id);
 #endif

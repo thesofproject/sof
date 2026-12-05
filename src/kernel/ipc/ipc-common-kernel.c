@@ -194,7 +194,7 @@ __cold void ipc_msg_send_direct(struct ipc_msg *msg, void *data)
 	if (data && msg->tx_size > 0 && msg->tx_size <= SOF_IPC_MSG_MAX_SIZE &&
 	    msg->tx_data != data) {
 		ret = memcpy_s(msg->tx_data, msg->tx_size, data, msg->tx_size);
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 	}
 
 	ipc_platform_send_msg_direct(msg);
@@ -214,7 +214,7 @@ void z_impl_ipc_msg_send(struct ipc_msg *msg, void *data, bool high_priority)
 	if (data && (msg->tx_size > 0 && msg->tx_size <= SOF_IPC_MSG_MAX_SIZE) &&
 	    msg->tx_data != data) {
 		ret = memcpy_s(msg->tx_data, msg->tx_size, data, msg->tx_size);
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 	}
 
 	/*

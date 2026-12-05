@@ -73,7 +73,7 @@ bool z_impl_send_resource_notif(uint32_t resource_id, uint32_t event_type,
 			 * Using a data type that is not included in the event_data union.
 			 * Return true to prevent an infinite re-try loop in non-debug builds
 			 */
-			assert(false);
+			__ASSERT_NO_MSG(false);
 			return true;
 		}
 	}
