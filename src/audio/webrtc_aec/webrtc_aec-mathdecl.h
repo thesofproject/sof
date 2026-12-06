@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Prototypes of the math functions aec_core.c calls without declaring them, force-included by CMake.
+ *
+ * Zephyr's minimal libc math.h declares only sqrt(), and the float AEC sources are built with
+ * -Wno-implicit-function-declaration. Without prototypes a call such as powf(x, y) or log(x) is
+ * compiled as an implicit int function with its arguments promoted to double. On the i.MX8MP HiFi4
+ * the suppressor gains and the overdrive of the residual echo suppressor came out as garbage: the
+ * overdrive stayed at 1.0 and the suppressor barely suppressed. The definitions are the math shims
+ * in webrtc_aec-math.c.
+ */
+#ifndef WEBRTC_AEC_MATHDECL_H
+#define WEBRTC_AEC_MATHDECL_H
+
+double log(double x);
+double log10(double x);
+double sin(double x);
+double cos(double x);
+double floor(double x);
+float powf(float x, float y);
+
+#endif
