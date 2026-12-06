@@ -22,7 +22,6 @@ set(_res_eigen_dir "${SOF_RESONANCE_AUDIO_SRC_DIR}/third_party/eigen")
 set(_res_pffft_dir "${SOF_RESONANCE_AUDIO_SRC_DIR}/third_party/pffft")
 
 target_include_directories(app PRIVATE
-	${_res_mod_dir}/overrides
 	${_res_mod_dir}
 	${SOF_ROOT}/zephyr/include
 	${SOF_ROOT}/src/include
@@ -54,10 +53,10 @@ set(_res_pffft_srcs
 set(_res_cxx_srcs
 	"${_res_mod_dir}/resonance_wrapper.cpp"
 	"${_res_mod_dir}/resonance_shims.cpp"
-	"${_res_mod_dir}/resonance_hrtf_assets.cc"
+	"${_res_ra_dir}/dsp/sh_hrir_creator.cc"
 	"${SOF_RESONANCE_AUDIO_SRC_DIR}/platforms/common/room_effects_utils.cc"
 	"${_res_ra_dir}/ambisonics/ambisonic_binaural_decoder.cc"
-	"${_res_mod_dir}/overrides/ambisonics/ambisonic_lookup_table.cc"
+	"${_res_ra_dir}/ambisonics/ambisonic_lookup_table.cc"
 	"${_res_ra_dir}/ambisonics/associated_legendre_polynomials_generator.cc"
 	"${_res_ra_dir}/ambisonics/foa_rotator.cc"
 	"${_res_ra_dir}/ambisonics/hoa_rotator.cc"
@@ -123,7 +122,7 @@ set_source_files_properties(${_res_pffft_srcs} PROPERTIES
 )
 
 set_source_files_properties(${_res_cxx_srcs} PROPERTIES
-	COMPILE_DEFINITIONS "PFFFT_SIMD_DISABLE=1;DISABLE_SIMD=1;EIGEN_MPL2_ONLY=1;EIGEN_NO_DEBUG=1;EIGEN_DONT_VECTORIZE=1"
+	COMPILE_DEFINITIONS "PFFFT_SIMD_DISABLE=1;DISABLE_SIMD=1;EIGEN_MPL2_ONLY=1;EIGEN_NO_DEBUG=1;EIGEN_DONT_VECTORIZE=1;RESONANCE_EMBEDDED=1;RESONANCE_FOA_ONLY=1;RESONANCE_DISABLE_ROOM_REVERB=1"
 	COMPILE_OPTIONS "-std=c++17;-fno-exceptions;-fno-rtti;-Wno-unused-function;-Wno-double-promotion;-Wno-deprecated-declarations;-Wno-sign-compare;${_res_clang_warn_opts}"
 )
 
