@@ -582,6 +582,18 @@ int module_adapter_params(struct comp_dev *dev, struct sof_ipc_stream_params *pa
 	module_adapter_set_params(mod, params);
 
 #if CONFIG_IPC_MAJOR_3
+	/*
+	 * The host sets the stream channel count on IPC3. Modules size their
+	 * per-channel state with CONFIG_PLATFORM_MAX_CHANNELS and index it by
+	 * this value (e.g. drc pre_delay_buffers[], asrc ibuf[]/obuf[]), so a
+	 * larger count runs past those arrays. module_adapter_init_data()
+	 * applies the same bound on IPC4.
+	 */
+	if (params->channels > CONFIG_PLATFORM_MAX_CHANNELS) {
+		comp_err(dev, "invalid channels count %u", params->channels);
+		return -EINVAL;
+	}
+
 	ret = comp_verify_params(dev, mod->verify_params_flags, params);
 	if (ret < 0) {
 		comp_err(dev, "comp_verify_params() failed.");
