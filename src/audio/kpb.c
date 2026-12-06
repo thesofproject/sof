@@ -25,7 +25,6 @@
 #include <rtos/timer.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>
-#include <rtos/symbol.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/pm_runtime.h>
 #include <sof/lib/uuid.h>
@@ -46,14 +45,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#if CONFIG_AMS
-#include <sof/lib/ams.h>
-#include <sof/lib/ams_msg.h>
-#include <ipc4/ams_helpers.h>
-#endif
-#if CONFIG_KPB_NOTIFIER
-#include <sof/lib/notifier.h>
-#endif
 
 #ifdef KPB_HIFI4
 #include <xtensa/tie/xt_hifi4.h>
@@ -88,10 +79,8 @@ struct comp_data {
 	struct history_data hd; /** data related to history buffer */
 	struct task draining_task;
 	struct draining_data draining_task_data;
-	struct kpb_client clients[KPB_MAX_NO_OF_CLIENTS];
 	struct comp_buffer *sel_sink; /**< real time sink (channel selector)*/
 	struct comp_buffer *host_sink; /**< draining sink (client) */
-	uint32_t kpb_no_of_clients; /**< number of registered clients */
 	uint32_t source_period_bytes; /**< source number of period bytes */
 	uint32_t sink_period_bytes; /**< sink number of period bytes */
 	size_t host_buffer_size; /**< size of host buffer */
@@ -109,19 +98,9 @@ struct comp_data {
 	struct kpb_micselector_config mic_sel;
 	struct kpb_fmt_dev_list fmt_device_list;
 	struct fast_mode_task fmt;
-
-#if CONFIG_AMS
-	uint32_t kpd_uuid_id;
-#endif
 };
 
 /*! KPB private functions */
-
-#if CONFIG_KPB_NOTIFIER
-static void kpb_event_handler(void *arg, enum notify_id type, void *event_data);
-static int kpb_register_client(struct comp_data *kpb, struct kpb_client *cli);
-#endif
-
 static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli);
 static enum task_state kpb_draining_task(void *arg);
 static int kpb_buffer_data(struct comp_dev *dev,
@@ -180,25 +159,6 @@ static uint64_t kpb_task_deadline(void *data)
 		k_uptime_ticks() + k_cyc_to_ticks_near64(dd->next_copy_time - now) : 0;
 #endif
 }
-
-#if CONFIG_AMS
-
-/* Key-phrase detected message*/
-static const ams_uuid_t ams_kpd_msg_uuid = AMS_KPD_MSG_UUID;
-
-/* Key-phrase detected notification handler*/
-static void kpb_ams_kpd_notification(const struct ams_message_payload *const ams_message_payload,
-				     void *ctx)
-{
-	struct kpb_client *cli_data = (struct kpb_client *)ams_message_payload->message;
-	struct comp_dev *dev = ctx;
-
-	comp_dbg(dev, "entry");
-
-	kpb_init_draining(dev, cli_data);
-}
-
-#endif /* CONFIG_AMS */
 
 #ifdef __ZEPHYR__
 
@@ -469,7 +429,6 @@ static void kpb_set_params(struct comp_dev *dev,
 
 static int kpb_params(struct comp_dev *dev, struct sof_ipc_stream_params *params);
 
-
 /*
  * \brief Create a key phrase buffer component.
  * \param[in] config - generic ipc component pointer.
@@ -541,7 +500,6 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
 
 	/* Init basic component data */
 	kpb->hd.c_hb = NULL;
-	kpb->kpb_no_of_clients = 0;
 	kpb->state_log = 0;
 
 #ifdef CONFIG_KPB_FORCE_COPY_TYPE_NORMAL
@@ -724,21 +682,6 @@ __cold static void kpb_free(struct comp_dev *dev)
 
 	kpb_cli_q_remove(dev);
 
-#if CONFIG_AMS
-	/* Unregister KPB as AMS consumer */
-	int ret;
-
-	ret = ams_helper_unregister_consumer(dev, kpb->kpd_uuid_id,
-					     kpb_ams_kpd_notification);
-	if (ret)
-		comp_err(dev, "AMS unregister error %d", ret);
-#endif /* CONFIG_AMS */
-
-#if CONFIG_KPB_NOTIFIER
-	/* Unregister KPB from notifications */
-	notifier_unregister(dev, NULL, NOTIFIER_ID_KPB_CLIENT_EVT);
-#endif/* CONFIG_KPB_NOTIFIER */
-
 	/* Reclaim memory occupied by history buffer */
 	kpb_free_history_buffer(kpb->hd.c_hb);
 	kpb->hd.c_hb = NULL;
@@ -813,10 +756,6 @@ static int kpb_params(struct comp_dev *dev,
 	kpb->host_period_size = params->host_period_bytes;
 	kpb->config.sampling_width = params->sample_container_bytes * 8;
 
-#if CONFIG_AMS
-	kpb->kpd_uuid_id = AMS_INVALID_MSG_TYPE;
-#endif
-
 	return 0;
 }
 
@@ -870,7 +809,6 @@ static int kpb_prepare(struct comp_dev *dev)
 	kpb_change_state(kpb, KPB_STATE_PREPARING);
 
 	/* Init private data */
-	kpb->kpb_no_of_clients = 0;
 	kpb->hd.buffered = 0;
 
 	if (kpb->hd.c_hb && kpb->hd.buffer_size < hb_size_req) {
@@ -904,38 +842,6 @@ static int kpb_prepare(struct comp_dev *dev)
 	 */
 	for (i = 0; i < KPB_MAX_NO_OF_CLIENTS && !kpb_cli_q_get(&cli); i++)
 		;
-
-	/* Initialize clients data */
-	for (i = 0; i < KPB_MAX_NO_OF_CLIENTS; i++) {
-		kpb->clients[i].state = KPB_CLIENT_UNREGISTERED;
-		kpb->clients[i].r_ptr = NULL;
-	}
-
-#if CONFIG_KPB_NOTIFIER
-	/* Register KPB for notification *on the current core* */
-	ret = notifier_register(dev, NULL, NOTIFIER_ID_KPB_CLIENT_EVT, kpb_event_handler);
-
-	if (ret < 0) {
-		kpb_free_history_buffer(kpb->hd.c_hb);
-		kpb->hd.c_hb = NULL;
-		return -ENOMEM;
-	}
-#endif
-
-#if CONFIG_AMS
-	/* AMS Register KPB for notification */
-	ret = ams_helper_register_consumer(dev, &kpb->kpd_uuid_id,
-					   ams_kpd_msg_uuid,
-					   kpb_ams_kpd_notification);
-	if (ret < 0) {
-#if CONFIG_KPB_NOTIFIER
-		notifier_unregister(dev, NULL, NOTIFIER_ID_KPB_CLIENT_EVT);
-#endif
-		kpb_free_history_buffer(kpb->hd.c_hb);
-		kpb->hd.c_hb = NULL;
-		return -ENOMEM;
-	}
-#endif /* CONFIG_AMS */
 
 #ifndef CONFIG_IPC_MAJOR_4
 	/* Search for KPB related sinks.
@@ -1023,7 +929,6 @@ static int kpb_reset(struct comp_dev *dev)
 {
 	struct comp_data *kpb = comp_get_drvdata(dev);
 	int ret = 0;
-	int i;
 
 	comp_cl_info(&comp_kpb, "resetting from state %d, state log %x",
 		     kpb->state, kpb->state_log);
@@ -1049,11 +954,6 @@ static int kpb_reset(struct comp_dev *dev)
 		kpb->host_buffer_size = 0;
 		kpb->host_period_size = 0;
 
-		for (i = 0; i < KPB_MAX_NO_OF_CLIENTS; i++) {
-			kpb->clients[i].state = KPB_CLIENT_UNREGISTERED;
-			kpb->clients[i].r_ptr = NULL;
-		}
-
 		if (kpb->hd.c_hb) {
 			/* Reset history buffer - zero its data, reset pointers
 			 * and states.
@@ -1061,10 +961,6 @@ static int kpb_reset(struct comp_dev *dev)
 			kpb_reset_history_buffer(kpb->hd.c_hb);
 		}
 
-#if CONFIG_KPB_NOTIFIER
-		/* Unregister KPB from notifications */
-		notifier_unregister(dev, NULL, NOTIFIER_ID_KPB_CLIENT_EVT);
-#endif
 		/* Finally KPB is ready after reset */
 		kpb_change_state(kpb, KPB_STATE_PREPARING);
 
@@ -1642,95 +1538,6 @@ static int kpb_buffer_data(struct comp_dev *dev,
 }
 
 /**
- * \brief Main event dispatcher.
- * \param[in] arg - KPB component internal data.
- * \param[in] type - notification type
- * \param[in] event_data - event specific data.
- * \return none.
- */
-#if CONFIG_KPB_NOTIFIER
-static void kpb_event_handler(void *arg, enum notify_id type, void *event_data)
-{
-	struct comp_dev *dev = arg;
-	struct comp_data *kpb = comp_get_drvdata(dev);
-	struct kpb_event_data *evd = event_data;
-	struct kpb_client *cli = evd->client_data;
-
-	comp_info(dev, "received event with ID: %d ",
-		  evd->event_id);
-
-	switch (evd->event_id) {
-	case KPB_EVENT_REGISTER_CLIENT:
-		kpb_register_client(kpb, cli);
-		break;
-	case KPB_EVENT_UNREGISTER_CLIENT:
-		if (!cli || cli->id >= KPB_MAX_NO_OF_CLIENTS ||
-		    kpb->clients[cli->id].state == KPB_CLIENT_UNREGISTERED)
-			break;
-
-		kpb->clients[cli->id].state = KPB_CLIENT_UNREGISTERED;
-		kpb->clients[cli->id].r_ptr = NULL;
-		kpb->clients[cli->id].sink = NULL;
-		kpb->kpb_no_of_clients--;
-		break;
-	case KPB_EVENT_BEGIN_DRAINING:
-		kpb_init_draining(dev, cli);
-		break;
-	case KPB_EVENT_STOP_DRAINING:
-		/*TODO*/
-		break;
-	default:
-		comp_err(dev, "unsupported command");
-		break;
-	}
-}
-
-/**
- * \brief Register clients in the system.
- *
- * \param[in] kpb - kpb device component pointer.
- * \param[in] cli - pointer to KPB client's data.
- *
- * \return integer representing either:
- *	0 - success
- *	-EINVAL - failure.
- */
-static int kpb_register_client(struct comp_data *kpb, struct kpb_client *cli)
-{
-	int ret = 0;
-
-	comp_cl_info(&comp_kpb, "entry");
-
-	if (!cli) {
-		comp_cl_err(&comp_kpb, "no client data");
-		return -EINVAL;
-	}
-	/* Do we have a room for a new client? */
-	if (kpb->kpb_no_of_clients >= KPB_MAX_NO_OF_CLIENTS ||
-	    cli->id >= KPB_MAX_NO_OF_CLIENTS) {
-		comp_cl_err(&comp_kpb, "no free room for client = %u",
-			    cli->id);
-		ret = -EINVAL;
-	} else if (kpb->clients[cli->id].state != KPB_CLIENT_UNREGISTERED) {
-		comp_cl_err(&comp_kpb, "client = %u already registered",
-			    cli->id);
-		ret = -EINVAL;
-	} else {
-		/* Client accepted, let's store his data */
-		kpb->clients[cli->id].id  = cli->id;
-		kpb->clients[cli->id].drain_req = cli->drain_req;
-		kpb->clients[cli->id].sink = cli->sink;
-		kpb->clients[cli->id].r_ptr = NULL;
-		kpb->clients[cli->id].state = KPB_CLIENT_BUFFERING;
-		kpb->kpb_no_of_clients++;
-		ret = 0;
-	}
-
-	return ret;
-}
-#endif /* CONFIG_KPB_NOTIFIER */
-
-/**
  * \brief Prepare history buffer for draining.
  *
  * \param[in] dev - kpb component data.
@@ -1774,7 +1581,6 @@ static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli
 		comp_err(dev, "wrong KPB state");
 	} else if (cli->id > KPB_MAX_NO_OF_CLIENTS) {
 		comp_err(dev, "wrong client id");
-	/* TODO: check also if client is registered */
 	/* sel_sink is NULL before bind and after reset/unbind */
 	} else if (!kpb->sel_sink ||
 		   comp_buffer_get_sink_state(kpb->host_sink) != COMP_STATE_ACTIVE) {

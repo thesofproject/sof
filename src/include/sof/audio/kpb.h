@@ -97,32 +97,10 @@ enum kpb_state {
 	KPB_STATE_RESETTING,
 };
 
-enum kpb_event {
-	KPB_EVENT_REGISTER_CLIENT = 0,
-	KPB_EVENT_UPDATE_PARAMS,
-	KPB_EVENT_BEGIN_DRAINING,
-	KPB_EVENT_STOP_DRAINING,
-	KPB_EVENT_UNREGISTER_CLIENT,
-};
-
-struct kpb_event_data {
-	enum kpb_event event_id;
-	struct kpb_client *client_data;
-};
-
-enum kpb_client_state {
-	KPB_CLIENT_UNREGISTERED = 0,
-	KPB_CLIENT_BUFFERING,
-	KPB_CLIENT_DRAINNING,
-	KPB_CLIENT_DRAINNING_OD, /**< draining on demand */
-};
-
+/** A draining request of a KPB client, see kpb_notifier_schedule() */
 struct kpb_client {
 	uint8_t id; /**< id associated with output sink */
-	uint32_t drain_req; /**< normalized value of buffered bytes */
-	enum kpb_client_state state; /**< current state of a client */
-	void *r_ptr; /**< current read position */
-	struct comp_buffer *sink; /**< client's sink */
+	uint32_t drain_req; /**< draining length in milliseconds */
 };
 
 enum buffer_state {
