@@ -110,33 +110,19 @@ struct comp_data {
 	struct kpb_fmt_dev_list fmt_device_list;
 	struct fast_mode_task fmt;
 
-#if CONFIG_AMS && !CONFIG_KPB_CLI_Q
+#if CONFIG_AMS
 	uint32_t kpd_uuid_id;
 #endif
 };
 
 /*! KPB private functions */
-#if CONFIG_KPB_CLI_Q
-#include <zephyr/kernel.h>
-
-/*
- * Only a single KPB instance is currently supported: the queue, thread and
- * dev below are global. Requests are copied by value, so user space never
- * passes pointers to the kernel.
- */
-K_MSGQ_DEFINE(kpb_cli_msgq, sizeof(struct kpb_client), KPB_MAX_NO_OF_CLIENTS,
-	      __alignof__(struct kpb_client));
-static struct comp_dev *kpb_cli_q_dev;
-static struct k_thread kpb_thread;
-K_KERNEL_STACK_DEFINE(kpb_stack, 4096);
-#endif
 
 #if CONFIG_KPB_NOTIFIER
 static void kpb_event_handler(void *arg, enum notify_id type, void *event_data);
 static int kpb_register_client(struct comp_data *kpb, struct kpb_client *cli);
 #endif
 
-static void kpb_init_draining(struct comp_dev *dev, struct kpb_client *cli);
+static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli);
 static enum task_state kpb_draining_task(void *arg);
 static int kpb_buffer_data(struct comp_dev *dev,
 			   const struct comp_buffer *source, size_t size);
@@ -195,7 +181,7 @@ static uint64_t kpb_task_deadline(void *data)
 #endif
 }
 
-#if CONFIG_AMS && !CONFIG_KPB_CLI_Q
+#if CONFIG_AMS
 
 /* Key-phrase detected message*/
 static const ams_uuid_t ams_kpd_msg_uuid = AMS_KPD_MSG_UUID;
@@ -483,38 +469,6 @@ static void kpb_set_params(struct comp_dev *dev,
 
 static int kpb_params(struct comp_dev *dev, struct sof_ipc_stream_params *params);
 
-#if CONFIG_KPB_CLI_Q
-static void kpb_thread_fn(void *p1, void *p2, void *p3)
-{
-	struct comp_dev *dev = p1;
-	struct kpb_client cli;
-
-	for (;;) {
-		k_msgq_get(&kpb_cli_msgq, &cli, K_FOREVER);
-		/* keep the LL thread (kpb_copy()) from preempting draining setup */
-		k_sched_lock();
-		kpb_init_draining(dev, &cli);
-		k_sched_unlock();
-	}
-}
-
-int z_impl_kpb_notifier_schedule(uint32_t id, uint32_t drain_req)
-{
-	struct kpb_client cli = {
-		.id = id,
-		.drain_req = drain_req,
-	};
-
-	if (id >= KPB_MAX_NO_OF_CLIENTS || drain_req > KPB_MAX_DRAINING_REQ)
-		return -EINVAL;
-
-	if (!kpb_cli_q_dev)
-		return -ENODEV;
-
-	return k_msgq_put(&kpb_cli_msgq, &cli, K_NO_WAIT);
-}
-EXPORT_SYMBOL(z_impl_kpb_notifier_schedule);
-#endif
 
 /*
  * \brief Create a key phrase buffer component.
@@ -554,13 +508,6 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
 			    ipc_config_size);
 		return NULL;
 	}
-
-#if CONFIG_KPB_CLI_Q
-	if (kpb_cli_q_dev) {
-		comp_cl_err(&comp_kpb, "only one KPB instance is supported with KPB_CLI_Q");
-		return NULL;
-	}
-#endif
 
 	dev = comp_alloc(drv, sizeof(*dev));
 	if (!dev)
@@ -618,15 +565,15 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
 	}
 #endif
 
-#if CONFIG_KPB_CLI_Q
-	k_msgq_purge(&kpb_cli_msgq);
-	k_thread_create(&kpb_thread, kpb_stack, 4096, kpb_thread_fn, dev, NULL, NULL,
-			1, 0, K_FOREVER);
-
-	k_thread_cpu_pin(&kpb_thread, cpu_get_id());
-	k_thread_start(&kpb_thread);
-	kpb_cli_q_dev = dev;
-#endif
+	/* take draining requests from the client queue */
+	ret = kpb_cli_q_add(dev);
+	if (ret < 0) {
+		comp_cl_err(&comp_kpb, "only one KPB is supported");
+		schedule_task_free(&kpb->draining_task);
+		rfree(kpb);
+		comp_free_device(dev);
+		return NULL;
+	}
 
 	return dev;
 }
@@ -775,11 +722,9 @@ __cold static void kpb_free(struct comp_dev *dev)
 
 	comp_info(dev, "entry");
 
-#if CONFIG_KPB_CLI_Q
-	kpb_cli_q_dev = NULL;
-	k_thread_abort(&kpb_thread);
-	k_msgq_purge(&kpb_cli_msgq);
-#elif CONFIG_AMS
+	kpb_cli_q_remove(dev);
+
+#if CONFIG_AMS
 	/* Unregister KPB as AMS consumer */
 	int ret;
 
@@ -787,7 +732,7 @@ __cold static void kpb_free(struct comp_dev *dev)
 					     kpb_ams_kpd_notification);
 	if (ret)
 		comp_err(dev, "AMS unregister error %d", ret);
-#endif/* CONFIG_KPB_CLI_Q */
+#endif /* CONFIG_AMS */
 
 #if CONFIG_KPB_NOTIFIER
 	/* Unregister KPB from notifications */
@@ -868,7 +813,7 @@ static int kpb_params(struct comp_dev *dev,
 	kpb->host_period_size = params->host_period_bytes;
 	kpb->config.sampling_width = params->sample_container_bytes * 8;
 
-#if !CONFIG_KPB_CLI_Q && CONFIG_AMS
+#if CONFIG_AMS
 	kpb->kpd_uuid_id = AMS_INVALID_MSG_TYPE;
 #endif
 
@@ -887,6 +832,7 @@ static int kpb_prepare(struct comp_dev *dev)
 {
 	struct comp_data *kpb = comp_get_drvdata(dev);
 	struct sof_ipc_stream_params params;
+	struct kpb_client cli;
 	int ret = 0;
 	int i;
 	size_t hb_size_req = KPB_MAX_BUFFER_SIZE(kpb->config.sampling_width, kpb->config.channels);
@@ -951,6 +897,14 @@ static int kpb_prepare(struct comp_dev *dev)
 	kpb_reset_history_buffer(kpb->hd.c_hb);
 	kpb->hd.free = kpb->hd.buffer_size;
 
+	/*
+	 * Drop the draining requests that came while the KPB was stopped. The
+	 * queue holds at most one request per client, and a client that keeps
+	 * sending must not keep the IPC thread here.
+	 */
+	for (i = 0; i < KPB_MAX_NO_OF_CLIENTS && !kpb_cli_q_get(&cli); i++)
+		;
+
 	/* Initialize clients data */
 	for (i = 0; i < KPB_MAX_NO_OF_CLIENTS; i++) {
 		kpb->clients[i].state = KPB_CLIENT_UNREGISTERED;
@@ -968,7 +922,6 @@ static int kpb_prepare(struct comp_dev *dev)
 	}
 #endif
 
-#if !CONFIG_KPB_CLI_Q
 #if CONFIG_AMS
 	/* AMS Register KPB for notification */
 	ret = ams_helper_register_consumer(dev, &kpb->kpd_uuid_id,
@@ -983,7 +936,6 @@ static int kpb_prepare(struct comp_dev *dev)
 		return -ENOMEM;
 	}
 #endif /* CONFIG_AMS */
-#endif
 
 #ifndef CONFIG_IPC_MAJOR_4
 	/* Search for KPB related sinks.
@@ -1372,8 +1324,19 @@ static int kpb_copy(struct comp_dev *dev)
 	struct draining_data *dd = &kpb->draining_task_data;
 	uint32_t avail_bytes;
 	uint32_t channels = kpb->config.channels;
+	struct kpb_client cli;
+	int i;
 
 	comp_dbg(dev, "entry");
+
+	/*
+	 * Take the draining requests that came since the last copy, at most
+	 * one per client, so that a client that keeps sending cannot keep the
+	 * LL thread here: the first one starts the draining, the KPB ignores
+	 * the others. Requests from a stopped stream are dropped in prepare.
+	 */
+	for (i = 0; i < KPB_MAX_NO_OF_CLIENTS && !kpb_cli_q_get(&cli); i++)
+		kpb_init_draining(dev, &cli);
 
 	if (list_is_empty(&dev->bsource_list)) {
 		comp_err(dev, "no source.");
@@ -1774,7 +1737,7 @@ static int kpb_register_client(struct comp_data *kpb, struct kpb_client *cli)
  * \param[in] cli - client's data.
  *
  */
-static void kpb_init_draining(struct comp_dev *dev, struct kpb_client *cli)
+static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli)
 {
 	struct comp_data *kpb = comp_get_drvdata(dev);
 	size_t sample_width = kpb->config.sampling_width;
@@ -1801,7 +1764,13 @@ static void kpb_init_draining(struct comp_dev *dev, struct kpb_client *cli)
 		return;
 	}
 
-	if (kpb->state != KPB_STATE_RUN) {
+	if (kpb->state == KPB_STATE_INIT_DRAINING ||
+	    kpb->state == KPB_STATE_DRAINING ||
+	    kpb->state == KPB_STATE_HOST_COPY) {
+		/* the first request wins, e.g. of detectors in the same period */
+		comp_info(dev, "already draining, request of client %u ignored",
+			  cli->id);
+	} else if (kpb->state != KPB_STATE_RUN) {
 		comp_err(dev, "wrong KPB state");
 	} else if (cli->id > KPB_MAX_NO_OF_CLIENTS) {
 		comp_err(dev, "wrong client id");

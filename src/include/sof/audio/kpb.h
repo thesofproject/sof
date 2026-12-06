@@ -258,26 +258,78 @@ struct kpb_fmt_dev_list {
 	struct comp_dev *kpb_mi_ptr;
 };
 
-#if CONFIG_KPB_CLI_Q
+#if CONFIG_COMP_KPB && !CONFIG_LIBRARY
+struct comp_dev;
+
 #if defined(__ZEPHYR__) && defined(CONFIG_SOF_FULL_ZEPHYR_APPLICATION)
 #include <sof/compiler_attributes.h>
 /**
+ * \brief Connects the KPB to the client queue.
+ *
+ * Called by the KPB when it is created, in the IPC thread. The kernel only
+ * keeps the pointer to tell the KPB apart, it never accesses the KPB.
+ *
+ * \param[in] dev KPB.
+ * \return 0 on success, -EBUSY if another KPB is connected: the requests
+ *	   do not say which KPB they are for, so only one KPB is supported.
+ */
+__syscall int kpb_cli_q_add(struct comp_dev *dev);
+
+/**
+ * \brief Disconnects the KPB from the client queue.
+ *
+ * Called by the KPB when it is freed, in the IPC thread.
+ *
+ * \param[in] dev KPB connected with kpb_cli_q_add().
+ */
+__syscall void kpb_cli_q_remove(struct comp_dev *dev);
+
+/**
  * \brief Request draining of the KPB history buffer via the client queue.
  *
- * Callable from user space. The request is handled asynchronously by the
- * KPB client queue thread.
+ * Callable from user space, on any core. The request is queued, and the
+ * KPB takes it in its next copy, see kpb_cli_q_get(). Requests are not
+ * merged: up to KPB_MAX_NO_OF_CLIENTS requests, from any clients, can wait
+ * in the queue. The first one starts the draining, the KPB ignores the
+ * others until it is reset.
  *
  * \param[in] id Client ID, i.e. the KPB output pin.
  * \param[in] drain_req Requested draining length in milliseconds.
- * \return 0 on success, -EINVAL on invalid arguments, -ENODEV if no KPB
- *	   instance exists, -ENOMSG if the queue is full.
+ * \return 0 on success, -EINVAL on invalid arguments, -ENODEV if there
+ *	   is no KPB, -ENOMSG if the queue is full.
  */
 __syscall int kpb_notifier_schedule(uint32_t id, uint32_t drain_req);
+
+/**
+ * \brief Takes the oldest draining request from the client queue.
+ *
+ * Called by the KPB in every copy, for at most one request per client,
+ * and in prepare to drop old requests. Does not block. Only the LL and
+ * IPC threads may call it.
+ *
+ * \param[out] cli Draining request.
+ * \return 0 on success, -ENOMSG if the queue is empty.
+ */
+__syscall int kpb_cli_q_get(struct kpb_client *cli);
 #include <zephyr/syscalls/kpb.h>
 #else
+int z_impl_kpb_cli_q_add(struct comp_dev *dev);
+#define kpb_cli_q_add z_impl_kpb_cli_q_add
+void z_impl_kpb_cli_q_remove(struct comp_dev *dev);
+#define kpb_cli_q_remove z_impl_kpb_cli_q_remove
 int z_impl_kpb_notifier_schedule(uint32_t id, uint32_t drain_req);
 #define kpb_notifier_schedule z_impl_kpb_notifier_schedule
+int z_impl_kpb_cli_q_get(struct kpb_client *cli);
+#define kpb_cli_q_get z_impl_kpb_cli_q_get
 #endif
+#else
+#include <errno.h>
+
+/* no KPB in this build, so nothing to drain */
+static inline int kpb_notifier_schedule(uint32_t id, uint32_t drain_req)
+{
+	return -ENODEV;
+}
 #endif
 
 #ifdef UNIT_TEST
