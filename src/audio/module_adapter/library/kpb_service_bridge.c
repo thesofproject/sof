@@ -14,15 +14,9 @@
 #include <sof/audio/component.h>
 #include <sof/audio/kpb.h>
 #include <sof/audio/module_adapter/library/kpb_service.h>
-#if !CONFIG_KPB_CLI_Q
-#include <sof/lib/notifier.h>
-#endif
 
 struct kpb_service_client {
-#if !CONFIG_KPB_CLI_Q
-	struct kpb_event_data event;
-#endif
-	struct kpb_client client;
+	uint32_t output_pin;
 	size_t current_history_depth;
 	size_t max_history_depth;
 	bool in_use;
@@ -42,38 +36,6 @@ static bool kpb_service_client_is_valid(const struct kpb_service_client *client)
 	return false;
 }
 
-#if CONFIG_KPB_CLI_Q
-static AdspErrorCode kpb_service_send_event(struct kpb_service_client *client,
-					    enum kpb_event event_id)
-{
-	/* KPB draining does not depend on registration, so only draining is queued */
-	if (event_id != KPB_EVENT_BEGIN_DRAINING)
-		return ADSP_NO_ERROR;
-
-	switch (kpb_notifier_schedule(client->client.id, client->client.drain_req)) {
-	case 0:
-		return ADSP_NO_ERROR;
-	case -ENODEV:
-		return ADSP_SERVICE_UNAVAILABLE;
-	case -ENOMSG:
-		return ADSP_BUSY_RESOURCE;
-	default:
-		return ADSP_INVALID_PARAMETERS;
-	}
-}
-#else
-static AdspErrorCode kpb_service_send_event(struct kpb_service_client *client,
-					    enum kpb_event event_id)
-{
-	client->event.event_id = event_id;
-	client->event.client_data = &client->client;
-
-	notifier_event(client, NOTIFIER_ID_KPB_CLIENT_EVT, NOTIFIER_TARGET_CORE_ALL_MASK,
-		       &client->event, sizeof(client->event));
-	return ADSP_NO_ERROR;
-}
-#endif
-
 AdspErrorCode kpb_service_register_client(size_t current_history_depth,
 					  size_t max_history_depth, uint32_t output_pin,
 					  struct kpb_service_client **client)
@@ -91,15 +53,11 @@ AdspErrorCode kpb_service_register_client(size_t current_history_depth,
 	if (new_client->in_use)
 		return ADSP_BUSY_RESOURCE;
 
+	/* KPB draining does not depend on registration, so the KPB is not told */
 	new_client->in_use = true;
 	new_client->current_history_depth = current_history_depth;
 	new_client->max_history_depth = max_history_depth;
-	new_client->client.id = output_pin;
-	new_client->client.drain_req = current_history_depth;
-	new_client->client.state = KPB_CLIENT_UNREGISTERED;
-	new_client->client.r_ptr = NULL;
-	new_client->client.sink = NULL;
-	kpb_service_send_event(new_client, KPB_EVENT_REGISTER_CLIENT);
+	new_client->output_pin = output_pin;
 
 	*client = new_client;
 	return ADSP_NO_ERROR;
@@ -108,12 +66,24 @@ AdspErrorCode kpb_service_register_client(size_t current_history_depth,
 AdspErrorCode kpb_service_signal_detection(struct kpb_service_client *client,
 					   uint32_t phrase_length)
 {
+	uint32_t drain_req;
+
 	if (!kpb_service_client_is_valid(client))
 		return ADSP_INVALID_PARAMETERS;
 
-	client->client.drain_req = MIN(client->current_history_depth + phrase_length,
-				       client->max_history_depth);
-	return kpb_service_send_event(client, KPB_EVENT_BEGIN_DRAINING);
+	drain_req = MIN(client->current_history_depth + phrase_length,
+			client->max_history_depth);
+
+	switch (kpb_notifier_schedule(client->output_pin, drain_req)) {
+	case 0:
+		return ADSP_NO_ERROR;
+	case -ENODEV:
+		return ADSP_SERVICE_UNAVAILABLE;
+	case -ENOMSG:
+		return ADSP_BUSY_RESOURCE;
+	default:
+		return ADSP_INVALID_PARAMETERS;
+	}
 }
 
 AdspErrorCode kpb_service_unregister_client(struct kpb_service_client *client)
@@ -121,7 +91,6 @@ AdspErrorCode kpb_service_unregister_client(struct kpb_service_client *client)
 	if (!kpb_service_client_is_valid(client))
 		return ADSP_INVALID_PARAMETERS;
 
-	kpb_service_send_event(client, KPB_EVENT_UNREGISTER_CLIENT);
 	client->in_use = false;
 	return ADSP_NO_ERROR;
 }
