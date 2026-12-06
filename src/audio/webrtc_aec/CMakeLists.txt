@@ -200,7 +200,7 @@ else()
     set_source_files_properties(
       ${_webrtc_aec_srcs}
       TARGET_DIRECTORY modules_sof
-      PROPERTIES COMPILE_OPTIONS "-O3;${_clang_fp_flags};-Wno-double-promotion;-Wno-implicit-function-declaration;-Wno-unused-function;-Dmalloc=webrtc_malloc;-Dcalloc=webrtc_calloc;-Drealloc=webrtc_realloc;-Dfree=webrtc_free"
+      PROPERTIES COMPILE_OPTIONS "-O3;${_clang_fp_flags};-include;${CMAKE_CURRENT_SOURCE_DIR}/webrtc_aec-mathdecl.h;-Wno-double-promotion;-Wno-implicit-function-declaration;-Wno-unused-function;-Dmalloc=webrtc_malloc;-Dcalloc=webrtc_calloc;-Drealloc=webrtc_realloc;-Dfree=webrtc_free"
     )
   endif()
 endif()
