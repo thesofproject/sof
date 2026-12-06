@@ -239,7 +239,7 @@ static void webrtc_vad_classify_pending(struct processing_module *mod)
 		cd->accum_samples = remaining;
 
 		/*
-		 * TODO: Deliver VAD state changes via AMS / Zephyr k_msgq or an
+		 * TODO: Deliver VAD state changes via a Zephyr k_msgq or an
 		 * IPC4 control notification once a consumer is wired; legacy
 		 * notifier_event() is deprecated for userspace LLEXTs.
 		 */
