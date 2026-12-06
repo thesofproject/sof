@@ -14,10 +14,6 @@ if(CONFIG_HAVE_AGENT)
   add_local_sources(sof agent.c)
 endif()
 
-if(CONFIG_AMS)
-  add_local_sources(sof ams.c)
-endif()
-
 if(CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL)
   add_local_sources(sof cpu-clk-manager.c)
 endif()
