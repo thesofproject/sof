@@ -296,7 +296,7 @@ static int webrtc_ns2_process(struct processing_module *mod,
 
 			if (vad != cd->last_vad) {
 				/*
-				 * TODO: Deliver VAD state changes via AMS / Zephyr
+				 * TODO: Deliver VAD state changes via a Zephyr
 				 * k_msgq or an IPC4 control notification once a
 				 * consumer is wired; legacy notifier_event() is
 				 * deprecated for userspace LLEXTs.

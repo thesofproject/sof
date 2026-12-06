@@ -113,19 +113,6 @@ void interrupt_unmask(uint32_t irq, unsigned int cpu)
 #endif
 
 /*
- * Asynchronous Messaging Service
- *
- * Use SOF async messaging service.
- */
-
-static struct async_message_service *host_ams[CONFIG_CORE_COUNT];
-
-struct async_message_service **arch_ams_get(void)
-{
-	return host_ams + cpu_get_id();
-}
-
-/*
  * Notifier.
  *
  * Use SOF inter component messaging today. Zephyr has similar APIs that will

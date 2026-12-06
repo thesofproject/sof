@@ -25,7 +25,6 @@ sequenceDiagram
     participant notify as init_system_notify
     participant pm as pm_runtime_init
     participant platform as platform_init
-    participant ams as ams_init
     participant mbox as mailbox (IPC4)
     participant task as task_main_start
 
@@ -38,8 +37,6 @@ sequenceDiagram
 
     primary_core->>platform: Platform-Specific HW Config
     note right of platform: e.g., interrupts, IPC windows (Intel, i.MX)
-
-    primary_core->>ams: Init Asynchronous Messaging Service
 
     primary_core->>mbox: Set Firmware Registers ABI Version
 
