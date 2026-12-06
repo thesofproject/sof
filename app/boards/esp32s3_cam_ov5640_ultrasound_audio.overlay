@@ -15,9 +15,44 @@
 	/delete-node/ i2s_in_fu;
 	/delete-node/ i2s_in_terminal;
 	/delete-node/ as_i2s_in;
+	/delete-node/ as_i2s_out;
+
+	/*
+	 * DSP ultrasound Feature Unit switches exposed to host ALSA (amixer/alsamixer).
+	 * USB string indices 5..7 are registered in app/src/usbd_init.c immediately
+	 * after clock_master_str (index 4).
+	 */
+	us_tx_fu: us_tx_fu {
+		compatible = "zephyr,uac2-feature-unit";
+		data-source = <&i2s_fu>;
+		mute-control = "host-programmable";
+		string-id = <5>;
+	};
+
+	us_rx_fu: us_rx_fu {
+		compatible = "zephyr,uac2-feature-unit";
+		data-source = <&us_tx_fu>;
+		mute-control = "host-programmable";
+		string-id = <6>;
+	};
+
+	us_tx_lp_fu: us_tx_lp_fu {
+		compatible = "zephyr,uac2-feature-unit";
+		data-source = <&us_rx_fu>;
+		mute-control = "host-programmable";
+		string-id = <7>;
+	};
+
+	as_i2s_out: as_i2s_out {
+		compatible = "zephyr,uac2-audio-streaming";
+		linked-terminal = <&i2s_out_terminal>;
+		subslot-size = <2>;
+		bit-resolution = <16>;
+	};
 };
 
 &i2s_speaker {
+	data-source = <&us_tx_lp_fu>;
 	/delete-property/ assoc-terminal;
 };
 
@@ -35,7 +70,7 @@
 	 * - Geometry: dual ES7210 MEMS mics 34 mm apart; ES8311 mono speaker centered
 	 *   45 mm below their midpoint (~48.1 mm symmetric direct speaker-to-mic path).
 	 * - 19.5 kHz avoids a -14 dB standing-wave null on ch1 at 20 kHz.
-	 * - tx-mode = <1> (SOF_US_TX_MODE_ADDITIVE) sums the 13% (-17.7 dBFS) carrier
+	 * - tx-mode = <1> (SOF_US_TX_MODE_ADDITIVE) sums the 20% (-14.0 dBFS) carrier
 	 *   onto scaled UAC2 playback audio downstream of VOL_PB.
 	 */
 	ultrasound_cfg: ultrasound-sensing {

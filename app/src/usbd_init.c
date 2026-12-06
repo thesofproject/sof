@@ -69,6 +69,12 @@ USBD_DESC_PRODUCT_DEFINE(sample_product, CONFIG_SAMPLE_USBD_PRODUCT);
 USBD_DESC_STRING_DEFINE(clock_master_str, "Clock Master", USBD_DUT_STRING_INTERFACE);
 #endif
 
+#if defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE) && defined(CONFIG_COMP_USB_AUDIO)
+USBD_DESC_STRING_DEFINE(us_tx_str, "Ultrasound TX", USBD_DUT_STRING_INTERFACE);
+USBD_DESC_STRING_DEFINE(us_rx_str, "Ultrasound RX", USBD_DUT_STRING_INTERFACE);
+USBD_DESC_STRING_DEFINE(us_tx_lp_str, "Ultrasound Low Power", USBD_DUT_STRING_INTERFACE);
+#endif
+
 IF_ENABLED(CONFIG_HWINFO, (USBD_DESC_SERIAL_NUMBER_DEFINE(sample_sn)));
 
 USBD_DESC_CONFIG_DEFINE(fs_cfg_desc, "FS Configuration");
@@ -235,6 +241,26 @@ struct usbd_context *sample_usbd_setup_device(usbd_msg_cb_t msg_cb)
 		LOG_ERR("Failed to initialize Clock Master descriptor (%d)", err);
 		return NULL;
 	}
+#endif
+
+#if defined(CONFIG_ESP32S3_ULTRASOUND_STATIC_PIPELINE) && defined(CONFIG_COMP_USB_AUDIO)
+	err = usbd_add_descriptor(&sample_usbd, &us_tx_str);
+	if (err) {
+		LOG_ERR("Failed to initialize Ultrasound TX descriptor (%d)", err);
+		return NULL;
+	}
+	err = usbd_add_descriptor(&sample_usbd, &us_rx_str);
+	if (err) {
+		LOG_ERR("Failed to initialize Ultrasound RX descriptor (%d)", err);
+		return NULL;
+	}
+	err = usbd_add_descriptor(&sample_usbd, &us_tx_lp_str);
+	if (err) {
+		LOG_ERR("Failed to initialize Ultrasound Low Power descriptor (%d)", err);
+		return NULL;
+	}
+	LOG_INF("Ultrasound UAC2 string indices: TX=%u RX=%u LP=%u",
+		us_tx_str.str.idx, us_rx_str.str.idx, us_tx_lp_str.str.idx);
 #endif
 
 #if !defined(CONFIG_SOC_SERIES_ESP32S3)

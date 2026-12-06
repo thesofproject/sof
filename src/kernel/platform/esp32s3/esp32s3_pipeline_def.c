@@ -50,6 +50,21 @@ extern const struct sof_uuid dai_uuid;
 #else
 #define CAPTURE_TERM_ID      2
 #endif
+#if DT_NODE_EXISTS(DT_NODELABEL(us_tx_fu))
+#define ULTRASOUND_TX_FU_ID  UAC2_STATIC_ENTITY_ID(DT_NODELABEL(us_tx_fu))
+#else
+#define ULTRASOUND_TX_FU_ID  0
+#endif
+#if DT_NODE_EXISTS(DT_NODELABEL(us_rx_fu))
+#define ULTRASOUND_RX_FU_ID  UAC2_STATIC_ENTITY_ID(DT_NODELABEL(us_rx_fu))
+#else
+#define ULTRASOUND_RX_FU_ID  0
+#endif
+#if DT_NODE_EXISTS(DT_NODELABEL(us_tx_lp_fu))
+#define ULTRASOUND_LP_FU_ID  UAC2_STATIC_ENTITY_ID(DT_NODELABEL(us_tx_lp_fu))
+#else
+#define ULTRASOUND_LP_FU_ID  0
+#endif
 
 #if defined(CONFIG_BOARD_ESP32S3_CAM_OV5640_ESP32S3_PROCPU)
 #define ESP32S3_I2S_DEFAULT_FORMAT	(SOF_DAI_FMT_I2S | SOF_DAI_FMT_CBC_CFC)
@@ -236,11 +251,13 @@ static const struct sof_static_pcm esp32s3_pcms[] = {
 static const struct sof_static_kcontrol esp32s3_controls[] = {
 	SOF_STATIC_KCONTROL_SWITCH(
 		.id = 1, .name = "Ultrasound TX Enable",
-		.target_comp_id = 1, .def = US_DT_TX_ENABLE_DEF, .uac2_entity_id = 0
+		.target_comp_id = 1, .def = US_DT_TX_ENABLE_DEF, .channels = 1,
+		.uac2_entity_id = ULTRASOUND_TX_FU_ID
 	),
 	SOF_STATIC_KCONTROL_ENUM(
 		.id = 2, .name = "Ultrasound TX Low Power",
-		.target_comp_id = 1, .min = 0, .max = 1, .def = US_DT_TX_LP_DEF, .channels = 1
+		.target_comp_id = 1, .min = 0, .max = 1, .def = US_DT_TX_LP_DEF, .channels = 1,
+		.uac2_entity_id = ULTRASOUND_LP_FU_ID
 	),
 	SOF_STATIC_KCONTROL_ENUM(
 		.id = 3, .name = "I2S Clock Mode",
@@ -249,7 +266,8 @@ static const struct sof_static_kcontrol esp32s3_controls[] = {
 	),
 	SOF_STATIC_KCONTROL_SWITCH(
 		.id = 4, .name = "Ultrasound RX Enable",
-		.target_comp_id = 4, .def = US_DT_RX_ENABLE_DEF, .uac2_entity_id = 0
+		.target_comp_id = 4, .def = US_DT_RX_ENABLE_DEF, .channels = 1,
+		.uac2_entity_id = ULTRASOUND_RX_FU_ID
 	),
 	SOF_STATIC_KCONTROL_ENUM(
 		.id = 5, .name = "Ultrasound RX Diag",

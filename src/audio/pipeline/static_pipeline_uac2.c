@@ -650,10 +650,10 @@ static int uac2_resolve_mute_entity(const struct sof_static_topology *topo,
 	if (!matched)
 		return -ENOENT;
 
-	/* Pure DSP effect bypass switches (EQ/DRC/TDFB) must not mute the USB stream */
+	/* Pure DSP effect/sensing switches (EQ/DRC/TDFB/Ultrasound) must not mute the USB stream */
 	if (*has_sw && !*has_vol && matched->name &&
 	    (strstr(matched->name, "EQ") || strstr(matched->name, "DRC") ||
-	     strstr(matched->name, "TDFB")))
+	     strstr(matched->name, "TDFB") || strstr(matched->name, "Ultrasound")))
 		*is_bypass_sw = true;
 
 	if (matched->target_comp_id != 0) {
