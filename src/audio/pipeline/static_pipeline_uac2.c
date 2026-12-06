@@ -133,6 +133,15 @@ static int32_t uac2_to_sof_volume(int16_t volume, int32_t zero_db)
 	return (int32_t)val;
 }
 
+static bool uac2_ctl_type_match(const struct sof_static_kcontrol *ctl, bool is_volume)
+{
+	if (is_volume)
+		return ctl->type == SOF_STATIC_CTRL_VOLUME;
+
+	return ctl->type == SOF_STATIC_CTRL_SWITCH ||
+	       (ctl->type == SOF_STATIC_CTRL_ENUM && ctl->min == 0 && ctl->max == 1);
+}
+
 /**
  * \brief Dispatch USB Audio Class 2.0 Feature Unit control requests to matching kcontrols.
  *
@@ -158,8 +167,7 @@ int sof_static_kcontrol_set_by_uac2(uint8_t entity_id, uint8_t channel, int32_t 
 	/* Search controls in active topology for matching UAC2 entity ID and control type */
 	for (size_t i = 0; i < topo->num_controls; i++) {
 		const struct sof_static_kcontrol *ctl = &topo->controls[i];
-		bool type_match = (is_volume && ctl->type == SOF_STATIC_CTRL_VOLUME) ||
-				  (!is_volume && ctl->type == SOF_STATIC_CTRL_SWITCH);
+		bool type_match = uac2_ctl_type_match(ctl, is_volume);
 
 		if (ctl->uac2_entity_id == entity_id && type_match) {
 			/* Validate channel bounds */
@@ -259,8 +267,7 @@ int sof_static_kcontrol_get_by_uac2(uint8_t entity_id, uint8_t channel, int32_t 
 	/* Search controls in active topology for matching UAC2 entity ID and control type */
 	for (size_t i = 0; i < topo->num_controls; i++) {
 		const struct sof_static_kcontrol *ctl = &topo->controls[i];
-		bool type_match = (is_volume && ctl->type == SOF_STATIC_CTRL_VOLUME) ||
-				  (!is_volume && ctl->type == SOF_STATIC_CTRL_SWITCH);
+		bool type_match = uac2_ctl_type_match(ctl, is_volume);
 
 		if (ctl->uac2_entity_id == entity_id && type_match) {
 			/* Validate channel bounds */
@@ -270,7 +277,19 @@ int sof_static_kcontrol_get_by_uac2(uint8_t entity_id, uint8_t channel, int32_t 
 				return -EINVAL;
 			}
 
-			/* Retrieve cached UAC2 value (exact 8.8 dB or mute state) */
+			/* For master switch/boolean queries, read live kcontrol state so ALSA
+			 * reflects boot DT defaults and shell updates accurately.
+			 */
+			if (!is_volume && channel == 0) {
+				int32_t cur = 0;
+
+				if (sof_static_kcontrol_get(ctl->id, &cur) == 0) {
+					*val = cur ? 0 : 1;
+					return 0;
+				}
+			}
+
+			/* Retrieve cached UAC2 value (exact 8.8 dB or per-channel mute state) */
 			struct uac2_control_cache *cache = get_uac2_cache(entity_id, is_volume);
 			if (cache && channel <= SOF_IPC_MAX_CHANNELS) {
 				*val = cache->val[channel];
@@ -618,7 +637,7 @@ static int uac2_resolve_mute_entity(const struct sof_static_topology *topo,
 			continue;
 
 		matched = ctl;
-		if (ctl->type == SOF_STATIC_CTRL_SWITCH)
+		if (uac2_ctl_type_match(ctl, false))
 			*has_sw = true;
 		else if (ctl->type == SOF_STATIC_CTRL_VOLUME)
 			*has_vol = true;
