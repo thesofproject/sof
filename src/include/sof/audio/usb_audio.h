@@ -36,6 +36,7 @@ struct usb_audio_data {
 };
 
 void usb_audio_feed_playback_data(const void *src, size_t bytes);
+void usb_audio_flush_playback(void);
 size_t usb_audio_fetch_capture_data(void *dst, size_t bytes);
 bool usb_audio_has_capture_data(size_t min_bytes);
 bool usb_audio_peek_capture_data(void *dst, size_t bytes);
