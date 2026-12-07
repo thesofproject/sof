@@ -226,9 +226,12 @@ __cold int module_init(struct processing_module *mod)
 		return -EIO;
 	}
 
+	/* before the DP thread runs module code, which can write the module */
+	bool user_dp = module_is_user_dp(mod);
+
 	/* Now we can proceed with module specific initialization */
 #if CONFIG_SOF_USERSPACE_APPLICATION
-	if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+	if (user_dp) {
 		union scheduler_dp_thread_ipc_param param = {
 			.ext_data = mod->priv.cfg.ext_data,
 		};
@@ -241,7 +244,7 @@ __cold int module_init(struct processing_module *mod)
 	if (ret) {
 		comp_err(dev, "error %d: module specific init failed", ret);
 		/* the DP thread already did, see ipc_thread_unflatten_run() */
-		if (!module_is_user_dp(mod))
+		if (!user_dp)
 			mod_free_all(mod);
 		return ret;
 	}

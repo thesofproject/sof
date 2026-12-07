@@ -32,6 +32,7 @@
 #include <rtos/task.h>
 #include <sof/trace/trace.h>
 #include <user/trace.h>
+#include <errno.h>
 #include <stdint.h>
 #include <ipc4/base_fw.h>
 #include <ipc4/module.h>
@@ -42,6 +43,7 @@
  *  @{
  */
 
+struct comp_dev;
 struct processing_module;
 struct module_ext_init_data;
 struct vregion;
@@ -131,6 +133,24 @@ int scheduler_dp_fast_get_add(const struct processing_module *mod, const void *p
 int scheduler_dp_fast_get_del(const struct processing_module *mod, const void *ptr,
 			      struct k_mem_domain **mdom, struct vregion **vreg,
 			      struct k_heap **heap);
+
+/**
+ * @brief Free the DP task of a component that failed to be created.
+ *
+ * Kernel context only. Once the DP thread has run module code, the task
+ * memory, the module and the component are in memory that it can write, so
+ * only the kernel task record is used. The task must not have been scheduled.
+ *
+ * @param[in] dev Component of the DP module, as returned by its creation.
+ * @param[in] free_module Let the DP thread run the module's .free() and
+ *			  release the module resources first, after a
+ *			  successful .init().
+ * @param[out] vreg Region of the module, or NULL. The module still holds a
+ *		    reference to it.
+ * @return 0 on success, -ENOENT if @p dev has no DP task.
+ */
+int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module,
+			    struct vregion **vreg);
 #else
 /* no DP tasks */
 static inline int scheduler_dp_fast_get_add(const struct processing_module *mod, const void *ptr,
@@ -142,6 +162,12 @@ static inline int scheduler_dp_fast_get_add(const struct processing_module *mod,
 static inline int scheduler_dp_fast_get_del(const struct processing_module *mod, const void *ptr,
 					    struct k_mem_domain **mdom, struct vregion **vreg,
 					    struct k_heap **heap)
+{
+	return -ENOENT;
+}
+
+static inline int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module,
+					  struct vregion **vreg)
 {
 	return -ENOENT;
 }
@@ -226,7 +252,8 @@ void scheduler_dp_ll_post_tick(unsigned int core);
 #if CONFIG_SOF_BOOT_TEST_STANDALONE && CONFIG_SOF_USERSPACE_APPLICATION
 /* Test hooks: add and remove kernel-only DP task records without a DP task */
 int scheduler_dp_test_record_add(struct task *task, struct k_event *event,
-				 struct k_thread *thread, uint16_t core);
+				 struct k_thread *thread, uint16_t core,
+				 struct processing_module *mod);
 void scheduler_dp_test_record_del(struct task *task);
 #endif
 

@@ -464,6 +464,24 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 	return dev;
 
 err:
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	if (dp_vreg) {
+		/*
+		 * The DP thread may have run module code, which can write the
+		 * module, the component and the task memory. So use only kernel
+		 * state. After module_init() has succeeded, let the DP thread run
+		 * the module's .free() and release the module resources, as
+		 * module_free() does for a DP module, but with the kernel record
+		 * of the module only. Then free the task from its kernel record,
+		 * and drop the reference of the module to its region, which frees
+		 * all module memory. Module code in the DP thread can not set the
+		 * pipeline pointers cleared below.
+		 */
+		scheduler_dp_task_abort(dev, module_initialised, NULL);
+		vregion_put(dp_vreg);
+		return NULL;
+	}
+#endif
 	/* A module's .init() can take ownership of state that outlives the module
 	 * allocation context released below, for example the FPI sync group a host
 	 * copier joins in copier_host_create(). Once module_init() has succeeded the
