@@ -3,6 +3,9 @@
 config COMP_WEBRTC_AEC
 	tristate "WebRTC AEC — Acoustic Echo Canceller"
 	depends on IPC_MAJOR_4
+	# The DP thread memory domain of a built-in module does not have the
+	# firmware data, so the module globals fault in userspace DP threads.
+	depends on m || !SOF_USERSPACE_APPLICATION
 	help
 	  Select to include the WebRTC AECm (Mobile) acoustic echo canceller.
 	  AECm is a fixed-point Q15 implementation derived from the WebRTC
@@ -26,6 +29,10 @@ config COMP_WEBRTC_AEC
 	  The real backend requires webrtc-audio-processing 0.3.x source
 	  (west module modules/audio/webrtc-apm, same as COMP_WEBRTC_NS).
 	  For CI/testing without that source, select COMP_WEBRTC_AEC_STUB.
+
+	  With SOF_USERSPACE_APPLICATION the module can only be built as
+	  LLEXT. The LLEXT sections are mapped into the memory domain of the
+	  DP thread, the firmware data of a built-in module is not.
 
 if COMP_WEBRTC_AEC
 
