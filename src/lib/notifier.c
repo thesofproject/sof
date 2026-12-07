@@ -9,6 +9,7 @@
 #include <rtos/idc_msg.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
+#include <rtos/string.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/notifier.h>
@@ -18,6 +19,9 @@
 #include <rtos/symbol.h>
 #include <ipc/topology.h>
 #include <stdint.h>
+#ifdef __ZEPHYR__
+#include <zephyr/kernel.h>
+#endif
 
 LOG_MODULE_REGISTER(notifier, CONFIG_SOF_LOG_LEVEL);
 
@@ -145,42 +149,143 @@ void notifier_notify_remote(void)
 
 }
 
-void notifier_event(const void *caller, enum notify_id type, uint32_t core_mask,
-		    void *data, uint32_t data_size)
+/* Send an event to the listeners on the cores in core_mask, except skip_core */
+static void notifier_send(const void *caller, enum notify_id type, uint32_t core_mask,
+			  int skip_core, void *data, uint32_t data_size)
 {
 	struct notify_data *notify_data;
 	struct idc_msg notify_msg = { IDC_MSG_NOTIFY, IDC_MSG_NOTIFY_EXT };
 	int i;
 
-	/* notify selected targets */
 	for (i = 0; i < CONFIG_CORE_COUNT; i++) {
-		if (core_mask & NOTIFIER_TARGET_CORE_MASK(i)) {
-			if (i == cpu_get_id()) {
-				notifier_notify(caller, type, data);
-			} else if (cpu_is_core_enabled(i)) {
-				notify_msg.core = i;
-				notify_data = notify_data_get() + i;
-				notify_data->caller = caller;
-				notify_data->type = type;
+		if (i == skip_core || !(core_mask & NOTIFIER_TARGET_CORE_MASK(i)))
+			continue;
 
-				/* NOTE: for transcore events, payload has to
-				 * be allocated on heap, not on stack
-				 */
-				notify_data->data = data;
-				notify_data->data_size = data_size;
+		if (i == cpu_get_id()) {
+			notifier_notify(caller, type, data);
+		} else if (cpu_is_core_enabled(i)) {
+			notify_msg.core = i;
+			notify_data = notify_data_get() + i;
+			notify_data->caller = caller;
+			notify_data->type = type;
 
-				sys_cache_data_flush_range((void *)
-							   notify_data->data, data_size);
+			/* NOTE: for transcore events, payload has to
+			 * be allocated on heap, not on stack
+			 */
+			notify_data->data = data;
+			notify_data->data_size = data_size;
 
-				/*
-				 * Wait until the target has handled the event:
-				 * notify_data of a core is shared by all its
-				 * events, so the next event would overwrite it.
-				 */
-				idc_send_msg(&notify_msg, IDC_BLOCKING);
-			}
+			sys_cache_data_flush_range((void *)notify_data->data, data_size);
+
+			/*
+			 * Wait until the target has handled the event:
+			 * notify_data of a core is shared by all its
+			 * events, so the next event would overwrite it.
+			 */
+			idc_send_msg(&notify_msg, IDC_BLOCKING);
 		}
 	}
+}
+
+#if defined(__ZEPHYR__) && CONFIG_MULTICORE && !CONFIG_SOF_USERSPACE_LL
+/*
+ * An LL thread, or any other cooperative thread, must not wait for another
+ * core: while it waits, lower priority threads run, for example the IPC
+ * thread, which can then change the pipelines that the LL thread is
+ * processing. The events it sends to other cores are queued with a copy of
+ * their data and sent by a work queue thread, with a lower priority, once the
+ * cooperative thread has finished.
+ */
+#define NOTIFY_DEFER_DATA_MAX	32
+#define NOTIFY_DEFER_DEPTH	8
+#define NOTIFY_DEFER_STACK_SIZE	2048
+
+struct notify_deferred {
+	const void *caller;
+	enum notify_id type;
+	uint32_t core_mask;
+	int src_core;
+	uint32_t data_size;
+	uint8_t data[NOTIFY_DEFER_DATA_MAX] __aligned(8);
+};
+
+K_MSGQ_DEFINE(notify_defer_q, sizeof(struct notify_deferred), NOTIFY_DEFER_DEPTH, 8);
+/* the event being sent, static so that the target cores can read its data */
+static struct notify_deferred notify_defer_cur;
+static K_THREAD_STACK_DEFINE(notify_defer_stack, NOTIFY_DEFER_STACK_SIZE);
+static struct k_work_q notify_defer_wq;
+static struct k_work notify_defer_work;
+
+static void notify_defer_fn(struct k_work *work)
+{
+	while (!k_msgq_get(&notify_defer_q, &notify_defer_cur, K_NO_WAIT))
+		notifier_send(notify_defer_cur.caller, notify_defer_cur.type,
+			      notify_defer_cur.core_mask, notify_defer_cur.src_core,
+			      notify_defer_cur.data, notify_defer_cur.data_size);
+}
+
+static bool notifier_defer(const void *caller, enum notify_id type, uint32_t core_mask,
+			   void *data, uint32_t data_size)
+{
+	struct notify_deferred e = {
+		.caller = caller,
+		.type = type,
+		.core_mask = core_mask,
+		.src_core = cpu_get_id(),
+		.data_size = data_size,
+	};
+
+	if (k_is_in_isr() || k_thread_priority_get(k_current_get()) >= 0)
+		return false;
+
+	if (data_size > sizeof(e.data)) {
+		tr_err(&nt_tr, "event %d data %u too big to defer, sending now", type, data_size);
+		return false;
+	}
+
+	if (data_size)
+		memcpy_s(e.data, sizeof(e.data), data, data_size);
+
+	if (k_msgq_put(&notify_defer_q, &e, K_NO_WAIT)) {
+		tr_err(&nt_tr, "deferred event queue full, sending event %d now", type);
+		return false;
+	}
+
+	k_work_submit_to_queue(&notify_defer_wq, &notify_defer_work);
+	return true;
+}
+
+static void notifier_defer_init(void)
+{
+	k_work_init(&notify_defer_work, notify_defer_fn);
+	k_work_queue_start(&notify_defer_wq, notify_defer_stack,
+			   K_THREAD_STACK_SIZEOF(notify_defer_stack),
+			   CONFIG_EDF_THREAD_PRIORITY, NULL);
+	k_thread_name_set(k_work_queue_thread_get(&notify_defer_wq), "notify_defer");
+}
+#else
+static bool notifier_defer(const void *caller, enum notify_id type, uint32_t core_mask,
+			   void *data, uint32_t data_size)
+{
+	return false;
+}
+
+static void notifier_defer_init(void)
+{
+}
+#endif
+
+void notifier_event(const void *caller, enum notify_id type, uint32_t core_mask,
+		    void *data, uint32_t data_size)
+{
+	uint32_t remote_mask = core_mask & ~NOTIFIER_TARGET_CORE_MASK(cpu_get_id());
+
+	/* the listeners on this core are notified at once */
+	if (core_mask & NOTIFIER_TARGET_CORE_MASK(cpu_get_id()))
+		notifier_notify(caller, type, data);
+
+	if (remote_mask && !notifier_defer(caller, type, remote_mask, data, data_size))
+		notifier_send(caller, type, remote_mask, cpu_get_id(), data, data_size);
 }
 
 __cold void init_system_notify(struct sof *sof)
@@ -200,8 +305,10 @@ __cold void init_system_notify(struct sof *sof)
 	for (i = 0; i < NOTIFIER_ID_COUNT; i++)
 		list_init(&(*notify)->list[i]);
 
-	if (cpu_get_id() == PLATFORM_PRIMARY_CORE_ID)
+	if (cpu_get_id() == PLATFORM_PRIMARY_CORE_ID) {
 		sof->notify_data = notify_data_shared;
+		notifier_defer_init();
+	}
 }
 
 void free_system_notify(void)
