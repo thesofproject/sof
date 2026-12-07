@@ -83,6 +83,14 @@ so e.g. a stereo reference WoV capture and a mono reference VoIP capture can run
 side by side. The bytes control of an instance can also select the backend, see
 [Bytes Control](#bytes-control).
 
+With `CONFIG_SOF_USERSPACE_APPLICATION`, e.g. in the default PTL build, the
+module runs in a userspace DP thread whose memory domain has only the module
+heap and, for an LLEXT, the LLEXT sections. The firmware data of a built-in
+module is not accessible, so the module can only be built as LLEXT
+(`CONFIG_COMP_WEBRTC_AEC=m`), with the Float AEC or AECm backend, see
+`app/webrtc_aec_float_llext_overlay.conf`. AEC3 is not yet available as LLEXT,
+`app/webrtc_aec3_static_overlay.conf` builds it in and disables userspace.
+
 ### 1. Modern WebRTC AEC3 (Panther Lake / ACE 3.0)
 
 ```ini
