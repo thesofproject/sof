@@ -45,6 +45,7 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/src/audio/up_down_mixer/up_down_mixer_hifi3.c
 	${SOF_ROOT}/src/audio/up_down_mixer/up_down_mixer_hifi5.c
 	${SOF_ROOT}/src/audio/up_down_mixer/up_down_mixer_arm.c
+	${SOF_ROOT}/src/audio/up_down_mixer/up_down_mixer_riscv.c
 	${SOF_ROOT}/src/audio/module_adapter/module_adapter.c
 	${SOF_ROOT}/src/audio/module_adapter/module_adapter_ipc4.c
 	${SOF_ROOT}/src/audio/module_adapter/module/generic.c

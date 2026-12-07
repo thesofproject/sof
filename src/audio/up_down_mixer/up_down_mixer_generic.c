@@ -10,7 +10,8 @@
 
 #include "up_down_mixer.h"
 
-#if SOF_USE_HIFI(NONE, UP_DOWN_MIXER) && !SOF_USE_ARM_SIMD(UP_DOWN_MIXER)
+#if SOF_USE_HIFI(NONE, UP_DOWN_MIXER) && !SOF_USE_ARM_SIMD(UP_DOWN_MIXER) && \
+	!SOF_USE_RISCV_SIMD(UP_DOWN_MIXER)
 
 #include <stdint.h>
 
