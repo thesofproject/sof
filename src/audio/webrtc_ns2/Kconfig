@@ -68,4 +68,24 @@ config WEBRTC_NS2_VAD_THRESHOLD_PCT
 	  >= this value / 100.0. 50 is a good default; lower values increase
 	  sensitivity (more false positives), higher values reduce it.
 
+choice WEBRTC_NS2_MIX
+	prompt "Share of the RNNoise output in the result"
+	default WEBRTC_NS2_MIX_FULL
+	help
+	  RNNoise treats speech it finds in the residual echo, or a voice damaged by an echo canceller before
+	  it, as noise and cuts it. Mixing the unprocessed input back keeps the voice, and removes less noise.
+
+config WEBRTC_NS2_MIX_FULL
+	bool "Full: RNNoise only (most noise removed, cut about 20 percent of the voice frames behind the AEC)"
+
+config WEBRTC_NS2_MIX_GENTLE
+	bool "Gentle: 40 percent RNNoise, 60 percent input (under 1 percent of the voice frames cut)"
+
+endchoice
+
+config WEBRTC_NS2_WET_PCT
+	int
+	default 40 if WEBRTC_NS2_MIX_GENTLE
+	default 100
+
 endif # COMP_WEBRTC_NS2

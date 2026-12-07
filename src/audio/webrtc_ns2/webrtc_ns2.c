@@ -293,6 +293,20 @@ static int webrtc_ns2_process(struct processing_module *mod,
 		}
 		vad_prob /= (float)cd->channels;
 
+#if CONFIG_WEBRTC_NS2_WET_PCT < 100
+		/* RNNoise output is one frame late: mix it with the previous input frame, not the current one */
+		for (c = 0; c < cd->channels; c++) {
+			float *o = &cd->out_fifo[c][cd->buffered_out_frames];
+			const float w = (float)CONFIG_WEBRTC_NS2_WET_PCT / 100.0f;
+			int i;
+
+			for (i = 0; i < WEBRTC_NS2_FRAME_SAMPLES; i++)
+				o[i] = w * o[i] + (1.0f - w) * cd->dry_prev[c][i];
+		}
+#endif
+		for (c = 0; c < cd->channels; c++)
+			memcpy(cd->dry_prev[c], cd->in_buf[c], WEBRTC_NS2_FRAME_SAMPLES * sizeof(float));
+
 		cd->buffered_out_frames += WEBRTC_NS2_FRAME_SAMPLES;
 		cd->buffered_in_frames -= WEBRTC_NS2_FRAME_SAMPLES;
 

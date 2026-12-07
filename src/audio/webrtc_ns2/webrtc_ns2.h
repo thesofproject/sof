@@ -73,6 +73,7 @@ struct webrtc_ns2_comp_data {
 	/* Per-channel float scratch buffers (960 samples each). */
 	float    in_buf[WEBRTC_NS2_CHANNELS_MAX][WEBRTC_NS2_FIFO_FRAMES];
 	float    out_fifo[WEBRTC_NS2_CHANNELS_MAX][WEBRTC_NS2_FIFO_FRAMES];
+	float    dry_prev[WEBRTC_NS2_CHANNELS_MAX][WEBRTC_NS2_FRAME_SAMPLES]; /* input of the previous frame, RNNoise delays by one */
 
 	/* VAD: last decision and threshold. */
 	int      last_vad;
