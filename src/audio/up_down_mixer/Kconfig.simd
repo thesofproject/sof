@@ -7,6 +7,7 @@ choice "UP_DOWN_MIXER_SIMD_LEVEL_SELECT"
 	depends on COMP_UP_DOWN_MIXER
 	default UP_DOWN_MIXER_HIFI_MAX if XTENSA
 	default UP_DOWN_MIXER_ARM_SIMD if ARM || ARM64
+	default UP_DOWN_MIXER_RISCV_SIMD if RISCV
 	default UP_DOWN_MIXER_HIFI_NONE
 
 	config UP_DOWN_MIXER_ARM_SIMD
@@ -18,6 +19,16 @@ choice "UP_DOWN_MIXER_SIMD_LEVEL_SELECT"
 			kernel targeting ARMv7E-M / ARMv8-M DSP (SMULL/SMLAL) and
 			AArch64 NEON (128-bit 4-frame vectorization). The output is
 			bit-exact with the generic C reference kernel.
+
+	config UP_DOWN_MIXER_RISCV_SIMD
+		prompt "choose RISC-V SIMD optimized up/down mixer module"
+		bool
+		depends on RISCV
+		help
+			This option builds the RISC-V SIMD/DSP optimized up/down mixer
+			kernel, with ESP32-P4 PIE 128-bit vector paths when
+			CONFIG_ESP32P4_PIE_SIMD is enabled. The output is bit-exact
+			with the generic C kernel.
 
 	config UP_DOWN_MIXER_HIFI_MAX
 		prompt "SIMD will selected by toolchain pre-defined header"

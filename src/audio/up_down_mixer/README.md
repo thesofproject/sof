@@ -35,8 +35,9 @@ of its configuration within the frame.
 
 The mix kernels are `up_down_mixer_generic.c` (reference C),
 `up_down_mixer_hifi3.c` (HiFi3 and HiFi4), `up_down_mixer_hifi5.c`
-(HiFi5, two frames per iteration) and `up_down_mixer_arm.c` (ARMv7E-M /
-ARMv8-M DSP and AArch64 NEON), selected with the
+(HiFi5, two frames per iteration), `up_down_mixer_arm.c` (ARMv7E-M /
+ARMv8-M DSP and AArch64 NEON) and `up_down_mixer_riscv.c` (RV32IM /
+RV64IM and ESP32-P4 PIE 128-bit SIMD), selected with the
 `UP_DOWN_MIXER_*` options in `Kconfig.simd`. All kernels give
 bit-exact results.
 
