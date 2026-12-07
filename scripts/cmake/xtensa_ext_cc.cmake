@@ -25,7 +25,22 @@ function(xtensa_ext_cc_get_flags out_cflags out_ar)
       set(_pic_flags "-fno-pic -fno-pie")
     endif()
 
-    if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
+    get_filename_component(_cc_name "${CMAKE_C_COMPILER}" NAME)
+    if(_cc_name MATCHES "^xt-clang" OR ZEPHYR_TOOLCHAIN_VARIANT STREQUAL "xt-clang")
+      # The Cadence xt-clang driver takes the core from the XTENSA_CORE
+      # and XTENSA_SYSTEM environment like the Zephyr build, it fails with
+      # the generic LLVM --target=xtensa. Use the Zephyr LLEXT flags of
+      # cmake/compiler/xt-clang/target.cmake. The long calls are needed
+      # since the LLEXT is loaded too far from the base firmware for a
+      # direct call to it.
+      set(_cflags "${_pic_flags} -mlongcalls -mtext-section-literals")
+      if(NOT CONFIG_LLEXT_BUILD_PIC)
+        set(_cflags "${_cflags} -ffreestanding")
+      endif()
+      if(CONFIG_LLEXT_CODEGEN_VLIW_DISABLED)
+        set(_cflags "${_cflags} -mno-generate-flix")
+      endif()
+    elseif(CMAKE_C_COMPILER_ID STREQUAL "Clang")
       set(_sdk_prefix "")
       get_filename_component(_ar_name "${_ar}" NAME)
       if(_ar_name MATCHES "^xtensa-.+_zephyr-elf-ar$")
