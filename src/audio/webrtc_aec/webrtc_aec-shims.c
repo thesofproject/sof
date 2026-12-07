@@ -12,7 +12,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <rtos/alloc.h>
 #include <rtos/panic.h>
-#if !defined(LLEXT_MODULE)
+#if !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
 #include <rtos/userspace_helper.h>
 static APP_SYSUSER_BSS struct processing_module *active_aec_mod;
 #else
@@ -76,3 +76,54 @@ void *webrtc_realloc(void *ptr, size_t size)
 	/* Not called by AECm; k_panic() is not exported to LLEXT modules */
 	return NULL;
 }
+
+#if defined(LLEXT_MODULE) || defined(LL_EXTENSION_BUILD)
+/*
+ * The base firmware does not export abs() and qsort() to LLEXT modules, the
+ * Float AEC needs them. The only qsort() call sorts a few tens of floats
+ * once per 10 ms block, so an insertion sort is sufficient.
+ */
+
+/**
+ * \brief Absolute value of an integer.
+ *
+ * \param[in] x Integer value
+ * \return Absolute value of x
+ */
+int abs(int x)
+{
+	return x < 0 ? -x : x;
+}
+
+/**
+ * \brief Sort an array, insertion sort replacement of the C library qsort().
+ *
+ * Adjacent elements are swapped byte by byte, so any element size works.
+ *
+ * \param[in,out] base  Array to sort
+ * \param[in]     nmemb Number of elements
+ * \param[in]     size  Element size in bytes
+ * \param[in]     compar Comparison function as for qsort()
+ */
+void qsort(void *base, size_t nmemb, size_t size,
+	   int (*compar)(const void *, const void *))
+{
+	uint8_t *a = base;
+	uint8_t *p, *q, t;
+	size_t i, j, k;
+
+	for (i = 1; i < nmemb; i++) {
+		for (j = i; j > 0; j--) {
+			p = a + (j - 1) * size;
+			q = p + size;
+			if (compar(p, q) <= 0)
+				break;
+			for (k = 0; k < size; k++) {
+				t = p[k];
+				p[k] = q[k];
+				q[k] = t;
+			}
+		}
+	}
+}
+#endif /* LLEXT_MODULE || LL_EXTENSION_BUILD */
