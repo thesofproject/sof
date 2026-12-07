@@ -6,7 +6,18 @@ choice "UP_DOWN_MIXER_SIMD_LEVEL_SELECT"
 	prompt "choose which SIMD level used for the up/down mixer module"
 	depends on COMP_UP_DOWN_MIXER
 	default UP_DOWN_MIXER_HIFI_MAX if XTENSA
+	default UP_DOWN_MIXER_ARM_SIMD if ARM || ARM64
 	default UP_DOWN_MIXER_HIFI_NONE
+
+	config UP_DOWN_MIXER_ARM_SIMD
+		prompt "choose ARM SIMD & DSP optimized up/down mixer module"
+		bool
+		depends on ARM || ARM64
+		help
+			This option builds the ARM SIMD/DSP optimized up/down mixer
+			kernel targeting ARMv7E-M / ARMv8-M DSP (SMULL/SMLAL) and
+			AArch64 NEON (128-bit 4-frame vectorization). The output is
+			bit-exact with the generic C reference kernel.
 
 	config UP_DOWN_MIXER_HIFI_MAX
 		prompt "SIMD will selected by toolchain pre-defined header"
