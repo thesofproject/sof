@@ -78,13 +78,19 @@ __cold static int lib_manager_auth_init(struct auth_api_ctx *auth_ctx, void **au
 
 	assert_can_be_cold();
 
-	if (auth_api_version().major != AUTH_API_VERSION_MAJOR)
+	if (auth_api_version().major != AUTH_API_VERSION_MAJOR) {
+		tr_err(&lib_manager_tr, "auth API version %u, expected %u",
+		       auth_api_version().major, AUTH_API_VERSION_MAJOR);
 		return -EINVAL;
+	}
 
 	*auth_buffer = rballoc_align(SOF_MEM_FLAG_KERNEL,
 				     AUTH_SCRATCH_BUFF_SZ, CONFIG_MM_DRV_PAGE_SIZE);
-	if (!*auth_buffer)
+	if (!*auth_buffer) {
+		tr_err(&lib_manager_tr, "failed to allocate %u bytes auth buffer",
+		       AUTH_SCRATCH_BUFF_SZ);
 		return -ENOMEM;
+	}
 
 	ret = auth_api_init(auth_ctx, *auth_buffer, AUTH_SCRATCH_BUFF_SZ, IMG_TYPE_LIB);
 	if (ret != 0) {
@@ -1341,6 +1347,7 @@ __cold int lib_manager_load_library(uint32_t dma_id, uint32_t lib_id, uint32_t t
 			rballoc_align(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_DMA,
 				      MAN_MAX_SIZE_V1_8, CONFIG_MM_DRV_PAGE_SIZE);
 	if (!man_tmp_buffer) {
+		tr_err(&lib_manager_tr, "failed to allocate manifest buffer");
 		ret = -ENOMEM;
 		goto cleanup;
 	}
@@ -1395,6 +1402,8 @@ cleanup:
 
 	if (!ret)
 		tr_info(&lib_manager_tr, "loaded library id: %u", lib_id);
+	else
+		tr_err(&lib_manager_tr, "failed to load library id: %u, error %d", lib_id, ret);
 
 	return ret;
 }
