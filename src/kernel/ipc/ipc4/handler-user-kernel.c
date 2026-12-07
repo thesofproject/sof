@@ -22,8 +22,10 @@
 #include <sof/lib/mailbox.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/pm_runtime.h>
+#include <sof/lib/vregion.h>
 #include <sof/kernel/llext_manager.h>
 #include <sof/math/numbers.h>
+#include <sof/schedule/dp_schedule.h>
 #include <sof/tlv.h>
 #include <sof/trace/trace.h>
 #include <ipc4/error_status.h>
@@ -239,7 +241,26 @@ __cold int ipc4_init_module_instance(struct ipc4_message_request *ipc4)
 			ipc_user_get()->init_dev = NULL;
 			return IPC4_MOD_NOT_INITIALIZED;
 		}
-		comp_free(dev);
+
+		/*
+		 * A DP module: the DP thread may have run module code, so do not
+		 * call through the component, see module_adapter_new_ext(). Its
+		 * .init() succeeded, so let the DP thread run the module's .free()
+		 * first. Then release what the loader holds for a loadable module,
+		 * by the ID of the request, as lib_manager_module_free() would.
+		 */
+		struct vregion *vreg;
+
+		if (!scheduler_dp_task_abort(dev, true, &vreg)) {
+			vregion_put(vreg);
+#if CONFIG_LIBRARY_MANAGER
+			if (lib_manager_get_mod_ctx(module_init->primary.r.module_id))
+				lib_manager_free_module(IPC4_COMP_ID(module_init->primary.r.module_id,
+								     module_init->primary.r.instance_id));
+#endif
+		} else {
+			comp_free(dev);
+		}
 		return IPC4_MOD_NOT_INITIALIZED;
 	}
 #endif

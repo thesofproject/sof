@@ -1220,7 +1220,7 @@ struct comp_dev *ipc4_get_comp_dev(uint32_t comp_id)
 }
 EXPORT_SYMBOL(ipc4_get_comp_dev);
 
-__cold int ipc4_add_comp_dev(struct comp_dev *dev)
+__cold int ipc4_add_comp_dev_as(struct comp_dev *dev, uint32_t id, uint32_t core)
 {
 	struct ipc *ipc = ipc_get();
 	struct ipc_comp_dev *icd;
@@ -1228,7 +1228,7 @@ __cold int ipc4_add_comp_dev(struct comp_dev *dev)
 	assert_can_be_cold();
 
 	/* check id for duplicates */
-	icd = ipc_get_comp_by_id(ipc, dev->ipc_config.id);
+	icd = ipc_get_comp_by_id(ipc, id);
 	if (icd) {
 		tr_err(&ipc_tr, "ipc: duplicate component ID");
 		return IPC4_INVALID_RESOURCE_ID;
@@ -1245,8 +1245,8 @@ __cold int ipc4_add_comp_dev(struct comp_dev *dev)
 
 	icd->cd = dev;
 	icd->type = COMP_TYPE_COMPONENT;
-	icd->core = dev->ipc_config.core;
-	icd->id = dev->ipc_config.id;
+	icd->core = core;
+	icd->id = id;
 
 	tr_dbg(&ipc_tr, "add comp 0x%x", icd->id);
 	/* add new component to the list */
@@ -1255,6 +1255,11 @@ __cold int ipc4_add_comp_dev(struct comp_dev *dev)
 
 	return IPC4_SUCCESS;
 };
+
+__cold int ipc4_add_comp_dev(struct comp_dev *dev)
+{
+	return ipc4_add_comp_dev_as(dev, dev->ipc_config.id, dev->ipc_config.core);
+}
 
 int ipc4_find_dma_config(struct ipc_config_dai *dai, uint8_t *data_buffer, uint32_t size)
 {

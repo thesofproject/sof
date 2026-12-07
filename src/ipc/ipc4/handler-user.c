@@ -1190,7 +1190,17 @@ int ipc_user_thread_dispatch(struct ipc_user *ipc_user)
 
 			/* created by the kernel (DP module), only add it here */
 			if (kdev) {
-				result = ipc4_add_comp_dev(kdev);
+				struct ipc4_module_init_instance mi;
+
+				result = memcpy_s(&mi, sizeof(mi), &msg, sizeof(msg));
+				if (result < 0)
+					break;
+
+				/* the ID and core of the request: the DP thread can write kdev */
+				result = ipc4_add_comp_dev_as(kdev,
+							      IPC4_COMP_ID(mi.primary.r.module_id,
+									   mi.primary.r.instance_id),
+							      mi.extension.r.core_id);
 				break;
 			}
 

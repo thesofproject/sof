@@ -62,6 +62,7 @@ struct scheduler_dp_task_kobj {
 	struct list_item list;
 	struct task *task;
 	struct processing_module *mod;
+	const struct comp_dev *dev;	/* component of mod, before module code ran */
 	struct k_event *event;
 	struct k_thread *thread;
 	struct ipc4_flat *flat;		/* IPC parameter area in task memory */
@@ -69,6 +70,7 @@ struct scheduler_dp_task_kobj {
 	struct k_mem_domain *mdom;
 	struct vregion *vreg;		/* module region, a reference, or NULL */
 	struct k_heap *heap;		/* module heap of the task memory without vreg */
+	k_thread_stack_t *stack;
 	sys_slist_t fast_get_refs;	/* struct dp_fast_get_ref of the module */
 	struct k_mem_partition mpart[SOF_DP_PART_TYPE_COUNT];
 	uint32_t comp_id;
@@ -402,6 +404,44 @@ void z_impl_scheduler_dp_internal_free(struct task *task)
 		tr_err(&dp_tr, "unknown DP task %p", task);
 }
 
+int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module, struct vregion **vreg)
+{
+	k_spinlock_key_t key = k_spin_lock(&dp_task_kobj_lock);
+	struct scheduler_dp_task_kobj *kobj;
+	struct scheduler_dp_task_kobj copy;
+	struct list_item *item;
+	bool found = false;
+
+	list_for_item(item, &dp_task_kobj_list) {
+		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
+		if (kobj->dev == dev) {
+			copy = *kobj;
+			found = true;
+			break;
+		}
+	}
+
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	if (!found)
+		return -ENOENT;
+
+	/* let the DP thread run the module's .free() and release its resources */
+	if (free_module)
+		scheduler_dp_thread_ipc(copy.mod, SOF_IPC4_MOD_DELETE_INSTANCE, NULL);
+
+	/* the task was never scheduled, stop the thread and free its stack */
+	k_thread_abort(copy.thread);
+	user_stack_free(copy.stack);
+	if (vreg)
+		*vreg = copy.vreg;
+
+	/* only the record copied above, this drops its reference to the region */
+	scheduler_dp_internal_free_kobj(copy.task, &copy);
+
+	return 0;
+}
+
 #ifdef CONFIG_THREAD_NAME
 static void scheduler_dp_thread_name_set(k_tid_t thread_id, struct processing_module *mod)
 {
@@ -493,6 +533,9 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	kobj->task = ptask;
 	kobj->mod = mod;
+	/* the DP thread has not run module code yet */
+	kobj->dev = mod->dev;
+	kobj->stack = p_stack;
 	kobj->vreg = vregion_get(vreg);
 	kobj->heap = heap;
 	sys_slist_init(&kobj->fast_get_refs);
