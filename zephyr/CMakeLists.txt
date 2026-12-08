@@ -295,6 +295,10 @@ if (CONFIG_SOC_SERIES_INTEL_ADSP_ACE)
 		${SOF_PLATFORM_PATH}/ace30/lib/clk.c
 	)
 
+	zephyr_library_sources_ifdef(CONFIG_SOF_HOST_DMA_IDLE_LTR
+		lib/host_dma_ltr.c
+	)
+
 	zephyr_library_sources_ifdef(CONFIG_SOC_ACE40
 		${SOF_PLATFORM_PATH}/novalake/lib/clk.c
 	)

@@ -55,6 +55,33 @@ __syscall int sof_dma_suspend(struct sof_dma *dma, uint32_t channel);
 
 __syscall int sof_dma_resume(struct sof_dma *dma, uint32_t channel);
 
+/**
+ * \brief Mark a running capture host DMA channel as idle or busy.
+ *
+ * A capture host DMA channel is idle while its user has nothing to send,
+ * for example a wake-on-voice capture waiting for a detection. While all
+ * running host DMA channels are idle, the latency tolerance (LTR) of the
+ * host DMA is relaxed. Mark the channel busy before writing data for it.
+ *
+ * @return 0, or -EINVAL if @p dma is not a capture host DMA controller,
+ *	   -ENOENT if @p channel is not running
+ */
+__syscall int sof_dma_idle(struct sof_dma *dma, uint32_t channel, bool idle);
+
+#ifdef CONFIG_SOF_HOST_DMA_IDLE_LTR
+/* LTR of idle capture host DMA, kernel context only */
+void sof_dma_ltr_start(const struct sof_dma *dma, uint32_t channel);
+void sof_dma_ltr_stop(const struct sof_dma *dma, uint32_t channel);
+int sof_dma_ltr_idle(const struct sof_dma *dma, uint32_t channel, bool idle);
+#else
+static inline void sof_dma_ltr_start(const struct sof_dma *dma, uint32_t channel) { }
+static inline void sof_dma_ltr_stop(const struct sof_dma *dma, uint32_t channel) { }
+static inline int sof_dma_ltr_idle(const struct sof_dma *dma, uint32_t channel, bool idle)
+{
+	return 0;
+}
+#endif
+
 static inline int z_impl_sof_dma_get_attribute(struct sof_dma *dma, uint32_t type, uint32_t *value)
 {
 	return dma_get_attribute(dma->z_dev, type, value);
@@ -80,12 +107,22 @@ static inline int z_impl_sof_dma_config(struct sof_dma *dma, uint32_t channel,
 
 static inline int z_impl_sof_dma_start(struct sof_dma *dma, uint32_t channel)
 {
-	return dma_start(dma->z_dev, channel);
+	int ret = dma_start(dma->z_dev, channel);
+
+	if (!ret)
+		sof_dma_ltr_start(dma, channel);
+
+	return ret;
 }
 
 static inline int z_impl_sof_dma_stop(struct sof_dma *dma, uint32_t channel)
 {
-	return dma_stop(dma->z_dev, channel);
+	int ret = dma_stop(dma->z_dev, channel);
+
+	if (!ret)
+		sof_dma_ltr_stop(dma, channel);
+
+	return ret;
 }
 
 static inline int z_impl_sof_dma_get_status(struct sof_dma *dma, uint32_t channel,
@@ -107,6 +144,11 @@ static inline int z_impl_sof_dma_suspend(struct sof_dma *dma, uint32_t channel)
 static inline int z_impl_sof_dma_resume(struct sof_dma *dma, uint32_t channel)
 {
 	return dma_resume(dma->z_dev, channel);
+}
+
+static inline int z_impl_sof_dma_idle(struct sof_dma *dma, uint32_t channel, bool idle)
+{
+	return sof_dma_ltr_idle(dma, channel, idle);
 }
 
 #ifdef CONFIG_SOF_USERSPACE_INTERFACE_DMA
@@ -186,6 +228,11 @@ static inline int sof_dma_suspend(struct sof_dma *dma, uint32_t channel)
 static inline int sof_dma_resume(struct sof_dma *dma, uint32_t channel)
 {
 	return z_impl_sof_dma_resume(dma, channel);
+}
+
+static inline int sof_dma_idle(struct sof_dma *dma, uint32_t channel, bool idle)
+{
+	return z_impl_sof_dma_idle(dma, channel, idle);
 }
 
 #endif /* CONFIG_SOF_USERSPACE_INTERFACE_DMA */
