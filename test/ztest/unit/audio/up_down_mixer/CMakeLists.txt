@@ -31,6 +31,16 @@ target_compile_definitions(app PRIVATE
 	-DUNIT_TEST=1
 )
 
+# Optional SIMD kernel selection so native_sim CI exercises ARM/RISC-V paths
+set(UDM_TEST_SIMD "" CACHE STRING "Select up_down_mixer SIMD kernel for testing (arm or riscv)")
+if(UDM_TEST_SIMD STREQUAL "arm")
+	target_compile_definitions(app PRIVATE -DCONFIG_UP_DOWN_MIXER_ARM_SIMD=1)
+elseif(UDM_TEST_SIMD STREQUAL "riscv")
+	target_compile_definitions(app PRIVATE -DCONFIG_UP_DOWN_MIXER_RISCV_SIMD=1)
+elseif(NOT UDM_TEST_SIMD STREQUAL "")
+	message(FATAL_ERROR "Unsupported UDM_TEST_SIMD='${UDM_TEST_SIMD}' (expected 'arm' or 'riscv')")
+endif()
+
 # Keep full ASan/LSan allocation stacks (twister --enable-asan --enable-lsan)
 if(CONFIG_ASAN)
 	target_compile_options(app PRIVATE -fno-omit-frame-pointer)
