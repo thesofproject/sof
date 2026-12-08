@@ -6,7 +6,7 @@
 	[[module.entry]]
 	name = "CTC"
 	uuid = UUIDREG_STR_GOOGLE_CTC_AUDIO_PROCESSING
-	affinity_mask = "0x1"
+	affinity_mask = "0x7"
 	instance_count = "40"
 	domain_types = "0"
 	load_type = LOAD_TYPE
