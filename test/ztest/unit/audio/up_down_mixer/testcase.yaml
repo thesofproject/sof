@@ -16,3 +16,13 @@ tests:
   sof.unit.audio.up_down_mixer:
     platform_allow:
       - native_sim
+  sof.unit.audio.up_down_mixer.arm:
+    platform_allow:
+      - native_sim
+    extra_args:
+      - UDM_TEST_SIMD=arm
+  sof.unit.audio.up_down_mixer.riscv:
+    platform_allow:
+      - native_sim
+    extra_args:
+      - UDM_TEST_SIMD=riscv
