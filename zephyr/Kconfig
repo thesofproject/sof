@@ -276,6 +276,19 @@ config ZEPHYR_NATIVE_DRIVERS
 	  dai-zephyr
 	  will be used instead of the legacy SOF drivers.
 
+config SOF_HOST_DMA_IDLE_LTR
+	bool "Relax the latency tolerance while capture host DMA is idle"
+	depends on SOC_ACE30 && ZEPHYR_NATIVE_DRIVERS
+	default y
+	help
+	  The audio controller reports a latency tolerance (LTR) for each
+	  running host DMA. A capture host DMA that has nothing to send, such
+	  as a wake-on-voice capture waiting for a detection, keeps the
+	  platform out of the deeper S0ix substates while the stream is open.
+	  With this option the firmware reports no latency requirement while
+	  every running host DMA is an idle capture DMA, and hands the LTR
+	  back to the hardware before the host copier writes data for it.
+
 config DMA_MTK_SOF_HOST_DMA
 	bool "MediaTek SOF host DMA driver"
 	default y if SOC_FAMILY_MTK && ZEPHYR_NATIVE_DRIVERS

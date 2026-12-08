@@ -312,8 +312,12 @@ static inline int z_vrfy_sof_dma_start(struct sof_dma *dma, uint32_t channel)
 	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
 
 	const struct device *z_dev = sof_dma_chan_vrfy(dma, channel);
+	int ret = dma_start(z_dev, channel);
 
-	return dma_start(z_dev, channel);
+	if (!ret)
+		sof_dma_ltr_start(dma, channel);
+
+	return ret;
 }
 #include <zephyr/syscalls/sof_dma_start_mrsh.c>
 
@@ -322,8 +326,12 @@ static inline int z_vrfy_sof_dma_stop(struct sof_dma *dma, uint32_t channel)
 	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
 
 	const struct device *z_dev = sof_dma_chan_vrfy(dma, channel);
+	int ret = dma_stop(z_dev, channel);
 
-	return dma_stop(z_dev, channel);
+	if (!ret)
+		sof_dma_ltr_stop(dma, channel);
+
+	return ret;
 }
 #include <zephyr/syscalls/sof_dma_stop_mrsh.c>
 
@@ -369,5 +377,16 @@ static inline int z_vrfy_sof_dma_resume(struct sof_dma *dma, uint32_t channel)
 	return dma_resume(z_dev, channel);
 }
 #include <zephyr/syscalls/sof_dma_resume_mrsh.c>
+
+static inline int z_vrfy_sof_dma_idle(struct sof_dma *dma, uint32_t channel, bool idle)
+{
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+
+	/* validates @dma and @channel, the device is not needed */
+	sof_dma_chan_vrfy(dma, channel);
+
+	return sof_dma_ltr_idle(dma, channel, idle);
+}
+#include <zephyr/syscalls/sof_dma_idle_mrsh.c>
 
 #endif /* CONFIG_SOF_USERSPACE_INTERFACE_DMA */
