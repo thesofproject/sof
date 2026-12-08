@@ -473,6 +473,10 @@ static uint32_t host_get_copy_bytes_normal(struct host_data *hd, struct comp_dev
 	uint32_t dma_copy_bytes;
 	int ret;
 
+#if CONFIG_SOF_HOST_DMA_IDLE_LTR
+	hd->nothing_to_send = false;
+#endif
+
 	/* get data sizes from DMA */
 	ret = host_get_status(dev, hd, &dma_stat);
 	if (ret < 0) {
@@ -511,6 +515,10 @@ static uint32_t host_get_copy_bytes_normal(struct host_data *hd, struct comp_dev
 	} else {
 		avail_samples = audio_stream_get_avail_samples(&buffer->stream);
 		free_samples = (dma_stat.free - hd->partial_size) / dma_sample_bytes;
+#if CONFIG_SOF_HOST_DMA_IDLE_LTR
+		hd->nothing_to_send = !avail_samples && !dma_stat.pending_length &&
+				      !hd->partial_size;
+#endif
 	}
 
 	dma_copy_bytes = MIN(avail_samples, free_samples) * dma_sample_bytes;
@@ -601,6 +609,52 @@ static inline bool stream_sync(struct host_data *hd, struct comp_dev *dev)
 }
 #endif
 
+#if CONFIG_SOF_HOST_DMA_IDLE_LTR
+/* copies in a row with nothing to send before a capture host DMA is idle */
+#define HOST_DMA_IDLE_COPIES	10
+
+/*
+ * Mark the capture host DMA idle while there is nothing to send, so that its
+ * latency tolerance can be relaxed, and busy again before writing data for it.
+ */
+static void host_dma_idle_update(struct host_data *hd, struct comp_dev *dev, bool busy)
+{
+	if (dev->direction != SOF_IPC_STREAM_CAPTURE)
+		return;
+
+	if (busy) {
+		hd->idle_copies = 0;
+		if (hd->dma_idle) {
+			hd->dma_idle = false;
+			sof_dma_idle(hd->dma, hd->chan_index, false);
+		}
+		return;
+	}
+
+	if (hd->dma_idle || ++hd->idle_copies < HOST_DMA_IDLE_COPIES)
+		return;
+
+	hd->idle_copies = 0;
+	hd->dma_idle = !sof_dma_idle(hd->dma, hd->chan_index, true);
+}
+
+static void host_dma_idle_reset(struct host_data *hd)
+{
+	hd->idle_copies = 0;
+	hd->dma_idle = false;
+}
+
+/* no source data, no data waiting for a reload and none pending in the DMA */
+static bool host_dma_nothing_to_send(struct host_data *hd)
+{
+	return hd->nothing_to_send && !hd->partial_size;
+}
+#else
+static inline void host_dma_idle_update(struct host_data *hd, struct comp_dev *dev, bool busy) { }
+static inline void host_dma_idle_reset(struct host_data *hd) { }
+static inline bool host_dma_nothing_to_send(struct host_data *hd) { return false; }
+#endif
+
 /**
  * Performs copy operation for host component working in normal mode.
  * It means DMA works continuously and doesn't need reconfiguration.
@@ -632,9 +686,12 @@ static int host_copy_normal(struct host_data *hd, struct comp_dev *dev, copy_cal
 			}
 		}
 
+		host_dma_idle_update(hd, dev, !host_dma_nothing_to_send(hd));
+
 		return 0;
 	}
 
+	host_dma_idle_update(hd, dev, true);
 	cb(dev, copy_bytes);
 
 	hd->partial_size += copy_bytes;
@@ -726,6 +783,7 @@ int host_common_trigger(struct host_data *hd, struct comp_dev *dev, int cmd)
 	switch (cmd) {
 	case COMP_TRIGGER_START:
 		hd->partial_size = 0;
+		host_dma_idle_reset(hd);
 		ret = sof_dma_start(hd->dma, hd->chan_index);
 		if (ret < 0)
 			comp_err(dev, "dma_start() failed, ret = %d",
@@ -733,6 +791,7 @@ int host_common_trigger(struct host_data *hd, struct comp_dev *dev, int cmd)
 		break;
 	case COMP_TRIGGER_STOP:
 	case COMP_TRIGGER_XRUN:
+		host_dma_idle_reset(hd);
 		ret = sof_dma_stop(hd->dma, hd->chan_index);
 		if (ret < 0)
 			comp_err(dev, "dma stop failed: %d",
