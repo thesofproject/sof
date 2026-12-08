@@ -132,7 +132,23 @@ __cold static int webrtc_ns2_init(struct processing_module *mod)
 	return 0;
 }
 
-__cold static int webrtc_ns2_prepare(struct processing_module *mod,
+__cold /*
+ * Start half a frame in: 5 ms of silence in the input and 5 ms in the output, so the frame
+ * completes 5 ms away from the AEC's (no shared 1 ms tick). Total delay stays 10 ms.
+ */
+static void webrtc_ns2_prime(struct webrtc_ns2_comp_data *cd)
+{
+	int c;
+
+	cd->buffered_in_frames = WEBRTC_NS2_FRAME_SAMPLES / 2;
+	cd->buffered_out_frames = WEBRTC_NS2_FRAME_SAMPLES / 2;
+	for (c = 0; c < cd->channels; c++) {
+		memset(cd->in_buf[c], 0, sizeof(float) * cd->buffered_in_frames);
+		memset(cd->out_fifo[c], 0, sizeof(float) * cd->buffered_out_frames);
+	}
+}
+
+static int webrtc_ns2_prepare(struct processing_module *mod,
 				     struct sof_source **sources, int num_of_sources,
 				     struct sof_sink **sinks, int num_of_sinks)
 {
@@ -193,10 +209,7 @@ __cold static int webrtc_ns2_prepare(struct processing_module *mod,
 		}
 	}
 
-	cd->buffered_in_frames = 0;
-	for (ret = 0; ret < cd->channels; ret++)
-		memset(cd->out_fifo[ret], 0, sizeof(float) * WEBRTC_NS2_FRAME_SAMPLES);
-	cd->buffered_out_frames = WEBRTC_NS2_FRAME_SAMPLES;
+	webrtc_ns2_prime(cd);
 	cd->last_vad = -1; /* unknown */
 	cd->configured = true;
 	return 0;
@@ -360,13 +373,9 @@ static int webrtc_ns2_process(struct processing_module *mod,
 static int webrtc_ns2_reset(struct processing_module *mod)
 {
 	struct webrtc_ns2_comp_data *cd = module_get_private_data(mod);
-	int c;
 
 	comp_dbg(mod->dev, "webrtc_ns2: reset");
-	cd->buffered_in_frames = 0;
-	for (c = 0; c < cd->channels; c++)
-		memset(cd->out_fifo[c], 0, sizeof(float) * WEBRTC_NS2_FRAME_SAMPLES);
-	cd->buffered_out_frames = WEBRTC_NS2_FRAME_SAMPLES;
+	webrtc_ns2_prime(cd);
 	cd->last_vad = -1;
 
 	if (cd->backend->reset)
