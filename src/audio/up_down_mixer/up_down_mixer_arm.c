@@ -62,6 +62,9 @@ static inline bool udm_row_no_sat(const struct up_down_mixer_row *row)
 	return sum < 0x80000000ULL || (all_nonneg && sum == 0x80000000ULL);
 }
 
+#if (defined(__aarch64__) && defined(__ARM_NEON)) || \
+	(defined(__ARM_FEATURE_DSP) && (__ARM_FEATURE_DSP == 1))
+
 /* Check whether the entire matrix is a 1:1 identity channel copy */
 static inline bool udm_is_identity_copy(const struct up_down_mixer_matrix *m)
 {
@@ -104,6 +107,8 @@ static inline bool udm_is_stereo_to_mono_half(const struct up_down_mixer_matrix 
 	return (row->in_slot[0] == 0 && row->in_slot[1] == 1) ||
 	       (row->in_slot[0] == 1 && row->in_slot[1] == 0);
 }
+
+#endif /* (__aarch64__ && __ARM_NEON) || __ARM_FEATURE_DSP */
 
 /* 32-bit container sample to Q1.31 (shift = 0 for s32, 8 for s24) */
 static inline int32_t udm_load32(int32_t x, const int shift)
