@@ -33,6 +33,10 @@ else()
       -Wno-implicit-function-declaration
       -Wno-unused-function
       -DFLOAT_APPROX
+      -O3
+      -ffast-math
+      -finline-functions
+      -funroll-loops
       -Dmalloc=webrtc_ns2_malloc
       -Dcalloc=webrtc_ns2_calloc
       -Dfree=webrtc_ns2_free
