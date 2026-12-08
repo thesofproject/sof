@@ -339,22 +339,31 @@ PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-tgl-nocodec-rtcaec.bin"
 "development/cavs-nocodec-webrtc-ns\;sof-tgl-nocodec-webrtc-ns\;PLATFORM=tgl,\
 PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-tgl-nocodec-webrtc-ns.bin"
 
-# WebRTC AEC echo canceller (dual SSP lbm_mode: mic + ref) on TGL/PTL nocodec
+# WebRTC AEC echo canceller (dual SSP lbm_mode: mic + ref) on TGL/PTL nocodec.
+# The TGL targets keep the 256 kB heap of the Float AEC and AECm.
 "development/cavs-nocodec-webrtc-aec\;sof-tgl-nocodec-webrtc-aec\;PLATFORM=tgl,\
-PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-tgl-nocodec-webrtc-aec.bin"
+AEC_HEAP_BYTES=262144,PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-tgl-nocodec-webrtc-aec.bin"
 "development/cavs-nocodec-webrtc-aec\;sof-ptl-nocodec-webrtc-aec\;PLATFORM=ptl,\
 PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-ptl-nocodec-webrtc-aec.bin"
 "development/cavs-nocodec-webrtc-aec\;sof-tgl-nocodec-webrtc-aec-16k\;PLATFORM=tgl,\
-AEC_RATE=16000,AEC_HW_CONF_ID=1,PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-tgl-nocodec-webrtc-aec-16k.bin"
+AEC_HEAP_BYTES=262144,AEC_RATE=16000,AEC_HW_CONF_ID=1,PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-tgl-nocodec-webrtc-aec-16k.bin"
 "development/cavs-nocodec-webrtc-aec\;sof-ptl-nocodec-webrtc-aec-16k\;PLATFORM=ptl,\
 AEC_RATE=16000,AEC_HW_CONF_ID=1,PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-ptl-nocodec-webrtc-aec-16k.bin"
+# Stereo reference with a mono output. The microphone is stereo too and the
+# AEC averages it, since the kernel requires the same format on both AEC
+# input pins.
 "development/cavs-nocodec-webrtc-aec\;sof-ptl-nocodec-webrtc-aec-2r1c\;PLATFORM=ptl,\
-AEC_RATE=16000,AEC_HW_CONF_ID=1,MIC_CH=1,REF_CH=2,MIC_CH_CFG=0,MIC_CH_MAP=0xFFFFFFF0,\
+AEC_RATE=16000,AEC_HW_CONF_ID=1,OUT_CH=1,OUT_CH_CFG=0,OUT_CH_MAP=0xFFFFFFF0,\
 PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-ptl-nocodec-webrtc-aec-2r1c.bin"
+# Stereo microphone and stereo reference into a mono output with the wov
+# blob, as the SoundWire stereo reference WoV AEC
+"development/cavs-nocodec-webrtc-aec\;sof-ptl-nocodec-webrtc-aec-wov\;PLATFORM=ptl,\
+AEC_RATE=16000,AEC_HW_CONF_ID=1,OUT_CH=1,OUT_CH_CFG=0,OUT_CH_MAP=0xFFFFFFF0,AEC_PARAMS=wov,\
+PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-ptl-nocodec-webrtc-aec-wov.bin"
 
 # WebRTC AEC hybrid DMIC0 capture + SSP2 digital loopback (lbm_mode) echo reference
 "development/cavs-dmic-ssp-lbm-webrtc-aec\;sof-tgl-dmic-ssp-lbm-webrtc-aec\;PLATFORM=tgl,\
-PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-tgl-dmic-ssp-lbm-webrtc-aec.bin"
+AEC_HEAP_BYTES=262144,PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-tgl-dmic-ssp-lbm-webrtc-aec.bin"
 "development/cavs-dmic-ssp-lbm-webrtc-aec\;sof-ptl-dmic-ssp-lbm-webrtc-aec\;PLATFORM=ptl,\
 PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-ptl-dmic-ssp-lbm-webrtc-aec.bin"
 
