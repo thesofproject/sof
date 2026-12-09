@@ -807,6 +807,64 @@ static void cadence_release_input(struct processing_module *mod, struct sof_sour
 	cd->stream_pos += bytes;
 }
 
+/** Notify the host and the sink once about the end of the stream. */
+static void cadence_codec_notify_eos(struct processing_module *mod, struct sof_sink *sink)
+{
+	struct cadence_codec_data *cd = module_get_private_data(mod);
+	struct module_data *codec = &mod->priv;
+
+	if (codec->mpd.eos_notification_sent)
+		return;
+
+	ipc_msg_send(cd->msg, NULL, false);
+	codec->mpd.eos_notification_sent = true;
+
+	/* Set EOS for the sink as we are not going to produce more data */
+	audio_buffer_set_eos(sof_audio_buffer_from_sink(sink));
+}
+
+/**
+ * Stop decoding the stream after a codec error.
+ *
+ * The error is returned once to report it to the host, the remaining input of
+ * the stream is dropped to not to block the host and the end of stream is
+ * signalled on drain to complete it.
+ */
+static int cadence_codec_fail(struct processing_module *mod, int ret)
+{
+	struct cadence_codec_data *cd = module_get_private_data(mod);
+
+	comp_err(mod->dev, "codec error %#x, stop decoding the stream", ret);
+	cd->failed = true;
+
+	return ret;
+}
+
+static int cadence_codec_drop_input(struct processing_module *mod, struct sof_source *source,
+				    struct sof_sink *sink)
+{
+	struct module_data *codec = &mod->priv;
+	size_t avail = source_get_data_available(source);
+	const void *data_ptr, *buffer_start;
+	size_t buffer_size;
+	int ret;
+
+	if (avail) {
+		ret = source_get_data(source, avail, &data_ptr, &buffer_start, &buffer_size);
+		if (ret)
+			return ret;
+
+		cadence_release_input(mod, source, avail);
+	}
+
+	if (mod->dev->expect_eos) {
+		codec->mpd.eos_reached = true;
+		cadence_codec_notify_eos(mod, sink);
+	}
+
+	return 0;
+}
+
 static int cadence_codec_process(struct processing_module *mod, struct sof_source **sources,
 				 int num_of_sources, struct sof_sink **sinks, int num_of_sinks)
 {
@@ -821,6 +879,9 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 	uint32_t remaining = in_size;
 	size_t input_size;
 	int ret;
+
+	if (cd->failed)
+		return cadence_codec_drop_input(mod, sources[0], sinks[0]);
 
 	input_size = cadence_input_size(mod);
 
@@ -843,7 +904,7 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 		ret = cadence_codec_init_process(mod);
 		if (ret) {
 			source_release_data(sources[0], 0);
-			return ret;
+			return cadence_codec_fail(mod, ret);
 		}
 
 		remaining -= codec->mpd.consumed;
@@ -897,16 +958,11 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 	ret = cadence_codec_process_data(mod, NULL);
 	if (ret) {
 		source_release_data(sources[0], 0);
-		return ret;
+		return cadence_codec_fail(mod, ret);
 	}
 
-	if (codec->mpd.eos_reached && !codec->mpd.eos_notification_sent) {
-		ipc_msg_send(cd->msg, NULL, false);
-		codec->mpd.eos_notification_sent = true;
-
-		/* Set EOS for the sink as we are not going to produce more data */
-		audio_buffer_set_eos(sof_audio_buffer_from_sink(sinks[0]));
-	}
+	if (codec->mpd.eos_reached)
+		cadence_codec_notify_eos(mod, sinks[0]);
 
 	cadence_flac_dec_convert_output(mod);
 	cadence_stereo_to_mono(mod);
@@ -1023,6 +1079,7 @@ static int cadence_codec_reset(struct processing_module *mod)
 	cd->stream_pos = 0;
 	cd->stream_end = 0;
 	cd->flac_bps = 0;
+	cd->failed = false;
 
 	return 0;
 }
@@ -1031,7 +1088,12 @@ static bool cadence_is_ready_to_process(struct processing_module *mod,
 					struct sof_source **sources, int num_of_sources,
 					struct sof_sink **sinks, int num_of_sinks)
 {
+	struct cadence_codec_data *cd = module_get_private_data(mod);
 	struct module_data *codec = &mod->priv;
+
+	/* drop the input and signal the end of stream after an error */
+	if (cd->failed)
+		return true;
 
 	if (source_get_data_available(sources[0]) < cadence_input_size(mod) ||
 	    sink_get_free_size(sinks[0]) < codec->mpd.out_buff_size)
