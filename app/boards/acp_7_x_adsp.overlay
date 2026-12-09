@@ -1,0 +1,13 @@
+/*
+ * Copyright(c) 2026 AMD. All rights reserved.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * Boot clock is 196.608 MHz, as set by BIOS. After the ACLK bump the
+ * firmware publishes the real rate to Zephyr at runtime.
+ */
+&cpu0 {
+	clock-frequency = <196608000>;
+};
