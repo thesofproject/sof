@@ -674,6 +674,105 @@ static void cadence_stereo_to_mono(struct processing_module *mod)
 	codec->mpd.produced = frames * cd->mono_sample_bytes;
 }
 
+/*
+ * The FLAC library writes the samples in a layout given by the bit depth of
+ * the stream, it does not follow the configured bits per sample:
+ *  8 bit: 16 bit words, the sample is in the 8 most significant bits
+ * 12 bit: 32 bit words, the sample is in the 12 least significant bits
+ * 16 bit: 16 bit words
+ * 20 bit: 32 bit words, the sample is in the 20 least significant bits
+ * 24 bit: 32 bit words, the sample is in the 24 most significant bits
+ *
+ * The host selects S16_LE for streams up to 16 bits and S32_LE above, check
+ * that the decoder output matches and can be converted in place to it.
+ */
+static int cadence_flac_dec_check_output(struct processing_module *mod)
+{
+	struct cadence_codec_data *cd = module_get_private_data(mod);
+	uint32_t depth = cd->base_cfg.audio_fmt.depth;
+	struct comp_dev *dev = mod->dev;
+	int bps = 0;
+	int ret;
+
+	if (cd->api_id != CADENCE_CODEC_FLAC_DEC_ID)
+		return 0;
+
+	cd->flac_bps = 0;
+
+	API_CALL(cd, XA_API_CMD_GET_CONFIG_PARAM, XA_FLAC_DEC_CONFIG_PARAM_BITS_PER_SAMPLE,
+		 &bps, ret);
+	if (ret != LIB_NO_ERROR) {
+		comp_err(dev, "failed to get bits per sample: %#x", ret);
+		return -EINVAL;
+	}
+
+	switch (bps) {
+	case 8:
+	case 12:
+	case 16:
+		ret = depth == IPC4_DEPTH_16BIT;
+		break;
+	case 20:
+	case 24:
+		ret = depth == IPC4_DEPTH_32BIT;
+		break;
+	default:
+		ret = 0;
+		break;
+	}
+
+	if (!ret) {
+		comp_err(dev, "Unsupported %d bit FLAC stream for %u bit output", bps, depth);
+		return -EINVAL;
+	}
+
+	comp_info(dev, "%d bit FLAC stream, %u bit output, output buffer %u bytes",
+		  bps, depth, mod->priv.mpd.out_buff_size);
+	cd->flac_bps = bps;
+
+	return 0;
+}
+
+/** Convert the FLAC decoder output in place to the pipeline sample format. */
+static void cadence_flac_dec_convert_output(struct processing_module *mod)
+{
+	struct cadence_codec_data *cd = module_get_private_data(mod);
+	struct module_data *codec = &mod->priv;
+	uint32_t samples;
+	uint32_t i;
+
+	if (!codec->mpd.produced)
+		return;
+
+	switch (cd->flac_bps) {
+	case 12:
+		{
+			/* LSB aligned 32 bit to S16_LE */
+			const int32_t *in = codec->mpd.out_buff;
+			int16_t *out = codec->mpd.out_buff;
+
+			samples = codec->mpd.produced / sizeof(int32_t);
+			for (i = 0; i < samples; i++)
+				out[i] = (int16_t)((uint32_t)in[i] << 4);
+			codec->mpd.produced = samples * sizeof(int16_t);
+		}
+		break;
+	case 20:
+		{
+			/* LSB aligned 32 bit to S32_LE */
+			int32_t *buf = codec->mpd.out_buff;
+
+			samples = codec->mpd.produced / sizeof(int32_t);
+			for (i = 0; i < samples; i++)
+				buf[i] = (int32_t)((uint32_t)buf[i] << 12);
+		}
+		break;
+	default:
+		/* 8 (in S16_LE), 16 and 24 bit are in the pipeline format */
+		break;
+	}
+}
+
 /**
  * Number of input bytes to pass to the codec in one call.
  *
@@ -758,7 +857,15 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 			codec->mpd.consumed = 0;
 			return 0;
 		}
+
+		ret = cadence_flac_dec_check_output(mod);
+		if (ret)
+			return ret;
 	}
+
+	/* Do not decode a FLAC stream with unsupported output format */
+	if (cd->api_id == CADENCE_CODEC_FLAC_DEC_ID && !cd->flac_bps)
+		return -EINVAL;
 
 	codec->mpd.consumed = 0;
 
@@ -799,6 +906,7 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 		audio_buffer_set_eos(sof_audio_buffer_from_sink(sinks[0]));
 	}
 
+	cadence_flac_dec_convert_output(mod);
 	cadence_stereo_to_mono(mod);
 
 	/* do not proceed if not enough free space left */
@@ -911,6 +1019,7 @@ static int cadence_codec_reset(struct processing_module *mod)
 	codec->mpd.init_done = 0;
 	cd->stream_pos = 0;
 	cd->stream_end = 0;
+	cd->flac_bps = 0;
 
 	return 0;
 }
