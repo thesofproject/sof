@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# Copyright(c) 2026 Sound Open Firmware. All rights reserved.
+# Copyright(c) 2026 Sound Open Firmware Authors. All rights reserved.
 #
 # Cross-architecture side-by-side bit-exactness ztest comparing the ARM and
 # RISC-V SIMD up/down mixer kernels against the generic C reference kernel.

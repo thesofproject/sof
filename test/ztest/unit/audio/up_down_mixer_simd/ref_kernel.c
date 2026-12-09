@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 //
-// Copyright(c) 2026 Sound Open Firmware. All rights reserved.
+// Copyright(c) 2026 Sound Open Firmware Authors. All rights reserved.
 
 /*
  * Compile up_down_mixer_generic.c under ref_mix_* symbol names so the
