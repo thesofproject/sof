@@ -841,8 +841,10 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 
 		codec->mpd.avail = input_size;
 		ret = cadence_codec_init_process(mod);
-		if (ret)
+		if (ret) {
+			source_release_data(sources[0], 0);
 			return ret;
+		}
 
 		remaining -= codec->mpd.consumed;
 		cadence_release_input(mod, sources[0], codec->mpd.consumed);
@@ -919,6 +921,7 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 			      &sink_bytes);
 	if (ret) {
 		comp_err(dev, "cannot get sink buffer");
+		source_release_data(sources[0], 0);
 		return ret;
 	}
 
