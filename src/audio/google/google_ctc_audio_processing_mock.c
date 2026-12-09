@@ -13,6 +13,7 @@
 #include "ipc/topology.h"
 
 struct GoogleCtcAudioProcessingState {
+	int dummy;
 };
 
 GoogleCtcAudioProcessingState *GoogleCtcAudioProcessingCreate(void)

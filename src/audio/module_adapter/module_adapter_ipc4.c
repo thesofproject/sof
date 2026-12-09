@@ -16,6 +16,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/pipeline.h>
 #include <sof/common.h>
+#include <sof/lib/uuid.h>
 #include <sof/platform.h>
 #include <sof/ut.h>
 #include <rtos/interrupt.h>
@@ -24,6 +25,10 @@
 #include <stdint.h>
 
 LOG_MODULE_DECLARE(module_adapter, CONFIG_SOF_LOG_LEVEL);
+
+#if IS_ENABLED(CONFIG_COMP_GOOGLE_CTC_AUDIO_PROCESSING)
+static const struct sof_uuid google_ctc_uuid = SOF_REG_UUID(google_ctc_audio_processing);
+#endif
 
 int module_ext_init_decode(const struct comp_driver *drv, struct module_ext_init_data *ext_data,
 			   struct ipc_config_process *spec)
@@ -132,8 +137,25 @@ int module_adapter_init_data(struct comp_dev *dev,
 
 	if (cfg == NULL)
 		return -EINVAL;
-	if (cfgsz < sizeof(cfg->base_cfg))
+	if (cfgsz < sizeof(cfg->base_cfg)) {
+#if IS_ENABLED(CONFIG_COMP_GOOGLE_CTC_AUDIO_PROCESSING)
+		/*
+		 * Google CTC may receive compact IPC4 init payloads smaller than
+		 * ipc4_base_module_cfg; zero-pad the remaining fields strictly
+		 * for CTC while keeping strict validation for all other modules.
+		 */
+		if (dev->drv->uid &&
+		    !memcmp(dev->drv->uid, &google_ctc_uuid, UUID_SIZE)) {
+			memset(&dst->base_cfg, 0, sizeof(dst->base_cfg));
+			if (cfgsz > 0)
+				memcpy(&dst->base_cfg, cfg, cfgsz);
+			dst->size = cfgsz;
+			dst->avail = true;
+			return 0;
+		}
+#endif
 		return -EINVAL;
+	}
 
 	dst->base_cfg = cfg->base_cfg;
 	dst->size = cfgsz;
