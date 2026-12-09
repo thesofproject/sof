@@ -923,12 +923,8 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 
 		ret = cadence_flac_dec_check_output(mod);
 		if (ret)
-			return ret;
+			return cadence_codec_fail(mod, ret);
 	}
-
-	/* Do not decode a FLAC stream with unsupported output format */
-	if (cd->api_id == CADENCE_CODEC_FLAC_DEC_ID && !cd->flac_bps)
-		return -EINVAL;
 
 	codec->mpd.consumed = 0;
 
