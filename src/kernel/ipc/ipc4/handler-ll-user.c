@@ -103,7 +103,7 @@ __cold static int ipc4_user_set_pipeline_state_multicore(struct ipc4_message_req
 		IDC_PPL_STATE_PHASE_TRIGGER,
 	};
 	struct ipc *ipc = ipc_get();
-	struct ipc_user *pdata = ipc->ipc_user_pdata;
+	struct ipc_user *pdata = ipc_user_get();
 	struct ipc4_pipeline_set_state state;
 	struct ipc_comp_dev *ppl_icd;
 	unsigned int i, j;
