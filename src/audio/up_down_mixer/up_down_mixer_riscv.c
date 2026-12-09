@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 //
-// Copyright(c) 2026 Sound Open Firmware. All rights reserved.
+// Copyright(c) 2026 Sound Open Firmware Authors. All rights reserved.
 
 /*
  * RISC-V SIMD and DSP mix kernel of the up/down mixer.
