@@ -38,6 +38,10 @@
 
 LOG_MODULE_REGISTER(platform_file, CONFIG_SOF_LOG_LEVEL);
 
+/* Boot clock is 196.608 MHz (devicetree); the shared AMD header defaults to 600 MHz. */
+#undef CLK_DEFAULT_CPU_HZ
+#define CLK_DEFAULT_CPU_HZ 196608000
+
 #define INTERRUPT_DISABLE 0
 extern void acp_dsp_to_host_intr_trig(void);
 struct sof;
@@ -139,6 +143,17 @@ int platform_init(struct sof *sof)
 	int ret;
 
 	platform_clock_init(sof);
+
+	/*
+	 * Set up the audio PLL and ACLK first: this also publishes the real
+	 * clock rate to Zephyr, which the schedulers below read once at init
+	 * (ticks per ms).
+	 */
+	acp_clk_tick_cnt_enable();
+	/* Boot-time ACLK setup only. Stream start must not call this. */
+	acp_change_clock_notify(CLK_MAX_CPU_HZ);
+	clock_set_freq(CLK_CPU(cpu_get_id()), CLK_MAX_CPU_HZ);
+
 	scheduler_init_edf();
 	/* init low latency domains and schedulers */
 	/* CONFIG_SYSTICK_PERIOD set as PLATFORM_DEFAULT_CLOCK */
@@ -147,10 +162,6 @@ int platform_init(struct sof *sof)
 
 	/*CONFIG_SYSTICK_PERIOD hardcoded as 200000*/
 	sa_init(sof, 200000);
-	acp_clk_tick_cnt_enable();
-	/* Boot-time ACLK setup only. Stream start must not call this. */
-	acp_change_clock_notify(CLK_MAX_CPU_HZ);
-	clock_set_freq(CLK_CPU(cpu_get_id()), CLK_MAX_CPU_HZ);
 
 	/*
 	 * Clear DMA linked-list IO stutter and PWA defaults before
