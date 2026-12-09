@@ -8,9 +8,10 @@
  * threads can write objects in the RW area, only read objects in the RO
  * area, such as the user scheduler descriptors, and the kernel allocator
  * state is not in user memory. Also checks the kernel DMA objects that
- * live in the RW area and the kernel DMA wrappers.
+ * live in the RW area, the kernel DMA wrappers and the DMA device grants.
  */
 
+#include <rtos/userspace_helper.h>
 #include <sof/boot_test.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
@@ -33,6 +34,9 @@ static K_THREAD_STACK_DEFINE(user_stack, USER_STACKSIZE);
 /* kernel-only, checked to be outside the areas */
 static uint32_t kernel_only_word;
 
+/* kernel object that no user thread is granted */
+static K_SEM_DEFINE(decoy_sem, 0, 1);
+
 static uint32_t *rw_obj;
 static uint32_t *ro_obj;
 
@@ -45,6 +49,8 @@ enum karea_test_case {
 	KAREA_WRITE_RO,
 	/* write the user scheduler list of the current core */
 	KAREA_WRITE_SCHEDULERS,
+	/* use the semaphore in p3, then write the RW object */
+	KAREA_USE_SEM,
 };
 
 static void user_function(void *p1, void *p2, void *p3)
@@ -73,6 +79,11 @@ static void user_function(void *p1, void *p2, void *p3)
 		zassert_not_null(obj);
 		obj[0] = 0;
 		break;
+	case KAREA_USE_SEM:
+		/* only reached with a permission on the semaphore */
+		(void)k_sem_count_get(p3);
+		obj[0] = TEST_PATTERN;
+		return;
 	default:
 		zassert_unreachable("unknown test case");
 	}
@@ -80,15 +91,19 @@ static void user_function(void *p1, void *p2, void *p3)
 	zassert_unreachable("write to the RO area did not fault");
 }
 
-static void run_case(enum karea_test_case test_case, uint32_t *obj, bool expect_fault)
+static void run_case_ext(enum karea_test_case test_case, uint32_t *obj, void *arg,
+			 bool expect_fault, bool grant_dma)
 {
 	int ret;
 
 	k_thread_create(&user_thread, user_stack, USER_STACKSIZE,
 			user_function, (void *)(uintptr_t)test_case, obj,
-			(void *)(uintptr_t)cpu_get_id(), -1, K_USER, K_FOREVER);
+			arg, -1, K_USER, K_FOREVER);
 	k_thread_cpu_pin(&user_thread, cpu_get_id());
 	k_mem_domain_add_thread(zephyr_ll_mem_domain(), &user_thread);
+
+	if (grant_dma)
+		user_grant_dma_access_all(&user_thread);
 
 	if (expect_fault)
 		sof_boot_test_set_fault_valid(&user_thread);
@@ -99,6 +114,11 @@ static void run_case(enum karea_test_case test_case, uint32_t *obj, bool expect_
 	sof_boot_test_set_fault_valid(NULL);
 
 	zassert_equal(ret, 0, "user thread join failed: %d", ret);
+}
+
+static void run_case(enum karea_test_case test_case, uint32_t *obj, bool expect_fault)
+{
+	run_case_ext(test_case, obj, (void *)(uintptr_t)cpu_get_id(), expect_fault, false);
 }
 
 static void *ll_karea_setup(void)
@@ -223,6 +243,25 @@ ZTEST(userspace_ll_karea, dma_kernel_device)
 	zassert_equal(ret, 0, "get_attribute failed: %d", ret);
 	zassert_not_equal(align, 0);
 	sof_dma_put(dma);
+}
+
+ZTEST(userspace_ll_karea, dma_grant_kernel_device)
+{
+	struct sof_dma *dma = sof_dma_get(SOF_DMA_DIR_HMEM_TO_LMEM, 0, SOF_DMA_DEV_HOST,
+					  SOF_DMA_ACCESS_SHARED);
+	const struct device *z_dev;
+
+	zassert_not_null(dma, "no host DMA");
+
+	/* user threads can write dma[]: the DMA grants must not use it */
+	z_dev = dma->z_dev;
+	dma->z_dev = (const struct device *)&decoy_sem;
+	rw_obj[0] = 0;
+	run_case_ext(KAREA_USE_SEM, rw_obj, &decoy_sem, true, true);
+	dma->z_dev = z_dev;
+	sof_dma_put(dma);
+
+	zassert_equal(rw_obj[0], 0, "semaphore granted through dma[]");
 }
 
 ZTEST_SUITE(userspace_ll_karea, sof_boot_test_standalone_predicate, ll_karea_setup,
