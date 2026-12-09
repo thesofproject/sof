@@ -19,6 +19,8 @@
 #include <rtos/interrupt.h>
 #include <rtos/timer.h>
 #include <zephyr/kernel.h>
+#include <zephyr/drivers/timer/system_timer.h>
+#include <zephyr/logging/log_output.h>
 #include <rtos/alloc.h>
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
@@ -44,8 +46,9 @@ LOG_MODULE_REGISTER(acp_clk, CONFIG_SOF_LOG_LEVEL);
 DECLARE_TR_CTX(acp_clk_tr, SOF_UUID(acp_clk_uuid), LOG_LEVEL_INFO);
 
 /* Frequency tables */
-const struct freq_table platform_cpu_freq[] = {
-	{600000000, 600000 },
+/* Not const: updated at runtime with the clock read back from registers */
+struct freq_table platform_cpu_freq[] = {
+	{196608000, 196608 },
 };
 
 STATIC_ASSERT(ARRAY_SIZE(platform_cpu_freq) == NUM_CPU_FREQ,
@@ -448,6 +451,54 @@ void acp_clk_d3_sequence(void)
 	mp1_mailbox_send(ACPSMC_MSG_PllPowerState, ACP_AUDIOPLL_POWER_OFF_REQ_WITH_WOV_EN);
 }
 
+/*
+ * Publish the real core clock (derived from the clock registers) to the rest
+ * of the firmware: Zephyr timebase, log timestamps and the SOF frequency table.
+ */
+static void acp_clk_publish_rate(uint32_t hz)
+{
+	uint32_t old_hz = sys_clock_hw_cycles_per_sec();
+
+	if (!hz)
+		return;
+
+	if (hz != old_hz) {
+		tr_info(&acp_clk_tr, "timebase update %u Hz -> %u Hz", old_hz, hz);
+		z_sys_clock_hw_cycles_per_sec_update(hz);
+	}
+
+	platform_cpu_freq[0].freq = hz;
+	platform_cpu_freq[0].ticks_per_msec = hz / 1000;
+
+#if defined(CONFIG_LOG_OUTPUT)
+	log_output_timestamp_freq_set(hz);
+#endif
+
+	tr_info(&acp_clk_tr, "timebase %u Hz", sys_clock_hw_cycles_per_sec());
+}
+
+/*
+ * Convert a DFS divider code (DID) to the divider value multiplied by 4.
+ * This is the inverse of the DID encoding in change_clock_notify():
+ *   DID <= 64        : divider = DID / 4
+ *   64 < DID <= 96   : divider = (DID - 64) / 2 + 16
+ *   96 < DID <= 126  : divider = (DID - 96) + 32
+ * Returns 0 for codes that do not describe a valid divider.
+ */
+static uint32_t acp_did_to_div_x4(uint32_t did)
+{
+	if (did == 0)
+		return 0;
+	if (did <= 64)
+		return did;
+	if (did <= 96)
+		return 64 + (did - 64) * 2;
+	if (did <= 126)
+		return (did - 96 + 32) * 4;
+
+	return 0;
+}
+
 void change_clock_notify(uint32_t clock_freq)
 {
 	uint32_t final_did = 4; /* Default DID value */
@@ -458,6 +509,9 @@ void change_clock_notify(uint32_t clock_freq)
 	float boot_ref_clk = 0.0f;
 	acp_clock_type_t clock_type = acp_aclk_clock;
 	uint32_t err_before = io_reg_read(PU_REGISTER_BASE + ACP_ERROR_STATUS);
+	uint32_t div_x4;
+	uint32_t actual_hz;
+	clk6_pll_dfs_cntl_u_t dfs1_cntl;
 
 	acp_7_x_get_boot_ref_clock(&boot_ref_clk);
 
@@ -516,6 +570,18 @@ void change_clock_notify(uint32_t clock_freq)
 	tr_info(&acp_clk_tr, "aclk final_did 0x%x", final_did);
 	acp_clk_update_dfs_did((uint32_t)final_did, clock_type);
 
+	/* Actual ACLK from registers: PLL boot_ref / divider held in the DFS */
+	dfs1_cntl.u32All = acp_reg_read_via_smn(CLK6_PLL0_DFS1_CNTL, sizeof(uint32_t));
+	div_x4 = acp_did_to_div_x4((uint32_t)dfs1_cntl.bitfields.PLL0_DFS0_DIVIDER);
+	if (div_x4) {
+		actual_hz = (uint32_t)((boot_ref_clk * 4.0f * 1000000.0f) / (float)div_x4);
+		tr_info(&acp_clk_tr, "aclk actual %u MHz (boot_ref %u MHz / div x4 %u)",
+			actual_hz / 1000000U, (uint32_t)boot_ref_clk, div_x4);
+		acp_clk_publish_rate(actual_hz);
+	} else {
+		tr_err(&acp_clk_tr, "invalid ACLK divider code %u, timebase not updated",
+		       (uint32_t)dfs1_cntl.bitfields.PLL0_DFS0_DIVIDER);
+	}
 }
 void acp_change_clock_notify(uint32_t clock_freq)
 {
@@ -532,6 +598,7 @@ void acp_change_clock_notify(uint32_t clock_freq)
 uint32_t acp_clk_update_dfs_did(uint32_t did, uint32_t clk_type)
 {
 	uint32_t updated_clk = 0;
+	float clk_mhz = 0.0f;
 
 	if (clk_type == acp_aclk_clock) {
 		acp_cpl_aclk_dfs_did_update(true, 10, did);
@@ -540,7 +607,12 @@ uint32_t acp_clk_update_dfs_did(uint32_t did, uint32_t clk_type)
 	}
 	k_busy_wait(ACP_CLK_MEASURE_SETTLE_US);
 	acp_log_current_aclk("D0");
-	acp_get_current_clk(acp_aclk_clock, (float *)&updated_clk);
+	/* Convert the float MHz result to an integer instead of
+	 * type-punning the float's bits into a uint32_t.
+	 */
+	if (acp_get_current_clk(acp_aclk_clock, &clk_mhz) == 0) {
+		updated_clk = (uint32_t)clk_mhz;
+	}
 	return updated_clk;
 
 }
