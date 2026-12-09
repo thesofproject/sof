@@ -183,8 +183,11 @@ void user_grant_dma_access_all(struct k_thread *thread)
 	struct sof_dma *d;
 
 	for (d = info->dma_array; d < info->dma_array + info->num_dmas; d++) {
-		k_thread_access_grant(thread, d->z_dev);
-		LOG_DBG("Granted DMA device access: %s to thread %p", d->z_dev->name, thread);
+		/* user threads can write dma[], grant the kernel-only device */
+		const struct device *dev = sof_dma_kdev(d);
+
+		k_thread_access_grant(thread, dev);
+		LOG_DBG("Granted DMA device access: %s to thread %p", dev->name, thread);
 	}
 }
 
