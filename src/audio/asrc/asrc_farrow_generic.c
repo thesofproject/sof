@@ -4,7 +4,7 @@
 
 #include <sof/common.h>
 
-#if SOF_USE_HIFI(NONE, ASRC)
+#if SOF_USE_HIFI(NONE, ASRC) && !SOF_USE_ARM_SIMD(ASRC) && !SOF_USE_RISCV_SIMD(ASRC)
 
 #include "asrc_farrow.h"
 #include <sof/audio/format.h>
