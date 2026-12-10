@@ -13,6 +13,8 @@ sof_llext_build("aux1_fir"
 		../fir_hifi2ep.c
 		../fir_hifi3.c
 		../fir_hifi5.c
+		../fir_arm.c
+		../fir_riscv.c
 		${fir_float}
 	LIB openmodules
 )
