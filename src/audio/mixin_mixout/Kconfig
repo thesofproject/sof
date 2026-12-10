@@ -12,15 +12,27 @@ choice "MIXIN_MIXOUT_SIMD_LEVEL_SELECT"
 	prompt "choose which SIMD level used for MIXIN_MIXOUT module"
 	depends on COMP_MIXIN_MIXOUT
 	default MIXIN_MIXOUT_HIFI_MAX if XTENSA
-	default MIXIN_MIXOUT_ARM_SIMD if ARM
+	default MIXIN_MIXOUT_ARM_SIMD if ARM || ARM64
+	default MIXIN_MIXOUT_RISCV_SIMD if RISCV
 	default MIXIN_MIXOUT_HIFI_NONE
 
 	config MIXIN_MIXOUT_ARM_SIMD
 		prompt "choose ARM SIMD & DSP vector optimized MIXIN_MIXOUT module"
 		bool
-		depends on ARM
+		depends on ARM || ARM64
 		help
-			This option is used to build ARMv7E-M DSP / SIMD optimized MIXIN_MIXOUT code.
+			This option is used to build ARMv7E-M/v8-M DSP and AArch64 NEON
+			SIMD optimized MIXIN_MIXOUT code.
+
+	config MIXIN_MIXOUT_RISCV_SIMD
+		prompt "choose RISC-V SIMD optimized MIXIN_MIXOUT module"
+		bool
+		depends on RISCV
+		help
+		  This option builds RISC-V and ESP32-P4 PIE 128-bit SIMD
+		  optimized MIXIN_MIXOUT processing kernels for S16, S24, S32,
+		  and float formats, matching the generic C implementation on
+		  all gain and saturation corner cases.
 
 	config MIXIN_MIXOUT_HIFI_MAX
 		prompt "Max HiFi level available in the toolchain"
