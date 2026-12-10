@@ -36,10 +36,23 @@ if(CONFIG_ASAN)
 	target_compile_options(app PRIVATE -fno-omit-frame-pointer)
 endif()
 
+set(MIXER_TEST_SIMD "" CACHE STRING "Select mixer SIMD kernel for native_sim (arm or riscv)")
+if(MIXER_TEST_SIMD STREQUAL "arm")
+	target_compile_definitions(app PRIVATE -DCONFIG_MIXER_ARM_SIMD=1)
+	set(MIXER_KERNEL_SRC ${SOF_ROOT}/src/audio/mixer/mixer_arm.c)
+elseif(MIXER_TEST_SIMD STREQUAL "riscv")
+	target_compile_definitions(app PRIVATE -DCONFIG_MIXER_RISCV_SIMD=1)
+	set(MIXER_KERNEL_SRC ${SOF_ROOT}/src/audio/mixer/mixer_riscv.c)
+elseif(MIXER_TEST_SIMD STREQUAL "")
+	set(MIXER_KERNEL_SRC ${SOF_ROOT}/src/audio/mixer/mixer_generic.c)
+else()
+	message(FATAL_ERROR "Unsupported MIXER_TEST_SIMD='${MIXER_TEST_SIMD}' (expected 'arm' or 'riscv')")
+endif()
+
 target_sources(app PRIVATE
 	mixer_ztest.c
-	# the generic C mixing functions under test
-	${SOF_ROOT}/src/audio/mixer/mixer_generic.c
+	# the mixing functions under test
+	${MIXER_KERNEL_SRC}
 	# the test buffers
 	${SOF_ROOT}/zephyr/lib/alloc.c
 	${SOF_ROOT}/src/audio/buffers/comp_buffer.c

@@ -23,3 +23,15 @@ tests:
     platform_allow:
       - native_sim
     build_only: false
+  sof.unit.audio.mixer.arm:
+    platform_allow:
+      - native_sim
+    build_only: false
+    extra_args:
+      - MIXER_TEST_SIMD=arm
+  sof.unit.audio.mixer.riscv:
+    platform_allow:
+      - native_sim
+    build_only: false
+    extra_args:
+      - MIXER_TEST_SIMD=riscv

@@ -23,3 +23,15 @@ tests:
     platform_allow:
       - native_sim
     build_only: false
+  sof.unit.audio.dcblock.arm:
+    platform_allow:
+      - native_sim
+    build_only: false
+    extra_args:
+      - DCBLOCK_TEST_SIMD=arm
+  sof.unit.audio.dcblock.riscv:
+    platform_allow:
+      - native_sim
+    build_only: false
+    extra_args:
+      - DCBLOCK_TEST_SIMD=riscv
