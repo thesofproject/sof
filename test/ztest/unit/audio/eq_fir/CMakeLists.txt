@@ -32,6 +32,16 @@ target_compile_definitions(app PRIVATE
 	-DUNIT_TEST=1
 )
 
+# Optional SIMD kernel selection so native_sim CI exercises ARM/RISC-V FIR paths
+set(FIR_TEST_SIMD "" CACHE STRING "Select FIR SIMD kernel for testing (arm or riscv)")
+if(FIR_TEST_SIMD STREQUAL "arm")
+	target_compile_definitions(app PRIVATE -DCONFIG_FILTER_ARM_SIMD=1)
+elseif(FIR_TEST_SIMD STREQUAL "riscv")
+	target_compile_definitions(app PRIVATE -DCONFIG_FILTER_RISCV_SIMD=1)
+elseif(NOT FIR_TEST_SIMD STREQUAL "")
+	message(FATAL_ERROR "Unsupported FIR_TEST_SIMD='${FIR_TEST_SIMD}' (expected 'arm' or 'riscv')")
+endif()
+
 # Keep full ASan/LSan allocation stacks (twister --enable-asan --enable-lsan)
 if(CONFIG_ASAN)
 	target_compile_options(app PRIVATE -fno-omit-frame-pointer)
@@ -44,7 +54,11 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/src/audio/eq_fir/eq_fir.c
 	${SOF_ROOT}/src/audio/eq_fir/eq_fir_ipc3.c
 	${SOF_ROOT}/src/audio/eq_fir/eq_fir_generic.c
+	${SOF_ROOT}/src/audio/eq_fir/eq_fir_arm.c
+	${SOF_ROOT}/src/audio/eq_fir/eq_fir_riscv.c
 	${SOF_ROOT}/src/math/fir_generic.c
+	${SOF_ROOT}/src/math/fir_arm.c
+	${SOF_ROOT}/src/math/fir_riscv.c
 	${SOF_ROOT}/src/math/fir_float.c
 	# The HiFi variants compile to nothing on native_sim
 	${SOF_ROOT}/src/audio/eq_fir/eq_fir_hifi2ep.c

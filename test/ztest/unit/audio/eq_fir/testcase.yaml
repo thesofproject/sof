@@ -23,3 +23,15 @@ tests:
     platform_allow:
       - native_sim
     build_only: false
+  sof.unit.audio.eq_fir.arm:
+    platform_allow:
+      - native_sim
+    build_only: false
+    extra_args:
+      - FIR_TEST_SIMD=arm
+  sof.unit.audio.eq_fir.riscv:
+    platform_allow:
+      - native_sim
+    build_only: false
+    extra_args:
+      - FIR_TEST_SIMD=riscv
