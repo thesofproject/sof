@@ -4,7 +4,7 @@
 
 #include "aria.h"
 
-#if SOF_USE_HIFI(NONE, ARIA)
+#if SOF_USE_HIFI(NONE, ARIA) && !SOF_USE_ARM_SIMD(ARIA) && !SOF_USE_RISCV_SIMD(ARIA)
 
 extern const int32_t sof_aria_index_tab[];
 
