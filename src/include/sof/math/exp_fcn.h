@@ -10,6 +10,7 @@
 #ifndef __SOFM_EXP_FCN_H__
 #define __SOFM_EXP_FCN_H__
 
+#include <sof/common.h>
 #include <stdint.h>
 
 #if defined(__XCC__)
@@ -21,11 +22,16 @@
 #define SOFM_EXPONENTIAL_HIFI4 1
 #elif XCHAL_HAVE_HIFI3 == 1
 #define SOFM_EXPONENTIAL_HIFI3 1
+#else
+#define EXPONENTIAL_GENERIC 1
 #endif
+#elif SOF_USE_ARM_SIMD(MATH_EXP)
+#define SOFM_EXPONENTIAL_ARM 1
+#elif SOF_USE_RISCV_SIMD(MATH_EXP)
+#define SOFM_EXPONENTIAL_RISCV 1
 #else
 /* !XCC */
 #define EXPONENTIAL_GENERIC 1
-
 #endif
 
 /* Q5.27 int32(round(log((2^31 - 1)/2^20) * 2^27)) */
