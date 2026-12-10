@@ -24,7 +24,7 @@ if(CONFIG_SQRT_FIXED)
 endif()
 
 if(CONFIG_MATH_EXP)
-  list(APPEND base_files exp_fcn.c exp_fcn_hifi.c)
+  list(APPEND base_files exp_fcn.c exp_fcn_hifi.c exp_fcn_arm.c exp_fcn_riscv.c)
 endif()
 
 if(CONFIG_MATH_DECIBELS)

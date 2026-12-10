@@ -68,6 +68,26 @@ config MATH_EXP
 	  an input range of -5 to +5 gives positive numbers between 0.00673794699908547 and
 	  148.413159102577. The precision of this function is 1e-4.
 
+config MATH_EXP_ARM_SIMD
+	bool "ARM SIMD & DSP optimized exponential functions"
+	depends on MATH_EXP && (ARM || ARM64)
+	default y
+	help
+	  Build ARMv7E-M/v8-M DSP and AArch64 optimized fixed-point
+	  exponential and dB-to-linear routines (sofm_exp_approx,
+	  sofm_exp_fixed, sofm_db2lin_fixed) using single-cycle SMMULR,
+	  QADD, and 64-bit arithmetic bit-exact with exp_fcn.c.
+
+config MATH_EXP_RISCV_SIMD
+	bool "RISC-V optimized exponential functions"
+	depends on MATH_EXP && RISCV
+	default y
+	help
+	  Build RISC-V optimized fixed-point exponential and dB-to-linear
+	  routines (sofm_exp_approx, sofm_exp_fixed, sofm_db2lin_fixed)
+	  with fast high-word multiplies and branchless saturation
+	  bit-exact with exp_fcn.c.
+
 config NATURAL_LOGARITHM_FIXED
 	bool "Natural Logarithm function"
 	default n

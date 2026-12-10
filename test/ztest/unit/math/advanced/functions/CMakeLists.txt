@@ -40,6 +40,8 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/src/math/log_10.c
 	${SOF_ROOT}/src/math/log_e.c
 	${SOF_ROOT}/src/math/exp_fcn.c
+	${SOF_ROOT}/src/math/exp_fcn_arm.c
+	${SOF_ROOT}/src/math/exp_fcn_riscv.c
 	${SOF_ROOT}/src/math/sqrt_int16.c
 	# Note: exp_fcn_hifi.c is conditionally compiled only for Xtensa HiFi platforms.
 	# TODO: Enable these tests on Xtensa platforms to also test HiFi-optimized code paths.
