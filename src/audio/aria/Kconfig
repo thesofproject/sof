@@ -15,7 +15,28 @@ config COMP_ARIA
 choice
 	prompt "ARIA HIFI level"
 	depends on COMP_ARIA
-	default ARIA_HIFI_MAX
+	default ARIA_HIFI_MAX if XTENSA
+	default ARIA_ARM_SIMD if ARM || ARM64
+	default ARIA_RISCV_SIMD if RISCV
+	default ARIA_HIFI_NONE
+
+config ARIA_ARM_SIMD
+	bool "ARM SIMD accelerated ARIA"
+	depends on ARM || ARM64
+	help
+	  Select for ARMv7E-M/v8-M DSP and AArch64 NEON SIMD accelerated
+	  ARIA processing kernels. Vectorizes peak amplitude scanning and
+	  per-frame gain ramp scaling across 1, 2, 4, and N channels while
+	  matching the generic C implementation bit-for-bit.
+
+config ARIA_RISCV_SIMD
+	bool "RISC-V SIMD accelerated ARIA"
+	depends on RISCV
+	help
+	  Select for RISC-V optimized ARIA processing kernels. Uses
+	  branchless peak amplitude scanning and 4-sample unrolled gain
+	  ramp scaling across mono, stereo, quad, and N-channel layouts
+	  while matching the generic C implementation bit-for-bit.
 
 config ARIA_HIFI_MAX
 	bool "Max level available in the toolchain"
