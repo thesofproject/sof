@@ -127,6 +127,12 @@ static const struct sof_man_module_manifest imx_man_modules[]
 	IMX_MAN_MODULE("WRTCNS2", 0xeacfacdc, 0x2a87, 0xc942,
 		       0x97, 0xe8, 0x94, 0xc9, 0x17, 0xa7, 0x40, 0xdb),
 #endif
+#if CONFIG_PROBE
+	/* the kernel finds the probe module by this UUID; INIT carries base cfg + probe DMA cfg */
+	IMX_MAN_MODULE_CFG("PROBE", SOF_MAN_MOD_INIT_CONFIG_BASE_CFG_WITH_EXT,
+			   0x7cad0808, 0xab10, 0xcd23,
+		       0xef, 0x45, 0x12, 0xab, 0x34, 0xcd, 0x56, 0xef),
+#endif
 };
 
 const struct sof_man_module *platform_ipc4_get_module(uint32_t module_id)
