@@ -47,9 +47,13 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/test/ztest/unit/common/notifier_mocks.c
 	${SOF_ROOT}/src/math/fft/fft_multi.c
 	${SOF_ROOT}/src/math/fft/fft_multi_generic.c
+	${SOF_ROOT}/src/math/fft/fft_multi_arm.c
+	${SOF_ROOT}/src/math/fft/fft_multi_riscv.c
 	${SOF_ROOT}/src/math/fft/fft_multi_hifi3.c
 	${SOF_ROOT}/src/math/fft/fft_common.c
 	${SOF_ROOT}/src/math/fft/fft_32.c
+	${SOF_ROOT}/src/math/fft/fft_32_arm.c
+	${SOF_ROOT}/src/math/fft/fft_32_riscv.c
 )
 
 sof_append_relative_path_definitions(app)

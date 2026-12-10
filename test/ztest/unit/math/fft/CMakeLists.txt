@@ -49,8 +49,12 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/test/ztest/unit/common/notifier_mocks.c
 	${SOF_ROOT}/src/math/fft/fft_common.c
 	${SOF_ROOT}/src/math/fft/fft_16.c
+	${SOF_ROOT}/src/math/fft/fft_16_arm.c
+	${SOF_ROOT}/src/math/fft/fft_16_riscv.c
 	${SOF_ROOT}/src/math/fft/fft_16_hifi3.c
 	${SOF_ROOT}/src/math/fft/fft_32.c
+	${SOF_ROOT}/src/math/fft/fft_32_arm.c
+	${SOF_ROOT}/src/math/fft/fft_32_riscv.c
 	${SOF_ROOT}/src/math/fft/fft_32_hifi3.c
 	${SOF_ROOT}/src/math/numbers.c
 	${SOF_ROOT}/src/audio/buffers/comp_buffer.c

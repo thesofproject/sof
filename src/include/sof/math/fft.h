@@ -22,15 +22,19 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FFT_GENERIC
 #if defined(__XCC__)
-
 #include <xtensa/config/core-isa.h>
 #if XCHAL_HAVE_HIFI3 || XCHAL_HAVE_HIFI4
-#undef FFT_GENERIC
 #define FFT_HIFI3
+#else
+#define FFT_GENERIC
 #endif
-
+#elif SOF_USE_ARM_SIMD(MATH_FFT)
+#define FFT_ARM
+#elif SOF_USE_RISCV_SIMD(MATH_FFT)
+#define FFT_RISCV
+#else
+#define FFT_GENERIC
 #endif
 
 #define FFT_SIZE_MIN		1
