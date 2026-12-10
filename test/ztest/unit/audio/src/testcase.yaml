@@ -16,3 +16,13 @@ tests:
   sof.unit.audio.src:
     platform_allow:
       - native_sim
+  sof.unit.audio.src.arm_simd:
+    platform_allow:
+      - native_sim
+    extra_args:
+      - SRC_TEST_SIMD=arm
+  sof.unit.audio.src.riscv_simd:
+    platform_allow:
+      - native_sim
+    extra_args:
+      - SRC_TEST_SIMD=riscv
