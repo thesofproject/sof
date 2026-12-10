@@ -23,3 +23,15 @@ tests:
     platform_allow:
       - native_sim
     build_only: false
+  sof.unit.audio.pcm_converter.arm:
+    platform_allow:
+      - native_sim
+    build_only: false
+    extra_args:
+      - PCM_TEST_SIMD=arm
+  sof.unit.audio.pcm_converter.riscv:
+    platform_allow:
+      - native_sim
+    build_only: false
+    extra_args:
+      - PCM_TEST_SIMD=riscv
