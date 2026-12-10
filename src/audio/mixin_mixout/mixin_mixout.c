@@ -727,6 +727,12 @@ static int mixin_prepare(struct processing_module *mod,
 		return -ENOTCONN;
 	}
 
+	/* mixin_process() reads sources[0] unconditionally */
+	if (!num_of_sources) {
+		comp_err(dev, "no source buffer");
+		return -ENOTCONN;
+	}
+
 #if CONFIG_XRUN_NOTIFICATIONS_ENABLE
 	md->eos_delay_configured = false;
 #endif
