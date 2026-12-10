@@ -95,6 +95,16 @@ config COMP_MWW_MODEL_BANANA
 
 endchoice
 
+config COMP_MWW_ARENA_SIZE
+	int "TFLM tensor arena size per detector slot in bytes"
+	default 24576
+	range 4096 262144
+	help
+	  Size of the statically allocated TFLM tensor arena of each detector
+	  slot. The built-in models use 16988 bytes. The arena use of a model
+	  is logged at stream close ("Arena Used"), and a model that does not
+	  fit fails to initialize with an error. Raise this for larger models.
+
 config COMP_MWW_FAKE_WAKE_MS
 	int "Fake wake timer delay in ms when wovdebug kcontrol is armed (0 = default 5000ms)"
 	default 0
