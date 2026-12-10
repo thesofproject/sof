@@ -5,7 +5,30 @@ comment "STFT Process optimization level select"
 choice "COMP_STFT_PROCESS_SIMD_LEVEL_SELECT"
 	prompt "Choose which SIMD level is used for the STFT Process module"
 	depends on COMP_STFT_PROCESS
-	default COMP_STFT_PROCESS_HIFI_MAX
+	default COMP_STFT_PROCESS_HIFI_MAX if XTENSA
+	default COMP_STFT_PROCESS_ARM_SIMD if ARM || ARM64
+	default COMP_STFT_PROCESS_RISCV_SIMD if RISCV
+	default COMP_STFT_PROCESS_HIFI_NONE
+
+	config COMP_STFT_PROCESS_ARM_SIMD
+		prompt "Choose ARM SIMD & DSP optimized STFT Process module"
+		bool
+		depends on ARM || ARM64
+		help
+			Build ARMv7E-M/v8-M DSP and AArch64 NEON SIMD optimized
+			STFT Process windowing and overlap-add routines. Uses
+			NEON SQRDMULH/SQADD and ARM DSP QADD bit-exact with the
+			generic C STFT Process implementation.
+
+	config COMP_STFT_PROCESS_RISCV_SIMD
+		prompt "Choose RISC-V SIMD optimized STFT Process module"
+		bool
+		depends on RISCV
+		help
+			Build RISC-V optimized STFT Process windowing and
+			overlap-add routines for RV32IM and RV64IM cores. Uses
+			unrolled pointer loops and branchless 32-bit saturation
+			bit-exact with the generic C implementation.
 
 	config COMP_STFT_PROCESS_HIFI_MAX
 		prompt "SIMD will be selected by toolchain pre-defined header"
