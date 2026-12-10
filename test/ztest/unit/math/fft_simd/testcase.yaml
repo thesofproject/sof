@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Copyright(c) 2026 Sound Open Firmware Authors. All rights reserved.
+
+common:
+  tags:
+    - SOF
+    - unit_test
+    - math
+    - fft
+    - simd
+  integration_platforms:
+    - native_sim
+    - qemu_cortex_m3
+    - mps2/an386
+    - mps2/an521/cpu0
+    - qemu_cortex_a53
+    - qemu_riscv32
+    - qemu_riscv64
+  arch_exclude: xtensa
+
+tests:
+  sof.unit.math.fft_simd:
+    platform_allow:
+      - native_sim
+      - qemu_cortex_m3
+      - mps2/an386
+      - mps2/an521/cpu0
+      - qemu_cortex_a53
+      - qemu_riscv32
+      - qemu_riscv64
+    build_only: false
