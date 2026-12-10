@@ -27,12 +27,25 @@ target_compile_definitions(app PRIVATE
 	-DUNIT_TEST=1
 )
 
+set(ARIA_TEST_SIMD "" CACHE STRING "Select aria SIMD kernel for native_sim (arm or riscv)")
+if(ARIA_TEST_SIMD STREQUAL "arm")
+	target_compile_definitions(app PRIVATE -DCONFIG_ARIA_ARM_SIMD=1)
+	set(ARIA_KERNEL_SRC ${SOF_ROOT}/src/audio/aria/aria_arm.c)
+elseif(ARIA_TEST_SIMD STREQUAL "riscv")
+	target_compile_definitions(app PRIVATE -DCONFIG_ARIA_RISCV_SIMD=1)
+	set(ARIA_KERNEL_SRC ${SOF_ROOT}/src/audio/aria/aria_riscv.c)
+elseif(ARIA_TEST_SIMD STREQUAL "")
+	set(ARIA_KERNEL_SRC ${SOF_ROOT}/src/audio/aria/aria_generic.c)
+else()
+	message(FATAL_ERROR "Unsupported ARIA_TEST_SIMD='${ARIA_TEST_SIMD}' (expected 'arm' or 'riscv')")
+endif()
+
 target_sources(app PRIVATE
 	aria_ztest.c
 	${SOF_ROOT}/test/ztest/unit/common/alloc.c
 	${SOF_ROOT}/test/ztest/unit/common/sof_context.c
 	${SOF_ROOT}/src/audio/aria/aria.c
-	${SOF_ROOT}/src/audio/aria/aria_generic.c
+	${ARIA_KERNEL_SRC}
 	${SOF_ROOT}/src/audio/module_adapter/module_adapter.c
 	${SOF_ROOT}/src/audio/module_adapter/module_adapter_ipc4.c
 	${SOF_ROOT}/src/audio/module_adapter/module/generic.c

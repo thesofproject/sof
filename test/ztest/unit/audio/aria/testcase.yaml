@@ -14,3 +14,13 @@ tests:
   sof.unit.audio.aria:
     platform_allow:
       - native_sim
+  sof.unit.audio.aria.arm:
+    platform_allow:
+      - native_sim
+    extra_args:
+      - ARIA_TEST_SIMD=arm
+  sof.unit.audio.aria.riscv:
+    platform_allow:
+      - native_sim
+    extra_args:
+      - ARIA_TEST_SIMD=riscv
