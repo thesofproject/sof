@@ -38,12 +38,25 @@ if(CONFIG_ASAN)
 	target_compile_options(app PRIVATE -fno-omit-frame-pointer)
 endif()
 
+set(DCBLOCK_TEST_SIMD "" CACHE STRING "Select dcblock SIMD kernel for native_sim (arm or riscv)")
+if(DCBLOCK_TEST_SIMD STREQUAL "arm")
+	target_compile_definitions(app PRIVATE -DCONFIG_DCBLOCK_ARM_SIMD=1)
+	set(DCBLOCK_KERNEL_SRC ${SOF_ROOT}/src/audio/dcblock/dcblock_arm.c)
+elseif(DCBLOCK_TEST_SIMD STREQUAL "riscv")
+	target_compile_definitions(app PRIVATE -DCONFIG_DCBLOCK_RISCV_SIMD=1)
+	set(DCBLOCK_KERNEL_SRC ${SOF_ROOT}/src/audio/dcblock/dcblock_riscv.c)
+elseif(DCBLOCK_TEST_SIMD STREQUAL "")
+	set(DCBLOCK_KERNEL_SRC ${SOF_ROOT}/src/audio/dcblock/dcblock_generic.c)
+else()
+	message(FATAL_ERROR "Unsupported DCBLOCK_TEST_SIMD='${DCBLOCK_TEST_SIMD}' (expected 'arm' or 'riscv')")
+endif()
+
 target_sources(app PRIVATE
 	dcblock_process_ztest.c
 	${SOF_ROOT}/test/ztest/unit/common/sof_context.c
 	${SOF_ROOT}/zephyr/lib/alloc.c
 	${SOF_ROOT}/src/audio/dcblock/dcblock.c
-	${SOF_ROOT}/src/audio/dcblock/dcblock_generic.c
+	${DCBLOCK_KERNEL_SRC}
 	${SOF_ROOT}/src/audio/dcblock/dcblock_ipc3.c
 	${SOF_ROOT}/src/math/numbers.c
 	${SOF_ROOT}/src/audio/module_adapter/module_adapter.c
