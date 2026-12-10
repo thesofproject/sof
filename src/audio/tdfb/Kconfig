@@ -19,3 +19,23 @@ config COMP_TDFB
           directivity enhancement when programmed with suitable configuration
           for channels selection, channel filter coefficients, and output
           streams mixing.
+
+config TDFB_ARM_SIMD
+	bool "ARM SIMD & DSP optimized TDFB module"
+	depends on COMP_TDFB && (ARM || ARM64)
+	default y
+	help
+	  Build ARMv7E-M/v8-M DSP and AArch64 NEON SIMD optimized time-domain
+	  fixed beamformer (TDFB) processing routines. Vectorizes dual-output
+	  32x16 FIR filtering and S16/S24/S32 sample conversion bit-exact
+	  with tdfb_generic.c.
+
+config TDFB_RISCV_SIMD
+	bool "RISC-V optimized TDFB module"
+	depends on COMP_TDFB && RISCV
+	default y
+	help
+	  Build RISC-V optimized time-domain fixed beamformer (TDFB)
+	  processing routines for RV32IM and RV64IM cores. Uses 4-tap
+	  unrolled dual-output FIR filtering, sparse channel mixing, and
+	  fast saturation bit-exact with tdfb_generic.c.

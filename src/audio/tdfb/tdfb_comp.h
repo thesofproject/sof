@@ -23,6 +23,10 @@
 #define TDFB_HIFI3	1
 #elif SOF_USE_HIFI(2, FILTER)
 #define TDFB_HIFI2	1
+#elif SOF_USE_ARM_SIMD(TDFB)
+#define TDFB_ARM	1
+#elif SOF_USE_RISCV_SIMD(TDFB)
+#define TDFB_RISCV	1
 #else
 #define TDFB_GENERIC	1
 #endif
