@@ -155,6 +155,26 @@ config MATH_32BIT_FFT
 
 endmenu
 
+config MATH_FFT_ARM_SIMD
+	bool "ARM SIMD & DSP optimized FFT library"
+	depends on MATH_FFT && (ARM || ARM64)
+	default y
+	help
+	  Build ARMv7E-M/v8-M DSP and AArch64 NEON SIMD optimized 16-bit,
+	  32-bit, and multi-radix FFT routines. Vectorizes radix-2 complex
+	  butterflies, size-3 DFT stages, and twiddle passes bit-exact
+	  with the generic C FFT implementation.
+
+config MATH_FFT_RISCV_SIMD
+	bool "RISC-V optimized FFT library"
+	depends on MATH_FFT && RISCV
+	default y
+	help
+	  Build RISC-V optimized 16-bit, 32-bit, and multi-radix FFT
+	  routines for RV32IM and RV64IM cores. Uses twiddle-hoisted
+	  butterfly loops, reduced-multiply DFT3 stages, and fast
+	  saturation bit-exact with the generic C FFT implementation.
+
 # this choice covers math iir, math fir, tdfb, and eqfir, eqiir.
 choice "FILTER_SIMD_LEVEL_SELECT"
 	prompt "choose which SIMD level used for IIR/FIR/TDFB module"
