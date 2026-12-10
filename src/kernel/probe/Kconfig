@@ -29,7 +29,7 @@ config PROBE_DMA_MAX
 
 config PROBE_IMX_HOST_DMA
 	bool "Extract probe data to a host ring through the i.MX host DMA"
-	depends on PROBE && IMX && IPC_MAJOR_3 && ZEPHYR_NATIVE_DRIVERS
+	depends on PROBE && IMX && (IPC_MAJOR_3 || IPC_MAJOR_4) && ZEPHYR_NATIVE_DRIVERS
 	help
 	  On i.MX IPC3 platforms the host DMA is configured by the firmware,
 	  so the kernel passes the host ring address in the PROBE_INIT
