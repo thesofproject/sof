@@ -12,14 +12,25 @@ choice
 	prompt "DC Blocking Filter HIFI level"
 	depends on COMP_DCBLOCK
 	default DCBLOCK_HIFI_MAX if XTENSA
-	default DCBLOCK_ARM_SIMD if ARM
+	default DCBLOCK_ARM_SIMD if ARM || ARM64
+	default DCBLOCK_RISCV_SIMD if RISCV
 	default DCBLOCK_HIFI_NONE
 
 config DCBLOCK_ARM_SIMD
 	bool "ARM SIMD and FPU accelerated DCBLOCK"
-	depends on ARM
+	depends on ARM || ARM64
 	help
-	  Select for ARMv7E-M SIMD and FPU accelerated DC Blocking Filter.
+	  Select for ARMv7E-M/v8-M DSP and AArch64 NEON SIMD accelerated
+	  DC Blocking Filter.
+
+config DCBLOCK_RISCV_SIMD
+	bool "RISC-V SIMD accelerated DCBLOCK"
+	depends on RISCV
+	help
+	  Select for RISC-V optimized DC Blocking Filter processing kernels.
+	  Uses register-resident mono and stereo filter states with single-
+	  branch saturation for S16, S24, S32, and float streams while
+	  matching the generic C implementation bit-for-bit.
 
 config DCBLOCK_HIFI_MAX
 	bool "Max level available in the toolchain"
