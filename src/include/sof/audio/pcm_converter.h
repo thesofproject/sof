@@ -35,6 +35,8 @@ struct cir_buf_sink;
 #define PCM_CONVERTER_HIFI3
 #elif defined(CONFIG_FORMAT_CONVERT_ARM_SIMD)
 #define PCM_CONVERTER_ARM_SIMD
+#elif defined(CONFIG_FORMAT_CONVERT_RISCV_SIMD)
+#define PCM_CONVERTER_RISCV_SIMD
 #else
 #define PCM_CONVERTER_GENERIC
 #endif
