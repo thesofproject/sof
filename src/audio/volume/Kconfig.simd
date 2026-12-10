@@ -6,16 +6,17 @@ choice "VOLUME_SIMD_LEVEL_SELECT"
 	prompt "choose which SIMD level used for volume module"
 	depends on COMP_VOLUME
 	default VOLUME_HIFI_MAX if XTENSA
-	default VOLUME_ARM_SIMD if ARM
+	default VOLUME_ARM_SIMD if ARM || ARM64
 	default VOLUME_RISCV_SIMD if RISCV
 	default VOLUME_HIFI_NONE
 
 	config VOLUME_ARM_SIMD
 		prompt "choose ARM SIMD & DSP vector optimized volume module"
 		bool
-		depends on ARM
+		depends on ARM || ARM64
 		help
-			This option used to build ARMv7E-M DSP / SIMD optimized volume code.
+			This option used to build ARMv7E-M/v8-M DSP and AArch64 NEON
+			SIMD optimized volume and level multiplier code.
 
 	config VOLUME_RISCV_SIMD
 		prompt "choose RISC-V SIMD vector optimized volume module"

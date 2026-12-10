@@ -2,7 +2,7 @@
 //
 // Copyright(c) 2026 Sound Open Firmware. All rights reserved.
 //
-// Author: Liam Girdwood <liam.r.girdwood@linux.intel.com>
+// Author: Liam Girdwood <lgirdwood@gmail.com>
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/component.h>
@@ -16,8 +16,40 @@
 #define LEVEL_MULTIPLIER_S16_SHIFT	Q_SHIFT_BITS_64(15, LEVEL_MULTIPLIER_QXY_Y, 15)
 #define LEVEL_MULTIPLIER_S24_SHIFT	Q_SHIFT_BITS_64(23, LEVEL_MULTIPLIER_QXY_Y, 23)
 #define LEVEL_MULTIPLIER_S32_SHIFT	Q_SHIFT_BITS_64(31, LEVEL_MULTIPLIER_QXY_Y, 31)
+#define LEVEL_MULTIPLIER_RND_BIAS	(1LL << (LEVEL_MULTIPLIER_QXY_Y - 1))
 
 #if SOF_USE_ARM_SIMD(VOLUME)
+
+#if defined(__ARM_NEON) || defined(__aarch64__)
+#include <arm_neon.h>
+#endif
+
+static inline int32_t lm_sext24(int32_t x)
+{
+	return (int32_t)((uint32_t)x << 8) >> 8;
+}
+
+static inline int16_t lm_arm_scale_s16(int16_t s, int32_t gain)
+{
+	int64_t p = ((int64_t)s * gain + LEVEL_MULTIPLIER_RND_BIAS) >> LEVEL_MULTIPLIER_S16_SHIFT;
+
+	return arm_sat_s16((int32_t)p);
+}
+
+static inline int32_t lm_arm_scale_s24(int32_t s, int32_t gain)
+{
+	int64_t p = ((int64_t)lm_sext24(s) * gain + LEVEL_MULTIPLIER_RND_BIAS) >>
+		    LEVEL_MULTIPLIER_S24_SHIFT;
+
+	return arm_sat_s24(arm_sat_q31(p));
+}
+
+static inline int32_t lm_arm_scale_s32(int32_t s, int32_t gain)
+{
+	int64_t p = ((int64_t)s * gain + LEVEL_MULTIPLIER_RND_BIAS) >> LEVEL_MULTIPLIER_S32_SHIFT;
+
+	return arm_sat_q31(p);
+}
 
 #if CONFIG_FORMAT_S16LE
 static int level_multiplier_s16(const struct processing_module *mod,
@@ -34,15 +66,17 @@ static int level_multiplier_s16(const struct processing_module *mod,
 	int remaining_samples = frames * cd->channels;
 	int bytes = frames * cd->frame_bytes;
 	const int32_t gain = cd->gain;
-	int ret, n, i;
+	int ret, i;
 
 	ret = source_get_data_s16(source, bytes, &x, &x_start, &x_size);
 	if (ret)
 		return ret;
 
 	ret = sink_get_buffer_s16(sink, bytes, &y, &y_start, &y_size);
-	if (ret)
+	if (ret) {
+		source_release_data(source, 0);
 		return ret;
+	}
 
 	x_end = x_start + x_size;
 	y_end = y_start + y_size;
@@ -53,27 +87,56 @@ static int level_multiplier_s16(const struct processing_module *mod,
 		samples_without_wrap = MIN(samples_without_wrap, source_samples_without_wrap);
 		samples_without_wrap = MIN(samples_without_wrap, remaining_samples);
 
-		n = samples_without_wrap & ~3;
-		for (i = 0; i < n; i += 4) {
-			int32_t s0 = arm_sat_s16((int32_t)(((int64_t)x[i + 0] * gain) >> LEVEL_MULTIPLIER_S16_SHIFT));
-			int32_t s1 = arm_sat_s16((int32_t)(((int64_t)x[i + 1] * gain) >> LEVEL_MULTIPLIER_S16_SHIFT));
-			int32_t s2 = arm_sat_s16((int32_t)(((int64_t)x[i + 2] * gain) >> LEVEL_MULTIPLIER_S16_SHIFT));
-			int32_t s3 = arm_sat_s16((int32_t)(((int64_t)x[i + 3] * gain) >> LEVEL_MULTIPLIER_S16_SHIFT));
+		i = 0;
+#if defined(__ARM_NEON) || defined(__aarch64__)
+		const int32x2_t vgain = vdup_n_s32(gain);
 
-			*(uint32_t *)(y + i) = arm_pkhbt(s0, s1, 16);
-			*(uint32_t *)(y + i + 2) = arm_pkhbt(s2, s3, 16);
+		for (; i + 4 <= samples_without_wrap; i += 4) {
+			int32x4_t vx = vmovl_s16(vld1_s16(x + i));
+			int64x2_t pl = vrshrq_n_s64(vmull_s32(vget_low_s32(vx), vgain),
+						    LEVEL_MULTIPLIER_S16_SHIFT);
+			int64x2_t ph = vrshrq_n_s64(vmull_s32(vget_high_s32(vx), vgain),
+						    LEVEL_MULTIPLIER_S16_SHIFT);
+			int32x4_t r32 = vcombine_s32(vqmovn_s64(pl), vqmovn_s64(ph));
+
+			vst1_s16(y + i, vqmovn_s32(r32));
 		}
-		for (; i < samples_without_wrap; i++) {
-			y[i] = arm_sat_s16((int32_t)(((int64_t)x[i] * gain) >> LEVEL_MULTIPLIER_S16_SHIFT));
+#elif defined(__ARM_FEATURE_DSP) && (__ARM_FEATURE_DSP == 1)
+		if (samples_without_wrap > 0 &&
+		    (((uintptr_t)x & 3U) == 2U) &&
+		    (((uintptr_t)y & 3U) == 2U)) {
+			y[0] = lm_arm_scale_s16(x[0], gain);
+			i = 1;
 		}
+		if ((((uintptr_t)(x + i) | (uintptr_t)(y + i)) & 3U) == 0U) {
+			for (; i + 4 <= samples_without_wrap; i += 4) {
+				uint32_t in0 = *(const uint32_t *)(x + i);
+				uint32_t in1 = *(const uint32_t *)(x + i + 2);
+				int16_t s0 = lm_arm_scale_s16((int16_t)in0, gain);
+				int16_t s1 = lm_arm_scale_s16((int16_t)((int32_t)in0 >> 16), gain);
+				int16_t s2 = lm_arm_scale_s16((int16_t)in1, gain);
+				int16_t s3 = lm_arm_scale_s16((int16_t)((int32_t)in1 >> 16), gain);
+
+				*(uint32_t *)(y + i) = arm_pkhbt((uint16_t)s0, (uint16_t)s1, 16);
+				*(uint32_t *)(y + i + 2) =
+					arm_pkhbt((uint16_t)s2, (uint16_t)s3, 16);
+			}
+		}
+#endif
+		for (; i + 4 <= samples_without_wrap; i += 4) {
+			y[i + 0] = lm_arm_scale_s16(x[i + 0], gain);
+			y[i + 1] = lm_arm_scale_s16(x[i + 1], gain);
+			y[i + 2] = lm_arm_scale_s16(x[i + 2], gain);
+			y[i + 3] = lm_arm_scale_s16(x[i + 3], gain);
+		}
+		for (; i < samples_without_wrap; i++)
+			y[i] = lm_arm_scale_s16(x[i], gain);
 
 		remaining_samples -= samples_without_wrap;
 		x += samples_without_wrap;
 		y += samples_without_wrap;
-		if (x == x_end)
-			x = x_start;
-		if (y == y_end)
-			y = y_start;
+		x = (x >= x_end) ? x - x_size : x;
+		y = (y >= y_end) ? y - y_size : y;
 	}
 
 	source_release_data(source, bytes);
@@ -97,15 +160,17 @@ static int level_multiplier_s24(const struct processing_module *mod,
 	int remaining_samples = frames * cd->channels;
 	int bytes = frames * cd->frame_bytes;
 	const int32_t gain = cd->gain;
-	int ret, n, i;
+	int ret, i;
 
 	ret = source_get_data_s32(source, bytes, &x, &x_start, &x_size);
 	if (ret)
 		return ret;
 
 	ret = sink_get_buffer_s32(sink, bytes, &y, &y_start, &y_size);
-	if (ret)
+	if (ret) {
+		source_release_data(source, 0);
 		return ret;
+	}
 
 	x_end = x_start + x_size;
 	y_end = y_start + y_size;
@@ -116,24 +181,37 @@ static int level_multiplier_s24(const struct processing_module *mod,
 		samples_without_wrap = MIN(samples_without_wrap, source_samples_without_wrap);
 		samples_without_wrap = MIN(samples_without_wrap, remaining_samples);
 
-		n = samples_without_wrap & ~3;
-		for (i = 0; i < n; i += 4) {
-			y[i + 0] = arm_sat_s24((int32_t)(((int64_t)sign_extend_s24(x[i + 0]) * gain) >> LEVEL_MULTIPLIER_S24_SHIFT));
-			y[i + 1] = arm_sat_s24((int32_t)(((int64_t)sign_extend_s24(x[i + 1]) * gain) >> LEVEL_MULTIPLIER_S24_SHIFT));
-			y[i + 2] = arm_sat_s24((int32_t)(((int64_t)sign_extend_s24(x[i + 2]) * gain) >> LEVEL_MULTIPLIER_S24_SHIFT));
-			y[i + 3] = arm_sat_s24((int32_t)(((int64_t)sign_extend_s24(x[i + 3]) * gain) >> LEVEL_MULTIPLIER_S24_SHIFT));
+		i = 0;
+#if defined(__ARM_NEON) || defined(__aarch64__)
+		const int32x2_t vgain = vdup_n_s32(gain);
+		const int32x4_t vmin24 = vdupq_n_s32(INT24_MINVALUE);
+		const int32x4_t vmax24 = vdupq_n_s32(INT24_MAXVALUE);
+
+		for (; i + 4 <= samples_without_wrap; i += 4) {
+			int32x4_t vx = vshrq_n_s32(vshlq_n_s32(vld1q_s32(x + i), 8), 8);
+			int64x2_t pl = vrshrq_n_s64(vmull_s32(vget_low_s32(vx), vgain),
+						    LEVEL_MULTIPLIER_S24_SHIFT);
+			int64x2_t ph = vrshrq_n_s64(vmull_s32(vget_high_s32(vx), vgain),
+						    LEVEL_MULTIPLIER_S24_SHIFT);
+			int32x4_t r32 = vcombine_s32(vqmovn_s64(pl), vqmovn_s64(ph));
+
+			vst1q_s32(y + i, vminq_s32(vmaxq_s32(r32, vmin24), vmax24));
 		}
-		for (; i < samples_without_wrap; i++) {
-			y[i] = arm_sat_s24((int32_t)(((int64_t)sign_extend_s24(x[i]) * gain) >> LEVEL_MULTIPLIER_S24_SHIFT));
+#endif
+		for (; i + 4 <= samples_without_wrap; i += 4) {
+			y[i + 0] = lm_arm_scale_s24(x[i + 0], gain);
+			y[i + 1] = lm_arm_scale_s24(x[i + 1], gain);
+			y[i + 2] = lm_arm_scale_s24(x[i + 2], gain);
+			y[i + 3] = lm_arm_scale_s24(x[i + 3], gain);
 		}
+		for (; i < samples_without_wrap; i++)
+			y[i] = lm_arm_scale_s24(x[i], gain);
 
 		remaining_samples -= samples_without_wrap;
 		x += samples_without_wrap;
 		y += samples_without_wrap;
-		if (x == x_end)
-			x = x_start;
-		if (y == y_end)
-			y = y_start;
+		x = (x >= x_end) ? x - x_size : x;
+		y = (y >= y_end) ? y - y_size : y;
 	}
 
 	source_release_data(source, bytes);
@@ -157,15 +235,17 @@ static int level_multiplier_s32(const struct processing_module *mod,
 	int remaining_samples = frames * cd->channels;
 	int bytes = frames * cd->frame_bytes;
 	const int32_t gain = cd->gain;
-	int ret, n, i;
+	int ret, i;
 
 	ret = source_get_data_s32(source, bytes, &x, &x_start, &x_size);
 	if (ret)
 		return ret;
 
 	ret = sink_get_buffer_s32(sink, bytes, &y, &y_start, &y_size);
-	if (ret)
+	if (ret) {
+		source_release_data(source, 0);
 		return ret;
+	}
 
 	x_end = x_start + x_size;
 	y_end = y_start + y_size;
@@ -176,30 +256,34 @@ static int level_multiplier_s32(const struct processing_module *mod,
 		samples_without_wrap = MIN(samples_without_wrap, source_samples_without_wrap);
 		samples_without_wrap = MIN(samples_without_wrap, remaining_samples);
 
-		n = samples_without_wrap & ~3;
-		for (i = 0; i < n; i += 4) {
-			int64_t p0 = (int64_t)x[i + 0] * gain;
-			int64_t p1 = (int64_t)x[i + 1] * gain;
-			int64_t p2 = (int64_t)x[i + 2] * gain;
-			int64_t p3 = (int64_t)x[i + 3] * gain;
+		i = 0;
+#if defined(__ARM_NEON) || defined(__aarch64__)
+		const int32x2_t vgain = vdup_n_s32(gain);
 
-			y[i + 0] = arm_sat_q31(p0 >> LEVEL_MULTIPLIER_S32_SHIFT);
-			y[i + 1] = arm_sat_q31(p1 >> LEVEL_MULTIPLIER_S32_SHIFT);
-			y[i + 2] = arm_sat_q31(p2 >> LEVEL_MULTIPLIER_S32_SHIFT);
-			y[i + 3] = arm_sat_q31(p3 >> LEVEL_MULTIPLIER_S32_SHIFT);
+		for (; i + 4 <= samples_without_wrap; i += 4) {
+			int32x4_t vx = vld1q_s32(x + i);
+			int64x2_t pl = vrshrq_n_s64(vmull_s32(vget_low_s32(vx), vgain),
+						    LEVEL_MULTIPLIER_S32_SHIFT);
+			int64x2_t ph = vrshrq_n_s64(vmull_s32(vget_high_s32(vx), vgain),
+						    LEVEL_MULTIPLIER_S32_SHIFT);
+
+			vst1q_s32(y + i, vcombine_s32(vqmovn_s64(pl), vqmovn_s64(ph)));
 		}
-		for (; i < samples_without_wrap; i++) {
-			int64_t p = (int64_t)x[i] * gain;
-			y[i] = arm_sat_q31(p >> LEVEL_MULTIPLIER_S32_SHIFT);
+#endif
+		for (; i + 4 <= samples_without_wrap; i += 4) {
+			y[i + 0] = lm_arm_scale_s32(x[i + 0], gain);
+			y[i + 1] = lm_arm_scale_s32(x[i + 1], gain);
+			y[i + 2] = lm_arm_scale_s32(x[i + 2], gain);
+			y[i + 3] = lm_arm_scale_s32(x[i + 3], gain);
 		}
+		for (; i < samples_without_wrap; i++)
+			y[i] = lm_arm_scale_s32(x[i], gain);
 
 		remaining_samples -= samples_without_wrap;
 		x += samples_without_wrap;
 		y += samples_without_wrap;
-		if (x == x_end)
-			x = x_start;
-		if (y == y_end)
-			y = y_start;
+		x = (x >= x_end) ? x - x_size : x;
+		y = (y >= y_end) ? y - y_size : y;
 	}
 
 	source_release_data(source, bytes);
@@ -207,6 +291,76 @@ static int level_multiplier_s32(const struct processing_module *mod,
 	return 0;
 }
 #endif /* CONFIG_FORMAT_S32LE */
+
+#if CONFIG_FORMAT_FLOAT
+static int level_multiplier_float(const struct processing_module *mod,
+				  struct sof_source *source,
+				  struct sof_sink *sink,
+				  uint32_t frames)
+{
+	struct level_multiplier_comp_data *cd = module_get_private_data(mod);
+	const float gain = (float)cd->gain * (1.0f / (float)LEVEL_MULTIPLIER_GAIN_ONE);
+	int32_t const *x, *x_start;
+	int32_t *y, *y_start;
+	size_t x_size, y_size;
+	int source_samples_without_wrap;
+	int samples_without_wrap;
+	int remaining_samples = frames * cd->channels;
+	int bytes = frames * cd->frame_bytes;
+	int ret, i;
+
+	ret = source_get_data_s32(source, bytes, &x, &x_start, &x_size);
+	if (ret)
+		return ret;
+
+	ret = sink_get_buffer_s32(sink, bytes, &y, &y_start, &y_size);
+	if (ret) {
+		source_release_data(source, 0);
+		return ret;
+	}
+
+	float const *xf = (float const *)x;
+	float const *xf_start = (float const *)x_start;
+	float const *xf_end = xf_start + x_size;
+	float *yf = (float *)y;
+	float *yf_start = (float *)y_start;
+	float *yf_end = yf_start + y_size;
+
+	while (remaining_samples) {
+		source_samples_without_wrap = xf_end - xf;
+		samples_without_wrap = yf_end - yf;
+		samples_without_wrap = MIN(samples_without_wrap, source_samples_without_wrap);
+		samples_without_wrap = MIN(samples_without_wrap, remaining_samples);
+
+		i = 0;
+#if defined(__ARM_NEON) || defined(__aarch64__)
+		const float32x4_t vgain = vdupq_n_f32(gain);
+
+		for (; i + 4 <= samples_without_wrap; i += 4)
+			vst1q_f32(yf + i, vmulq_f32(vld1q_f32(xf + i), vgain));
+#endif
+		for (; i + 4 <= samples_without_wrap; i += 4) {
+			yf[i + 0] = xf[i + 0] * gain;
+			yf[i + 1] = xf[i + 1] * gain;
+			yf[i + 2] = xf[i + 2] * gain;
+			yf[i + 3] = xf[i + 3] * gain;
+		}
+		for (; i < samples_without_wrap; i++)
+			yf[i] = xf[i] * gain;
+
+		xf += samples_without_wrap;
+		yf += samples_without_wrap;
+		xf = (xf >= xf_end) ? xf - x_size : xf;
+		yf = (yf >= yf_end) ? yf - y_size : yf;
+
+		remaining_samples -= samples_without_wrap;
+	}
+
+	source_release_data(source, bytes);
+	sink_commit_buffer(sink, bytes);
+	return 0;
+}
+#endif /* CONFIG_FORMAT_FLOAT */
 
 const struct level_multiplier_proc_fnmap level_multiplier_proc_fnmap[] = {
 #if CONFIG_FORMAT_S16LE
@@ -217,6 +371,9 @@ const struct level_multiplier_proc_fnmap level_multiplier_proc_fnmap[] = {
 #endif
 #if CONFIG_FORMAT_S32LE
 	{ SOF_IPC_FRAME_S32_LE, level_multiplier_s32 },
+#endif
+#if CONFIG_FORMAT_FLOAT
+	{ SOF_IPC_FRAME_FLOAT, level_multiplier_float },
 #endif
 };
 
