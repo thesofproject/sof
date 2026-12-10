@@ -29,6 +29,15 @@ target_compile_definitions(app PRIVATE
 	-DUNIT_TEST=1
 )
 
+set(SRC_TEST_SIMD "" CACHE STRING "Select SRC SIMD kernel for native_sim (arm or riscv)")
+if(SRC_TEST_SIMD STREQUAL "arm")
+	target_compile_definitions(app PRIVATE -DCONFIG_SRC_ARM_SIMD=1)
+elseif(SRC_TEST_SIMD STREQUAL "riscv")
+	target_compile_definitions(app PRIVATE -DCONFIG_SRC_RISCV_SIMD=1)
+elseif(NOT SRC_TEST_SIMD STREQUAL "")
+	message(FATAL_ERROR "Unsupported SRC_TEST_SIMD='${SRC_TEST_SIMD}' (expected 'arm' or 'riscv')")
+endif()
+
 target_sources(app PRIVATE
 	src_ztest.c
 	${SOF_ROOT}/test/ztest/unit/common/alloc.c
@@ -36,6 +45,8 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/src/audio/src/src.c
 	${SOF_ROOT}/src/audio/src/src_common.c
 	${SOF_ROOT}/src/audio/src/src_generic.c
+	${SOF_ROOT}/src/audio/src/src_arm.c
+	${SOF_ROOT}/src/audio/src/src_riscv.c
 	${SOF_ROOT}/src/audio/src/src_ipc4.c
 	${SOF_ROOT}/src/audio/module_adapter/module_adapter.c
 	${SOF_ROOT}/src/audio/module_adapter/module_adapter_ipc4.c
