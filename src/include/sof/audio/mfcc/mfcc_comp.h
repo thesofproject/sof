@@ -14,6 +14,7 @@
 #include <sof/math/dct.h>
 #include <sof/math/fft.h>
 #include <sof/audio/mfcc/mfcc_vad.h>
+#include <sof/common.h>
 #include <sof/ipc/msg.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -28,6 +29,10 @@
 # else
 #  define MFCC_GENERIC
 # endif
+#elif SOF_USE_ARM_SIMD(MFCC)
+# define MFCC_ARM
+#elif SOF_USE_RISCV_SIMD(MFCC)
+# define MFCC_RISCV
 #else
 # define MFCC_GENERIC
 #endif
