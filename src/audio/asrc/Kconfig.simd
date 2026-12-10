@@ -5,7 +5,30 @@ comment "ASRC optimization level select"
 choice "ASRC_SIMD_LEVEL_SELECT"
 	prompt "choose which SIMD level used for ASRC module"
 	depends on COMP_ASRC
-	default ASRC_HIFI_MAX
+	default ASRC_HIFI_MAX if XTENSA
+	default ASRC_ARM_SIMD if ARM || ARM64
+	default ASRC_RISCV_SIMD if RISCV
+	default ASRC_HIFI_NONE
+
+	config ASRC_ARM_SIMD
+		prompt "choose ARM SIMD & DSP optimized ASRC module"
+		bool
+		depends on ARM || ARM64
+		help
+		  Build ARMv7E-M/v8-M DSP and AArch64 NEON SIMD optimized
+		  ASRC Farrow resampler kernels. Vectorizes FIR convolution
+		  and Horner polynomial impulse-response evaluation bit-exact
+		  with asrc_farrow_generic.c.
+
+	config ASRC_RISCV_SIMD
+		prompt "choose RISC-V SIMD optimized ASRC module"
+		bool
+		depends on RISCV
+		help
+		  Build RISC-V optimized ASRC Farrow resampler kernels for
+		  RV32IM and RV64IM cores. Uses 2-channel paired 4-tap FIR
+		  loops, branchless Q1.31 Horner evaluation, and single-branch
+		  saturation bit-exact with asrc_farrow_generic.c.
 
 	config ASRC_HIFI_MAX
 		prompt "SIMD will selected by toolchain pre-defined header"

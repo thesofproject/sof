@@ -7,6 +7,7 @@ if(CONFIG_COMP_ASRC STREQUAL "m" AND DEFINED CONFIG_LLEXT)
 endif()
 
 add_local_sources(sof asrc.c asrc_farrow.c asrc_farrow_generic.c
+  asrc_farrow_arm.c asrc_farrow_riscv.c
   asrc_farrow_hifi3.c asrc_farrow_hifi5.c)
 
 if(CONFIG_IPC_MAJOR_3)
