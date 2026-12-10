@@ -10,7 +10,18 @@ config COMP_MIXER
 config MIXER_ARM_SIMD
 	bool "ARM SIMD optimized Mixer component"
 	default y
-	depends on ARM && COMP_MIXER
+	depends on (ARM || ARM64) && COMP_MIXER
 	help
-	  Select for ARMv7E-M SIMD optimized Mixer processing functions.
+	  Select for ARMv7E-M/v8-M DSP and AArch64 NEON SIMD optimized
+	  Mixer processing functions.
+
+config MIXER_RISCV_SIMD
+	bool "RISC-V SIMD optimized Mixer component"
+	default y
+	depends on RISCV && COMP_MIXER
+	help
+	  Select for RISC-V and ESP32-P4 PIE 128-bit SIMD optimized Mixer
+	  processing functions. Accelerates 2-source S16, S24, and S32
+	  saturating audio mixing with PIE vectors when available and
+	  unrolled scalar loops on RV32IM/RV64IM targets.
 
