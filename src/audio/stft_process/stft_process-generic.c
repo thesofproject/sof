@@ -4,9 +4,9 @@
 
 #include <sof/audio/format.h>
 #include <sof/common.h>
+#include "stft_process.h"
 #include <assert.h>
 #include <stdint.h>
-#include "stft_process.h"
 
 #if SOF_USE_HIFI(NONE, COMP_STFT_PROCESS)
 void stft_process_overlap_add_ifft_buffer(struct stft_process_state *state, int ch)
