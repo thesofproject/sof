@@ -362,6 +362,12 @@ PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-ptl-dmic-ssp-lbm-webrtc-aec.bin"
 "development/cavs-nocodec-webrtc-ns2\;sof-tgl-nocodec-webrtc-ns2\;PLATFORM=tgl,\
 PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-tgl-nocodec-webrtc-ns2.bin"
 
+# Google Resonance Audio spatializer (2ch/5.1 -> 2ch binaural) on PTL/WCL nocodec SSP
+"development/cavs-nocodec-resonance\;sof-ptl-nocodec-resonance\;PLATFORM=ptl,\
+PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-ptl-nocodec-resonance.bin"
+"development/cavs-nocodec-resonance\;sof-wcl-nocodec-resonance\;PLATFORM=wcl,\
+PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-wcl-nocodec-resonance.bin"
+
 # Topology to test the USB audio offload on an HDA machine, load it with
 # snd_sof.tplg_filename=sof-hda-generic-uaol.tplg
 "development/sof-hda-generic-uaol\;sof-hda-generic-uaol\;HDA_CONFIG=mix,HDA_MIC_ENHANCED_CAPTURE=true,\
@@ -734,9 +740,21 @@ BT_PB_HOST_PIPELINE_ID=200,BT_PB_DAI_PIPELINE_ID=201,BT_CP_HOST_PIPELINE_ID=202,
 PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-ptl-ssp2-bt-id10-sb4.bin,\
 BT_TRANSP_CODEC=sb4"
 
+# RT722 with PCH-DMIC and Google Resonance Audio spatializer on Jack Out (hw:0,0)
+"cavs-sdw\;sof-ptl-rt722-4ch-resonance\;PLATFORM=ptl,SDW_DMIC=1,NUM_SDW_AMP_LINKS=1,NUM_DMICS=4,\
+PDM1_MIC_A_ENABLE=1,PDM1_MIC_B_ENABLE=1,DMIC0_ID=5,DMIC1_ID=6,HDMI1_ID=7,HDMI2_ID=8,HDMI3_ID=9,\
+SDW_AMP_FEEDBACK=false,SDW_SPK_STREAM=Playback-SmartAmp,SDW_DMIC_STREAM=Capture-SmartMic,\
+SDW_JACK_OUT_STREAM=Playback-SimpleJack,SDW_JACK_IN_STREAM=Capture-SimpleJack,\
+SDW_JACK_PIPELINE_SRC=resonance,DEEPBUFFER_FW_DMA_MS=10,\
+PREPROCESS_PLUGINS=nhlt,NHLT_BIN=nhlt-sof-ptl-rt722-4ch-resonance.bin,DMIC0_ENHANCED_CAPTURE=true,\
+EFX_DMIC0_TDFB_PARAMS=line4_pass,EFX_DMIC0_DRC_PARAMS=dmic_default,\
+BT_PCM_ID=20,BT_ID=10,BT_PCM_NAME=Bluetooth,ADD_BT=true,BT_DEEP_BUFFER=true,BT_SSP_DUPLEX=true,\
+BT_PB_HOST_PIPELINE_ID=200,BT_PB_DAI_PIPELINE_ID=201,BT_CP_HOST_PIPELINE_ID=202,BT_CP_DAI_PIPELINE_ID=203"
+
 )
 
 list(APPEND SYMLINKS
+"sof-wcl-rt722-4ch-resonance\;sof-ptl-rt722-4ch-resonance"
 "sof-wcl-rt722-4ch-bt\;sof-ptl-rt722-4ch-bt"
 "sof-wcl-rt722-4ch-bt-lc3\;sof-ptl-rt722-4ch-bt-lc3"
 "sof-wcl-rt722-4ch-bt-msbc\;sof-ptl-rt722-4ch-bt-msbc"
