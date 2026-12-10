@@ -94,6 +94,7 @@ f64b1cfe-fe1e-4ea7-9dc5bf4c2ae8d218 ffmpeg_dec_aptx
 d19ecb7c-add8-4129-a10b42b72c697541 ffmpeg_dec_g726
 d06c27a8-0536-4009-a20dc037278e6d2b ffmpeg_dec_alaw
 baeb50e3-5bc9-403f-85e146651495ac25 ffmpeg_dec_mulaw
+1208cd52-7a82-4d71-b9037346fbf64156 ffmpeg_dec_vorbis
 987d75dd-2db0-4cca-b2eab3e97636fe00 ffmpeg_enc_mp3
 b85435cd-6914-4dfd-8646c83873d0af2a ffmpeg_enc_aac
 f3d30b8a-f33c-413d-a4609e1ceb378a51 ffmpeg_enc_flac
@@ -105,6 +106,7 @@ f71fed97-dacb-435e-9ffb6a784f12fb84 ffmpeg_enc_g722
 e9aa820a-6923-4fea-aceae09e95442c63 ffmpeg_enc_g726
 c5213065-db1d-4a66-9796eb2057a0c4c0 ffmpeg_enc_alaw
 1f280ffc-27bf-48d6-b0f75a6b80633b09 ffmpeg_enc_mulaw
+857d55e7-8b6b-4e3d-a6fb91b78c928607 ffmpeg_enc_opus
 87b7f2ee-5a71-48c7-b91db85d9a1aed9d ffmpeg_af_afftdn
 511b2960-20b1-4663-aa5781dc7bf92bb9 ffmpeg_af_alimiter
 bfc7488c-75aa-4ce8-9dbed8da08a698c2 file

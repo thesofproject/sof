@@ -142,6 +142,10 @@ static enum AVCodecID ffmpeg_dec_av_codec_id(const struct ffmpeg_dec_comp_data *
 	case FFMPEG_DEC_CODEC_MULAW:
 		return AV_CODEC_ID_PCM_MULAW;
 #endif
+#if defined(CONFIG_FFMPEG_DEC_VORBIS)
+	case FFMPEG_DEC_CODEC_VORBIS:
+		return AV_CODEC_ID_VORBIS;
+#endif
 	default:
 		return AV_CODEC_ID_NONE;
 	}
@@ -229,6 +233,19 @@ static int ffmpeg_dec_ff_configure(struct processing_module *mod)
 			return ret;
 	}
 
+	/*
+	 * On stream restart after reset(), Ogg decoders (e.g. Vorbis, Ogg Opus)
+	 * clear cd->configured once new container headers arrive so the new
+	 * codebooks/OpusHead take effect. avcodec_open2() cannot re-open an
+	 * already-open context, so recreate it first when needed.
+	 */
+	if (avcodec_is_open(ff->avctx)) {
+		avcodec_free_context(&ff->avctx);
+		ff->avctx = avcodec_alloc_context3(ff->codec);
+		if (!ff->avctx)
+			return -ENOMEM;
+	}
+
 	if (cd->extradata_size) {
 		av_freep(&ff->avctx->extradata);
 		ff->avctx->extradata =
@@ -255,7 +272,8 @@ static int ffmpeg_dec_ff_configure(struct processing_module *mod)
 
 	ret = avcodec_open2(ff->avctx, ff->codec, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_open2 failed %d", ret);
+		comp_err(dev, "avcodec_open2 failed %d (heap_free=%zu lastfail=%zu)",
+			 ret, ffmpeg_dec_heap_free(), ffmpeg_dec_heap_lastfail());
 		return -EIO;
 	}
 	comp_info(dev, "libavcodec decoder opened (%s)", ff->codec->name);
@@ -280,6 +298,7 @@ static int ffmpeg_dec_ff_configure(struct processing_module *mod)
 			ff->pktbuf_sz = 65536;
 		ff->pktbuf_sz += 1024 + AV_INPUT_BUFFER_PADDING_SIZE;
 	}
+	av_freep(&ff->pktbuf);
 	ff->pktbuf = av_malloc(ff->pktbuf_sz);
 	if (!ff->pktbuf)
 		return -ENOMEM;
@@ -312,6 +331,43 @@ static int ffmpeg_dec_ff_decode(struct processing_module *mod,
 
 	*consumed = 0;
 	*produced = 0;
+
+	/*
+	 * Framed container packet extraction (e.g. Ogg Vorbis / Ogg Opus).
+	 * Returns >0 when a complete packet is reassembled in ff->pktbuf, 0 when
+	 * more input bytes are needed, or -EAGAIN to fall back to the normal
+	 * parser/unparsed decode path (e.g. raw Opus streams).
+	 */
+	if (cd->codec_ops && cd->codec_ops->extract_packet) {
+		size_t cap = ff->pktbuf_sz > AV_INPUT_BUFFER_PADDING_SIZE ?
+			     ff->pktbuf_sz - AV_INPUT_BUFFER_PADDING_SIZE : 0;
+		size_t pkt_len = 0;
+
+		ret = cd->codec_ops->extract_packet(mod, in, in_size, consumed,
+						    ff->pktbuf, cap, &pkt_len);
+		if (ret == -EAGAIN) {
+			/* Codec is not in framed container mode; use parser/unparsed path. */
+			*consumed = 0;
+		} else {
+			if (ret < 0) {
+				return ret;
+			}
+			/* EOF flush cycle: send NULL packet to drain delayed decoder samples. */
+			if (!in || !in_size) {
+				ret = avcodec_send_packet(ff->avctx, NULL);
+				goto drain_frames;
+			}
+			/* Partial Ogg page/packet buffered; wait for the next input block. */
+			if (pkt_len == 0) {
+				return 0;
+			}
+			memset(ff->pktbuf + pkt_len, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+			ff->pkt->data = ff->pktbuf;
+			ff->pkt->size = (int)pkt_len;
+			ret = avcodec_send_packet(ff->avctx, ff->pkt);
+			goto drain_frames;
+		}
+	}
 
 	/*
 	 * Unparsed decode path for self-delimiting codecs without an
@@ -482,6 +538,7 @@ static int ffmpeg_dec_ff_decode(struct processing_module *mod,
 		ret = avcodec_send_packet(ff->avctx, ff->pkt);
 	}
 
+drain_frames:
 	if (ret < 0 && ret != AVERROR_EOF) {
 		comp_err(dev, "avcodec_send_packet failed %d", ret);
 		return -EIO;

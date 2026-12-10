@@ -68,6 +68,9 @@ endif()
 if(CONFIG_FFMPEG_DEC_MULAW)
 	list(APPEND _ff_decoders pcm_mulaw)
 endif()
+if(CONFIG_FFMPEG_DEC_VORBIS)
+	list(APPEND _ff_decoders vorbis)
+endif()
 if(CONFIG_FFMPEG_ENC_FLAC)
 	list(APPEND _ff_encoders flac)
 endif()
@@ -94,6 +97,9 @@ if(CONFIG_FFMPEG_ENC_ALAW)
 endif()
 if(CONFIG_FFMPEG_ENC_MULAW)
 	list(APPEND _ff_encoders pcm_mulaw)
+endif()
+if(CONFIG_FFMPEG_ENC_OPUS)
+	list(APPEND _ff_encoders opus)
 endif()
 # At least one decoder, encoder, or filter must be selected.
 if(NOT _ff_decoders AND NOT _ff_encoders AND NOT CONFIG_FFMPEG_ENC_MP3 AND NOT CONFIG_FFMPEG_ENC_AAC AND NOT CONFIG_FFMPEG_BUILD_AVFILTER)
@@ -164,6 +170,17 @@ if(CONFIG_FFMPEG_ENC_FLAC)
 	set(_ff_extra_cflags "${_ff_extra_cflags} -I${SOF_FFMPEG_SRC_DIR}/libavcodec")
 	set(_ff_flacenc_prep
 		COMMAND sh -c "sed -e 's/\\[FLAC_MAX_BLOCKSIZE\\]/[1152]/g' -e 's/\\[FLAC_MAX_BLOCKSIZE+11\\]/[1152+11]/g' -e 's/> FLAC_MAX_BLOCKSIZE/> 1152/g' -e 's/rc_sums\\[32\\]/rc_sums[1]/g' -e 's/subframes\\[FLAC_MAX_CHANNELS\\]/subframes[2]/g' -e 's/channels > FLAC_MAX_CHANNELS/channels > 2/g' <SOURCE_DIR>/libavcodec/flacenc.c > <BINARY_DIR>/libavcodec/flacenc.c")
+endif()
+
+# FFmpeg's Opus psychoacoustic pass runs 24 full-frame PVQ RDO searches
+# per stereo frame (22 in celt_search_for_intensity + 2 in dual_stereo)
+# in soft-float, exceeding 1x real-time on DSP targets. Keep the full-band
+# mid/side stereo defaults initialized in ff_opus_psy_celt_frame_init().
+set(_ff_opusenc_prep "")
+if(CONFIG_FFMPEG_ENC_OPUS)
+	set(_ff_extra_cflags "${_ff_extra_cflags} -I${SOF_FFMPEG_SRC_DIR}/libavcodec/opus")
+	set(_ff_opusenc_prep
+		COMMAND sh -c "mkdir -p <BINARY_DIR>/libavcodec/opus && sed -e 's/nb_channels < 2)/nb_channels <= 2)/g' <SOURCE_DIR>/libavcodec/opus/enc_psy.c > <BINARY_DIR>/libavcodec/opus/enc_psy.c")
 endif()
 
 if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
@@ -675,6 +692,7 @@ ExternalProject_Add(ffmpeg_ext
 			--enable-small ${_ff_pic_cfg} --enable-hardcoded-tables
 			"--extra-cflags=${_ff_extra_cflags}"
 		${_ff_flacenc_prep}
+		${_ff_opusenc_prep}
 	BUILD_COMMAND
 		${CMAKE_COMMAND} -E env "PATH=${_tc_dir}:$ENV{PATH}" make -j 8
 	INSTALL_COMMAND make install
