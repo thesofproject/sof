@@ -37,9 +37,14 @@ static constexpr int kFeatureElementCount = MWW_FEATURE_ELEM_COUNT;
 static constexpr int kMaxSlots = 3;
 static constexpr int kNumResourceVariables = 6;
 
-// Arena size per instance: 96 KB is sufficient for the streaming MixConv graph
-// (12 ops incl. Conv2D/DepthwiseConv2D/FullyConnected plus 6 persistent ring buffers).
-static constexpr size_t kArenaSize = 98304;
+// Tensor arena per slot, see CONFIG_COMP_MWW_ARENA_SIZE. The built-in streaming
+// MixConv models use 16988 bytes (12 ops incl. Conv2D/DepthwiseConv2D/FullyConnected
+// plus 6 persistent ring buffers); the use is logged at stream close.
+#ifdef CONFIG_COMP_MWW_ARENA_SIZE
+static constexpr size_t kArenaSize = CONFIG_COMP_MWW_ARENA_SIZE;
+#else
+static constexpr size_t kArenaSize = 24576;
+#endif
 alignas(16) static uint8_t g_arenas[kMaxSlots][kArenaSize];
 
 using MwwOpResolver = tflite::MicroMutableOpResolver<14>;
