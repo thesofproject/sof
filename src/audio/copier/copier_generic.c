@@ -14,7 +14,7 @@
 
 LOG_MODULE_DECLARE(copier, CONFIG_SOF_LOG_LEVEL);
 
-#if SOF_USE_HIFI(NONE, COPIER)
+#if SOF_USE_HIFI(NONE, COPIER) && !SOF_USE_ARM_SIMD(COPIER) && !SOF_USE_RISCV_SIMD(COPIER)
 
 #include <sof/audio/buffer.h>
 #include <sof/audio/format.h>
