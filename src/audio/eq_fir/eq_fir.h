@@ -97,7 +97,7 @@ int eq_fir_params(struct processing_module *mod);
  * set_fir_func.
  */
 
-#if SOF_USE_MIN_HIFI(2, FILTER) || SOF_USE_ARM_SIMD(FILTER)
+#if SOF_USE_MIN_HIFI(2, FILTER) || SOF_USE_ARM_SIMD(FILTER) || SOF_USE_RISCV_SIMD(FILTER)
 #if CONFIG_FORMAT_S16LE
 static inline void set_s16_fir(struct comp_data *cd)
 {

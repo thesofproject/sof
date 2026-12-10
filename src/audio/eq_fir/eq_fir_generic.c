@@ -15,7 +15,7 @@
 
 #include "eq_fir.h"
 
-#if SOF_USE_HIFI(NONE, FILTER) || SOF_USE_ARM_SIMD(FILTER) || SOF_USE_RISCV_SIMD(FILTER)
+#if SOF_USE_HIFI(NONE, FILTER) && !SOF_USE_ARM_SIMD(FILTER) && !SOF_USE_RISCV_SIMD(FILTER)
 
 #include <sof/math/fir_generic.h>
 
