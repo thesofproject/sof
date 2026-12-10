@@ -67,4 +67,24 @@ config COMP_SRC_IPC4_FULL_MATRIX
 
 endchoice
 
+config SRC_ARM_SIMD
+	bool "ARM SIMD & DSP optimized SRC module"
+	depends on ARM || ARM64
+	default y
+	help
+	  Build ARMv7E-M/v8-M DSP and AArch64 NEON SIMD optimized polyphase
+	  FIR sample rate converter kernels. Vectorizes 16-bit and 32-bit
+	  coefficient polyphase MAC loops and S16/S24/S32 staging loops
+	  bit-exact with src_generic.c.
+
+config SRC_RISCV_SIMD
+	bool "RISC-V optimized SRC module"
+	depends on RISCV
+	default y
+	help
+	  Build RISC-V optimized polyphase FIR sample rate converter kernels
+	  for RV32IM and RV64IM cores. Uses zero-spill 4-tap unrolled MAC
+	  loops, cached delay-line pointers, and single-branch saturation
+	  bit-exact with src_generic.c.
+
 endif # SRC

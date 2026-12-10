@@ -5,6 +5,8 @@ if(CONFIG_COMP_SRC_LITE)
 sof_llext_build("src"
 	SOURCES ../src_hifi2ep.c
 		../src_generic.c
+		../src_arm.c
+		../src_riscv.c
 		../src_hifi3.c
 		../src_hifi4.c
 		../src_hifi5.c
@@ -18,6 +20,8 @@ else()
 sof_llext_build("src"
 	SOURCES ../src_hifi2ep.c
 		../src_generic.c
+		../src_arm.c
+		../src_riscv.c
 		../src_hifi3.c
 		../src_hifi4.c
 		../src_hifi5.c
