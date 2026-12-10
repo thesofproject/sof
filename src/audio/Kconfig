@@ -312,9 +312,20 @@ config FORMAT_CONVERT_HIFI3
 config FORMAT_CONVERT_ARM_SIMD
 	bool "ARM SIMD optimized conversion"
 	default y
-	depends on ARM
+	depends on ARM || ARM64
 	help
-	  Use ARMv7E-M DSP and SIMD instructions for optimized format conversion.
+	  Use ARMv7E-M / ARMv8-M DSP and AArch64 NEON SIMD instructions for
+	  optimized PCM format conversion.
+
+config FORMAT_CONVERT_RISCV_SIMD
+	bool "RISC-V SIMD optimized conversion"
+	default y
+	depends on RISCV
+	help
+	  Use RISC-V and ESP32-P4 PIE 128-bit SIMD optimizations for PCM
+	  format conversion, including integer widening/narrowing, container
+	  repacking, and hardware FPU float-to-integer rounding where
+	  available, while remaining bit-exact with the generic C converter.
 
 config PCM_CONVERTER_FORMAT_U8
 	bool "Support U8"
