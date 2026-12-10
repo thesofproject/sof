@@ -24,14 +24,23 @@ target_include_directories(app PRIVATE
 	${PROJECT_BINARY_DIR}/include/generated
 )
 
-# pcm_converter.h does not pick an implementation under UNIT_TEST, select the
-# generic C one as the CMocka pcm_float_generic target does.
+# pcm_converter.h does not pick an implementation under UNIT_TEST; select
+# generic C by default, or ARM/RISC-V SIMD via PCM_TEST_SIMD.
+set(PCM_TEST_SIMD "" CACHE STRING "Select pcm_converter SIMD kernel for testing (arm or riscv)")
 target_compile_definitions(app PRIVATE
 	-DCONFIG_ZEPHYR_POSIX=1
 	-DCONFIG_LIBRARY=1
 	-DUNIT_TEST=1
-	-DPCM_CONVERTER_GENERIC
 )
+if(PCM_TEST_SIMD STREQUAL "arm")
+	target_compile_definitions(app PRIVATE -DPCM_CONVERTER_ARM_SIMD)
+elseif(PCM_TEST_SIMD STREQUAL "riscv")
+	target_compile_definitions(app PRIVATE -DPCM_CONVERTER_RISCV_SIMD)
+elseif(PCM_TEST_SIMD STREQUAL "")
+	target_compile_definitions(app PRIVATE -DPCM_CONVERTER_GENERIC)
+else()
+	message(FATAL_ERROR "Unsupported PCM_TEST_SIMD='${PCM_TEST_SIMD}' (expected 'arm' or 'riscv')")
+endif()
 
 # Keep full ASan/LSan allocation stacks (twister --enable-asan --enable-lsan)
 if(CONFIG_ASAN)
@@ -42,6 +51,8 @@ target_sources(app PRIVATE
 	test_pcm_float_ztest.c
 	${SOF_ROOT}/src/audio/pcm_converter/pcm_converter.c
 	${SOF_ROOT}/src/audio/pcm_converter/pcm_converter_generic.c
+	${SOF_ROOT}/src/audio/pcm_converter/pcm_converter_arm.c
+	${SOF_ROOT}/src/audio/pcm_converter/pcm_converter_riscv.c
 	# just_copy_*() in pcm_converter.c need cir_buf_copy()
 	${SOF_ROOT}/src/audio/component.c
 	# the test converts between two component buffers
