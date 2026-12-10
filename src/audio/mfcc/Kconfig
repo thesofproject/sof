@@ -24,3 +24,23 @@ config COMP_MFCC
 	  The characteristic of the audio features are defined in the binary
 	  control blob. Directory tools/tune/mfcc contains a tool to create
 	  the configurations.
+
+config MFCC_ARM_SIMD
+	bool "ARM SIMD & DSP optimized MFCC module"
+	depends on COMP_MFCC && (ARM || ARM64)
+	default y
+	help
+	  Build ARMv7E-M/v8-M DSP and AArch64 NEON SIMD optimized MFCC
+	  overlap-copy and analysis windowing routines. Vectorizes
+	  complex real-part windowing with NEON VMUL/VSHL bit-exact
+	  with mfcc_generic.c.
+
+config MFCC_RISCV_SIMD
+	bool "RISC-V SIMD optimized MFCC module"
+	depends on COMP_MFCC && RISCV
+	default y
+	help
+	  Build RISC-V optimized MFCC overlap-copy and analysis
+	  windowing routines for RV32IM, RV64IM, and ESP32-P4 PIE
+	  cores. Uses 128-bit vector copy when aligned and unrolled
+	  windowing bit-exact with mfcc_generic.c.
