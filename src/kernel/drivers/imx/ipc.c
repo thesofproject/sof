@@ -81,6 +81,26 @@ struct ipc_data {
 		},							\
 	}
 
+#define IMX_MAN_MODULE_CFG(mname, init_cfg, uuid_a, uuid_b, uuid_c, uuid_d...) \
+	{								\
+		.module = {						\
+			.name = mname,					\
+			.uuid = {					\
+				.a = uuid_a,				\
+				.b = uuid_b,				\
+				.c = uuid_c,				\
+				.d = { uuid_d },			\
+			},						\
+			.type = {					\
+				.load_type = SOF_MAN_MOD_TYPE_BUILTIN,	\
+				.domain_ll = 1,				\
+				.init_config = init_cfg,		\
+			},						\
+			.affinity_mask = 1,				\
+			.instance_max_count = 8,			\
+		},							\
+	}
+
 static const struct sof_man_module_manifest imx_man_modules[]
 	__section(".module") __used = {
 	IMX_MAN_MODULE("BASEFW", 0x0e398c32, 0x5ade, 0xba4b,
@@ -93,6 +113,12 @@ static const struct sof_man_module_manifest imx_man_modules[]
 		       0x8d, 0x3f, 0xf9, 0x2c, 0xd5, 0xc4, 0x3c, 0x09),
 	IMX_MAN_MODULE("MIXOUT", 0x3c56505a, 0x24d7, 0x418f,
 		       0xbd, 0xdc, 0xc1, 0xf5, 0xa3, 0xac, 0x2a, 0xe0),
+#if CONFIG_PROBE
+	/* the kernel finds the probe module by this UUID; INIT carries base cfg + probe DMA cfg */
+	IMX_MAN_MODULE_CFG("PROBE", SOF_MAN_MOD_INIT_CONFIG_BASE_CFG_WITH_EXT,
+			   0x7cad0808, 0xab10, 0xcd23,
+		       0xef, 0x45, 0x12, 0xab, 0x34, 0xcd, 0x56, 0xef),
+#endif
 };
 
 const struct sof_man_module *platform_ipc4_get_module(uint32_t module_id)
