@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
-set(base_files src_generic.c src_hifi2ep.c src_hifi3.c src_hifi4.c src_hifi5.c src_common.c src.c)
+set(base_files src_generic.c src_arm.c src_riscv.c src_hifi2ep.c src_hifi3.c src_hifi4.c
+	       src_hifi5.c src_common.c src.c)
 
 if(CONFIG_IPC_MAJOR_3)
   list(APPEND base_files src_ipc3.c)

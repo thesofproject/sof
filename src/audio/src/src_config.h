@@ -10,7 +10,7 @@
 
 #include <sof/common.h>
 
-/* Follow kconfig for FILTER in SRC component */
+/* Follow kconfig for FILTER (HiFi) and SRC (ARM/RISC-V) in SRC component */
 #if SOF_USE_MIN_HIFI(5, FILTER)
 #define SRC_HIFI5      1
 #elif SOF_USE_MIN_HIFI(4, FILTER)
@@ -19,6 +19,10 @@
 #define SRC_HIFI3      1
 #elif SOF_USE_HIFI(2, FILTER)
 #define SRC_HIFIEP     1
+#elif SOF_USE_ARM_SIMD(SRC)
+#define SRC_ARM        1
+#elif SOF_USE_RISCV_SIMD(SRC)
+#define SRC_RISCV      1
 #else
 #define SRC_GENERIC    1
 #endif
