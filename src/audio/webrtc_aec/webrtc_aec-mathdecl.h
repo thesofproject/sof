@@ -18,5 +18,7 @@ double sin(double x);
 double cos(double x);
 double floor(double x);
 float powf(float x, float y);
+float sinf(float x);
+float cosf(float x);
 
 #endif
