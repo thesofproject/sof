@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: BSD-3-Clause
 //
-// Copyright(c) 2026 Sound Open Firmware. All rights reserved.
-//
-// Author: Liam Girdwood <liam.r.girdwood@linux.intel.com>
+// Copyright(c) 2026 Sound Open Firmware Authors. All rights reserved.
+
+/*
+ * ARM DSP and AArch64 NEON SIMD 32x16 FIR filter implementation.
+ *
+ * Targets AArch64 NEON (4-tap vectorized vmlal_s32 for both 1x and 2x
+ * outputs) and ARMv7E-M / ARMv8-M DSP (zero-spill 4-tap unrolled SMLAL
+ * 64-bit MAC). Bit-exact with fir_generic.c across all tap lengths and
+ * shift values.
+ */
 
 #include <sof/math/fir_config.h>
 #include <sof/common.h>
@@ -19,9 +26,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/*
- * EQ FIR ARMv7E-M DSP accelerated code
- */
+#if defined(__aarch64__) && defined(__ARM_NEON)
+#include <arm_neon.h>
+#define FIR_ARM_USE_NEON 1
+#else
+#define FIR_ARM_USE_NEON 0
+#endif
 
 void fir_reset(struct fir_state_32x16 *fir)
 {
@@ -63,75 +73,205 @@ void fir_init_delay(struct fir_state_32x16 *fir, int32_t **data)
 }
 EXPORT_SYMBOL(fir_init_delay);
 
+#if FIR_ARM_USE_NEON
+static inline int32x4_t neon_load_rev4(const int32_t *data_hi)
+{
+	const int32x4_t v = vld1q_s32(data_hi - 3);
+	const int32x4_t r = vrev64q_s32(v);
+
+	return vextq_s32(r, r, 2);
+}
+
+static inline int64_t neon_dot_1x(const int16_t **coef_p, const int32_t **data_p, int count)
+{
+	const int16_t *coef = *coef_p;
+	const int32_t *data = *data_p;
+	int64x2_t acc0 = vdupq_n_s64(0);
+	int64x2_t acc1 = vdupq_n_s64(0);
+	int64_t sum = 0;
+	int n = 0;
+
+	for (; n + 4 <= count; n += 4) {
+		const int32x4_t vc = vmovl_s16(vld1_s16(coef));
+		const int32x4_t vd = neon_load_rev4(data);
+
+		acc0 = vmlal_s32(acc0, vget_low_s32(vc), vget_low_s32(vd));
+		acc1 = vmlal_high_s32(acc1, vc, vd);
+		coef += 4;
+		data -= 4;
+	}
+	sum = vaddvq_s64(vaddq_s64(acc0, acc1));
+	for (; n < count; n++)
+		sum += (int64_t)(*coef++) * (*data--);
+
+	*coef_p = coef;
+	*data_p = data;
+	return sum;
+}
+
+static inline void neon_dot_2x(const int16_t **coef_p, const int32_t **data_p, int count,
+			       int32_t *sample1_p, int64_t *a0_p, int64_t *a1_p)
+{
+	const int16_t *coef = *coef_p;
+	const int32_t *data = *data_p;
+	int32_t sample1 = *sample1_p;
+	int64x2_t acc0_lo = vdupq_n_s64(0);
+	int64x2_t acc0_hi = vdupq_n_s64(0);
+	int64x2_t acc1_lo = vdupq_n_s64(0);
+	int64x2_t acc1_hi = vdupq_n_s64(0);
+	int64_t a0 = *a0_p;
+	int64_t a1 = *a1_p;
+	int i = 0;
+
+	for (; i + 4 <= count; i += 4) {
+		const int32x4_t vc = vmovl_s16(vld1_s16(coef));
+		const int32x4_t vd0 = neon_load_rev4(data);
+		const int32x4_t vd1 = vextq_s32(vdupq_n_s32(sample1), vd0, 3);
+
+		acc0_lo = vmlal_s32(acc0_lo, vget_low_s32(vc), vget_low_s32(vd0));
+		acc0_hi = vmlal_high_s32(acc0_hi, vc, vd0);
+		acc1_lo = vmlal_s32(acc1_lo, vget_low_s32(vc), vget_low_s32(vd1));
+		acc1_hi = vmlal_high_s32(acc1_hi, vc, vd1);
+
+		sample1 = data[-3];
+		coef += 4;
+		data -= 4;
+	}
+	a0 += vaddvq_s64(vaddq_s64(acc0_lo, acc0_hi));
+	a1 += vaddvq_s64(vaddq_s64(acc1_lo, acc1_hi));
+
+	for (; i < count; i++) {
+		const int16_t tap = *coef++;
+		const int32_t sample0 = *data--;
+
+		a1 += (int64_t)tap * sample1;
+		a0 += (int64_t)tap * sample0;
+		sample1 = sample0;
+	}
+
+	*coef_p = coef;
+	*data_p = data;
+	*sample1_p = sample1;
+	*a0_p = a0;
+	*a1_p = a1;
+}
+#else
+static inline int64_t arm_dot_1x(const int16_t **coef_p, const int32_t **data_p, int count)
+{
+	const int16_t *coef = *coef_p;
+	const int32_t *data = *data_p;
+	int64_t sum = 0;
+	int n = 0;
+
+	for (; n + 4 <= count; n += 4) {
+		sum += (int64_t)coef[0] * data[0];
+		sum += (int64_t)coef[1] * data[-1];
+		sum += (int64_t)coef[2] * data[-2];
+		sum += (int64_t)coef[3] * data[-3];
+		coef += 4;
+		data -= 4;
+	}
+	for (; n < count; n++)
+		sum += (int64_t)(*coef++) * (*data--);
+
+	*coef_p = coef;
+	*data_p = data;
+	return sum;
+}
+
+static inline void arm_dot_2x(const int16_t **coef_p, const int32_t **data_p, int count,
+			      int32_t *sample1_p, int64_t *a0_p, int64_t *a1_p)
+{
+	const int16_t *coef = *coef_p;
+	const int32_t *data = *data_p;
+	int32_t sample1 = *sample1_p;
+	int64_t a0 = *a0_p;
+	int64_t a1 = *a1_p;
+	int i = 0;
+
+	for (; i + 4 <= count; i += 4) {
+		int32_t c, d;
+
+		c = coef[0];
+		d = data[0];
+		a1 += (int64_t)c * sample1;
+		a0 += (int64_t)c * d;
+		sample1 = d;
+
+		c = coef[1];
+		d = data[-1];
+		a1 += (int64_t)c * sample1;
+		a0 += (int64_t)c * d;
+		sample1 = d;
+
+		c = coef[2];
+		d = data[-2];
+		a1 += (int64_t)c * sample1;
+		a0 += (int64_t)c * d;
+		sample1 = d;
+
+		c = coef[3];
+		d = data[-3];
+		a1 += (int64_t)c * sample1;
+		a0 += (int64_t)c * d;
+		sample1 = d;
+
+		coef += 4;
+		data -= 4;
+	}
+	for (; i < count; i++) {
+		const int32_t tap = *coef++;
+		const int32_t sample0 = *data--;
+
+		a1 += (int64_t)tap * sample1;
+		a0 += (int64_t)tap * sample0;
+		sample1 = sample0;
+	}
+
+	*coef_p = coef;
+	*data_p = data;
+	*sample1_p = sample1;
+	*a0_p = a0;
+	*a1_p = a1;
+}
+#endif
+
 int32_t fir_32x16(struct fir_state_32x16 *fir, int32_t x)
 {
-	int64_t y = 0;
-	int32_t *data = &fir->delay[fir->rwi];
-	const int16_t *coef = &fir->coef[0];
-	int n1, n2, n;
 	const int length = fir->length;
 	const int taps = fir->taps;
 	const int shift = 15 + fir->out_shift;
+	const int16_t *coef = &fir->coef[0];
+	const int32_t *data;
+	int64_t y;
+	int n1, n2;
 
-	if (!fir->length)
+	if (!length)
 		return x;
 
-	*data = x;
+	fir->delay[fir->rwi] = x;
+	data = &fir->delay[fir->rwi];
 
 	n1 = ++fir->rwi;
 	if (fir->rwi == length)
 		fir->rwi = 0;
 
-	/* Part 1: before circular wrap */
 	n1 = MIN(n1, taps);
-	int n1_4 = n1 & ~3;
-	for (n = 0; n < n1_4; n += 4) {
-		int16_t c0 = coef[0];
-		int16_t c1 = coef[1];
-		int16_t c2 = coef[2];
-		int16_t c3 = coef[3];
-		coef += 4;
-
-		int32_t d0 = data[0];
-		int32_t d1 = data[-1];
-		int32_t d2 = data[-2];
-		int32_t d3 = data[-3];
-		data -= 4;
-
-		y = arm_smlal(y, c0, d0);
-		y = arm_smlal(y, c1, d1);
-		y = arm_smlal(y, c2, d2);
-		y = arm_smlal(y, c3, d3);
-	}
-	for (; n < n1; n++) {
-		y = arm_smlal(y, *coef++, *data--);
-	}
-
-	/* Part 2: un-wrap data, continue n2 times */
 	n2 = taps - n1;
-	data = &fir->delay[length - 1];
-	int n2_4 = n2 & ~3;
-	for (n = 0; n < n2_4; n += 4) {
-		int16_t c0 = coef[0];
-		int16_t c1 = coef[1];
-		int16_t c2 = coef[2];
-		int16_t c3 = coef[3];
-		coef += 4;
 
-		int32_t d0 = data[0];
-		int32_t d1 = data[-1];
-		int32_t d2 = data[-2];
-		int32_t d3 = data[-3];
-		data -= 4;
-
-		y = arm_smlal(y, c0, d0);
-		y = arm_smlal(y, c1, d1);
-		y = arm_smlal(y, c2, d2);
-		y = arm_smlal(y, c3, d3);
+#if FIR_ARM_USE_NEON
+	y = neon_dot_1x(&coef, &data, n1);
+	if (n2 > 0) {
+		data = &fir->delay[length - 1];
+		y += neon_dot_1x(&coef, &data, n2);
 	}
-	for (; n < n2; n++) {
-		y = arm_smlal(y, *coef++, *data--);
+#else
+	y = arm_dot_1x(&coef, &data, n1);
+	if (n2 > 0) {
+		data = &fir->delay[length - 1];
+		y += arm_dot_1x(&coef, &data, n2);
 	}
+#endif
 
 	return arm_sat_q31(y >> shift);
 }
@@ -139,24 +279,24 @@ EXPORT_SYMBOL(fir_32x16);
 
 void fir_32x16_2x(struct fir_state_32x16 *fir, int32_t x0, int32_t x1, int32_t *y0, int32_t *y1)
 {
-	int64_t a0 = 0;
-	int64_t a1 = 0;
-	int32_t sample1;
-	int32_t *data;
-	const int16_t *coef = &fir->coef[0];
-	int n1, n2, i;
 	const int length = fir->length;
 	const int taps = fir->taps;
 	const int shift = 15 + fir->out_shift;
+	const int16_t *coef = &fir->coef[0];
+	const int32_t *data;
+	int32_t sample1 = x1;
+	int64_t a0 = 0;
+	int64_t a1 = 0;
+	int rwi0, rwi1, n1, n2;
 
-	if (!fir->taps) {
+	if (!taps) {
 		*y0 = x0;
 		*y1 = x1;
 		return;
 	}
 
-	const int rwi0 = fir->rwi;
-	int rwi1 = rwi0 + 1;
+	rwi0 = fir->rwi;
+	rwi1 = rwi0 + 1;
 	if (rwi1 >= length)
 		rwi1 = 0;
 
@@ -168,85 +308,22 @@ void fir_32x16_2x(struct fir_state_32x16 *fir, int32_t x0, int32_t x1, int32_t *
 		fir->rwi = 0;
 
 	data = &fir->delay[rwi0];
-	n1 = rwi0 + 1;
-
-	/* Part 1: before circular wrap */
-	sample1 = x1;
-	n1 = MIN(n1, taps);
-	int n1_4 = n1 & ~3;
-	for (i = 0; i < n1_4; i += 4) {
-		int16_t c0 = coef[0];
-		int16_t c1 = coef[1];
-		int16_t c2 = coef[2];
-		int16_t c3 = coef[3];
-		coef += 4;
-
-		int32_t d0 = data[0];
-		int32_t d1 = data[-1];
-		int32_t d2 = data[-2];
-		int32_t d3 = data[-3];
-		data -= 4;
-
-		a1 = arm_smlal(a1, c0, sample1);
-		a0 = arm_smlal(a0, c0, d0);
-
-		a1 = arm_smlal(a1, c1, d0);
-		a0 = arm_smlal(a0, c1, d1);
-
-		a1 = arm_smlal(a1, c2, d1);
-		a0 = arm_smlal(a0, c2, d2);
-
-		a1 = arm_smlal(a1, c3, d2);
-		a0 = arm_smlal(a0, c3, d3);
-
-		sample1 = d3;
-	}
-	for (; i < n1; i++) {
-		int16_t tap = *coef++;
-		int32_t sample0 = *data--;
-		a1 = arm_smlal(a1, tap, sample1);
-		a0 = arm_smlal(a0, tap, sample0);
-		sample1 = sample0;
-	}
-
-	/* Part 2: un-wrap data, continue n2 times */
+	n1 = MIN(rwi0 + 1, taps);
 	n2 = taps - n1;
-	data = &fir->delay[length - 1];
-	int n2_4 = n2 & ~3;
-	for (i = 0; i < n2_4; i += 4) {
-		int16_t c0 = coef[0];
-		int16_t c1 = coef[1];
-		int16_t c2 = coef[2];
-		int16_t c3 = coef[3];
-		coef += 4;
 
-		int32_t d0 = data[0];
-		int32_t d1 = data[-1];
-		int32_t d2 = data[-2];
-		int32_t d3 = data[-3];
-		data -= 4;
-
-		a1 = arm_smlal(a1, c0, sample1);
-		a0 = arm_smlal(a0, c0, d0);
-
-		a1 = arm_smlal(a1, c1, d0);
-		a0 = arm_smlal(a0, c1, d1);
-
-		a1 = arm_smlal(a1, c2, d1);
-		a0 = arm_smlal(a0, c2, d2);
-
-		a1 = arm_smlal(a1, c3, d2);
-		a0 = arm_smlal(a0, c3, d3);
-
-		sample1 = d3;
+#if FIR_ARM_USE_NEON
+	neon_dot_2x(&coef, &data, n1, &sample1, &a0, &a1);
+	if (n2 > 0) {
+		data = &fir->delay[length - 1];
+		neon_dot_2x(&coef, &data, n2, &sample1, &a0, &a1);
 	}
-	for (; i < n2; i++) {
-		int16_t tap = *coef++;
-		int32_t sample0 = *data--;
-		a1 = arm_smlal(a1, tap, sample1);
-		a0 = arm_smlal(a0, tap, sample0);
-		sample1 = sample0;
+#else
+	arm_dot_2x(&coef, &data, n1, &sample1, &a0, &a1);
+	if (n2 > 0) {
+		data = &fir->delay[length - 1];
+		arm_dot_2x(&coef, &data, n2, &sample1, &a0, &a1);
 	}
+#endif
 
 	*y0 = arm_sat_q31(a0 >> shift);
 	*y1 = arm_sat_q31(a1 >> shift);
