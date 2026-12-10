@@ -131,6 +131,14 @@ extra_platform_configs = {
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
 		"hifi4_8195_PROD",
 	),
+	# MT8195 ADSP on the Genio 1200 EVK, whose host DMA pool sits directly
+	# above dram0.  The kernel loads it under the MT8195 firmware name.
+	"mt8395" : PlatformConfig(
+		"mtk", "mt8395_genio_1200_evk/mt8195/adsp",
+		f"RJ-2024.3{xtensa_tools_version_postfix}",
+		"hifi4_8195_PROD",
+		aliases = ["mt8195"]
+	),
 	"mt8186" : PlatformConfig(
 		"mtk", "mt8186/mt8186/adsp",
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
@@ -141,13 +149,29 @@ extra_platform_configs = {
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
 		"hifi5_7stg_I64D128",
 	),
+	# MT8188 ADSP on the Genio 700 and Genio 510 EVKs, whose host DMA pool
+	# sits directly above dram0.  The kernel loads it under the MT8188
+	# firmware name.
+	"mt8390" : PlatformConfig(
+		"mtk", "mt8390_genio_700_evk/mt8188/adsp",
+		f"RJ-2024.3{xtensa_tools_version_postfix}",
+		"hifi5_7stg_I64D128",
+		aliases = ["mt8188"]
+	),
+	"mt8370" : PlatformConfig(
+		"mtk", "mt8370_genio_510_evk/mt8188/adsp",
+		f"RJ-2024.3{xtensa_tools_version_postfix}",
+		"hifi5_7stg_I64D128",
+		aliases = ["mt8188"]
+	),
 	"mt8196" : PlatformConfig(
 		"mtk", "mt8196/mt8196/adsp",
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
 		"HiFi5_MPU_lock_2023_11",
 	),
+	# MT8365 ADSP on the Genio 350 EVK
 	"mt8365" : PlatformConfig(
-		"mtk", "mt8365/mt8365/adsp",
+		"mtk", "mt8365_genio_350_evk/mt8365/adsp",
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
 		"hifi4_Aquila_E2_PROD",
 	),
@@ -267,6 +291,16 @@ class validate_platforms_arguments(argparse.Action):
 			for value in values:
 				if value not in platform_configs:
 					raise argparse.ArgumentError(self, f"Unsupported platform: {value}")
+			# Each platform installs sof-<name>.ri for its own name and for every
+			# alias, so two platforms sharing a name would overwrite each other.
+			fw_names = {}
+			for value in values:
+				for name in [value] + platform_configs[value].aliases:
+					if fw_names.get(name, value) != value:
+						raise argparse.ArgumentError(self,
+							f"{fw_names[name]} and {value} both produce sof-{name}.ri,"
+							" build them separately")
+					fw_names[name] = value
 		setattr(namespace, "platforms", values)
 
 args = None
@@ -1352,7 +1386,8 @@ RI_INFO_UNSUPPORTED = []
 
 RI_INFO_UNSUPPORTED += ['imx8', 'imx8x', 'imx8m', 'imx8m_cm7', 'imx8ulp', 'imx95']
 RI_INFO_UNSUPPORTED += ['rn', 'acp_6_0', 'acp_7_0', 'acp_7_x']
-RI_INFO_UNSUPPORTED += ['mt8186', 'mt8188', 'mt8195', 'mt8196', 'mt8365']
+RI_INFO_UNSUPPORTED += ['mt8186', 'mt8188', 'mt8195', 'mt8196', 'mt8365', 'mt8395']
+RI_INFO_UNSUPPORTED += ['mt8370', 'mt8390']
 RI_INFO_UNSUPPORTED += ['qemu_xtensa', 'qemu_xtensa_mmu', 'native_sim']
 
 

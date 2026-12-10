@@ -99,9 +99,11 @@ int dai_config_dma_channel(struct dai_data *dd, struct comp_dev *dev, const void
 	case SOF_DAI_AMD_HS_VIRTUAL:
 	case SOF_DAI_AMD_TDM:
 	case SOF_DAI_AMD_SDW: {
+#if defined(CONFIG_AMD)
 		struct dai_config *params = (struct dai_config *)dd->dai->dev->config;
 
 		params->dai_index = dd->dai->index;
+#endif
 		channel = dai_get_handshake(dd->dai, dai->direction,
 					    dd->stream_id);
 #if defined(CONFIG_SOC_ACP_7_0)

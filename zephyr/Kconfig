@@ -278,7 +278,7 @@ config ZEPHYR_NATIVE_DRIVERS
 
 config DMA_MTK_SOF_HOST_DMA
 	bool "MediaTek SOF host DMA driver"
-	default y if SOC_FAMILY_MTK && ZEPHYR_NATIVE_DRIVERS
+	default y if SOC_FAMILY_MT8XXX && ZEPHYR_NATIVE_DRIVERS
 	help
 	  Software-based DMA driver for MTK SOF host component.
 	  MTK DSP can access host memory directly, so this driver

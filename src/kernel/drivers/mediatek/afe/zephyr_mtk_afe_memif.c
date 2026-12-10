@@ -332,6 +332,27 @@ static int mtk_memif_get_status(const struct device *dev, uint32_t chan_id,
 
 	uint32_t avail = (chan->wptr + chan->dma_size - chan->rptr) % chan->dma_size;
 
+	/* The AFE moves data a whole period at a time, so report availability
+	 * in whole periods.  The rounding direction differs per stream
+	 * direction: round up on playback, which shrinks the reported free
+	 * space and so prevents overwriting a period the hardware has not
+	 * finished reading; round down on capture, so a period that is still
+	 * being filled is never consumed early.
+	 *
+	 * period_size is zero until the channel has been configured.
+	 */
+	if (chan->period_size) {
+		if (chan->direction) {
+			avail = DIV_ROUND_UP(avail, chan->period_size) * chan->period_size;
+			/* rounding up cannot exceed the buffer, but clamp
+			 * rather than risk underflowing the free space below
+			 */
+			avail = MIN(avail, chan->dma_size);
+		} else {
+			avail = avail / chan->period_size * chan->period_size;
+		}
+	}
+
 	stat->pending_length = avail;
 	stat->free = chan->dma_size - avail;
 
