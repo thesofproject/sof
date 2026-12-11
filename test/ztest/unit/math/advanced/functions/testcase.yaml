@@ -8,10 +8,22 @@
 # generative artificial intelligence solutions.
 #
 
+common:
+  tags: [math, advanced, functions, power, logarithm, base2, base10, exponential, exp, db2lin, sqrt, log10]
+
 tests:
   sof.unit.math.advanced.functions:
-    tags: [math, advanced, functions, power, logarithm, base2, base10, exponential, exp, db2lin, sqrt, log10]
     platform_allow: native_sim
     integration_platforms:
       - native_sim
+    build_only: false
+  # Cadence instruction-set simulator: executes the HiFi implementations of
+  # the exponential functions (src/math/exp_fcn_hifi.c)
+  sof.unit.math.advanced.functions.iss:
+    platform_allow:
+      - intel_adsp_iss/ace20_lnl_iss
+      - intel_adsp_iss/ace30_ptl_iss
+      - intel_adsp_iss/ace40_nvl_iss
+    toolchain_allow:
+      - xt-clang
     build_only: false

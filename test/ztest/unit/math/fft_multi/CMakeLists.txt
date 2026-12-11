@@ -17,19 +17,30 @@ target_include_directories(app PRIVATE
 	${SOF_ROOT}/zephyr/include
 	${SOF_ROOT}/src/include
 	${SOF_ROOT}/src/kernel/include
-	${SOF_ROOT}/src/kernel/platform/posix/include
-	${SOF_ROOT}/src/platform/posix/include
 	${SOF_ROOT}/test/ztest/unit/common
 	${SOF_ROOT}/test/ztest/unit/include
 	${PROJECT_BINARY_DIR}/include/generated
 )
 
 target_compile_definitions(app PRIVATE
-	-DCONFIG_ZEPHYR_POSIX=1
-	-DCONFIG_LIBRARY=1
 	-DCONFIG_NUMBERS_NORM=1
 	-DUNIT_TEST=1
 )
+
+if(CONFIG_ARCH_POSIX)
+	target_include_directories(app PRIVATE
+		${SOF_ROOT}/src/kernel/platform/posix/include
+		${SOF_ROOT}/src/platform/posix/include
+	)
+	target_compile_definitions(app PRIVATE
+		CONFIG_ZEPHYR_POSIX=1
+		CONFIG_LIBRARY=1
+	)
+elseif(CONFIG_BOARD_INTEL_ADSP_ISS)
+	target_include_directories(app PRIVATE
+		${SOF_ROOT}/test/ztest/unit/common/xtensa_iss/include
+	)
+endif()
 
 target_compile_options(app PRIVATE
 	-Wno-error=deprecated-declarations
@@ -50,6 +61,7 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/src/math/fft/fft_multi_hifi3.c
 	${SOF_ROOT}/src/math/fft/fft_common.c
 	${SOF_ROOT}/src/math/fft/fft_32.c
+	${SOF_ROOT}/src/math/fft/fft_32_hifi3.c
 )
 
 sof_append_relative_path_definitions(app)
