@@ -45,5 +45,5 @@
 #define tdfb_fir_s32 ref_tdfb_fir_s32
 #define tdfb_fir_float ref_tdfb_fir_float
 
-#include "../../../../../src/math/fir_generic.c"
-#include "../../../../../src/audio/tdfb/tdfb_generic.c"
+#include "fir_generic.c"
+#include "tdfb_generic.c"

@@ -26,12 +26,9 @@
 
 static inline int32_t tdfb_sat_s32(int64_t v)
 {
-	int32_t lo = (int32_t)v;
-	int32_t hi = (int32_t)(v >> 32);
-
-	if (hi != (lo >> 31))
-		return (int32_t)(0x7fffffffU ^ (uint32_t)(hi >> 31));
-	return lo;
+	if (__builtin_expect(v >= (int64_t)INT32_MIN && v <= (int64_t)INT32_MAX, 1))
+		return (int32_t)v;
+	return (v > (int64_t)INT32_MAX) ? INT32_MAX : INT32_MIN;
 }
 
 static inline int16_t tdfb_sat_s16(int32_t v)
@@ -39,11 +36,9 @@ static inline int16_t tdfb_sat_s16(int32_t v)
 #if defined(TDFB_ARM_DSP)
 	return arm_sat_s16(v);
 #else
-	if (v > INT16_MAX)
-		return INT16_MAX;
-	if (v < INT16_MIN)
-		return INT16_MIN;
-	return (int16_t)v;
+	if (__builtin_expect(((uint32_t)v + 32768U) <= 65535U, 1))
+		return (int16_t)v;
+	return (v > INT16_MAX) ? INT16_MAX : INT16_MIN;
 #endif
 }
 
@@ -52,21 +47,49 @@ static inline int32_t tdfb_sat_s24(int32_t v)
 #if defined(TDFB_ARM_DSP)
 	return arm_sat_s24(v);
 #else
-	if (v > 8388607)
-		return 8388607;
-	if (v < -8388608)
-		return -8388608;
-	return v;
+	if (__builtin_expect(((uint32_t)v + 0x800000U) <= 0xffffffU, 1))
+		return v;
+	return (v > 8388607) ? 8388607 : -8388608;
 #endif
 }
 
 static inline int32_t tdfb_shl4_sat(int32_t v)
 {
-	int32_t s = (int32_t)((uint32_t)v << 4);
+	if (__builtin_expect(((uint32_t)v + 0x08000000U) <= 0x0fffffffU, 1))
+		return (int32_t)((uint32_t)v << 4);
+	return (v > 0) ? INT32_MAX : INT32_MIN;
+}
 
-	if ((s >> 4) != v)
-		return (int32_t)(0x7fffffffU ^ (uint32_t)(v >> 31));
-	return s;
+static inline int32_t tdfb_fir_32x16_1x(struct fir_state_32x16 *fir, int32_t x)
+{
+	const int length = fir->length;
+	const int taps = fir->taps;
+	const int shift = 15 + fir->out_shift;
+	const int16_t *coef = fir->coef;
+	int32_t *data = &fir->delay[fir->rwi];
+	int64_t acc = 0;
+	int n1, n2, i;
+
+	if (!taps)
+		return x;
+
+	*data = x;
+	n1 = fir->rwi + 1;
+	fir->rwi++;
+	if (fir->rwi >= length)
+		fir->rwi = 0;
+
+	n1 = MIN(n1, taps);
+	n2 = taps - n1;
+
+	for (i = 0; i < n1; i++)
+		acc += (int64_t)(*coef++) * (*data--);
+
+	data = &fir->delay[length - 1];
+	for (i = 0; i < n2; i++)
+		acc += (int64_t)(*coef++) * (*data--);
+
+	return tdfb_sat_s32(acc >> shift);
 }
 
 static inline void tdfb_fir_32x16_2x(struct fir_state_32x16 *fir,
@@ -86,6 +109,12 @@ static inline void tdfb_fir_32x16_2x(struct fir_state_32x16 *fir,
 	if (!taps) {
 		*y0 = x0;
 		*y1 = x1;
+		return;
+	}
+
+	if (__builtin_expect(fir->rwi + 1 >= length, 0)) {
+		*y0 = tdfb_fir_32x16_1x(fir, x0);
+		*y1 = tdfb_fir_32x16_1x(fir, x1);
 		return;
 	}
 
@@ -271,6 +300,33 @@ static inline void tdfb_core(struct tdfb_comp_data *cd,
 	}
 }
 
+static inline void tdfb_core_1x(struct tdfb_comp_data *cd,
+				unsigned int out_nch)
+{
+	const int num_filters = cd->config->num_filters;
+	const int16_t *in_sel = cd->input_channel_select;
+	const int16_t *out_mix = cd->output_channel_mix;
+	const int32_t *in = cd->in;
+	int32_t *out = cd->out;
+	uint32_t ch_mask = (out_nch < 32U) ? ((1U << out_nch) - 1U) : ~0U;
+	int i;
+
+	memset(out, 0, out_nch * sizeof(int32_t));
+
+	for (i = 0; i < num_filters; i++) {
+		int is = in_sel[i];
+		uint32_t om = (uint32_t)(uint16_t)out_mix[i] & ch_mask;
+		int32_t y0 = tdfb_fir_32x16_1x(&cd->fir[i], in[is]) >> 4;
+
+		while (om) {
+			unsigned int k = (unsigned int)__builtin_ctz(om);
+
+			out[k] += y0;
+			om &= om - 1U;
+		}
+	}
+}
+
 #if CONFIG_FORMAT_S16LE
 void tdfb_fir_s16(struct tdfb_comp_data *cd, struct cir_buf_source *source, unsigned int in_nch,
 		  struct cir_buf_sink *sink, unsigned int out_nch, size_t frames)
@@ -293,7 +349,7 @@ void tdfb_fir_s16(struct tdfb_comp_data *cd, struct cir_buf_source *source, unsi
 						    sizeof(int16_t), out_nch);
 		f = MIN(f, fmax);
 
-		for (j = 0; j < f; j += 2) {
+		for (j = 0; j + 2 <= f; j += 2) {
 			unsigned int i = 0;
 
 			if (dir_upd) {
@@ -327,6 +383,24 @@ void tdfb_fir_s16(struct tdfb_comp_data *cd, struct cir_buf_source *source, unsi
 				y[i] = tdfb_sat_s16(((cd->out[i] >> 11) + 1) >> 1);
 			y += out_cnt;
 		}
+		if (j < f) {
+			unsigned int i;
+
+			for (i = 0; i < in_nch; i++) {
+				int32_t s = (int32_t)((uint32_t)(int32_t)x[i] << 16);
+
+				cd->in[i] = s;
+				if (dir_upd)
+					tdfb_direction_copy_emphasis(cd, in_nch, &emp_ch, s);
+			}
+			x += in_nch;
+
+			tdfb_core_1x(cd, out_nch);
+
+			for (i = 0; i < out_nch; i++)
+				y[i] = tdfb_sat_s16(((cd->out[i] >> 11) + 1) >> 1);
+			y += out_nch;
+		}
 		remaining_frames -= f;
 		x = source_cir_buf_wrap(x, source->buf_start, source->buf_end);
 		y = cir_buf_wrap(y, sink->buf_start, sink->buf_end);
@@ -356,7 +430,7 @@ void tdfb_fir_s24(struct tdfb_comp_data *cd, struct cir_buf_source *source, unsi
 						    sizeof(int32_t), out_nch);
 		f = MIN(f, fmax);
 
-		for (j = 0; j < f; j += 2) {
+		for (j = 0; j + 2 <= f; j += 2) {
 			unsigned int i = 0;
 
 			if (dir_upd) {
@@ -395,6 +469,24 @@ void tdfb_fir_s24(struct tdfb_comp_data *cd, struct cir_buf_source *source, unsi
 				y[i] = tdfb_sat_s24(((cd->out[i] >> 3) + 1) >> 1);
 			y += out_cnt;
 		}
+		if (j < f) {
+			unsigned int i;
+
+			for (i = 0; i < in_nch; i++) {
+				int32_t s = (int32_t)((uint32_t)x[i] << 8);
+
+				cd->in[i] = s;
+				if (dir_upd)
+					tdfb_direction_copy_emphasis(cd, in_nch, &emp_ch, s);
+			}
+			x += in_nch;
+
+			tdfb_core_1x(cd, out_nch);
+
+			for (i = 0; i < out_nch; i++)
+				y[i] = tdfb_sat_s24(((cd->out[i] >> 3) + 1) >> 1);
+			y += out_nch;
+		}
 		remaining_frames -= f;
 		x = source_cir_buf_wrap(x, source->buf_start, source->buf_end);
 		y = cir_buf_wrap(y, sink->buf_start, sink->buf_end);
@@ -424,7 +516,7 @@ void tdfb_fir_s32(struct tdfb_comp_data *cd, struct cir_buf_source *source, unsi
 						    sizeof(int32_t), out_nch);
 		f = MIN(f, fmax);
 
-		for (j = 0; j < f; j += 2) {
+		for (j = 0; j + 2 <= f; j += 2) {
 			unsigned int i = 0;
 
 			if (dir_upd) {
@@ -449,6 +541,24 @@ void tdfb_fir_s32(struct tdfb_comp_data *cd, struct cir_buf_source *source, unsi
 			for (; i < out_cnt; i++)
 				y[i] = tdfb_shl4_sat(cd->out[i]);
 			y += out_cnt;
+		}
+		if (j < f) {
+			unsigned int i;
+
+			for (i = 0; i < in_nch; i++) {
+				int32_t s = x[i];
+
+				cd->in[i] = s;
+				if (dir_upd)
+					tdfb_direction_copy_emphasis(cd, in_nch, &emp_ch, s);
+			}
+			x += in_nch;
+
+			tdfb_core_1x(cd, out_nch);
+
+			for (i = 0; i < out_nch; i++)
+				y[i] = tdfb_shl4_sat(cd->out[i]);
+			y += out_nch;
 		}
 		remaining_frames -= f;
 		x = source_cir_buf_wrap(x, source->buf_start, source->buf_end);
