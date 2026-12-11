@@ -17,7 +17,7 @@
 #define DFT3_COEFI 1859775393    /* int32(sqrt(3) / 2 * 2^31) */
 #define DFT3_SCALE 715827883     /* int32(1/3 * 2^31) */
 
-static __always_inline int32_t fft_multi_adds32(int32_t a, int32_t b)
+static inline int32_t fft_multi_adds32(int32_t a, int32_t b)
 {
 	int32_t sum = (int32_t)((uint32_t)a + (uint32_t)b);
 
@@ -26,12 +26,12 @@ static __always_inline int32_t fft_multi_adds32(int32_t a, int32_t b)
 	return sum;
 }
 
-static __always_inline int32_t fft_multi_scale_third(int32_t x)
+static inline int32_t fft_multi_scale_third(int32_t x)
 {
 	return (int32_t)(((int64_t)x * DFT3_SCALE + (1LL << 30)) >> 31);
 }
 
-static __always_inline int32_t fft_multi_shl_sat(int32_t x, int shift)
+static inline int32_t fft_multi_shl_sat(int32_t x, int shift)
 {
 	int32_t shifted = (int32_t)((uint32_t)x << shift);
 
@@ -40,7 +40,7 @@ static __always_inline int32_t fft_multi_shl_sat(int32_t x, int shift)
 	return shifted;
 }
 
-static __always_inline int32_t fft_multi_mul3_sat(int32_t x)
+static inline int32_t fft_multi_mul3_sat(int32_t x)
 {
 	int32_t x2 = fft_multi_adds32(x, x);
 
@@ -53,9 +53,9 @@ static __always_inline int32_t fft_multi_mul3_sat(int32_t x)
  * 64-bit multiplies from 16 down to 4 while remaining bit-exact with the
  * generic implementation.
  */
-static __always_inline void dft3_32_core(struct icomplex32 in0, struct icomplex32 in1,
-					 struct icomplex32 in2, struct icomplex32 *out0,
-					 struct icomplex32 *out1, struct icomplex32 *out2)
+static inline void dft3_32_core(struct icomplex32 in0, struct icomplex32 in1,
+				struct icomplex32 in2, struct icomplex32 *out0,
+				struct icomplex32 *out1, struct icomplex32 *out2)
 {
 	int32_t x0r = fft_multi_scale_third(in0.real);
 	int32_t x0i = fft_multi_scale_third(in0.imag);

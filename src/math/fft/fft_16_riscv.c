@@ -11,15 +11,15 @@
 #ifdef FFT_RISCV
 #include <sof/audio/coefficients/fft/twiddle_16.h>
 
-static __always_inline int16_t fft_riscv_sat_s16(int32_t v)
+static inline int16_t fft_riscv_sat_s16(int32_t v)
 {
 	if (__builtin_expect((uint32_t)(v + 32768) <= 65535U, 1))
 		return (int16_t)v;
 	return v > 32767 ? 32767 : -32768;
 }
 
-static __always_inline void fft_bfly16(struct icomplex16 *top, struct icomplex16 *bot,
-				       int32_t tr, int32_t ti)
+static inline void fft_bfly16(struct icomplex16 *top, struct icomplex16 *bot,
+			      int32_t tr, int32_t ti)
 {
 	int32_t br = bot->real;
 	int32_t bi = bot->imag;
@@ -34,8 +34,8 @@ static __always_inline void fft_bfly16(struct icomplex16 *top, struct icomplex16
 	bot->imag = (int16_t)(top_i - mi);
 }
 
-static __always_inline void fft_bfly16_real_tw(struct icomplex16 *top, struct icomplex16 *bot,
-					       int32_t tr)
+static inline void fft_bfly16_real_tw(struct icomplex16 *top, struct icomplex16 *bot,
+				      int32_t tr)
 {
 	int16_t mr = (int16_t)((tr * bot->real + 16384) >> 15);
 	int16_t mi = (int16_t)((tr * bot->imag + 16384) >> 15);
@@ -48,8 +48,8 @@ static __always_inline void fft_bfly16_real_tw(struct icomplex16 *top, struct ic
 	bot->imag = (int16_t)(top_i - mi);
 }
 
-static __always_inline void fft_bfly16_imag_tw(struct icomplex16 *top, struct icomplex16 *bot,
-					       int32_t ti)
+static inline void fft_bfly16_imag_tw(struct icomplex16 *top, struct icomplex16 *bot,
+				      int32_t ti)
 {
 	int16_t mr = (int16_t)((-ti * bot->imag + 16384) >> 15);
 	int16_t mi = (int16_t)((ti * bot->real + 16384) >> 15);

@@ -28,12 +28,12 @@ static const uint32_t sofm_exp_3bit_lookup[8] = {
 	1302514674U, 1475942488U, 1672461947U, 1895147668U
 };
 
-static __always_inline uint32_t exp_umul_hi(uint32_t a, uint32_t b)
+static inline uint32_t exp_umul_hi(uint32_t a, uint32_t b)
 {
 	return (uint32_t)(((uint64_t)a * b) >> 32);
 }
 
-static __always_inline int32_t exp_sat_shl1(int32_t v)
+static inline int32_t exp_sat_shl1(int32_t v)
 {
 	int32_t s = (int32_t)((uint32_t)v << 1);
 
@@ -42,7 +42,7 @@ static __always_inline int32_t exp_sat_shl1(int32_t v)
 	return s;
 }
 
-static __always_inline int32_t sofm_exp_approx_core(int32_t x)
+static inline int32_t sofm_exp_approx_core(int32_t x)
 {
 	uint32_t taylor_first_2;
 	uint32_t exp_a_b_32bit;
@@ -110,7 +110,7 @@ static __always_inline int32_t sofm_exp_approx_core(int32_t x)
 	return (int32_t)(exp_a_b_32bit >> shift_value);
 }
 
-static __always_inline int32_t sofm_exp_fixed_core(int32_t x)
+static inline int32_t sofm_exp_fixed_core(int32_t x)
 {
 	int32_t x0, y0;
 

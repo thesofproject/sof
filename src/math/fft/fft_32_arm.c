@@ -16,7 +16,7 @@
 #define FFT32_ARM_NEON 1
 #endif
 
-static __always_inline int32_t fft32_sat_s32(int64_t v)
+static inline int32_t fft32_sat_s32(int64_t v)
 {
 	int32_t lo = (int32_t)v;
 	int32_t hi = (int32_t)(v >> 32);
@@ -26,8 +26,8 @@ static __always_inline int32_t fft32_sat_s32(int64_t v)
 	return lo;
 }
 
-static __always_inline void fft_bfly32_scalar(struct icomplex32 *top, struct icomplex32 *bot,
-					      int32_t tr, int32_t ti)
+static inline void fft_bfly32_scalar(struct icomplex32 *top, struct icomplex32 *bot,
+				     int32_t tr, int32_t ti)
 {
 	int32_t br = bot->real;
 	int32_t bi = bot->imag;
@@ -42,8 +42,8 @@ static __always_inline void fft_bfly32_scalar(struct icomplex32 *top, struct ico
 	bot->imag = top_i - mi;
 }
 
-static __always_inline void fft_bfly32_real_tw(struct icomplex32 *top, struct icomplex32 *bot,
-					       int32_t tr)
+static inline void fft_bfly32_real_tw(struct icomplex32 *top, struct icomplex32 *bot,
+				      int32_t tr)
 {
 	int32_t mr = (int32_t)(((int64_t)tr * bot->real) >> 31);
 	int32_t mi = (int32_t)(((int64_t)tr * bot->imag) >> 31);
@@ -56,8 +56,8 @@ static __always_inline void fft_bfly32_real_tw(struct icomplex32 *top, struct ic
 	bot->imag = top_i - mi;
 }
 
-static __always_inline void fft_bfly32_imag_tw(struct icomplex32 *top, struct icomplex32 *bot,
-					       int32_t ti)
+static inline void fft_bfly32_imag_tw(struct icomplex32 *top, struct icomplex32 *bot,
+				      int32_t ti)
 {
 	int32_t mr = (int32_t)((-((int64_t)ti * bot->imag)) >> 31);
 	int32_t mi = (int32_t)(((int64_t)ti * bot->real) >> 31);
