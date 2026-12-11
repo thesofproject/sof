@@ -14,7 +14,7 @@
 #include <zephyr/sys/dlist.h>
 #include <zephyr/app_memory/mem_domain.h>
 #include <zephyr/logging/log.h>
-#ifdef CONFIG_SOF_VREGION_USER_HEAP
+#if CONFIG_SOF_VREGION_USER_HEAP || CONFIG_SOF_VREGION_OWNER_HEAP
 #include <zephyr/internal/syscall_handler.h>
 #endif
 #include <sof/kernel/lib/vpage.h>
@@ -74,14 +74,15 @@ LOG_MODULE_REGISTER(vregion, CONFIG_SOF_LOG_LEVEL);
  * The kernel should run the interim heap only if the region memory is
  * kernel-only or mapped into one user domain, such as the domain of a DP
  * module. With VREGION_FLAG_USER_HEAP, used for the pipeline regions that the
- * LL and IPC user threads share, the kernel only reserves the interim range
- * and keeps its bounds here. The users run their own allocator on it, see
- * vregion_user.c, and the kernel neither parses nor uses the range.
+ * LL and IPC user threads share, and VREGION_FLAG_OWNER_HEAP, used for the
+ * region of a DP module, the kernel only reserves the interim range and keeps
+ * its bounds here. The users, or the DP thread of the module, run their own
+ * allocator on it, see vregion_user.c, and the kernel neither parses nor uses
+ * the range.
  *
- * TODO: with user-space LL, vregion_create_map() maps every region into the
- * LL memory domain, also the DP module regions, whose interim heap the kernel
- * still runs. Until the DP thread runs that heap, the vregion_create_map()
- * system call can not require VREGION_FLAG_USER_HEAP.
+ * With user-space LL, vregion_create_map() maps every region into the LL
+ * memory domain, so the system call refuses to create a region without one
+ * of the flags.
  *
  *  * TODO: Pipeline/module reset() could reset the dynamic heap.
  */
@@ -133,6 +134,12 @@ struct vregion {
 };
 
 /*
+ * The flags of the regions whose interim heap the users run, see
+ * vregion_user.c. The kernel only reserves their interim range.
+ */
+#define VREGION_USER_RUN	(VREGION_FLAG_USER_HEAP | VREGION_FLAG_OWNER_HEAP)
+
+/*
  * Kernel-only list of live vregions. System call validators look up the
  * vregion pointers passed by user threads here, so that a forged pointer
  * to some other kernel-only memory is never treated as a vregion.
@@ -155,7 +162,7 @@ static uint16_t tel_vregions_created;
  */
 static bool vregion_tel_user_readable(void)
 {
-#ifdef CONFIG_SOF_VREGION_USER_HEAP
+#if CONFIG_SOF_VREGION_USER_HEAP || CONFIG_SOF_VREGION_OWNER_HEAP
 	return k_is_in_user_syscall();
 #else
 	return false;
@@ -174,7 +181,7 @@ static void vregion_tel_fill_info(struct vregion *vr, struct sof_tel_vregion_inf
 	info->lifetime_size_bytes = (uint32_t)vr->lifetime.size;
 	info->lifetime_used_bytes = (uint32_t)MIN(vr->lifetime.used, vr->lifetime.size);
 	info->lifetime_free_count = (uint16_t)MIN(vr->lifetime.free_count, UINT16_MAX);
-	if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_FLAG_USER_HEAP &&
+	if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_USER_RUN &&
 	    vregion_tel_user_readable()) {
 		/* user-writable counters at the start of the range, only copied as numbers */
 		const volatile struct vregion_user_heap_stats *stats =
@@ -184,13 +191,12 @@ static void vregion_tel_fill_info(struct vregion *vr, struct sof_tel_vregion_inf
 
 		info->interim_alloc_bytes = (uint32_t)allocated;
 		info->interim_free_kb = (uint16_t)((vr->interim_size - allocated) >> 10);
-	} else if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_FLAG_USER_HEAP &&
-		   prev) {
+	} else if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_USER_RUN && prev) {
 		info->interim_alloc_bytes = prev->interim_alloc_bytes;
 		info->interim_free_kb = prev->interim_free_kb;
 	}
 #if CONFIG_SYS_HEAP_RUNTIME_STATS
-	if (vr->type == VREGION_MEM_TYPE_INTERIM && !(vr->flags & VREGION_FLAG_USER_HEAP) &&
+	if (vr->type == VREGION_MEM_TYPE_INTERIM && !(vr->flags & VREGION_USER_RUN) &&
 	    vr->interim.heap.heap.heap) {
 		struct sys_memory_stats stats = { 0 };
 		int ret = sys_heap_runtime_stats_get(&vr->interim.heap.heap, &stats);
@@ -359,8 +365,10 @@ struct vregion *z_impl_vregion_create_map(uintptr_t *vreg_start, size_t *vreg_si
 	if (!vreg_start || !vreg_size)
 		return NULL;
 
-	if (flags & ~VREGION_FLAG_USER_HEAP ||
-	    (flags & VREGION_FLAG_USER_HEAP && !IS_ENABLED(CONFIG_SOF_VREGION_USER_HEAP)))
+	uint32_t valid = (IS_ENABLED(CONFIG_SOF_VREGION_USER_HEAP) ? VREGION_FLAG_USER_HEAP : 0) |
+			 (IS_ENABLED(CONFIG_SOF_VREGION_OWNER_HEAP) ? VREGION_FLAG_OWNER_HEAP : 0);
+
+	if (flags & ~valid || (flags & VREGION_USER_RUN) == VREGION_USER_RUN)
 		return NULL;
 
 	/*
@@ -513,8 +521,8 @@ struct vregion *z_impl_vregion_put(struct vregion *vr)
  *
  * Called on first interim allocation. Creates the k_heap from all buffer
  * space not yet consumed by lifetime allocations. With
- * VREGION_FLAG_USER_HEAP only reserves that space, already in
- * vregion_set_interim().
+ * VREGION_FLAG_USER_HEAP or VREGION_FLAG_OWNER_HEAP only reserves that
+ * space, already in vregion_set_interim().
  *
  * @param[in] vr Pointer to the virtual region instance.
  */
@@ -552,7 +560,7 @@ static void interim_heap_init(struct vregion *vr)
 	vr->interim_base = interim_base;
 	vr->interim_size = interim_size;
 
-	if (!(vr->flags & VREGION_FLAG_USER_HEAP)) {
+	if (!(vr->flags & VREGION_USER_RUN)) {
 		vr->interim.heap.heap.init_mem = interim_base;
 		vr->interim.heap.heap.init_bytes = interim_size;
 
@@ -596,11 +604,12 @@ void z_impl_vregion_set_interim(struct vregion *vr)
 	 */
 	if (vr->type != VREGION_MEM_TYPE_LIFETIME || vr->interim_pending) {
 		LOG_WRN("vregion %p already in interim mode", (void *)vr);
-	} else if (vr->flags & VREGION_FLAG_USER_HEAP) {
+	} else if (vr->flags & VREGION_USER_RUN) {
 		/*
-		 * The kernel writes no heap metadata, and the users set up
-		 * their heap through the uncached alias, on any core, so
-		 * reserve the range now for vregion_interim_get().
+		 * The kernel writes no heap metadata, and the users or the
+		 * owner thread set up their heap through the uncached alias,
+		 * on any core, so reserve the range now for
+		 * vregion_interim_get().
 		 */
 		interim_heap_init(vr);
 		vregion_tel_sync_locked(vr);
@@ -611,7 +620,8 @@ void z_impl_vregion_set_interim(struct vregion *vr)
 	k_mutex_unlock(&vr->lock);
 }
 
-int z_impl_vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *size)
+int vregion_interim_get_caller(struct vregion *vr, uintptr_t *start, size_t *size,
+			       enum vregion_caller caller)
 {
 	uintptr_t base = 0;
 	size_t bytes = 0;
@@ -622,7 +632,9 @@ int z_impl_vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *siz
 
 	k_mutex_lock(&vr->lock, K_FOREVER);
 
-	if (!(vr->flags & VREGION_FLAG_USER_HEAP)) {
+	/* the LL and IPC user threads run the heap of a pipeline, the owner its own */
+	if (!(vr->flags & VREGION_FLAG_USER_HEAP && caller != VREGION_CALLER_OWNER) &&
+	    !(vr->flags & VREGION_FLAG_OWNER_HEAP && caller != VREGION_CALLER_INFRA)) {
 		ret = -EPERM;
 	} else if (vr->type == VREGION_MEM_TYPE_LIFETIME) {
 		ret = -EAGAIN;
@@ -642,6 +654,11 @@ int z_impl_vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *siz
 	}
 
 	return ret;
+}
+
+int z_impl_vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *size)
+{
+	return vregion_interim_get_caller(vr, start, size, VREGION_CALLER_KERNEL);
 }
 
 /* in the interim range, for either alias of ptr */
@@ -775,7 +792,7 @@ static void vregion_free_mode(struct vregion *vr, void *ptr, bool lifetime_only)
 	/* Check if pointer is in interim heap (if initialized) */
 	if (vregion_in_interim(vr, ptr) && lifetime_only)
 		LOG_ERR("error: interim free %p from %p by its owner refused", ptr, (void *)vr);
-	else if (vregion_in_interim(vr, ptr) && vr->flags & VREGION_FLAG_USER_HEAP)
+	else if (vregion_in_interim(vr, ptr) && vr->flags & VREGION_USER_RUN)
 		/* the users run this heap, see vregion_user_free() */
 		LOG_ERR("error: interim free %p from user heap of %p refused",
 			ptr, (void *)vr);
@@ -854,7 +871,7 @@ static void *vregion_alloc_mode(struct vregion *vr, size_t size, size_t alignmen
 
 	switch (vr->type) {
 	case VREGION_MEM_TYPE_INTERIM:
-		if (vr->flags & VREGION_FLAG_USER_HEAP) {
+		if (vr->flags & VREGION_USER_RUN) {
 			/* the users run this heap, see vregion_user_alloc() */
 			LOG_ERR("error: interim alloc of %zu from user heap of %p refused",
 				size, (void *)vr);
@@ -879,7 +896,7 @@ static void *vregion_alloc_mode(struct vregion *vr, size_t size, size_t alignmen
 		LOG_DBG("lifetime alloc of %zu, used %zu, free %zu",
 			size, vr->lifetime.used,
 			vr->lifetime.size - vr->lifetime.used);
-	} else if (vr->type == VREGION_MEM_TYPE_INTERIM && !(vr->flags & VREGION_FLAG_USER_HEAP)) {
+	} else if (vr->type == VREGION_MEM_TYPE_INTERIM && !(vr->flags & VREGION_USER_RUN)) {
 		struct sys_memory_stats stats = {0};
 
 		sys_heap_runtime_stats_get(&vr->interim.heap.heap, &stats);
@@ -1091,13 +1108,22 @@ void telemetry_sample_vregion_user_heaps(void)
 	SYS_DLIST_FOR_EACH_CONTAINER(&vregion_list, vr, node) {
 		if (k_mutex_lock(&vr->lock, K_NO_WAIT))
 			continue;
-		if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_FLAG_USER_HEAP)
+		if (vr->type == VREGION_MEM_TYPE_INTERIM && vr->flags & VREGION_USER_RUN)
 			vregion_tel_sync_locked(vr);
 		k_mutex_unlock(&vr->lock);
 	}
 	k_mutex_unlock(&vregion_list_lock);
 }
 #endif
+
+void vregion_tel_sample(struct vregion *vr)
+{
+	if (!vr || k_mutex_lock(&vr->lock, K_NO_WAIT))
+		return;
+
+	vregion_tel_sync_locked(vr);
+	k_mutex_unlock(&vr->lock);
+}
 
 void telemetry_collect_vregion_stats(struct sof_tel_vregion_section *vsec)
 {

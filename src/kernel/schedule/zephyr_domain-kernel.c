@@ -48,6 +48,12 @@ LOG_MODULE_DECLARE(ll_schedule, CONFIG_SOF_LOG_LEVEL);
 
 #if CONFIG_SOF_USERSPACE_LL
 K_THREAD_STACK_ARRAY_DEFINE(ll_sched_stack, CONFIG_CORE_COUNT, ZEPHYR_LL_STACK_SIZE);
+
+/* Only compares with the address of the stacks: callable from user mode */
+bool zephyr_ll_stack_contains(uintptr_t addr)
+{
+	return addr - (uintptr_t)ll_sched_stack < sizeof(ll_sched_stack);
+}
 #else
 K_KERNEL_STACK_ARRAY_DEFINE(ll_sched_stack, CONFIG_CORE_COUNT, ZEPHYR_LL_STACK_SIZE);
 #endif

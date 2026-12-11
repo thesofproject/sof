@@ -119,12 +119,12 @@ syscall by subsystem:
 | DMA | `sof_dma_get`, `sof_dma_put`, `sof_dma_get_attribute`, `sof_dma_request_channel`, `sof_dma_release_channel`, `sof_dma_config`, `sof_dma_start`, `sof_dma_stop`, `sof_dma_get_status`, `sof_dma_reload`, `sof_dma_suspend`, `sof_dma_resume` | `sof/lib/sof_dma.h` | `zephyr/syscall/sof_dma.c` / `kernel/lib/dma-kernel.c` (get/put); remaining 10 are `static inline z_impl_*` in `sof/lib/sof_dma.h` |
 | DAI | `dai_get_device` | `sof/lib/dai-zephyr.h` | `zephyr/syscall/dai.c` / `kernel/lib/dai-kernel.c` |
 | CPU | `cpu_get_id` | `sof/lib/cpu.h` | `zephyr/syscall/cpu.c` / `zephyr/lib/cpu.c` |
-| Module management | `mod_dp_balloc_align`, `mod_dp_alloc_ext`, `mod_dp_free`, `mod_dp_free_all`, `mod_dp_data_blob_handler_new`, `mod_dp_data_blob_set`, `mod_dp_fast_get` | `sof/audio/module_adapter/module/generic.h` | scattered: `audio/module_adapter/module/generic.c` |
 | Library manager | `lib_manager_free_module` | `sof/lib_manager.h` | scattered: `kernel/library_manager/lib_manager.c` |
 | Scheduling | `zephyr_ll_task_sem_alloc`, `zephyr_ll_task_sem_free`, `scheduler_dp_internal_free`, `scheduler_dp_ll_tick`, `scheduler_dp_kick` | `sof/schedule/ll_schedule_domain.h`, `sof/schedule/dp_schedule.h` | scattered: `kernel/schedule/zephyr_ll-kernel.c`, `kernel/schedule/zephyr_dp_schedule*-kernel.c` |
 | Debug | `debug_stream_slot_send_record` | `user/debug_stream_slot.h` | `kernel/debug/debug_stream/debug_stream_slot.c` |
 | KPB | `kpb_notifier_schedule` | `sof/audio/kpb.h` | `zephyr/syscall/kpb.c` / `audio/kpb.c` |
 | fast_get | `fast_get_ll`, `fast_put_ll` | `sof/lib/fast-get.h` | scattered: `zephyr/lib/fast-get.c` |
+| fast_get for DP threads | `fast_get_dp`, `fast_put_dp` | `sof/lib/fast-get.h` | scattered: `kernel/schedule/zephyr_dp_schedule_application-kernel.c` |
 
 ### Allowed callers
 
@@ -137,10 +137,12 @@ from user-writable data such as `ipc_user->thread[]`.
 
 | Allowed callers | Syscalls |
 |-----------------|----------|
-| Any user thread, including DP module threads | `cpu_get_id`, all module management syscalls (`mod_dp_*`), `ipc_msg_send`, `ipc_msg_list_remove`, `send_resource_notif`, `kpb_notifier_schedule` |
+| Any user thread, including DP module threads | `cpu_get_id`, `ipc_msg_send`, `ipc_msg_list_remove`, `send_resource_notif`, `kpb_notifier_schedule` |
+| The DP thread of the module | `fast_get_dp`, `fast_put_dp` |
 | IPC user thread only | `ipc_compound_pre_start`, `ipc_compound_post_start`, `ipc_wait_for_compound_msg`, `lib_manager_free_module` |
 | LL user thread only | `scheduler_dp_ll_tick`, `scheduler_dp_kick` |
 | LL or IPC user thread, or the owner DP thread of the region (lifetime allocator only) | `vregion_alloc_align`, `vregion_alloc_coherent_align`, `vregion_free` |
+| LL or IPC user thread for a pipeline region, the owner DP thread for its own region | `vregion_interim_get` |
 | LL or IPC user thread | all other SOF syscalls |
 
 With `CONFIG_SOF_USERSPACE_APPLICATION`, the DP task list and task memory are writable by DP
@@ -153,7 +155,9 @@ DP modules only get the syscalls needed to implement the module interface. That 
 sending notifications: modules queue messages from `mod_ipc_msg_init()` with
 `ipc_msg_send()` and free them with `mod_ipc_msg_free()`, and `dp_task_run()` reports
 processing errors with `send_resource_notif()`. DP modules have no access to the other IPC
-syscalls or to DMA, DAI or scheduler syscalls.
+syscalls or to DMA, DAI or scheduler syscalls. They use their module resources in user mode,
+see below, and only need the vregion syscalls of their own region and `fast_get_dp()` for
+that.
 
 The kernel creates the vregion of a DP module and passes it to `scheduler_dp_task_init()`,
 which keeps a reference in the kernel-only task record and builds the heap partitions of the
@@ -162,6 +166,22 @@ context in module memory. It also records the DP thread as the owner of the regi
 (`vregion_owner_set()`), until the task is freed. The vregion allocation syscalls accept the
 owner for the lifetime allocator of its own region only (`vregion_owner_check()`): the kernel
 never runs the interim heap for a DP thread, and any other DP thread is killed.
+
+The DP module regions are created with `VREGION_FLAG_OWNER_HEAP`
+(`CONFIG_SOF_VREGION_OWNER_HEAP`): as for the pipeline regions, the kernel only reserves the
+interim range and refuses to use it, but `vregion_interim_get()` gives it only to the owner.
+The DP thread runs the interim heap of its region in user mode
+([`lib/vregion_user.c`](../../../lib/vregion_user.c)): it initialises the heap on its first
+interim allocation and keeps the header in its allocation context (`uheap`), which only it
+uses, and the heap has no lock. Before the pipeline is complete it allocates from the lifetime
+allocator with the syscalls; a lifetime free needs no syscall. A DP thread that corrupts its
+heap can only fault itself. Regions that no user thread can access, such as the pipeline
+regions without user-space LL, keep the kernel interim heap. With user-space LL, the
+`vregion_create_map()` syscall kills a user thread that asks for a region without one of the
+heap flags, as the region memory is mapped into the LL memory domain. Telemetry copies the
+usage counters of the owner heap in system calls of user threads that map the region: those
+of the LL and IPC user threads with user-space LL, and otherwise `scheduler_dp_tel_sample()`,
+which the DP thread calls after each IPC and every 1024 runs.
 
 Only the DP thread of a module uses the interim heap of its region; the kernel refuses and
 logs any other thread that would make it run that heap. So the IPC and kernel threads keep off
@@ -196,12 +216,22 @@ LL or IPC user thread they run in user mode, on the module's resource pool and t
 heap, under a `sys_mutex` in LL memory. That path is only taken for the LL modules that
 `module_adapter_mem_alloc()` registered in a list in LL memory when it created them in user
 mode (`mod_res_user_add()`), not by the processing domain: the `comp_dev` and module objects
-of a DP module are in DP memory, so a DP thread could make its module look like an LL module. `mod_fast_get()` then gets a shared read-only copy
-with the `fast_get_ll()` syscall, see below, or makes a private copy when the fast_get area is
-full. For DP modules, and in kernel code, they call the `mod_dp_*`
-syscalls. Those validators reject LL modules and DP modules whose allocation context has no
-live vregion, and pin the vregion during the call. They still read the context from DP memory,
-so a DP thread that rewrites it during the call is not stopped.
+of a DP module are in DP memory, so a DP thread could make its module look like an LL module.
+The LL and IPC user threads get nothing for other modules. `mod_fast_get()` then gets a
+shared read-only copy with the `fast_get_ll()` syscall, see below, or makes a private copy
+when the fast_get area is full.
+
+In a DP thread they run in user mode too, on the module's resource pool and the owner heap of
+its region, with no lock. The functions tell the DP thread from the LL and IPC user threads
+by the address of the current stack frame (`sof_user_thread_is_infra()`), as the LL and IPC
+user threads run on static stack arrays and DP threads cannot read LL memory. A DP thread
+makes its small `fast_get()` copies as private copies in its module memory, and gets the
+shared large copies with `fast_get_dp()`, whose validator only accepts the DP thread of the
+module from the kernel task record. In kernel code, which creates DP modules, the functions
+run the implementation directly. Builds with neither user-space LL nor the owner heap, such
+as with the userspace proxy or with `CONFIG_SOF_USERSPACE_USE_DRIVER_HEAP`, have no user-mode
+path: there the functions call the `mod_dp_*()` syscalls from user mode, which run them in
+kernel mode.
 
 A message sent by a user thread is never linked into the kernel send queue. `ipc_msg_send()`
 copies its header and payload (at most `CONFIG_SOF_IPC_USER_MSG_MAX_SIZE` bytes) once into
@@ -295,8 +325,8 @@ kernel threads must not access the region memory. The user threads find the head
 region in a table in the system user partition, under a `sys_mutex` there, so
 `sof_ctx_alloc()`, `sof_ctx_free()` and the object pools allocate from the heap with no
 syscall, through `vregion_user_alloc_align()` and `vregion_user_free()`. The heap is removed
-when the pipeline is freed, after its modules. The kernel still runs the interim heap of the
-DP module regions, which are mapped into the LL memory domain too.
+when the pipeline is freed, after its modules. The DP module regions, which are mapped into
+the LL memory domain too, have a user-mode heap of their own, see above.
 
 The fast_get area holds the `fast_get()` copies of the LL modules, such as SRC coefficients.
 LL and IPC user threads get them with the `fast_get_ll()` and `fast_put_ll()` syscalls, and all
@@ -309,9 +339,9 @@ still hold lines of an earlier copy at the same address. LL threads cannot chang
 copy. A user thread can release copies that other LL modules use, which only affects LL
 modules.
 
-DP modules keep their copies in their own memory: small copies in the module vregion, and
-large copies from `vpage_alloc()` instead of the heap of the module allocation context, which
-is the LL user heap, mapped read-only into the domain of each user. Kernel code still follows
+DP modules keep their copies in their own memory: small copies are private, in the module
+memory, and large copies come from `vpage_alloc()`, mapped read-only into the domain of each
+user. Kernel code still follows
 some pointers stored in user-writable memory, for example `task->sch` and the domain `ops`.
 
 ## Memory-partition markers

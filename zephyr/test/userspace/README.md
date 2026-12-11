@@ -22,8 +22,8 @@ Available tests:
 - test_ll_user_heap.c
    - Test the LL user heap, whose allocator runs in user mode. Checks
      that kernel code refuses to use it, that a user thread corrupting
-     its metadata only faults user threads, and that the DP module
-     resource system calls reject LL modules and forged contexts.
+     its metadata only faults user threads, and that the LL and IPC
+     user threads only use the resources of registered LL modules.
    - Also tests the fast_get area of the LL memory region: LL user
      threads get shared read-only copies, a freed copy is reused
      without stale data, only the LL and IPC user threads may get
@@ -33,6 +33,11 @@ Available tests:
      the IPC user thread allocates from it, kernel code refuses to use
      the interim range, only the LL and IPC user threads get the range,
      and a user thread corrupting the heap metadata only faults itself.
+   - Also tests the owner of a region, the DP thread of a module: it
+     uses the lifetime allocator of its region through the syscalls and
+     the owner heap in user mode, kernel code and the IPC user thread
+     stay off the heap, and a corrupted owner heap only faults the owner.
+     The user threads can not create a region with a kernel-run heap.
 
 Building for Intel Panther Lake:
 ./scripts/xtensa-build-zephyr.py --cmake-args=-DCONFIG_SOF_BOOT_TEST_STANDALONE=y \

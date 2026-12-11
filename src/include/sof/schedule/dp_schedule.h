@@ -227,6 +227,22 @@ struct scheduler_dp_kick {
  */
 __syscall int scheduler_dp_kick(const struct scheduler_dp_kick *kicks, uint32_t count);
 
+/** @brief Whether DP threads sample the telemetry of their owner heap */
+#define SCHEDULER_DP_TEL_SAMPLE (IS_ENABLED(CONFIG_SOF_TELEMETRY_VREGION) && \
+				 IS_ENABLED(CONFIG_SOF_VREGION_OWNER_HEAP) && \
+				 !IS_ENABLED(CONFIG_SOF_VREGION_USER_HEAP))
+
+/**
+ * @brief Copy the telemetry counters of the owner heap of the calling DP thread.
+ *
+ * The owner heap runs without system calls, and kernel threads must not
+ * access the region memory, so the DP thread calls this from time to time,
+ * with SCHEDULER_DP_TEL_SAMPLE. Its region is found from its kernel DP task
+ * record. With user-space LL the LL and IPC user threads sample all regions
+ * instead.
+ */
+__syscall void scheduler_dp_tel_sample(void);
+
 #include <zephyr/syscalls/dp_schedule.h>
 #else
 static inline void scheduler_dp_check_deadline(uint16_t core, uint32_t deadline_clock_ticks)
@@ -234,6 +250,8 @@ static inline void scheduler_dp_check_deadline(uint16_t core, uint32_t deadline_
 	(void)core;
 	(void)deadline_clock_ticks;
 }
+
+static inline void scheduler_dp_tel_sample(void) {}
 #endif
 
 /**

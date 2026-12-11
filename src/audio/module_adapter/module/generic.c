@@ -21,6 +21,7 @@
 #include <sof/debug/telemetry/performance_monitor.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/fast-get.h>
+#include <sof/userspace/syscall_caller.h>
 #include <sof/lib/vregion.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/schedule.h>
@@ -37,7 +38,7 @@ LOG_MODULE_DECLARE(module_adapter, CONFIG_SOF_LOG_LEVEL);
 
 /*
  * A single lock shared by the module resource pools that are used in
- * supervisor mode, by kernel code and the mod_dp_*() system calls, so it does
+ * supervisor mode, by kernel code, so it does
  * not need to live in the per-module, user-writable struct - a static kernel
  * object serialises all pools. Contention is negligible because resource
  * bookkeeping only happens at module setup/teardown, not on the processing path.
@@ -52,11 +53,18 @@ static K_MUTEX_DEFINE(mod_res_klock);
 static APP_SYSUSER_BSS SYS_MUTEX_DEFINE(mod_res_ulock);
 #endif
 
+/*
+ * In user mode, a DP thread is the only user of the resource pool of its
+ * module, which is in its own memory, so it takes no lock.
+ */
 static void mod_res_lock(void)
 {
-#if CONFIG_SOF_USERSPACE_LL
+#if CONFIG_SOF_USERSPACE_LL || CONFIG_SOF_VREGION_OWNER_HEAP
 	if (k_is_user_context()) {
-		sys_mutex_lock(&mod_res_ulock, K_FOREVER);
+#if CONFIG_SOF_USERSPACE_LL
+		if (sof_user_thread_is_infra())
+			sys_mutex_lock(&mod_res_ulock, K_FOREVER);
+#endif
 		return;
 	}
 #endif
@@ -65,9 +73,12 @@ static void mod_res_lock(void)
 
 static void mod_res_unlock(void)
 {
-#if CONFIG_SOF_USERSPACE_LL
+#if CONFIG_SOF_USERSPACE_LL || CONFIG_SOF_VREGION_OWNER_HEAP
 	if (k_is_user_context()) {
-		sys_mutex_unlock(&mod_res_ulock);
+#if CONFIG_SOF_USERSPACE_LL
+		if (sof_user_thread_is_infra())
+			sys_mutex_unlock(&mod_res_ulock);
+#endif
 		return;
 	}
 #endif
@@ -194,7 +205,7 @@ void mod_resource_init(struct processing_module *mod)
 	/* Init memory list */
 	list_init(&res->objpool.list);
 	res->objpool.heap = res->alloc->heap;
-	res->objpool.vreg = res->alloc->vreg;
+	res->objpool.alloc = res->alloc;
 	res->heap_usage = 0;
 	res->heap_high_water_mark = 0;
 }
@@ -255,6 +266,21 @@ __cold int module_init(struct processing_module *mod)
 #endif
 
 	return 0;
+}
+
+/*
+ * The module resource telemetry is kernel data that user threads can not
+ * access, so update it in kernel mode only. The counters of a module whose
+ * resources its DP thread uses in user mode are reported at the next update
+ * in kernel mode.
+ */
+static void mod_res_perf_update(struct processing_module *mod)
+{
+#if defined(__ZEPHYR__) && CONFIG_USERSPACE
+	if (k_is_user_context())
+		return;
+#endif
+	perf_data_update_module_resources(mod->dev);
 }
 
 static struct module_resource *container_get(struct processing_module *mod)
@@ -336,7 +362,7 @@ void *z_impl_mod_balloc_align(struct processing_module *mod, size_t size, size_t
 		res->heap_high_water_mark = res->heap_usage;
 
 	mod_res_unlock();
-	perf_data_update_module_resources(mod->dev);
+	mod_res_perf_update(mod);
 	return ptr;
 }
 EXPORT_SYMBOL(z_impl_mod_balloc_align);
@@ -390,7 +416,7 @@ void *z_impl_mod_alloc_ext(struct processing_module *mod, uint32_t flags, size_t
 		res->heap_high_water_mark = res->heap_usage;
 
 	mod_res_unlock();
-	perf_data_update_module_resources(mod->dev);
+	mod_res_perf_update(mod);
 	return ptr;
 }
 EXPORT_SYMBOL(z_impl_mod_alloc_ext);
@@ -497,8 +523,19 @@ const void *z_impl_mod_fast_get(struct processing_module *mod, const void * cons
 		return NULL;
 	}
 
+#if CONFIG_SOF_VREGION_OWNER_HEAP
+	/*
+	 * In a DP thread, a shared copy from the kernel. A smaller copy is
+	 * private, mod_fast_get() makes it in the module memory. Without
+	 * staging, fast_get_dp() returns the data itself, whatever the size.
+	 */
+	if (k_is_user_context() && !sof_user_thread_is_infra())
+		ptr = !FAST_GET_STAGED || size > FAST_GET_MAX_COPY_SIZE ?
+			fast_get_dp(mod, dram_ptr, size) : NULL;
+	else
+#endif
 #if CONFIG_SOF_USERSPACE_LL
-	/* only LL modules use their resources in user mode, see mod_res_user() */
+	/* only registered LL modules here, see mod_res_user() */
 	if (k_is_user_context())
 		ptr = fast_get_ll(dram_ptr, size);
 	else
@@ -555,6 +592,10 @@ static int free_contents(struct processing_module *mod, struct module_resource *
 #endif
 #if CONFIG_FAST_GET
 	case MOD_RES_FAST_GET:
+#if CONFIG_SOF_VREGION_OWNER_HEAP
+		if (k_is_user_context() && !sof_user_thread_is_infra())
+			return fast_put_dp(mod, container->sram_ptr);
+#endif
 #if CONFIG_SOF_USERSPACE_LL
 		if (k_is_user_context()) {
 			fast_put_ll(container->sram_ptr);
@@ -565,7 +606,7 @@ static int free_contents(struct processing_module *mod, struct module_resource *
 		{
 			/* read once: the DP thread can change the container meanwhile */
 			const void *sram_ptr = container->sram_ptr;
-			struct mod_alloc_ctx kctx;
+			struct mod_alloc_ctx kctx = { 0 };
 			int ret;
 
 			/*
@@ -649,7 +690,7 @@ int z_impl_mod_free(struct processing_module *mod, const void *ptr)
 	if (ret < 0)
 		comp_err(mod->dev, "error: could not find memory pointed by %p", ptr);
 	else
-		perf_data_update_module_resources(mod->dev);
+		mod_res_perf_update(mod);
 
 	return ret;
 }
@@ -737,20 +778,21 @@ static bool mod_res_user_listed(const struct processing_module *mod)
  * With CONFIG_SOF_USERSPACE_LL, the LL and IPC user threads use the resources
  * of LL modules in user mode: the module memory, its resource pool and the
  * LL user heap are all in LL memory, and the kernel must not run the heap
- * allocator on metadata that user threads can write. DP module resources are
- * used through the mod_dp_*() system calls, as DP threads cannot access the
- * kernel structures behind their vregions. In kernel mode the system call
- * wrappers call the implementation directly.
+ * allocator on metadata that user threads can write. Kernel code calls the
+ * implementation directly.
  *
  * The user-mode path is taken only for the LL modules registered in LL
  * memory when they were created, not by the processing domain or other
  * module data: the comp_dev and module objects of a DP module are in DP
  * memory, so a DP thread could make them look like an LL module, or hand
  * over a made-up module, whose resource pool the IPC user thread would then
- * walk in user mode. Any other module goes to the system calls, which reject
- * LL modules and modules without a live vregion. The processing domain is
- * only checked first, so that DP threads, which have no access to the list,
- * use the system calls for their own module.
+ * walk in user mode. They get nothing for any other module.
+ *
+ * A DP thread uses the resources of its own module in user mode too: the
+ * resource pool, the allocation context and the region are all in its own
+ * memory, and it runs the interim heap of the region itself, see
+ * vregion_ctx_alloc(). It is told from the LL and IPC user threads by its
+ * stack, see sof_user_thread_is_infra(), as it cannot read the list.
  */
 #if CONFIG_SOF_USERSPACE_APPLICATION
 bool module_is_user_dp(const struct processing_module *mod)
@@ -771,59 +813,83 @@ bool module_is_user_dp(const struct processing_module *mod)
 
 static bool mod_res_user(struct processing_module *mod)
 {
+	if (!k_is_user_context())
+		return false;
+
+#if CONFIG_SOF_VREGION_OWNER_HEAP
+	if (!sof_user_thread_is_infra())
+		return true;
+#endif
 #if CONFIG_SOF_USERSPACE_LL
-	return k_is_user_context() &&
-	       mod->dev->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_DP &&
-	       mod_res_user_listed(mod);
+	return mod_res_user_listed(mod);
 #else
 	return false;
 #endif
 }
 
+/* Kernel code, or a user thread on the resources of its own modules */
+static bool mod_res_allowed(struct processing_module *mod)
+{
+	if (!k_is_user_context() || mod_res_user(mod))
+		return true;
+
+	LOG_ERR("no access to the resources of module %p", (void *)mod);
+
+	return false;
+}
+
 void *mod_balloc_align(struct processing_module *mod, size_t size, size_t alignment)
 {
-	if (mod_res_user(mod))
-		return z_impl_mod_balloc_align(mod, size, alignment);
-
-	return mod_dp_balloc_align(mod, size, alignment);
+#if MOD_DP_SYSCALLS
+	if (k_is_user_context())
+		return mod_dp_balloc_align(mod, size, alignment);
+#endif
+	return mod_res_allowed(mod) ? z_impl_mod_balloc_align(mod, size, alignment) : NULL;
 }
 EXPORT_SYMBOL(mod_balloc_align);
 
 void *mod_alloc_ext(struct processing_module *mod, uint32_t flags, size_t size,
 		    size_t alignment)
 {
-	if (mod_res_user(mod))
-		return z_impl_mod_alloc_ext(mod, flags, size, alignment);
-
-	return mod_dp_alloc_ext(mod, flags, size, alignment);
+#if MOD_DP_SYSCALLS
+	if (k_is_user_context())
+		return mod_dp_alloc_ext(mod, flags, size, alignment);
+#endif
+	return mod_res_allowed(mod) ? z_impl_mod_alloc_ext(mod, flags, size, alignment) : NULL;
 }
 EXPORT_SYMBOL(mod_alloc_ext);
 
 int mod_free(struct processing_module *mod, const void *ptr)
 {
-	if (mod_res_user(mod))
-		return z_impl_mod_free(mod, ptr);
-
-	return mod_dp_free(mod, ptr);
+#if MOD_DP_SYSCALLS
+	if (k_is_user_context())
+		return mod_dp_free(mod, ptr);
+#endif
+	return mod_res_allowed(mod) ? z_impl_mod_free(mod, ptr) : -EPERM;
 }
 EXPORT_SYMBOL(mod_free);
 
 void mod_free_all(struct processing_module *mod)
 {
-	if (mod_res_user(mod))
-		z_impl_mod_free_all(mod);
-	else
+#if MOD_DP_SYSCALLS
+	if (k_is_user_context()) {
 		mod_dp_free_all(mod);
+		return;
+	}
+#endif
+	if (mod_res_allowed(mod))
+		z_impl_mod_free_all(mod);
 }
 EXPORT_SYMBOL(mod_free_all);
 
 #if CONFIG_COMP_BLOB
 struct comp_data_blob_handler *mod_data_blob_handler_new(struct processing_module *mod)
 {
-	if (mod_res_user(mod))
-		return z_impl_mod_data_blob_handler_new(mod);
-
-	return mod_dp_data_blob_handler_new(mod);
+#if MOD_DP_SYSCALLS
+	if (k_is_user_context())
+		return mod_dp_data_blob_handler_new(mod);
+#endif
+	return mod_res_allowed(mod) ? z_impl_mod_data_blob_handler_new(mod) : NULL;
 }
 EXPORT_SYMBOL(mod_data_blob_handler_new);
 
@@ -831,21 +897,25 @@ int mod_data_blob_set(struct processing_module *mod,
 		      enum module_cfg_fragment_position pos, uint32_t data_offset_size,
 		      const uint8_t *fragment, size_t fragment_size)
 {
-	if (mod_res_user(mod))
-		return z_impl_mod_data_blob_set(mod, pos, data_offset_size, fragment,
-						fragment_size);
+#if MOD_DP_SYSCALLS
+	if (k_is_user_context())
+		return mod_dp_data_blob_set(mod, pos, data_offset_size, fragment, fragment_size);
+#endif
+	if (!mod_res_allowed(mod))
+		return -EPERM;
 
-	return mod_dp_data_blob_set(mod, pos, data_offset_size, fragment, fragment_size);
+	return z_impl_mod_data_blob_set(mod, pos, data_offset_size, fragment, fragment_size);
 }
 EXPORT_SYMBOL(mod_data_blob_set);
 #endif
 
 #if CONFIG_FAST_GET
-#if CONFIG_SOF_USERSPACE_LL
+#if CONFIG_SOF_USERSPACE_LL || CONFIG_SOF_VREGION_OWNER_HEAP
 /*
  * When the fast_get area of the LL memory region is full, LL modules get a
- * private copy in the module memory instead of a shared one. The copy is a
- * heap resource, so mod_fast_put() frees it with mod_free().
+ * private copy in the module memory instead of a shared one. DP threads make
+ * all small copies like this. The copy is a heap resource, so mod_fast_put()
+ * frees it with mod_free().
  */
 static const void *mod_fast_get_copy(struct processing_module *mod,
 				     const void * const dram_ptr, size_t size)
@@ -865,7 +935,11 @@ static const void *mod_fast_get_copy(struct processing_module *mod,
 const void *mod_fast_get(struct processing_module *mod, const void * const dram_ptr,
 			 size_t size)
 {
-#if CONFIG_SOF_USERSPACE_LL
+#if MOD_DP_SYSCALLS
+	if (k_is_user_context())
+		return mod_dp_fast_get(mod, dram_ptr, size);
+#endif
+#if CONFIG_SOF_USERSPACE_LL || CONFIG_SOF_VREGION_OWNER_HEAP
 	if (mod_res_user(mod)) {
 		const void *ptr = z_impl_mod_fast_get(mod, dram_ptr, size);
 
@@ -873,11 +947,14 @@ const void *mod_fast_get(struct processing_module *mod, const void * const dram_
 	}
 #endif
 
-	return mod_dp_fast_get(mod, dram_ptr, size);
+	return mod_res_allowed(mod) ? z_impl_mod_fast_get(mod, dram_ptr, size) : NULL;
 }
 EXPORT_SYMBOL(mod_fast_get);
 #endif
 
+#endif /* __ZEPHYR__ && CONFIG_SOF_FULL_ZEPHYR_APPLICATION */
+
+#if MOD_DP_SYSCALLS
 void *z_impl_mod_dp_balloc_align(struct processing_module *mod, size_t size, size_t alignment)
 {
 	return z_impl_mod_balloc_align(mod, size, alignment);
@@ -920,123 +997,59 @@ const void *z_impl_mod_dp_fast_get(struct processing_module *mod, const void * c
 	return z_impl_mod_fast_get(mod, dram_ptr, size);
 }
 #endif
-#endif /* __ZEPHYR__ && CONFIG_SOF_FULL_ZEPHYR_APPLICATION */
 
-#ifdef CONFIG_USERSPACE
 #include <zephyr/internal/syscall_handler.h>
 
 /*
- * Checks shared by the mod_dp_*() validators. Returns a pinned vregion of the
- * module, or NULL, to release with mod_dp_vrfy_done() after the call.
+ * Checks shared by the mod_dp_*() validators: the caller must be able to
+ * write the module and its heap. Without user-space LL and the owner heap,
+ * the kernel runs the module heap as before this series, see generic.h.
  */
-static struct vregion *mod_dp_vrfy(struct processing_module *mod)
+static void mod_dp_vrfy(struct processing_module *mod)
 {
-	struct vregion *vreg = NULL;
 	size_t h_size = 0;
 	uintptr_t h_start;
 
 	K_OOPS(K_SYSCALL_MEMORY_WRITE(mod, sizeof(*mod)));
-#if CONFIG_SOF_USERSPACE_LL
-	struct mod_alloc_ctx *alloc;
-
-	/*
-	 * LL modules use their resources in user mode. Only DP modules,
-	 * whose allocation context uses a vregion, may get here, so the
-	 * kernel never allocates from the LL user heap or from a heap that a
-	 * user thread made up.
-	 */
-	K_OOPS(K_SYSCALL_MEMORY_READ(mod->dev, sizeof(*mod->dev)));
-	K_OOPS(mod->dev->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_DP);
-	alloc = mod->priv.resources.alloc;
-	K_OOPS(K_SYSCALL_MEMORY_READ(alloc, sizeof(*alloc)));
-	vreg = alloc->vreg;
-	K_OOPS(!vregion_verify_pin(vreg));
-#endif
 	mod_heap_info(mod, &h_size, &h_start);
-	if (h_size && K_SYSCALL_MEMORY_WRITE(h_start, h_size)) {
-		if (vreg)
-			vregion_unpin(vreg);
-		K_OOPS(true);
-	}
-
-	return vreg;
+	if (h_size)
+		K_OOPS(K_SYSCALL_MEMORY_WRITE(h_start, h_size));
 }
 
-static void mod_dp_vrfy_done(struct vregion *vreg)
+void *z_vrfy_mod_dp_balloc_align(struct processing_module *mod, size_t size, size_t alignment)
 {
-	if (vreg)
-		vregion_unpin(vreg);
+	mod_dp_vrfy(mod);
+	return z_impl_mod_dp_balloc_align(mod, size, alignment);
 }
-
-#if CONFIG_FAST_GET
-const void *z_vrfy_mod_dp_fast_get(struct processing_module *mod, const void * const dram_ptr,
-				   size_t size)
-{
-	struct vregion *vreg;
-	const void *ptr;
-
-	K_OOPS(K_SYSCALL_MEMORY_READ(dram_ptr, size));
-	vreg = mod_dp_vrfy(mod);
-	ptr = z_impl_mod_dp_fast_get(mod, dram_ptr, size);
-	mod_dp_vrfy_done(vreg);
-
-	return ptr;
-}
-#include <zephyr/syscalls/mod_dp_fast_get_mrsh.c>
-#endif
+#include <zephyr/syscalls/mod_dp_balloc_align_mrsh.c>
 
 void *z_vrfy_mod_dp_alloc_ext(struct processing_module *mod, uint32_t flags, size_t size,
 			      size_t alignment)
 {
-	struct vregion *vreg = mod_dp_vrfy(mod);
-	void *ptr = z_impl_mod_dp_alloc_ext(mod, flags, size, alignment);
-
-	mod_dp_vrfy_done(vreg);
-
-	return ptr;
+	mod_dp_vrfy(mod);
+	return z_impl_mod_dp_alloc_ext(mod, flags, size, alignment);
 }
 #include <zephyr/syscalls/mod_dp_alloc_ext_mrsh.c>
 
-void *z_vrfy_mod_dp_balloc_align(struct processing_module *mod, size_t size, size_t alignment)
-{
-	struct vregion *vreg = mod_dp_vrfy(mod);
-	void *ptr = z_impl_mod_dp_balloc_align(mod, size, alignment);
-
-	mod_dp_vrfy_done(vreg);
-
-	return ptr;
-}
-#include <zephyr/syscalls/mod_dp_balloc_align_mrsh.c>
-
 int z_vrfy_mod_dp_free(struct processing_module *mod, const void *ptr)
 {
-	struct vregion *vreg = mod_dp_vrfy(mod);
-	int ret = z_impl_mod_dp_free(mod, ptr);
-
-	mod_dp_vrfy_done(vreg);
-
-	return ret;
+	mod_dp_vrfy(mod);
+	return z_impl_mod_dp_free(mod, ptr);
 }
 #include <zephyr/syscalls/mod_dp_free_mrsh.c>
 
 void z_vrfy_mod_dp_free_all(struct processing_module *mod)
 {
-	struct vregion *vreg = mod_dp_vrfy(mod);
-
+	mod_dp_vrfy(mod);
 	z_impl_mod_dp_free_all(mod);
-	mod_dp_vrfy_done(vreg);
 }
 #include <zephyr/syscalls/mod_dp_free_all_mrsh.c>
 
 #if CONFIG_COMP_BLOB
 struct comp_data_blob_handler *z_vrfy_mod_dp_data_blob_handler_new(struct processing_module *mod)
 {
-	struct vregion *vreg = mod_dp_vrfy(mod);
-	struct comp_data_blob_handler *bhp = z_impl_mod_dp_data_blob_handler_new(mod);
-
-	mod_dp_vrfy_done(vreg);
-
-	return bhp;
+	mod_dp_vrfy(mod);
+	return z_impl_mod_dp_data_blob_handler_new(mod);
 }
 #include <zephyr/syscalls/mod_dp_data_blob_handler_new_mrsh.c>
 
@@ -1044,21 +1057,26 @@ int z_vrfy_mod_dp_data_blob_set(struct processing_module *mod,
 				enum module_cfg_fragment_position pos, uint32_t data_offset_size,
 				const uint8_t *fragment_in, size_t fragment_size)
 {
-	struct vregion *vreg;
-	int ret;
-
 	if (fragment_size)
 		K_OOPS(K_SYSCALL_MEMORY_READ(fragment_in, fragment_size));
-	vreg = mod_dp_vrfy(mod);
-	ret = z_impl_mod_dp_data_blob_set(mod, pos, data_offset_size, fragment_in,
-					  fragment_size);
-	mod_dp_vrfy_done(vreg);
-
-	return ret;
+	mod_dp_vrfy(mod);
+	return z_impl_mod_dp_data_blob_set(mod, pos, data_offset_size, fragment_in,
+					   fragment_size);
 }
 #include <zephyr/syscalls/mod_dp_data_blob_set_mrsh.c>
 #endif
+
+#if CONFIG_FAST_GET
+const void *z_vrfy_mod_dp_fast_get(struct processing_module *mod, const void * const dram_ptr,
+				   size_t size)
+{
+	K_OOPS(K_SYSCALL_MEMORY_READ(dram_ptr, size));
+	mod_dp_vrfy(mod);
+	return z_impl_mod_dp_fast_get(mod, dram_ptr, size);
+}
+#include <zephyr/syscalls/mod_dp_fast_get_mrsh.c>
 #endif
+#endif /* MOD_DP_SYSCALLS */
 
 #if CONFIG_COMP_BLOB
 void mod_data_blob_handler_free(struct processing_module *mod, struct comp_data_blob_handler *dbh)
@@ -1245,7 +1263,7 @@ __cold void z_impl_mod_free_all(struct processing_module *mod)
 
 	/* Make sure resource lists and accounting are reset */
 	mod_resource_init(mod);
-	perf_data_update_module_resources(mod->dev);
+	mod_res_perf_update(mod);
 }
 
 __cold int module_free(struct processing_module *mod)

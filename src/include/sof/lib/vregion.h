@@ -55,9 +55,27 @@ enum vregion_mem_type {
 #define VREGION_FLAG_USER_HEAP	(1U << 0)
 
 /**
+ * @brief The interim heap of the region is run by its owner thread.
+ *
+ * Like VREGION_FLAG_USER_HEAP, but the heap is only for the owner of the
+ * region, the DP thread of its module, see vregion_owner_set(), which gets
+ * the range with vregion_interim_get(). Only with
+ * CONFIG_SOF_VREGION_OWNER_HEAP.
+ */
+#define VREGION_FLAG_OWNER_HEAP	(1U << 1)
+
+/** @brief Caller classes for vregion_interim_get_caller(). */
+enum vregion_caller {
+	VREGION_CALLER_KERNEL,	/**< kernel code */
+	VREGION_CALLER_INFRA,	/**< the LL and IPC user threads */
+	VREGION_CALLER_OWNER,	/**< the owner thread of the region */
+};
+
+/**
  * @brief Usage counters of a user-mode interim heap.
  *
- * At the start of the interim range of a region with VREGION_FLAG_USER_HEAP.
+ * At the start of the interim range of a region with VREGION_FLAG_USER_HEAP
+ * or VREGION_FLAG_OWNER_HEAP.
  * Maintained by the user threads, so the kernel only copies them as numbers.
  */
 struct vregion_user_heap_stats {
@@ -117,7 +135,25 @@ __syscall void vregion_set_interim(struct vregion *vr);
 void vregion_owner_set(struct vregion *vr, struct k_thread *thread);
 
 /**
- * @brief Get the interim range of a virtual region with VREGION_FLAG_USER_HEAP.
+ * @brief Copy the telemetry counters of the user-mode interim heap of a region.
+ *
+ * Only in a system call of a user thread that maps the region, as kernel
+ * threads must not access the region memory. Skipped if the region is busy.
+ *
+ * @param[in] vr Pointer to the virtual region instance, may be NULL.
+ */
+#if CONFIG_SOF_TELEMETRY_VREGION
+void vregion_tel_sample(struct vregion *vr);
+#else
+static inline void vregion_tel_sample(struct vregion *vr) {}
+#endif
+
+/**
+ * @brief Get the interim range of a virtual region with VREGION_FLAG_USER_HEAP
+ *	  or VREGION_FLAG_OWNER_HEAP.
+ *
+ * Only the LL and IPC user threads get the range of a VREGION_FLAG_USER_HEAP
+ * region, and only the owner thread that of a VREGION_FLAG_OWNER_HEAP region.
  *
  * @param[in] vr Pointer to the virtual region instance.
  * @param[out] start Start address of the interim range (cached alias).
@@ -127,6 +163,20 @@ void vregion_owner_set(struct vregion *vr, struct k_thread *thread);
  *	   the kernel.
  */
 __syscall int vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *size);
+
+/**
+ * @brief vregion_interim_get() for a given class of caller.
+ *
+ * Kernel code only, for the system call validator.
+ *
+ * @param[in] vr Pointer to the virtual region instance.
+ * @param[out] start Start address of the interim range (cached alias).
+ * @param[out] size Size of the interim range in bytes.
+ * @param[in] caller Class of the caller.
+ * @return As vregion_interim_get(), -EPERM if @p caller may not run the heap.
+ */
+int vregion_interim_get_caller(struct vregion *vr, uintptr_t *start, size_t *size,
+			       enum vregion_caller caller);
 
 /**
  * @brief Increment virtual region's user count.
@@ -433,6 +483,7 @@ static inline struct vregion *vregion_create_map(uintptr_t *vreg_start, size_t *
 }
 static inline void vregion_set_interim(struct vregion *vr) {}
 static inline void vregion_owner_set(struct vregion *vr, struct k_thread *thread) {}
+static inline void vregion_tel_sample(struct vregion *vr) {}
 static inline int vregion_interim_get(struct vregion *vr, uintptr_t *start, size_t *size)
 {
 	return -EPERM;

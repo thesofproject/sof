@@ -40,8 +40,8 @@ config SOF_USERSPACE_INTERFACE_VREGION
 config SOF_USERSPACE_LL
 	bool "Run Low-Latency pipelines in userspace threads"
 	depends on USERSPACE
-	# DP modules then use their resources through the mod_dp_*() system
-	# calls, which need the module vregion
+	# DP modules then use their resources in user mode, which needs the
+	# module vregion and its owner heap
 	depends on !ZEPHYR_DP_SCHEDULER || \
 		   (SOF_USERSPACE_APPLICATION && !SOF_USERSPACE_USE_DRIVER_HEAP)
 	select SOF_USERSPACE_INTERFACE_DMA
@@ -395,6 +395,16 @@ config SOF_VREGION_USER_HEAP
 	  The interim heap of the pipeline regions, which the LL and IPC user
 	  threads share, is run by those threads in user mode, and the kernel
 	  only reserves the interim range.
+
+config SOF_VREGION_OWNER_HEAP
+	bool
+	default y if SOF_VREGIONS && SOF_USERSPACE_APPLICATION && ZEPHYR_DP_SCHEDULER && \
+		     !SOF_USERSPACE_USE_DRIVER_HEAP
+	select SOF_USERSPACE_INTERFACE_VREGION
+	help
+	  The interim heap of the DP module regions is run in user mode by
+	  the DP thread of the module, and the kernel only reserves the
+	  interim range.
 
 config SOF_VREGION_USER_HEAP_COUNT
 	int "Number of user-mode region heaps"

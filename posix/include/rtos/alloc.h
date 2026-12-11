@@ -129,6 +129,7 @@ struct vregion;
 struct mod_alloc_ctx {
 	struct k_heap *heap;
 	struct vregion *vreg;
+	void *uheap;	/* not used, see the Zephyr version */
 };
 
 /**

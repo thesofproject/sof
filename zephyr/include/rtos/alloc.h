@@ -244,14 +244,73 @@ size_t get_shared_buffer_heap_size(void);
 struct mod_alloc_ctx {
 	struct k_heap *heap;    /**< Underlying Zephyr heap descriptor. */
 	struct vregion *vreg;   /**< Optional virtual region for interim/lifetime partitioning. */
+	/**
+	 * Interim heap of the region, set and used in user mode by the owner
+	 * thread of the region only, see vregion_ctx_alloc().
+	 */
+	void *uheap;
 };
+
+#if CONFIG_SOF_VREGION_USER_HEAP || CONFIG_SOF_VREGION_OWNER_HEAP
+/**
+ * @brief Allocate from the region of an allocation context.
+ *
+ * In user mode in the owner thread of the region, from the interim heap that
+ * the owner runs, or from the lifetime allocator before the region switches
+ * to interim allocations. Otherwise as vregion_user_alloc_align() or
+ * vregion_user_alloc_coherent_align().
+ *
+ * @param[in,out] ctx Allocation context with a region.
+ * @param[in] flags Allocation flags (SOF_MEM_FLAG_*).
+ * @param[in] size Size in bytes to allocate.
+ * @param[in] alignment Required alignment in bytes.
+ * @return Pointer to allocated memory, or NULL on failure.
+ */
+void *vregion_ctx_alloc(struct mod_alloc_ctx *ctx, uint32_t flags, size_t size,
+			size_t alignment);
+
+/**
+ * @brief Free memory allocated with vregion_ctx_alloc().
+ *
+ * In the owner thread, a free of lifetime memory does nothing, as in the
+ * kernel, and needs no system call.
+ *
+ * @param[in,out] ctx Allocation context with a region.
+ * @param[in] ptr Pointer to the memory to free.
+ */
+void vregion_ctx_free(struct mod_alloc_ctx *ctx, void *ptr);
+
+#if CONFIG_SOF_BOOT_TEST_STANDALONE && CONFIG_SOF_VREGION_OWNER_HEAP
+struct sys_heap;
+
+/**
+ * @brief Get the owner heap of an allocation context, for tests.
+ * @param[in] ctx Allocation context.
+ * @return The heap, or NULL if the owner has not set it up.
+ */
+struct sys_heap *vregion_owner_heap_test_get(struct mod_alloc_ctx *ctx);
+#endif
+#else
+static inline void *vregion_ctx_alloc(struct mod_alloc_ctx *ctx, uint32_t flags, size_t size,
+				      size_t alignment)
+{
+	if (flags & SOF_MEM_FLAG_COHERENT)
+		return vregion_alloc_coherent_align(ctx->vreg, size, alignment);
+
+	return vregion_alloc_align(ctx->vreg, size, alignment);
+}
+
+static inline void vregion_ctx_free(struct mod_alloc_ctx *ctx, void *ptr)
+{
+	vregion_free(ctx->vreg, ptr);
+}
+#endif
 
 /**
  * @brief Allocate memory from an allocation context.
  *
  * When the context has an associated vregion, allocates from the vregion
- * using vregion_user_alloc_coherent_align() (if #SOF_MEM_FLAG_COHERENT is set)
- * or vregion_user_alloc_align(). When no vregion is attached, falls back to
+ * using vregion_ctx_alloc(). When no vregion is attached, falls back to
  * sof_heap_alloc().
  *
  * @param[in,out] ctx Allocation context (heap + optional vregion).
@@ -266,10 +325,7 @@ static inline void *sof_ctx_alloc(struct mod_alloc_ctx *ctx, uint32_t flags,
 	if (!ctx || !ctx->vreg)
 		return sof_heap_alloc(ctx ? ctx->heap : NULL, flags, size, alignment);
 
-	if (flags & SOF_MEM_FLAG_COHERENT)
-		return vregion_user_alloc_coherent_align(ctx->vreg, size, alignment);
-
-	return vregion_user_alloc_align(ctx->vreg, size, alignment);
+	return vregion_ctx_alloc(ctx, flags, size, alignment);
 }
 
 /**
@@ -297,7 +353,7 @@ static inline void *sof_ctx_zalloc(struct mod_alloc_ctx *ctx, uint32_t flags,
 /**
  * @brief Free memory allocated from an allocation context.
  *
- * If the context contains a vregion, frees via vregion_user_free(); otherwise delegates
+ * If the context contains a vregion, frees via vregion_ctx_free(); otherwise delegates
  * to sof_heap_free(). Passing a NULL pointer is safely treated as a no-op.
  *
  * @param[in,out] ctx Allocation context.
@@ -309,7 +365,7 @@ static inline void sof_ctx_free(struct mod_alloc_ctx *ctx, void *ptr)
 		return;
 
 	if (ctx && ctx->vreg)
-		vregion_user_free(ctx->vreg, ptr);
+		vregion_ctx_free(ctx, ptr);
 	else
 		sof_heap_free(ctx ? ctx->heap : NULL, ptr);
 }

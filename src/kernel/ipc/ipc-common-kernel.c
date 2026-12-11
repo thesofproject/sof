@@ -465,6 +465,20 @@ SOF_DEFINE_REG_UUID(sec_core_init);
 static K_THREAD_STACK_ARRAY_DEFINE(ipc_user_stack, CONFIG_CORE_COUNT,
 				   CONFIG_SOF_IPC_USER_THREAD_STACK_SIZE);
 
+/* Only compares with the address of the stacks: callable from user mode */
+bool ipc_user_stack_contains(uintptr_t addr)
+{
+	return addr - (uintptr_t)ipc_user_stack < sizeof(ipc_user_stack);
+}
+
+#if CONFIG_SOF_BOOT_TEST_STANDALONE
+/* Overridden by a test that runs user threads in the LL and IPC thread role */
+__weak bool sof_boot_test_infra_stack_contains(uintptr_t addr)
+{
+	return false;
+}
+#endif
+
 /*
  * Kernel-only copies of the IPC user thread state. struct ipc_user and the
  * ipc->ipc_user_pdata pointer are both writable by user threads, so kernel
@@ -871,6 +885,7 @@ __cold int ipc_init(struct sof *sof)
 	}
 	ipc->ll_alloc->heap = heap;
 	ipc->ll_alloc->vreg = NULL;
+	ipc->ll_alloc->uheap = NULL;
 #else
 	heap = NULL;
 
