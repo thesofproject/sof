@@ -152,9 +152,15 @@ ZTEST(fir_simd_suite, test_fir_saturation_and_bypass)
 	verify_fir_config(16, -2, true);
 	verify_fir_config(32, 0, true);
 
-	/* Bypass behavior after fir_reset() */
+	/* Bypass behavior after fir_reset() from an active filter state */
+	st.rwi = 4;
+	st.taps = 16;
+	st.length = 18;
+	st.out_shift = 2;
+	st.delay = NULL;
 	fir_reset(&st);
-	st.taps = 0;
+	zassert_equal(st.taps, 0, "fir_reset must clear taps");
+	zassert_equal(st.length, 0, "fir_reset must clear length");
 	zassert_equal(fir_32x16(&st, 0x12345678), 0x12345678, "1x bypass mismatch");
 	fir_32x16_2x(&st, 0x11223344, -0x55667788, &y0, &y1);
 	zassert_equal(y0, 0x11223344, "2x y0 bypass mismatch");
