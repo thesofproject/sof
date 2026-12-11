@@ -185,17 +185,18 @@ static void mix_s16_gain(struct cir_buf_ptr *sink, int32_t start_sample, int32_t
 
 		i = 0;
 		for (; i + 4 <= n; i += 4) {
-			dst[i + 0] = (int16_t)(((int32_t)src[i + 0] * g32) >>
-					       IPC4_MIXIN_GAIN_SHIFT);
-			dst[i + 1] = (int16_t)(((int32_t)src[i + 1] * g32) >>
-					       IPC4_MIXIN_GAIN_SHIFT);
-			dst[i + 2] = (int16_t)(((int32_t)src[i + 2] * g32) >>
-					       IPC4_MIXIN_GAIN_SHIFT);
-			dst[i + 3] = (int16_t)(((int32_t)src[i + 3] * g32) >>
-					       IPC4_MIXIN_GAIN_SHIFT);
+			dst[i + 0] = mixin_rv_sat_s16(((int32_t)src[i + 0] * g32) >>
+						      IPC4_MIXIN_GAIN_SHIFT);
+			dst[i + 1] = mixin_rv_sat_s16(((int32_t)src[i + 1] * g32) >>
+						      IPC4_MIXIN_GAIN_SHIFT);
+			dst[i + 2] = mixin_rv_sat_s16(((int32_t)src[i + 2] * g32) >>
+						      IPC4_MIXIN_GAIN_SHIFT);
+			dst[i + 3] = mixin_rv_sat_s16(((int32_t)src[i + 3] * g32) >>
+						      IPC4_MIXIN_GAIN_SHIFT);
 		}
 		for (; i < n; i++)
-			dst[i] = (int16_t)(((int32_t)src[i] * g32) >> IPC4_MIXIN_GAIN_SHIFT);
+			dst[i] = mixin_rv_sat_s16(((int32_t)src[i] * g32) >>
+						  IPC4_MIXIN_GAIN_SHIFT);
 
 		dst += n;
 		src += n;
