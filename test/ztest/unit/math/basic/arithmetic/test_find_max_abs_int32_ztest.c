@@ -21,7 +21,7 @@
  */
 ZTEST(math_arithmetic_suite, test_math_numbers_find_max_abs_int32_negative_max)
 {
-	int32_t vec[] = {-100, 99, 98, 50};
+	const int32_t vec[] = {-100, 99, 98, 50};
 	int32_t r = find_max_abs_int32(vec, ARRAY_SIZE(vec));
 
 	zassert_equal(r, 100, "find_max_abs_int32([-100, 99, 98, 50]) should return 100");
@@ -35,7 +35,7 @@ ZTEST(math_arithmetic_suite, test_math_numbers_find_max_abs_int32_negative_max)
  */
 ZTEST(math_arithmetic_suite, test_math_numbers_find_max_abs_int32_positive_max)
 {
-	int32_t vec[] = {-100, 99, 98, 50, 101};
+	const int32_t vec[] = {-100, 99, 98, 50, 101};
 	int32_t r = find_max_abs_int32(vec, ARRAY_SIZE(vec));
 
 	zassert_equal(r, 101, "find_max_abs_int32([-100, 99, 98, 50, 101]) should return 101");

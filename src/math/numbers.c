@@ -18,12 +18,9 @@
 /* see numbers.h */
 #ifdef USE_SOF_GCD
 
-/* This function returns the greatest common divisor of two numbers
- * If both parameters are 0, gcd(0, 0) returns 0
- * If first parameters is 0 or second parameter is 0, gcd(0, b) returns b
- * and gcd(a, 0) returns a, because everything divides 0.
+/* See numbers.h for the description. If one of the parameters is 0, the
+ * other one is returned, because everything divides 0.
  */
-
 int gcd(int a, int b)
 {
 	if (a == 0)
@@ -81,15 +78,9 @@ EXPORT_SYMBOL(gcd);
 
 #if CONFIG_NUMBERS_VECTOR_FIND
 
-/* This function searches from vec[] (of length vec_length) integer values
- * of n. The indexes to equal values is returned in idx[]. The function
- * returns the number of found matches. The max_results should be set to
- * 0 (or negative) or vec_length get all the matches. The max_result can be set
- * to 1 to receive only the first match in ascending order. It avoids need
- * for an array for idx.
- */
-int find_equal_int16(int16_t idx[], int16_t vec[], int n, int vec_length,
-	int max_results)
+/* See numbers.h for the description */
+int find_equal_int16(int16_t idx[], const int16_t vec[], int n, int vec_length,
+		     int max_results)
 {
 	int nresults = 0;
 	int i;
@@ -105,8 +96,8 @@ int find_equal_int16(int16_t idx[], int16_t vec[], int n, int vec_length,
 	return nresults;
 }
 
-/* Return the smallest value found in the vector */
-int16_t find_min_int16(int16_t vec[], int vec_length)
+/* See numbers.h for the description */
+int16_t find_min_int16(const int16_t vec[], int vec_length)
 {
 	int i;
 	int min = vec[0];
@@ -117,10 +108,8 @@ int16_t find_min_int16(int16_t vec[], int vec_length)
 	return min;
 }
 
-/* Return the largest absolute value found in the vector. Note that
- * smallest negative value need to be saturated to preset as int32_t.
- */
-int32_t find_max_abs_int32(int32_t vec[], int vec_length)
+/* See numbers.h for the description */
+int32_t find_max_abs_int32(const int32_t vec[], int vec_length)
 {
 	int i;
 	int64_t amax = (vec[0] > 0) ? vec[0] : -vec[0];
@@ -137,9 +126,7 @@ int32_t find_max_abs_int32(int32_t vec[], int vec_length)
 
 #if CONFIG_NUMBERS_NORM
 
-/* Count the left shift amount to normalize a 32 bit signed integer value
- * without causing overflow. Input value 0 will result to 31.
- */
+/* See numbers.h for the description */
 int norm_int32(int32_t val)
 {
 	int c = 0;
@@ -157,10 +144,10 @@ EXPORT_SYMBOL(norm_int32);
 
 #endif /* CONFIG_NORM */
 
-/**
- * Basic CRC-32 implementation, based on pseudo-code from
+/* Basic CRC-32 implementation, based on pseudo-code from
  * https://en.wikipedia.org/wiki/Cyclic_redundancy_check#CRC-32_algorithm
- * 0xEDB88320 is the reversed polynomial representation
+ * 0xEDB88320 is the reversed polynomial representation. See numbers.h for
+ * the description.
  */
 uint32_t crc32(uint32_t base, const void *data, uint32_t bytes)
 {
