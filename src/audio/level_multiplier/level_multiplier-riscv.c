@@ -17,7 +17,7 @@
 #define LEVEL_MULTIPLIER_S32_SHIFT	Q_SHIFT_BITS_64(31, LEVEL_MULTIPLIER_QXY_Y, 31)
 #define LEVEL_MULTIPLIER_RND_BIAS	(1LL << (LEVEL_MULTIPLIER_QXY_Y - 1))
 
-#if SOF_USE_RISCV_SIMD(VOLUME)
+#if SOF_USE_RISCV_SIMD(LEVEL_MULTIPLIER)
 
 static inline int32_t lm_rv_sext24(int32_t x)
 {
@@ -352,4 +352,4 @@ level_multiplier_func level_multiplier_find_proc_func(enum sof_ipc_frame src_fmt
 	return NULL;
 }
 
-#endif /* SOF_USE_RISCV_SIMD(VOLUME) */
+#endif /* SOF_USE_RISCV_SIMD(LEVEL_MULTIPLIER) */

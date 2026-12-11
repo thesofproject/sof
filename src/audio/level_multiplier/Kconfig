@@ -10,3 +10,23 @@ config COMP_LEVEL_MULTIPLIER
           set in boot time from topology. It can e.g. increase
           capture sensitivity of voice applications by 20 dB
           compared to media capture.
+
+config LEVEL_MULTIPLIER_ARM_SIMD
+	bool "ARM SIMD optimized Level multiplier component"
+	default y
+	depends on (ARM || ARM64) && COMP_LEVEL_MULTIPLIER
+	help
+	  Select for ARMv7E-M/v8-M DSP and AArch64 NEON SIMD optimized
+	  Level multiplier processing functions. Accelerates S16, S24,
+	  S32, and float gain scaling independently of the volume
+	  component SIMD selection.
+
+config LEVEL_MULTIPLIER_RISCV_SIMD
+	bool "RISC-V SIMD optimized Level multiplier component"
+	default y
+	depends on RISCV && COMP_LEVEL_MULTIPLIER
+	help
+	  Select for RISC-V optimized Level multiplier processing
+	  functions. Accelerates S16, S24, S32, and float gain scaling
+	  with unrolled loops and single-branch saturation independently
+	  of the volume component SIMD selection.

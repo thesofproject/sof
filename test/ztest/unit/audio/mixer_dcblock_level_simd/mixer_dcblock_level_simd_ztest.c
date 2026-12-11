@@ -308,12 +308,14 @@ ZTEST(mixer_dcblock_level_simd, test_dcblock_s16_bit_exact)
 		init_dcblock_cd(&cd_ref, nch);
 		init_dcblock_cd(&cd_opt, nch);
 
-		/* Run 3 consecutive blocks with different wrap & alignment offsets */
-		for (off_idx = 0; off_idx < 3; off_idx++) {
+		/* Run 4 consecutive blocks exercising non-wrap, mid-frame, and aligned wraps */
+		for (off_idx = 0; off_idx < 4; off_idx++) {
+			static const size_t s_rem[4] = { 130, 7, 13, 6 };
+			static const size_t d_rem[4] = { 130, 11, 5, 12 };
 			size_t buf_len = 131; /* prime length forces mid-frame wrap */
 			size_t frames = 20;
-			size_t s_off = off_idx * 17 + 1;
-			size_t d_off = off_idx * 11 + (off_idx & 1);
+			size_t s_off = buf_len - s_rem[off_idx];
+			size_t d_off = buf_len - d_rem[off_idx];
 			struct cir_buf_source src;
 			struct cir_buf_sink snk_ref, snk_opt;
 
@@ -370,9 +372,13 @@ static void verify_dcblock_s32_fmt(enum sof_ipc_frame fmt, bool is_s24)
 		init_dcblock_cd(&cd_ref, nch);
 		init_dcblock_cd(&cd_opt, nch);
 
-		for (off_idx = 0; off_idx < 3; off_idx++) {
+		for (off_idx = 0; off_idx < 4; off_idx++) {
+			static const size_t s_rem[4] = { 131, 7, 13, 6 };
+			static const size_t d_rem[4] = { 131, 11, 5, 12 };
 			size_t buf_len = 131;
 			size_t frames = 20;
+			size_t s_off = buf_len - s_rem[off_idx];
+			size_t d_off = buf_len - d_rem[off_idx];
 			struct cir_buf_source src;
 			struct cir_buf_sink snk_ref, snk_opt;
 
@@ -386,15 +392,15 @@ static void verify_dcblock_s32_fmt(enum sof_ipc_frame fmt, bool is_s24)
 
 			src.buf_start = src_buf;
 			src.buf_end = src_buf + buf_len;
-			src.ptr = src_buf + ((off_idx * 23) % buf_len);
+			src.ptr = src_buf + (s_off % buf_len);
 
 			snk_ref.buf_start = dst_ref + GUARD_WORDS;
 			snk_ref.buf_end = dst_ref + GUARD_WORDS + buf_len;
-			snk_ref.ptr = dst_ref + GUARD_WORDS + ((off_idx * 19) % buf_len);
+			snk_ref.ptr = dst_ref + GUARD_WORDS + (d_off % buf_len);
 
 			snk_opt.buf_start = dst_opt + GUARD_WORDS;
 			snk_opt.buf_end = dst_opt + GUARD_WORDS + buf_len;
-			snk_opt.ptr = dst_opt + GUARD_WORDS + ((off_idx * 19) % buf_len);
+			snk_opt.ptr = dst_opt + GUARD_WORDS + (d_off % buf_len);
 
 			zassert_equal(fn_ref(&cd_ref, &src, &snk_ref, frames), 0);
 			zassert_equal(fn_opt(&cd_opt, &src, &snk_opt, frames), 0);
@@ -668,6 +674,70 @@ ZTEST(mixer_dcblock_level_simd, test_level_multiplier_s24_s32_bit_exact)
 	rng_state = 0x88889999U;
 	verify_lm_s32_fmt(SOF_IPC_FRAME_S24_4LE, true);
 	verify_lm_s32_fmt(SOF_IPC_FRAME_S32_LE, false);
+}
+
+ZTEST(mixer_dcblock_level_simd, test_level_multiplier_s24_int32_min_overflow)
+{
+	static const int32_t in_vals[14] = {
+		INT24_MINVALUE, (int32_t)0xaa800000, INT24_MAXVALUE, 0,
+		INT24_MINVALUE,
+		(int32_t)0xaa800000, 1, -1,
+		INT24_MINVALUE, INT24_MAXVALUE, (int32_t)0x557fffff, -1,
+		INT24_MINVALUE, (int32_t)0xaa800000
+	};
+	static const int32_t expected[14] = {
+		INT24_MAXVALUE, INT24_MAXVALUE, INT24_MINVALUE, 0,
+		INT24_MAXVALUE,
+		INT24_MAXVALUE, -256, 256,
+		INT24_MAXVALUE, INT24_MINVALUE, INT24_MINVALUE, 256,
+		INT24_MAXVALUE, INT24_MAXVALUE
+	};
+	static int32_t src_buf[17];
+	static int32_t dst_opt[17 + 2 * GUARD_WORDS];
+	level_multiplier_func fn_opt = level_multiplier_find_proc_func(SOF_IPC_FRAME_S24_4LE);
+	struct processing_module mod;
+	struct level_multiplier_comp_data cd;
+	struct mock_source msrc = { .base = { .ops = &mock_src_ops } };
+	struct mock_sink msnk = { .base = { .ops = &mock_snk_ops } };
+	const size_t buf_samples = ARRAY_SIZE(src_buf);
+	const size_t s_off = 9;
+	const size_t d_off = 12;
+	size_t i;
+
+	zassert_not_null(fn_opt);
+	setup_mock_mod(&mod, &cd, INT32_MIN, 2, sizeof(int32_t));
+
+	memset(src_buf, 0, sizeof(src_buf));
+	for (i = 0; i < ARRAY_SIZE(in_vals); i++)
+		src_buf[(s_off + i) % buf_samples] = in_vals[i];
+
+	for (i = 0; i < ARRAY_SIZE(dst_opt); i++)
+		dst_opt[i] = GUARD_S32;
+
+	msrc.buf_start = src_buf;
+	msrc.buf_bytes = buf_samples * sizeof(int32_t);
+	msrc.offset_bytes = s_off * sizeof(int32_t);
+
+	msnk.buf_start = dst_opt + GUARD_WORDS;
+	msnk.buf_bytes = buf_samples * sizeof(int32_t);
+	msnk.offset_bytes = d_off * sizeof(int32_t);
+
+	/* 7 stereo frames = 14 samples across wraps: NEON 4-wide blocks + scalar tails */
+	zassert_equal(fn_opt(&mod, &msrc.base, &msnk.base, 7), 0);
+
+	for (i = 0; i < ARRAY_SIZE(expected); i++) {
+		int32_t got = dst_opt[GUARD_WORDS + ((d_off + i) % buf_samples)];
+
+		zassert_equal(got, expected[i],
+			      "lm_s24 INT32_MIN idx=%zu: got=0x%x expected=0x%x",
+			      i, got, expected[i]);
+	}
+
+	for (i = 0; i < GUARD_WORDS; i++) {
+		zassert_equal(dst_opt[i], GUARD_S32, "leading guard corrupted at %zu", i);
+		zassert_equal(dst_opt[GUARD_WORDS + buf_samples + i], GUARD_S32,
+			      "trailing guard corrupted at %zu", i);
+	}
 }
 
 #if CONFIG_FORMAT_FLOAT
