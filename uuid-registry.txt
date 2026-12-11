@@ -203,6 +203,7 @@ a62de1af-5964-4e2e-b1677fdc97279a29 template
 37c196ae-3532-4282-8a78dd9d50cc7123 testbench
 08aeb4ff-7f68-4c71-86c3c842b4262898 tester
 c51dc642-a2e1-48df-a490e2748cb6363e tflmcly
+12f51e05-61d9-4a96-939eca72c615d89b resonance_audio
 04e3f894-2c5c-4f2e-8dc1694eeaab53fa tone
 e93326d8-0d14-4bf0-bcb9e063d3d80136 twb_sched
 42f8060c-832f-4dbf-b24751e961997b34 up_down_mixer

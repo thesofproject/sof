@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config COMP_RESONANCE_AUDIO
+	tristate "Google Resonance Audio spatializer (virtual surround & FOA)"
+	help
+	  Select to include the Google Resonance Audio spatializer module.
+	  Renders Mono, Stereo, 5.1, 7.1, and 1st-order Ambisonics (AmbiX)
+	  into 2-channel binaural stereo using SADIE HRTF measurements, with
+	  ALSA kcontrol support for head-tracking orientation and speaker mode.
+
+	  Source is fetched via west (resonance-audio + eigen + pffft).
+	  For CI builds without external sources, select COMP_RESONANCE_AUDIO_STUB.
+
+if COMP_RESONANCE_AUDIO
+
+config COMP_RESONANCE_AUDIO_STUB
+	bool "Resonance Audio stub backend (dependency-free stereo downmix)"
+	default y if COMP_STUBS
+	help
+	  Build the resonance_audio module with a dependency-free stereo
+	  downmix stub backend. Useful for CI validation of the SOF module
+	  adapter, LLEXT packaging, and topology wiring without C++ Resonance
+	  Audio sources.
+
+config RESONANCE_AUDIO_ROOM_REVERB
+	bool "Enable shoebox room reflections & spectral reverb by default"
+	default n
+	help
+	  Enables Resonance Audio room early reflections and spectral reverb
+	  by default on pipeline prepare(). Can also be toggled at runtime via
+	  ALSA switch/bytes kcontrol.
+
+endif # COMP_RESONANCE_AUDIO
