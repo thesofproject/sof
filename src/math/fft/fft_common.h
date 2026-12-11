@@ -26,5 +26,5 @@ void fft_plan_init_bit_reverse(uint16_t *bit_reverse_idx, int size, int len);
 
 /* Twiddle factor tables defined in fft_multi.c via twiddle_3072_32.h */
 #define FFT_MULTI_TWIDDLE_SIZE 2048
-extern const int32_t multi_twiddle_real_32[];
-extern const int32_t multi_twiddle_imag_32[];
+extern const int32_t multi_twiddle_real_32[FFT_MULTI_TWIDDLE_SIZE];
+extern const int32_t multi_twiddle_imag_32[FFT_MULTI_TWIDDLE_SIZE];

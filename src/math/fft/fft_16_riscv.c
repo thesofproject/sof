@@ -87,7 +87,10 @@ void fft_execute_16(struct fft_plan *plan, bool ifft)
 			inb[i].imag = fft_riscv_sat_s16(-((int32_t)inb[i].imag));
 	}
 
-	/* Step 1: bit-reverse reorder and downshift by len */
+	/*
+	 * Step 1: bit-reverse reorder and downshift by len.
+	 * Start at i = 1 to match upstream fft_16.c and fft_16_hifi3.c bit-for-bit.
+	 */
 	if (len > 0) {
 		int32_t rnd = 1 << (len - 1);
 		const uint16_t *rev = plan->bit_reverse_idx;

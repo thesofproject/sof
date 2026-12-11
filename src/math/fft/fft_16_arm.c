@@ -147,7 +147,10 @@ void fft_execute_16(struct fft_plan *plan, bool ifft)
 		}
 	}
 
-	/* Step 1: bit-reverse reorder and downshift by len (len >= 1 fits in int16_t) */
+	/*
+	 * Step 1: bit-reverse reorder and downshift by len (len >= 1 fits in int16_t).
+	 * Start at i = 1 to match upstream fft_16.c and fft_16_hifi3.c bit-for-bit.
+	 */
 	if (len > 0) {
 		int32_t rnd = 1 << (len - 1);
 		const uint16_t *rev = plan->bit_reverse_idx;
