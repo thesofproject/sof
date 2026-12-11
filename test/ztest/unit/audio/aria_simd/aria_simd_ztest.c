@@ -133,11 +133,9 @@ ZTEST(aria_simd, test_aria_get_data_bit_exact)
 				cd_ref.data_ptr = data_buf + ((fi * 2 + 1) % ring_frames) * ch;
 				cd_ref.gain_state = (att + ci) % ARIA_MAX_GAIN_STATES;
 
-				for (i = 0; i < ARIA_MAX_GAIN_STATES; i++) {
-					uint32_t max_g = (uint32_t)((1ULL << (32 - att - 1)) - 1);
-
-					cd_ref.gains[i] = (int32_t)(next_u32() % (max_g + 1U));
-				}
+				for (i = 0; i < ARIA_MAX_GAIN_STATES; i++)
+					cd_ref.gains[i] =
+						(int32_t)(next_u32() & (uint32_t)INT32_MAX);
 
 				cd_opt = cd_ref;
 				mod_ref.priv.private = &cd_ref;
@@ -179,17 +177,127 @@ ZTEST(aria_simd, test_aria_get_data_bit_exact)
 							      att, ch, frames, step_idx, i,
 							      out_opt[i], out_ref[i]);
 
-					/* Refresh next gain state to exercise ramp changes */
+					/* Refresh next gain state to exercise full-range ramps */
 					{
 						size_t gidx = sof_aria_index_tab[cd_ref.gain_state];
-						uint32_t max_g =
-							(uint32_t)((1ULL << (32 - att - 1)) - 1);
-						int32_t ng = (int32_t)(next_u32() % (max_g + 1U));
+						int32_t ng = (int32_t)(next_u32() &
+								       (uint32_t)INT32_MAX);
 
 						cd_ref.gains[gidx] = ng;
 						cd_opt.gains[gidx] = ng;
 					}
 				}
+			}
+		}
+	}
+}
+
+ZTEST(aria_simd, test_aria_get_data_clipping)
+{
+	static const size_t ch_list[] = { 1, 2, 3, 4, 6, 8 };
+	static const int32_t clip_inputs[] = {
+		INT24_MAXVALUE, INT24_MINVALUE,
+		(int32_t)0x557fffff, (int32_t)0xaa800000,
+		0x00400000, -0x00400000,
+		0x00200001, -0x00200001,
+		0x00100001, -0x00100001,
+		0
+	};
+	static int32_t data_buf[MAX_RING_SAMPLES];
+	static int32_t out_ref[MAX_RING_SAMPLES + 2 * GUARD_WORDS];
+	static int32_t out_opt[MAX_RING_SAMPLES + 2 * GUARD_WORDS];
+	size_t ci, i;
+	uint32_t att;
+
+	for (att = 0; att <= ARIA_MAX_ATT; att++) {
+		for (ci = 0; ci < ARRAY_SIZE(ch_list); ci++) {
+			size_t ch = ch_list[ci];
+			size_t frames = 7; /* non-multiple of 4: hits NEON blocks + scalar tails */
+			size_t samples = frames * ch;
+			size_t ring_frames = frames + 3;
+			size_t ring_len = ring_frames * ch;
+			size_t in_off = (ring_frames - 2) * ch;
+			size_t out_off = (ring_frames - 3) * ch;
+			struct processing_module mod_ref, mod_opt;
+			struct aria_data cd_ref, cd_opt;
+			struct cir_buf_sink snk_ref, snk_opt;
+			aria_get_data_func fn_ref, fn_opt;
+			bool saw_pos_clip = false;
+			bool saw_neg_clip = false;
+
+			memset(&mod_ref, 0, sizeof(mod_ref));
+			memset(&mod_opt, 0, sizeof(mod_opt));
+			memset(&cd_ref, 0, sizeof(cd_ref));
+			memset(&cd_opt, 0, sizeof(cd_opt));
+
+			cd_ref.att = att;
+			cd_ref.chan_cnt = ch;
+			cd_ref.buff_size = ring_len;
+			cd_ref.data_addr = data_buf;
+			cd_ref.data_end = data_buf + ring_len;
+			cd_ref.data_ptr = data_buf + in_off;
+			cd_ref.gain_state = 0;
+
+			/* Max gain INT32_MAX gives up to 8x amplification (att=3) */
+			for (i = 0; i < ARIA_MAX_GAIN_STATES; i++)
+				cd_ref.gains[i] = INT32_MAX;
+
+			for (i = 0; i < ring_len; i++)
+				data_buf[i] = clip_inputs[i % ARRAY_SIZE(clip_inputs)];
+			for (i = 0; i < ARRAY_SIZE(out_ref); i++) {
+				out_ref[i] = GUARD_S32;
+				out_opt[i] = GUARD_S32;
+			}
+
+			cd_opt = cd_ref;
+			mod_ref.priv.private = &cd_ref;
+			mod_opt.priv.private = &cd_opt;
+
+			fn_ref = ref_aria_algo_get_data_func(&mod_ref);
+			fn_opt = aria_algo_get_data_func(&mod_opt);
+			zassert_not_null(fn_ref);
+			zassert_not_null(fn_opt);
+
+			snk_ref.buf_start = out_ref + GUARD_WORDS;
+			snk_ref.buf_end = out_ref + GUARD_WORDS + ring_len;
+			snk_ref.ptr = out_ref + GUARD_WORDS + out_off;
+
+			snk_opt.buf_start = out_opt + GUARD_WORDS;
+			snk_opt.buf_end = out_opt + GUARD_WORDS + ring_len;
+			snk_opt.ptr = out_opt + GUARD_WORDS + out_off;
+
+			fn_ref(&mod_ref, &snk_ref, frames);
+			fn_opt(&mod_opt, &snk_opt, frames);
+
+			for (i = 0; i < ARRAY_SIZE(out_ref); i++)
+				zassert_equal(out_opt[i], out_ref[i],
+					      "clip att=%u ch=%zu idx=%zu: opt=0x%x ref=0x%x",
+					      att, ch, i, out_opt[i], out_ref[i]);
+
+			for (i = 0; i < samples; i++) {
+				int32_t in_s = data_buf[(in_off + i) % ring_len];
+				int32_t got = out_opt[GUARD_WORDS + ((out_off + i) % ring_len)];
+				int32_t s24 = (int32_t)((uint32_t)in_s << 8) >> 8;
+
+				if (att >= 1 && s24 == INT24_MAXVALUE) {
+					zassert_equal(got, INT24_MAXVALUE,
+						      "att=%u ch=%zu pos clip fail: got=0x%x",
+						      att, ch, got);
+					saw_pos_clip = true;
+				}
+				if (att >= 1 && s24 == INT24_MINVALUE) {
+					zassert_equal(got, INT24_MINVALUE,
+						      "att=%u ch=%zu neg clip fail: got=0x%x",
+						      att, ch, got);
+					saw_neg_clip = true;
+				}
+			}
+
+			if (att >= 1 && samples >= 2) {
+				zassert_true(saw_pos_clip, "att=%u ch=%zu missed pos clip",
+					     att, ch);
+				zassert_true(saw_neg_clip, "att=%u ch=%zu missed neg clip",
+					     att, ch);
 			}
 		}
 	}
