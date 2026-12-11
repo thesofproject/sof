@@ -26,7 +26,7 @@
 #define FFT_MULTI_ARM_DSP 1
 #endif
 
-static __always_inline int32_t fft_multi_adds32(int32_t a, int32_t b)
+static inline int32_t fft_multi_adds32(int32_t a, int32_t b)
 {
 #if defined(FFT_MULTI_ARM_DSP)
 	return arm_qadd(a, b);
@@ -41,12 +41,12 @@ static __always_inline int32_t fft_multi_adds32(int32_t a, int32_t b)
 #endif
 }
 
-static __always_inline int32_t fft_multi_scale_third(int32_t x)
+static inline int32_t fft_multi_scale_third(int32_t x)
 {
 	return (int32_t)(((int64_t)x * DFT3_SCALE + (1LL << 30)) >> 31);
 }
 
-static __always_inline int32_t fft_multi_shl_sat(int32_t x, int shift)
+static inline int32_t fft_multi_shl_sat(int32_t x, int shift)
 {
 	int32_t shifted = (int32_t)((uint32_t)x << shift);
 
@@ -55,7 +55,7 @@ static __always_inline int32_t fft_multi_shl_sat(int32_t x, int shift)
 	return shifted;
 }
 
-static __always_inline int32_t fft_multi_mul3_sat(int32_t x)
+static inline int32_t fft_multi_mul3_sat(int32_t x)
 {
 	int32_t x2 = fft_multi_adds32(x, x);
 
@@ -68,9 +68,9 @@ static __always_inline int32_t fft_multi_mul3_sat(int32_t x)
  * 64-bit multiplies from 16 down to 4 while remaining bit-exact with the
  * generic implementation.
  */
-static __always_inline void dft3_32_core(struct icomplex32 in0, struct icomplex32 in1,
-					 struct icomplex32 in2, struct icomplex32 *out0,
-					 struct icomplex32 *out1, struct icomplex32 *out2)
+static inline void dft3_32_core(struct icomplex32 in0, struct icomplex32 in1,
+				struct icomplex32 in2, struct icomplex32 *out0,
+				struct icomplex32 *out1, struct icomplex32 *out2)
 {
 	int32_t x0r = fft_multi_scale_third(in0.real);
 	int32_t x0i = fft_multi_scale_third(in0.imag);
@@ -116,17 +116,17 @@ void dft3_32(struct icomplex32 *x_in, struct icomplex32 *y)
 }
 
 #if defined(FFT_MULTI_ARM_NEON)
-static __always_inline int32x4_t fft_multi_neon_cmul_half(int64x2_t lo, int64x2_t hi)
+static inline int32x4_t fft_multi_neon_cmul_half(int64x2_t lo, int64x2_t hi)
 {
 	return vcombine_s32(vshrn_n_s64(lo, 31), vshrn_n_s64(hi, 31));
 }
 
-static __always_inline void dft3_32_neon4(const struct icomplex32 *s0,
-					  const struct icomplex32 *s1,
-					  const struct icomplex32 *s2,
-					  struct icomplex32 *d0,
-					  struct icomplex32 *d1,
-					  struct icomplex32 *d2)
+static inline void dft3_32_neon4(const struct icomplex32 *s0,
+				 const struct icomplex32 *s1,
+				 const struct icomplex32 *s2,
+				 struct icomplex32 *d0,
+				 struct icomplex32 *d1,
+				 struct icomplex32 *d2)
 {
 	int32x4_t vscale = vdupq_n_s32(DFT3_SCALE);
 	int32x4_t vcoefi = vdupq_n_s32(DFT3_COEFI);

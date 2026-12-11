@@ -22,7 +22,7 @@
 #endif
 
 #if defined(FFT16_ARM_DSP)
-static __always_inline int32_t fft_arm_smusd(uint32_t a, uint32_t b)
+static inline int32_t fft_arm_smusd(uint32_t a, uint32_t b)
 {
 	int32_t res;
 
@@ -30,7 +30,7 @@ static __always_inline int32_t fft_arm_smusd(uint32_t a, uint32_t b)
 	return res;
 }
 
-static __always_inline int32_t fft_arm_smuadx(uint32_t a, uint32_t b)
+static inline int32_t fft_arm_smuadx(uint32_t a, uint32_t b)
 {
 	int32_t res;
 
@@ -38,7 +38,7 @@ static __always_inline int32_t fft_arm_smuadx(uint32_t a, uint32_t b)
 	return res;
 }
 
-static __always_inline uint32_t fft_arm_sadd16(uint32_t a, uint32_t b)
+static inline uint32_t fft_arm_sadd16(uint32_t a, uint32_t b)
 {
 	uint32_t res;
 
@@ -46,7 +46,7 @@ static __always_inline uint32_t fft_arm_sadd16(uint32_t a, uint32_t b)
 	return res;
 }
 
-static __always_inline uint32_t fft_arm_ssub16(uint32_t a, uint32_t b)
+static inline uint32_t fft_arm_ssub16(uint32_t a, uint32_t b)
 {
 	uint32_t res;
 
@@ -54,13 +54,13 @@ static __always_inline uint32_t fft_arm_ssub16(uint32_t a, uint32_t b)
 	return res;
 }
 
-static __always_inline uint32_t fft_pack_c16(int16_t re, int16_t im)
+static inline uint32_t fft_pack_c16(int16_t re, int16_t im)
 {
 	return ((uint32_t)(uint16_t)im << 16) | (uint16_t)re;
 }
 
-static __always_inline void fft_bfly16_dsp(struct icomplex16 *top, struct icomplex16 *bot,
-					   uint32_t tw)
+static inline void fft_bfly16_dsp(struct icomplex16 *top, struct icomplex16 *bot,
+				  uint32_t tw)
 {
 	uint32_t t, b, m, r_top, r_bot;
 	int32_t mr, mi;
@@ -77,8 +77,8 @@ static __always_inline void fft_bfly16_dsp(struct icomplex16 *top, struct icompl
 }
 #endif
 
-static __always_inline void fft_bfly16_scalar(struct icomplex16 *top, struct icomplex16 *bot,
-					      int32_t tr, int32_t ti)
+static inline void fft_bfly16_scalar(struct icomplex16 *top, struct icomplex16 *bot,
+				     int32_t tr, int32_t ti)
 {
 	int32_t br = bot->real;
 	int32_t bi = bot->imag;
@@ -93,8 +93,8 @@ static __always_inline void fft_bfly16_scalar(struct icomplex16 *top, struct ico
 	bot->imag = (int16_t)(top_i - mi);
 }
 
-static __always_inline void fft_bfly16_real_tw(struct icomplex16 *top, struct icomplex16 *bot,
-					       int32_t tr)
+static inline void fft_bfly16_real_tw(struct icomplex16 *top, struct icomplex16 *bot,
+				      int32_t tr)
 {
 	int16_t mr = (int16_t)((tr * bot->real + 16384) >> 15);
 	int16_t mi = (int16_t)((tr * bot->imag + 16384) >> 15);
