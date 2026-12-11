@@ -1072,6 +1072,8 @@ static int cadence_codec_reset(struct processing_module *mod)
 	struct module_data *codec = &mod->priv;
 
 	codec->mpd.init_done = 0;
+	codec->mpd.eos_reached = false;
+	codec->mpd.eos_notification_sent = false;
 	cd->stream_pos = 0;
 	cd->stream_end = 0;
 	cd->flac_bps = 0;
@@ -1087,9 +1089,13 @@ static bool cadence_is_ready_to_process(struct processing_module *mod,
 	struct cadence_codec_data *cd = module_get_private_data(mod);
 	struct module_data *codec = &mod->priv;
 
+	/* nothing to do after the end of stream is signalled */
+	if (codec->mpd.eos_notification_sent)
+		return false;
+
 	/* drop the input and signal the end of stream after an error */
 	if (cd->failed)
-		return true;
+		return source_get_data_available(sources[0]) || mod->dev->expect_eos;
 
 	if (source_get_data_available(sources[0]) < cadence_input_size(mod) ||
 	    sink_get_free_size(sinks[0]) < codec->mpd.out_buff_size)
