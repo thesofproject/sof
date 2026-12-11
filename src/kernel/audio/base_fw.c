@@ -230,6 +230,19 @@ static void get_codec_info(struct sof_tlv **tuple, bool include_empty)
 #define SOF_CONFIG_SIZE_MAX	(SOF_CONFIG_MEMBER_SIZE(sof_ipc4_codec_info_data) + \
 				 sizeof(struct sof_tlv) + sizeof(uint32_t))
 
+/* Upper bound of the uint32_t value tuples basefw_config() writes. */
+#define BASEFW_CONFIG_U32_TUPLES_MAX	17
+
+/* Upper bound of the IPC4_FW_CONFIG reply built by basefw_config(), without
+ * the nested IPC4_FW_SOF_INFO tuple whose size depends on the active codecs.
+ */
+#define BASEFW_CONFIG_FIXED_SIZE_MAX	(sizeof(struct sof_tlv) + 4 * sizeof(uint16_t) + \
+					 BASEFW_CONFIG_U32_TUPLES_MAX * \
+					 (sizeof(struct sof_tlv) + sizeof(uint32_t)) + \
+					 sizeof(struct sof_tlv) + \
+					 sizeof(struct ipc4_scheduler_config) + \
+					 BASEFW_VENDOR_FW_CONFIG_SIZE_MAX)
+
 /* Serialize nested IPC4_FW_SOF_INFO TLVs (codec list + SOF capability mask). */
 static uint32_t build_sof_info_tlvs(char *buf, bool include_empty_codec_info)
 {
@@ -248,21 +261,6 @@ static uint32_t build_sof_info_tlvs(char *buf, bool include_empty_codec_info)
 	sof_config_tuple = tlv_next(sof_config_tuple);
 
 	return (uint32_t)((char *)sof_config_tuple - buf);
-}
-
-/* Append IPC4_FW_SOF_INFO TLV to IPC4_FW_CONFIG response. */
-static void base_fw_sof_config(struct sof_tlv **tuple)
-{
-	char sof_config_data[SOF_CONFIG_SIZE_MAX] = { 0 };
-	uint32_t sof_config_size;
-
-	sof_config_size = build_sof_info_tlvs(sof_config_data, false);
-	if (sof_config_size == 0)
-		return;
-
-	tlv_value_set(*tuple, IPC4_FW_SOF_INFO, sof_config_size, sof_config_data);
-
-	*tuple = tlv_next(*tuple);
 }
 
 /* Handle IPC4_SOF_INFO_GET query with live codec and SOF capability TLVs. */
@@ -294,10 +292,23 @@ __cold static int basefw_config(uint32_t *data_offset, char *data)
 	uint16_t version[4] = {SOF_MAJOR, SOF_MINOR, SOF_MICRO, SOF_BUILD};
 	struct sof_tlv *tuple = (struct sof_tlv *)data;
 	struct ipc4_scheduler_config sche_cfg;
+	char sof_config_data[SOF_CONFIG_SIZE_MAX] = { 0 };
 	uint32_t plat_data_offset = 0;
 	uint32_t log_bytes_size = 0;
+	uint32_t sof_config_size;
 
 	assert_can_be_cold();
+
+	/* data_offset is in/out: the host max reply length comes in, and the
+	 * vendor config path narrows it to what is left of comp_data after
+	 * earlier TLVs. The tuples below are written without further checks,
+	 * so refuse up front when the reply does not fit. The SOF info tuple
+	 * is built once here so the checked size is the size that is written.
+	 */
+	sof_config_size = build_sof_info_tlvs(sof_config_data, false);
+	if (MIN(*data_offset, SOF_IPC_MSG_MAX_SIZE) <
+	    BASEFW_CONFIG_FIXED_SIZE_MAX + sizeof(struct sof_tlv) + sof_config_size)
+		return IPC4_OUT_OF_MEMORY;
 
 	tlv_value_set(tuple, IPC4_FW_VERSION_FW_CFG, sizeof(version), version);
 
@@ -374,7 +385,8 @@ __cold static int basefw_config(uint32_t *data_offset, char *data)
 
 	tuple = tlv_next(tuple);
 
-	base_fw_sof_config(&tuple);
+	tlv_value_set(tuple, IPC4_FW_SOF_INFO, sof_config_size, sof_config_data);
+	tuple = tlv_next(tuple);
 
 	/* add platform specific tuples */
 	basefw_vendor_fw_config(&plat_data_offset, (char *)tuple);
