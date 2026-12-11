@@ -13,7 +13,7 @@ config COMP_ARIA
 	  algorithmic latency equal to 1 ms.
 
 choice
-	prompt "ARIA HIFI level"
+	prompt "ARIA SIMD optimization level"
 	depends on COMP_ARIA
 	default ARIA_HIFI_MAX if XTENSA
 	default ARIA_ARM_SIMD if ARM || ARM64

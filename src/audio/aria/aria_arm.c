@@ -4,10 +4,11 @@
 //
 // Author: Liam Girdwood <lgirdwood@gmail.com>
 
-#include <sof/audio/arm_simd.h>
 #include "aria.h"
 
 #if SOF_USE_ARM_SIMD(ARIA)
+
+#include <sof/audio/arm_simd.h>
 
 #if defined(__ARM_NEON) || defined(__aarch64__)
 #include <arm_neon.h>

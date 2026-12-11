@@ -12,6 +12,6 @@
 
 #define aria_algo_calc_gain ref_aria_algo_calc_gain
 #define aria_algo_get_data_func ref_aria_algo_get_data_func
-#include "../../../../../src/audio/aria/aria_generic.c"
+#include "aria_generic.c"
 #undef aria_algo_calc_gain
 #undef aria_algo_get_data_func
