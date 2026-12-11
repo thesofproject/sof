@@ -266,9 +266,18 @@ ZTEST(pcm_converter_simd_suite, test_pcm_vc_map_bit_exact)
 #if CONFIG_PCM_CONVERTER_FORMAT_FLOAT
 ZTEST(pcm_converter_simd_suite, test_pcm_float_conversions)
 {
-	static const float f_in[16] = {
+	/*
+	 * Include rounding-boundary inputs just below +-0.5 LSB for s16, s24,
+	 * and s32 (e.g. 0x1.fffffep-17f * 32768.0f = 0x1.fffffep-2f where
+	 * binary32 +0.5f rounds to 1.0f) across both vector blocks and tails.
+	 */
+	static const float f_in[21] = {
 		0.0f, -0.0f, 0.25f, -0.25f, 0.5f, -0.5f, 0.75f, -0.75f,
-		0.9999f, -0.9999f, 1.0f, -1.0f, 1.5f, -1.5f, 1e-4f, -1e-4f,
+		0.9999f, -0.9999f, 1.0f, -1.0f, 1.5f, -1.5f,
+		0x1.fffffep-17f, -0x1.fffffep-17f,
+		0x1.fffffep-25f, -0x1.fffffep-25f,
+		0x1.fffffep-33f, -0x1.fffffep-33f,
+		0x1.fffffep-17f,
 	};
 	static const struct {
 		enum sof_ipc_frame src;
@@ -287,7 +296,7 @@ ZTEST(pcm_converter_simd_suite, test_pcm_float_conversions)
 		{ SOF_IPC_FRAME_S24_4LE, "f->s24" },
 		{ SOF_IPC_FRAME_S32_LE, "f->s32" },
 	};
-	size_t i;
+	size_t i, off;
 
 	rnd_state = 0x55aa33ccU;
 	for (i = 0; i < ARRAY_SIZE(int_to_f); i++) {
@@ -304,31 +313,104 @@ ZTEST(pcm_converter_simd_suite, test_pcm_float_conversions)
 		pcm_converter_func simd_fn = pcm_get_conversion_function(SOF_IPC_FRAME_FLOAT,
 									 f_to_int[i].dst);
 		pcm_converter_func ref_fn = find_ref_func(SOF_IPC_FRAME_FLOAT, f_to_int[i].dst);
-		struct cir_buf_source csrc = {
-			.buf_start = f_in,
-			.buf_end = f_in + ARRAY_SIZE(f_in),
-			.ptr = f_in,
-		};
-		struct cir_buf_sink csnk_ref = {
-			.buf_start = dst_ref,
-			.buf_end = dst_ref + ARRAY_SIZE(f_in) * out_bytes,
-			.ptr = dst_ref,
-		};
-		struct cir_buf_sink csnk_simd = {
-			.buf_start = dst_simd,
-			.buf_end = dst_simd + ARRAY_SIZE(f_in) * out_bytes,
-			.ptr = dst_simd,
-		};
 
 		zassert_not_null(simd_fn, "%s: missing SIMD converter", f_to_int[i].name);
 		zassert_not_null(ref_fn, "%s: missing ref converter", f_to_int[i].name);
-		memset(dst_ref, GUARD_BYTE, sizeof(dst_ref));
-		memset(dst_simd, GUARD_BYTE, sizeof(dst_simd));
-		ref_fn(&csrc, 1, &csnk_ref, 1, ARRAY_SIZE(f_in), DUMMY_CHMAP);
-		simd_fn(&csrc, 1, &csnk_simd, 1, ARRAY_SIZE(f_in), DUMMY_CHMAP);
-		zassert_mem_equal(dst_simd, dst_ref, sizeof(dst_ref),
-				  "%s: output mismatch", f_to_int[i].name);
+
+		for (off = 0; off < 4; off++) {
+			struct cir_buf_source csrc = {
+				.buf_start = f_in,
+				.buf_end = f_in + ARRAY_SIZE(f_in),
+				.ptr = f_in + off,
+			};
+			struct cir_buf_sink csnk_ref = {
+				.buf_start = dst_ref,
+				.buf_end = dst_ref + ARRAY_SIZE(f_in) * out_bytes,
+				.ptr = dst_ref + off * out_bytes,
+			};
+			struct cir_buf_sink csnk_simd = {
+				.buf_start = dst_simd,
+				.buf_end = dst_simd + ARRAY_SIZE(f_in) * out_bytes,
+				.ptr = dst_simd + off * out_bytes,
+			};
+
+			memset(dst_ref, GUARD_BYTE, sizeof(dst_ref));
+			memset(dst_simd, GUARD_BYTE, sizeof(dst_simd));
+			ref_fn(&csrc, 1, &csnk_ref, 1, ARRAY_SIZE(f_in), DUMMY_CHMAP);
+			simd_fn(&csrc, 1, &csnk_simd, 1, ARRAY_SIZE(f_in), DUMMY_CHMAP);
+			zassert_mem_equal(dst_simd, dst_ref, sizeof(dst_ref),
+					  "%s off=%zu: output mismatch", f_to_int[i].name, off);
+		}
 	}
+}
+#endif
+
+#if CONFIG_PCM_CONVERTER_FORMAT_S24_C24_AND_S24_C32
+ZTEST(pcm_converter_simd_suite, test_pcm_link_gtw_wrap)
+{
+	pcm_converter_func simd_fn = pcm_get_conversion_vc_function(
+		SOF_IPC_FRAME_S32_LE, SOF_IPC_FRAME_S24_4LE,
+		SOF_IPC_FRAME_S24_3LE, SOF_IPC_FRAME_S24_3LE, 0, 0);
+	static const int32_t s24_ring[4] = {
+		0x00112233, 0x00445566, 0x00778899, 0x00aabbcc
+	};
+	uint16_t out_ring[6];
+	struct cir_buf_source csrc = {
+		.buf_start = s24_ring,
+		.buf_end = s24_ring + ARRAY_SIZE(s24_ring),
+		.ptr = s24_ring + 3,
+	};
+	struct cir_buf_sink csnk = {
+		.buf_start = out_ring,
+		.buf_end = out_ring + 3,
+		.ptr = out_ring,
+	};
+	int rc;
+
+	zassert_not_null(simd_fn, "link_gtw: missing converter");
+
+#if defined(PCM_CONVERTER_ARM_SIMD) || defined(PCM_CONVERTER_RISCV_SIMD)
+	/* Odd sample count must fail before writing any bytes */
+	memset(out_ring, GUARD_BYTE, sizeof(out_ring));
+	rc = simd_fn(&csrc, 1, &csnk, 1, 1, DUMMY_CHMAP);
+	zassert_true(rc < 0, "link_gtw: odd sample count must return error");
+	zassert_equal(out_ring[0], (uint16_t)((GUARD_BYTE << 8) | GUARD_BYTE),
+		      "link_gtw: odd request must not write sink");
+
+	/*
+	 * Two samples with one sample before source wrap and exact 6-byte sink:
+	 * s0 = 0x00aabbcc (ring[3]), s1 = 0x00112233 (ring[0]).
+	 */
+	memset(out_ring, GUARD_BYTE, sizeof(out_ring));
+	rc = simd_fn(&csrc, 1, &csnk, 1, 2, DUMMY_CHMAP);
+	zassert_equal(rc, 2, "link_gtw: src-wrap pair rc mismatch");
+	zassert_equal(out_ring[0], 0xaabbU, "link_gtw: word 0 mismatch");
+	zassert_equal(out_ring[1], 0xcc11U, "link_gtw: word 1 mismatch");
+	zassert_equal(out_ring[2], 0x2233U, "link_gtw: word 2 mismatch");
+	zassert_equal(out_ring[3], (uint16_t)((GUARD_BYTE << 8) | GUARD_BYTE),
+		      "link_gtw: wrote past buf_end");
+
+	/* Two samples wrapping sink mid-pair (2 bytes before sink end) */
+	memset(out_ring, GUARD_BYTE, sizeof(out_ring));
+	csrc.ptr = s24_ring;
+	csnk.ptr = out_ring + 2;
+	rc = simd_fn(&csrc, 1, &csnk, 1, 2, DUMMY_CHMAP);
+	zassert_equal(rc, 2, "link_gtw: dst-wrap pair rc mismatch");
+	zassert_equal(out_ring[2], 0x1122U, "link_gtw: dst-wrap word 0 mismatch");
+	zassert_equal(out_ring[0], 0x3344U, "link_gtw: dst-wrap word 1 mismatch");
+	zassert_equal(out_ring[1], 0x5566U, "link_gtw: dst-wrap word 2 mismatch");
+	zassert_equal(out_ring[3], (uint16_t)((GUARD_BYTE << 8) | GUARD_BYTE),
+		      "link_gtw: dst-wrap wrote past buf_end");
+#else
+	/* Contiguous pair check on generic target */
+	memset(out_ring, GUARD_BYTE, sizeof(out_ring));
+	csrc.ptr = s24_ring;
+	rc = simd_fn(&csrc, 1, &csnk, 1, 2, DUMMY_CHMAP);
+	zassert_equal(rc, 2, "link_gtw: generic pair rc mismatch");
+	zassert_equal(out_ring[0], 0x1122U, "link_gtw: generic word 0 mismatch");
+	zassert_equal(out_ring[1], 0x3344U, "link_gtw: generic word 1 mismatch");
+	zassert_equal(out_ring[2], 0x5566U, "link_gtw: generic word 2 mismatch");
+#endif
 }
 #endif
 
