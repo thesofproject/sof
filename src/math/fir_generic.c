@@ -27,6 +27,7 @@
 void fir_reset(struct fir_state_32x16 *fir)
 {
 	fir->rwi = 0;
+	fir->taps = 0;
 	fir->length = 0;
 	fir->out_shift = 0;
 	fir->coef = NULL;
