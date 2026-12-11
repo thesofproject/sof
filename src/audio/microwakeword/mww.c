@@ -101,8 +101,12 @@ void __assert_func(const char *file, int line, const char *func,
 STATIC_ASSERT(sizeof(struct sof_mww_model_hdr) == 64, mww_model_hdr_size);
 STATIC_ASSERT(SOF_MWW_MODEL_NAME_LEN == MWW_MODEL_NAME_LEN, mww_model_name_len);
 
-/* Number of startup inferences to warm up the temporal ring buffers before enabling triggers (~1 sec). */
-#define MWW_WARMUP_INFERENCES 33
+/** Number of startup inferences before triggers are enabled (1.5 s). The model
+ *  state starts zeroed and can drive the output high until the 149-hop receptive
+ *  field (50 inferences of 3 hops) is filled with real features. The warmup
+ *  outputs are not added to the probability history.
+ */
+#define MWW_WARMUP_INFERENCES 50
 
 /** VAD speech activity hold window in hops (100 hops @ 10 ms = 1000 ms = 1.0 s).
  *  Keeps detection active across unvoiced keyword segments and brief speech pauses.
@@ -956,7 +960,9 @@ static int mww_process(struct processing_module *mod,
 				if (cd->mwc.prob_q8 > cd->window_peak_prob)
 					cd->window_peak_prob = cd->mwc.prob_q8;
 
-				cd->prob_hist[cd->prob_hist_idx] = cd->mwc.prob_q8;
+				cd->prob_hist[cd->prob_hist_idx] =
+					cd->total_inferences > MWW_WARMUP_INFERENCES ?
+					cd->mwc.prob_q8 : 0;
 				cd->prob_hist_idx = (cd->prob_hist_idx + 1) % cd->detect_avg_len;
 				for (i = 0; i < cd->detect_avg_len; i++)
 					prob_sum += cd->prob_hist[i];
