@@ -10,12 +10,12 @@
 
 #if SOF_USE_RISCV_SIMD(COMP_STFT_PROCESS)
 
-static __always_inline int32_t stft_q31_mul_rnd(int32_t a, int32_t b)
+static inline int32_t stft_q31_mul_rnd(int32_t a, int32_t b)
 {
 	return (int32_t)(((int64_t)a * b + (1LL << 30)) >> 31);
 }
 
-static __always_inline int32_t stft_q31_mul_rnd_sat(int32_t a, int32_t b)
+static inline int32_t stft_q31_mul_rnd_sat(int32_t a, int32_t b)
 {
 	int32_t p = (int32_t)(((int64_t)a * b + (1LL << 30)) >> 31);
 
@@ -23,7 +23,7 @@ static __always_inline int32_t stft_q31_mul_rnd_sat(int32_t a, int32_t b)
 	return (int32_t)((uint32_t)p - (uint32_t)(p == INT32_MIN));
 }
 
-static __always_inline int32_t stft_adds32(int32_t a, int32_t b)
+static inline int32_t stft_adds32(int32_t a, int32_t b)
 {
 	int32_t sum = (int32_t)((uint32_t)a + (uint32_t)b);
 

@@ -11,13 +11,13 @@
 #include <stdint.h>
 #include <string.h>
 
-#if defined(CONFIG_SOC_SERIES_ESP32P4) || defined(CONFIG_ESP32P4_PIE_SIMD)
+#if defined(CONFIG_ESP32P4_PIE_SIMD)
 #include <sof/math/esp32p4_pie.h>
 #define MFCC_ESP32P4_PIE 1
 #endif
 
 #if defined(MFCC_ESP32P4_PIE)
-static __always_inline void mfcc_pie_copy_32b(void *dst, const void *src, int blocks)
+static inline void mfcc_pie_copy_32b(void *dst, const void *src, int blocks)
 {
 	register const void *src_a0 asm("a0") = src;
 	register void *dst_a1 asm("a1") = dst;
@@ -31,7 +31,7 @@ static __always_inline void mfcc_pie_copy_32b(void *dst, const void *src, int bl
 }
 #endif
 
-static __always_inline void mfcc_copy_s16(int16_t *dst, const int16_t *src, int n)
+static inline void mfcc_copy_s16(int16_t *dst, const int16_t *src, int n)
 {
 #if defined(MFCC_ESP32P4_PIE)
 	if (n >= 16 && ((((uintptr_t)dst | (uintptr_t)src) & 0xfU) == 0)) {
