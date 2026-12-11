@@ -249,25 +249,29 @@ void fft_multi_execute_32(struct fft_multi_plan *plan, bool ifft)
 		i = 0;
 #if defined(FFT_MULTI_ARM_NEON)
 		for (; i + 4 <= fft_size; i += 4) {
-			int32_t tr_arr[4] = {
-				multi_twiddle_real_32[k],
-				multi_twiddle_real_32[k + stride],
-				multi_twiddle_real_32[k + 2 * stride],
-				multi_twiddle_real_32[k + 3 * stride],
-			};
-			int32_t ti_arr[4] = {
-				multi_twiddle_imag_32[k],
-				multi_twiddle_imag_32[k + stride],
-				multi_twiddle_imag_32[k + 2 * stride],
-				multi_twiddle_imag_32[k + 3 * stride],
-			};
-			int32x4_t vtr = vld1q_s32(tr_arr);
-			int32x4_t vti = vld1q_s32(ti_arr);
+			int32x4_t vtr, vti;
 			int32x4x2_t vc = vld2q_s32(&dst[i].real);
-			int64x2_t pr_lo = vmull_s32(vget_low_s32(vtr), vget_low_s32(vc.val[0]));
-			int64x2_t pr_hi = vmull_high_s32(vtr, vc.val[0]);
-			int64x2_t pi_lo = vmull_s32(vget_low_s32(vtr), vget_low_s32(vc.val[1]));
-			int64x2_t pi_hi = vmull_high_s32(vtr, vc.val[1]);
+			int64x2_t pr_lo, pr_hi, pi_lo, pi_hi;
+
+			if (stride == 1) {
+				vtr = vld1q_s32(&multi_twiddle_real_32[k]);
+				vti = vld1q_s32(&multi_twiddle_imag_32[k]);
+			} else {
+				vtr = vdupq_n_s32(multi_twiddle_real_32[k]);
+				vtr = vsetq_lane_s32(multi_twiddle_real_32[k + stride], vtr, 1);
+				vtr = vsetq_lane_s32(multi_twiddle_real_32[k + 2 * stride], vtr, 2);
+				vtr = vsetq_lane_s32(multi_twiddle_real_32[k + 3 * stride], vtr, 3);
+
+				vti = vdupq_n_s32(multi_twiddle_imag_32[k]);
+				vti = vsetq_lane_s32(multi_twiddle_imag_32[k + stride], vti, 1);
+				vti = vsetq_lane_s32(multi_twiddle_imag_32[k + 2 * stride], vti, 2);
+				vti = vsetq_lane_s32(multi_twiddle_imag_32[k + 3 * stride], vti, 3);
+			}
+
+			pr_lo = vmull_s32(vget_low_s32(vtr), vget_low_s32(vc.val[0]));
+			pr_hi = vmull_high_s32(vtr, vc.val[0]);
+			pi_lo = vmull_s32(vget_low_s32(vtr), vget_low_s32(vc.val[1]));
+			pi_hi = vmull_high_s32(vtr, vc.val[1]);
 
 			pr_lo = vmlsl_s32(pr_lo, vget_low_s32(vti), vget_low_s32(vc.val[1]));
 			pr_hi = vmlsl_high_s32(pr_hi, vti, vc.val[1]);
