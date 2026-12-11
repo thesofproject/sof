@@ -123,6 +123,11 @@ CONFIG_WEBRTC_AEC_SUPPRESSION_LEVEL=1
 | `CONFIG_WEBRTC_AEC_AEC3_COARSE_FILTER` | y | bool (AEC3) | Enable AEC3 coarse filter output fallback |
 | `CONFIG_WEBRTC_AEC_DELAY_AGNOSTIC` | n | bool (Float) | Enable signal-based delay estimation and extended filter |
 
+The ERLE of configuration variants can be measured on a device with the
+Python tools in `tune/`, with real echo from the speakers or with simulated
+echo from a measured echo path model on a nocodec device, see
+[tune/README.md](tune/README.md).
+
 ---
 
 ## Usage & Topology
