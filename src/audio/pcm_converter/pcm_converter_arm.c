@@ -6,7 +6,7 @@
  * ARM DSP and AArch64 NEON SIMD PCM format converter.
  *
  * Targets AArch64 NEON (128-bit 4/8-sample vectorization with vqrshrn/vqadd/
- * vcvtaq) and ARMv7E-M / ARMv8-M DSP (SSAT/PKHBT with 4-sample unrolling).
+ * vcvtq) and ARMv7E-M / ARMv8-M DSP (SSAT/PKHBT with 4-sample unrolling).
  * Matches pcm_converter_generic.c across all integer and floating-point
  * formats, including circular buffer wrapping and alignment handling.
  */
@@ -27,6 +27,7 @@
 #include <ipc/stream.h>
 #include <rtos/string.h>
 
+#include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -42,23 +43,32 @@
 #ifndef isnan
 #define isnan(x) __builtin_isnan(x)
 #endif
-#if !PCM_ARM_USE_NEON && defined(__ARM_FP) && \
-	((defined(__ARM_ARCH) && (__ARM_ARCH >= 8)) || defined(CONFIG_CPU_CORTEX_M7))
-#define PCM_ARM_USE_VCVTA 1
-static inline int32_t arm_vcvta_s32_f32(float val)
+#if PCM_ARM_USE_NEON
+static inline int32x4_t neon_f32_to_s32_rnd(float32x4_t vf)
 {
+	const uint32x4_t ge_zero = vcgeq_f32(vf, vdupq_n_f32(0.0f));
+	const float32x4_t bias = vbslq_f32(ge_zero, vdupq_n_f32(0.5f), vdupq_n_f32(-0.5f));
+
+	return vcvtq_s32_f32(vaddq_f32(vf, bias));
+}
+#endif
+#if !PCM_ARM_USE_NEON && defined(__ARM_FP)
+#define PCM_ARM_USE_VCVT 1
+static inline int32_t arm_vcvt_rnd_s32_f32(float val)
+{
+	const float biased = val + ((val >= 0.0f) ? 0.5f : -0.5f);
 	float tmp;
 	int32_t res;
 
-	__asm__ ("vcvta.s32.f32 %0, %1" : "=t" (tmp) : "t" (val));
+	__asm__ ("vcvt.s32.f32 %0, %1" : "=t" (tmp) : "t" (biased));
 	__builtin_memcpy(&res, &tmp, sizeof(res));
 	return res;
 }
 #else
-#define PCM_ARM_USE_VCVTA 0
+#define PCM_ARM_USE_VCVT 0
 #endif
 #else
-#define PCM_ARM_USE_VCVTA 0
+#define PCM_ARM_USE_VCVT 0
 #endif
 
 #define BYTES_TO_U8_SAMPLES	0
@@ -583,7 +593,7 @@ static int pcm_convert_s32_to_s16(const struct cir_buf_source *source,
 	(CONFIG_PCM_CONVERTER_FORMAT_S16LE || CONFIG_PCM_CONVERTER_FORMAT_S24LE || \
 	 CONFIG_PCM_CONVERTER_FORMAT_S32LE)
 #if CONFIG_FPU
-#if !PCM_ARM_USE_VCVTA
+#if !PCM_ARM_USE_VCVT
 static inline int32_t pcm_float_to_int32_rnd(float val)
 {
 	return (int32_t)(val >= 0.0f ? (val + 0.5f) : (val - 0.5f));
@@ -725,16 +735,16 @@ static int pcm_convert_f_to_s16(const struct cir_buf_source *source,
 			for (; i + 4 <= n; i += 4) {
 				const float32x4_t vf = vmulq_f32(vld1q_f32(src + i), vscale);
 
-				vst1_s16(dst + i, vqmovn_s32(vcvtaq_s32_f32(vf)));
+				vst1_s16(dst + i, vqmovn_s32(neon_f32_to_s32_rnd(vf)));
 			}
 		}
-#elif PCM_ARM_USE_VCVTA
+#elif PCM_ARM_USE_VCVT
 		if (((uintptr_t)dst & 3U) == 0U) {
 			for (; i + 4 <= n; i += 4) {
-				int16_t s0 = arm_sat_s16(arm_vcvta_s32_f32(src[i + 0] * scale));
-				int16_t s1 = arm_sat_s16(arm_vcvta_s32_f32(src[i + 1] * scale));
-				int16_t s2 = arm_sat_s16(arm_vcvta_s32_f32(src[i + 2] * scale));
-				int16_t s3 = arm_sat_s16(arm_vcvta_s32_f32(src[i + 3] * scale));
+				int16_t s0 = arm_sat_s16(arm_vcvt_rnd_s32_f32(src[i + 0] * scale));
+				int16_t s1 = arm_sat_s16(arm_vcvt_rnd_s32_f32(src[i + 1] * scale));
+				int16_t s2 = arm_sat_s16(arm_vcvt_rnd_s32_f32(src[i + 2] * scale));
+				int16_t s3 = arm_sat_s16(arm_vcvt_rnd_s32_f32(src[i + 3] * scale));
 
 				*(uint32_t *)(dst + i) = arm_pkhbt((uint16_t)s0, (uint16_t)s1, 16);
 				*(uint32_t *)(dst + i + 2) =
@@ -742,17 +752,17 @@ static int pcm_convert_f_to_s16(const struct cir_buf_source *source,
 			}
 		} else {
 			for (; i + 4 <= n; i += 4) {
-				dst[i + 0] = arm_sat_s16(arm_vcvta_s32_f32(src[i + 0] * scale));
-				dst[i + 1] = arm_sat_s16(arm_vcvta_s32_f32(src[i + 1] * scale));
-				dst[i + 2] = arm_sat_s16(arm_vcvta_s32_f32(src[i + 2] * scale));
-				dst[i + 3] = arm_sat_s16(arm_vcvta_s32_f32(src[i + 3] * scale));
+				dst[i + 0] = arm_sat_s16(arm_vcvt_rnd_s32_f32(src[i + 0] * scale));
+				dst[i + 1] = arm_sat_s16(arm_vcvt_rnd_s32_f32(src[i + 1] * scale));
+				dst[i + 2] = arm_sat_s16(arm_vcvt_rnd_s32_f32(src[i + 2] * scale));
+				dst[i + 3] = arm_sat_s16(arm_vcvt_rnd_s32_f32(src[i + 3] * scale));
 			}
 		}
 		for (; i < n; i++)
-			dst[i] = arm_sat_s16(arm_vcvta_s32_f32(src[i] * scale));
+			dst[i] = arm_sat_s16(arm_vcvt_rnd_s32_f32(src[i] * scale));
 #endif
 		for (; i < n; i++) {
-#if CONFIG_FPU && !PCM_ARM_USE_VCVTA
+#if CONFIG_FPU && !PCM_ARM_USE_VCVT
 			const float val = src[i] * scale;
 
 			if (isnan(val))
@@ -863,23 +873,23 @@ static int pcm_convert_f_to_s24(const struct cir_buf_source *source,
 
 			for (; i + 4 <= n; i += 4) {
 				const float32x4_t vf = vmulq_f32(vld1q_f32(src + i), vscale);
-				const int32x4_t vi = vcvtaq_s32_f32(vf);
+				const int32x4_t vi = neon_f32_to_s32_rnd(vf);
 
 				vst1q_s32(dst + i, vminq_s32(vmaxq_s32(vi, vmin), vmax));
 			}
 		}
-#elif PCM_ARM_USE_VCVTA
+#elif PCM_ARM_USE_VCVT
 		for (; i + 4 <= n; i += 4) {
-			dst[i + 0] = arm_sat_s24(arm_vcvta_s32_f32(src[i + 0] * scale));
-			dst[i + 1] = arm_sat_s24(arm_vcvta_s32_f32(src[i + 1] * scale));
-			dst[i + 2] = arm_sat_s24(arm_vcvta_s32_f32(src[i + 2] * scale));
-			dst[i + 3] = arm_sat_s24(arm_vcvta_s32_f32(src[i + 3] * scale));
+			dst[i + 0] = arm_sat_s24(arm_vcvt_rnd_s32_f32(src[i + 0] * scale));
+			dst[i + 1] = arm_sat_s24(arm_vcvt_rnd_s32_f32(src[i + 1] * scale));
+			dst[i + 2] = arm_sat_s24(arm_vcvt_rnd_s32_f32(src[i + 2] * scale));
+			dst[i + 3] = arm_sat_s24(arm_vcvt_rnd_s32_f32(src[i + 3] * scale));
 		}
 		for (; i < n; i++)
-			dst[i] = arm_sat_s24(arm_vcvta_s32_f32(src[i] * scale));
+			dst[i] = arm_sat_s24(arm_vcvt_rnd_s32_f32(src[i] * scale));
 #endif
 		for (; i < n; i++) {
-#if CONFIG_FPU && !PCM_ARM_USE_VCVTA
+#if CONFIG_FPU && !PCM_ARM_USE_VCVT
 			const float val = src[i] * scale;
 
 			if (isnan(val))
@@ -988,21 +998,21 @@ static int pcm_convert_f_to_s32(const struct cir_buf_source *source,
 			for (; i + 4 <= n; i += 4) {
 				const float32x4_t vf = vmulq_f32(vld1q_f32(src + i), vscale);
 
-				vst1q_s32(dst + i, vcvtaq_s32_f32(vf));
+				vst1q_s32(dst + i, neon_f32_to_s32_rnd(vf));
 			}
 		}
-#elif PCM_ARM_USE_VCVTA
+#elif PCM_ARM_USE_VCVT
 		for (; i + 4 <= n; i += 4) {
-			dst[i + 0] = arm_vcvta_s32_f32(src[i + 0] * scale);
-			dst[i + 1] = arm_vcvta_s32_f32(src[i + 1] * scale);
-			dst[i + 2] = arm_vcvta_s32_f32(src[i + 2] * scale);
-			dst[i + 3] = arm_vcvta_s32_f32(src[i + 3] * scale);
+			dst[i + 0] = arm_vcvt_rnd_s32_f32(src[i + 0] * scale);
+			dst[i + 1] = arm_vcvt_rnd_s32_f32(src[i + 1] * scale);
+			dst[i + 2] = arm_vcvt_rnd_s32_f32(src[i + 2] * scale);
+			dst[i + 3] = arm_vcvt_rnd_s32_f32(src[i + 3] * scale);
 		}
 		for (; i < n; i++)
-			dst[i] = arm_vcvta_s32_f32(src[i] * scale);
+			dst[i] = arm_vcvt_rnd_s32_f32(src[i] * scale);
 #endif
 		for (; i < n; i++) {
-#if CONFIG_FPU && !PCM_ARM_USE_VCVTA
+#if CONFIG_FPU && !PCM_ARM_USE_VCVT
 			const float val = src[i] * scale;
 
 			if (isnan(val))
@@ -1334,6 +1344,14 @@ static int pcm_convert_s24_c32_to_s24_c24(const struct cir_buf_source *source,
 	return samples;
 }
 
+static inline void pcm_put_u16_wrap(uint16_t **dstp, uint16_t val, struct cir_buf_sink *sink)
+{
+	uint16_t *dst = cir_buf_wrap(*dstp, sink->buf_start, sink->buf_end);
+
+	*dst++ = val;
+	*dstp = cir_buf_wrap(dst, sink->buf_start, sink->buf_end);
+}
+
 /* 2x24bit samples are packed into 3x16bit samples for hda link dma */
 static int pcm_convert_s24_c32_to_s24_c24_link_gtw(const struct cir_buf_source *source,
 						   uint32_t src_channels, struct cir_buf_sink *sink,
@@ -1342,26 +1360,42 @@ static int pcm_convert_s24_c32_to_s24_c24_link_gtw(const struct cir_buf_source *
 {
 	const int32_t *src = source->ptr;
 	uint16_t *dst = sink->ptr;
-	size_t processed, nmax, i, n;
+	size_t processed;
 
-	for (processed = 0; processed < samples; processed += n) {
+	if (samples & 1U)
+		return -EINVAL;
+
+	for (processed = 0; processed < samples; ) {
+		size_t pairs, src_pairs, dst_pairs, n_pairs, i;
+
 		src = source_cir_buf_wrap(src, source->buf_start, source->buf_end);
 		dst = cir_buf_wrap(dst, sink->buf_start, sink->buf_end);
-		n = samples - processed;
-		nmax = cir_buf_bytes_without_wrap(src, source->buf_end) >> BYTES_TO_S32_SAMPLES;
-		n = MIN(n, nmax);
-		nmax = cir_buf_bytes_without_wrap(dst, sink->buf_end) / 3;
-		n = MIN(n, nmax);
-		for (i = 0; i + 1 < n; i += 2) {
-			*dst++ = (uint16_t)((src[0] >> 8) & 0xFFFF);
-			*dst++ = (uint16_t)(((src[0] & 0xFF) << 8) | ((src[1] >> 16) & 0xFF));
-			*dst++ = (uint16_t)(src[1] & 0xFFFF);
-			src += 2;
-		}
-		if (i < n) {
-			*dst++ = (uint16_t)((src[0] >> 8) & 0xFFFF);
-			*dst++ = (uint16_t)((src[0] & 0xFF) << 8);
-			src++;
+		pairs = (samples - processed) >> 1;
+		src_pairs = (cir_buf_bytes_without_wrap(src, source->buf_end) >>
+			     BYTES_TO_S32_SAMPLES) >> 1;
+		dst_pairs = cir_buf_bytes_without_wrap(dst, sink->buf_end) / 6;
+		n_pairs = MIN(pairs, MIN(src_pairs, dst_pairs));
+		if (n_pairs > 0) {
+			for (i = 0; i < n_pairs; i++) {
+				*dst++ = (uint16_t)((src[0] >> 8) & 0xFFFF);
+				*dst++ = (uint16_t)(((src[0] & 0xFF) << 8) |
+						    ((src[1] >> 16) & 0xFF));
+				*dst++ = (uint16_t)(src[1] & 0xFFFF);
+				src += 2;
+			}
+			processed += n_pairs * 2;
+		} else {
+			int32_t s0, s1;
+
+			s0 = *src++;
+			src = source_cir_buf_wrap(src, source->buf_start, source->buf_end);
+			s1 = *src++;
+			src = source_cir_buf_wrap(src, source->buf_start, source->buf_end);
+			pcm_put_u16_wrap(&dst, (uint16_t)((s0 >> 8) & 0xFFFF), sink);
+			pcm_put_u16_wrap(&dst, (uint16_t)(((s0 & 0xFF) << 8) |
+							  ((s1 >> 16) & 0xFF)), sink);
+			pcm_put_u16_wrap(&dst, (uint16_t)(s1 & 0xFFFF), sink);
+			processed += 2;
 		}
 	}
 
