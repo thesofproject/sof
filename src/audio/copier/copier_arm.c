@@ -397,7 +397,7 @@ static inline bool copier_gains_non_sat(const int16_t *gain, int nch)
 	return true;
 }
 
-static __always_inline int16_t copier_scale16_sat(int16_t x, int16_t g)
+static inline int16_t copier_scale16_sat(int16_t x, int16_t g)
 {
 	int32_t p = ((int32_t)x * g + (1 << (GAIN_Q10_INT_SHIFT - 1))) >> GAIN_Q10_INT_SHIFT;
 
@@ -408,7 +408,7 @@ static __always_inline int16_t copier_scale16_sat(int16_t x, int16_t g)
 #endif
 }
 
-static __always_inline int32_t copier_scale32_sat(int32_t x, int32_t g)
+static inline int32_t copier_scale32_sat(int32_t x, int32_t g)
 {
 	int64_t p = ((int64_t)x * g + (1 << (GAIN_Q10_INT_SHIFT - 1))) >> GAIN_Q10_INT_SHIFT;
 	int32_t lo = (int32_t)p;
@@ -420,7 +420,7 @@ static __always_inline int32_t copier_scale32_sat(int32_t x, int32_t g)
 }
 
 #if defined(COPIER_ARM_DSP)
-static __always_inline uint32_t dsp_scale16_pair_nosat(uint32_t s, uint32_t gpair)
+static inline uint32_t dsp_scale16_pair_nosat(uint32_t s, uint32_t gpair)
 {
 	int32_t p0 = (arm_smulbb((int32_t)s, (int32_t)gpair) + 512) >> GAIN_Q10_INT_SHIFT;
 	int32_t p1 = (arm_smultt((int32_t)s, (int32_t)gpair) + 512) >> GAIN_Q10_INT_SHIFT;
@@ -428,7 +428,7 @@ static __always_inline uint32_t dsp_scale16_pair_nosat(uint32_t s, uint32_t gpai
 	return arm_pkhbt((uint32_t)p0, (uint32_t)p1, 16);
 }
 
-static __always_inline uint32_t dsp_scale16_pair_sat(uint32_t s, uint32_t gpair)
+static inline uint32_t dsp_scale16_pair_sat(uint32_t s, uint32_t gpair)
 {
 	int16_t p0 = arm_sat_s16((arm_smulbb((int32_t)s, (int32_t)gpair) + 512) >>
 				 GAIN_Q10_INT_SHIFT);

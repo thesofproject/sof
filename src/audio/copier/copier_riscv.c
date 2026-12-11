@@ -22,21 +22,21 @@
 #include <stdint.h>
 #include "copier_gain.h"
 
-#if defined(CONFIG_SOC_SERIES_ESP32P4) || defined(CONFIG_ESP32P4_PIE_SIMD)
+#if defined(CONFIG_ESP32P4_PIE_SIMD)
 #include <sof/math/esp32p4_pie.h>
 #define COPIER_ESP32P4_PIE 1
 #endif
 
 LOG_MODULE_DECLARE(copier, CONFIG_SOF_LOG_LEVEL);
 
-static __always_inline int16_t riscv_sat_s16(int32_t v)
+static inline int16_t riscv_sat_s16(int32_t v)
 {
 	if (__builtin_expect((uint32_t)(v + 32768) <= 65535U, 1))
 		return (int16_t)v;
 	return v > 32767 ? 32767 : -32768;
 }
 
-static __always_inline int32_t riscv_sat_s32(int64_t v)
+static inline int32_t riscv_sat_s32(int64_t v)
 {
 	int32_t lo = (int32_t)v;
 	int32_t hi = (int32_t)(v >> 32);
