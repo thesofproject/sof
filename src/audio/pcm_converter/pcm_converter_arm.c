@@ -44,6 +44,10 @@
 #define isnan(x) __builtin_isnan(x)
 #endif
 #if PCM_ARM_USE_NEON
+/*
+ * ARMv8-A FCVTZS (vcvtq_s32_f32) architecturally saturates values outside
+ * int32_t (including +/-inf) to INT32_MIN/INT32_MAX and converts NaN to 0.
+ */
 static inline int32x4_t neon_f32_to_s32_rnd(float32x4_t vf)
 {
 	const uint32x4_t ge_zero = vcgeq_f32(vf, vdupq_n_f32(0.0f));
@@ -54,6 +58,10 @@ static inline int32x4_t neon_f32_to_s32_rnd(float32x4_t vf)
 #endif
 #if !PCM_ARM_USE_NEON && defined(__ARM_FP)
 #define PCM_ARM_USE_VCVT 1
+/*
+ * ARMv7E-M / ARMv8-M VCVT.S32.F32 architecturally saturates values outside
+ * int32_t (including +/-inf) to INT32_MIN/INT32_MAX and converts NaN to 0.
+ */
 static inline int32_t arm_vcvt_rnd_s32_f32(float val)
 {
 	const float biased = val + ((val >= 0.0f) ? 0.5f : -0.5f);

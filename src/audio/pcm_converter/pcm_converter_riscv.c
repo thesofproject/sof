@@ -45,6 +45,10 @@
 #endif
 #if defined(__riscv_flen) && (__riscv_flen >= 32)
 #define PCM_RISCV_USE_FPU_CVT 1
+/*
+ * RISC-V FCVT.W.S architecturally saturates >= +2^31 / +inf to INT32_MAX and
+ * <= -2^31 / -inf to INT32_MIN; NaN yields INT32_MAX, masked to 0 below.
+ */
 static inline int32_t rv_fcvt_rnd_s32(float val)
 {
 	const float biased = val + ((val >= 0.0f) ? 0.5f : -0.5f);
