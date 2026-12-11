@@ -208,24 +208,24 @@ static void mix_s16_gain(struct cir_buf_ptr *sink, int32_t start_sample, int32_t
 			int32x4_t gh = vshrq_n_s32(vmulq_s32(vmovl_s16(vget_high_s16(vs)), vgain),
 						   IPC4_MIXIN_GAIN_SHIFT);
 
-			vst1q_s16(dst + i, vcombine_s16(vmovn_s32(gl), vmovn_s32(gh)));
+			vst1q_s16(dst + i, vcombine_s16(vqmovn_s32(gl), vqmovn_s32(gh)));
 		}
 		if (i + 4 <= n) {
 			int32x4_t g = vshrq_n_s32(vmulq_s32(vmovl_s16(vld1_s16(src + i)), vgain),
 						  IPC4_MIXIN_GAIN_SHIFT);
 
-			vst1_s16(dst + i, vmovn_s32(g));
+			vst1_s16(dst + i, vqmovn_s32(g));
 			i += 4;
 		}
 #endif
 		for (; i + 4 <= n; i += 4) {
-			dst[i + 0] = (int16_t)mixin_s16_mul_gain(src[i + 0], g32);
-			dst[i + 1] = (int16_t)mixin_s16_mul_gain(src[i + 1], g32);
-			dst[i + 2] = (int16_t)mixin_s16_mul_gain(src[i + 2], g32);
-			dst[i + 3] = (int16_t)mixin_s16_mul_gain(src[i + 3], g32);
+			dst[i + 0] = arm_sat_s16(mixin_s16_mul_gain(src[i + 0], g32));
+			dst[i + 1] = arm_sat_s16(mixin_s16_mul_gain(src[i + 1], g32));
+			dst[i + 2] = arm_sat_s16(mixin_s16_mul_gain(src[i + 2], g32));
+			dst[i + 3] = arm_sat_s16(mixin_s16_mul_gain(src[i + 3], g32));
 		}
 		for (; i < n; i++)
-			dst[i] = (int16_t)mixin_s16_mul_gain(src[i], g32);
+			dst[i] = arm_sat_s16(mixin_s16_mul_gain(src[i], g32));
 
 		dst += n;
 		src += n;

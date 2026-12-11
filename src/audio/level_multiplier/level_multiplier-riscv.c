@@ -270,30 +270,33 @@ static int level_multiplier_float(const struct processing_module *mod,
 {
 	struct level_multiplier_comp_data *cd = module_get_private_data(mod);
 	const float gain = (float)cd->gain * (1.0f / (float)LEVEL_MULTIPLIER_GAIN_ONE);
-	int32_t const *x, *x_start;
-	int32_t *y, *y_start;
-	size_t x_size, y_size;
+	void const *x_raw, *x_start_raw;
+	void *y_raw, *y_start_raw;
+	size_t x_bytes, y_bytes, x_size, y_size;
 	int source_samples_without_wrap;
 	int samples_without_wrap;
 	int remaining_samples = frames * cd->channels;
 	int bytes = frames * cd->frame_bytes;
 	int ret, i;
 
-	ret = source_get_data_s32(source, bytes, &x, &x_start, &x_size);
+	ret = source_get_data(source, bytes, &x_raw, &x_start_raw, &x_bytes);
 	if (ret)
 		return ret;
 
-	ret = sink_get_buffer_s32(sink, bytes, &y, &y_start, &y_size);
+	ret = sink_get_buffer(sink, bytes, &y_raw, &y_start_raw, &y_bytes);
 	if (ret) {
 		source_release_data(source, 0);
 		return ret;
 	}
 
-	float const *xf = (float const *)x;
-	float const *xf_start = (float const *)x_start;
+	x_size = x_bytes / sizeof(float);
+	y_size = y_bytes / sizeof(float);
+
+	float const *xf = x_raw;
+	float const *xf_start = x_start_raw;
 	float const *xf_end = xf_start + x_size;
-	float *yf = (float *)y;
-	float *yf_start = (float *)y_start;
+	float *yf = y_raw;
+	float *yf_start = y_start_raw;
 	float *yf_end = yf_start + y_size;
 
 	while (remaining_samples) {
