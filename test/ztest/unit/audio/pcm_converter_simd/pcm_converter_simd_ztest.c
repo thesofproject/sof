@@ -333,14 +333,85 @@ ZTEST(pcm_converter_simd_suite, test_pcm_float_conversions)
 				.buf_end = dst_simd + ARRAY_SIZE(f_in) * out_bytes,
 				.ptr = dst_simd + off * out_bytes,
 			};
+			int rc_ref, rc_simd;
 
 			memset(dst_ref, GUARD_BYTE, sizeof(dst_ref));
 			memset(dst_simd, GUARD_BYTE, sizeof(dst_simd));
-			ref_fn(&csrc, 1, &csnk_ref, 1, ARRAY_SIZE(f_in), DUMMY_CHMAP);
-			simd_fn(&csrc, 1, &csnk_simd, 1, ARRAY_SIZE(f_in), DUMMY_CHMAP);
+			rc_ref = ref_fn(&csrc, 1, &csnk_ref, 1, ARRAY_SIZE(f_in), DUMMY_CHMAP);
+			rc_simd = simd_fn(&csrc, 1, &csnk_simd, 1, ARRAY_SIZE(f_in), DUMMY_CHMAP);
+			zassert_equal(rc_ref, (int)ARRAY_SIZE(f_in),
+				      "%s off=%zu: ref rc=%d", f_to_int[i].name, off, rc_ref);
+			zassert_equal(rc_simd, rc_ref,
+				      "%s off=%zu: simd rc=%d ref=%d",
+				      f_to_int[i].name, off, rc_simd, rc_ref);
 			zassert_mem_equal(dst_simd, dst_ref, sizeof(dst_ref),
 					  "%s off=%zu: output mismatch", f_to_int[i].name, off);
 		}
+#if CONFIG_FPU
+		/* Verify positive/negative overflow, +/-inf, and NaN saturation */
+		{
+			static const float f_ovf[7] = {
+				2.0f, -2.0f, 1e20f, -1e20f,
+				__builtin_inff(), -__builtin_inff(), 1e30f
+			};
+			struct cir_buf_source csrc = {
+				.buf_start = f_ovf,
+				.buf_end = f_ovf + ARRAY_SIZE(f_ovf),
+				.ptr = f_ovf,
+			};
+			struct cir_buf_sink csnk_ref = {
+				.buf_start = dst_ref,
+				.buf_end = dst_ref + ARRAY_SIZE(f_ovf) * out_bytes,
+				.ptr = dst_ref,
+			};
+			struct cir_buf_sink csnk_simd = {
+				.buf_start = dst_simd,
+				.buf_end = dst_simd + ARRAY_SIZE(f_ovf) * out_bytes,
+				.ptr = dst_simd,
+			};
+			int rc_ref, rc_simd;
+
+			memset(dst_ref, GUARD_BYTE, sizeof(dst_ref));
+			memset(dst_simd, GUARD_BYTE, sizeof(dst_simd));
+			rc_ref = ref_fn(&csrc, 1, &csnk_ref, 1, ARRAY_SIZE(f_ovf), DUMMY_CHMAP);
+			rc_simd = simd_fn(&csrc, 1, &csnk_simd, 1, ARRAY_SIZE(f_ovf), DUMMY_CHMAP);
+			zassert_equal(rc_ref, (int)ARRAY_SIZE(f_ovf),
+				      "%s ovf: ref rc=%d", f_to_int[i].name, rc_ref);
+			zassert_equal(rc_simd, rc_ref,
+				      "%s ovf: simd rc=%d ref=%d",
+				      f_to_int[i].name, rc_simd, rc_ref);
+			zassert_mem_equal(dst_simd, dst_ref, sizeof(dst_ref),
+					  "%s ovf: saturation mismatch", f_to_int[i].name);
+		}
+#if defined(PCM_CONVERTER_ARM_SIMD) || defined(PCM_CONVERTER_RISCV_SIMD)
+		{
+			const float f_nan[5] = {
+				__builtin_nanf(""), __builtin_nanf(""), __builtin_nanf(""),
+				__builtin_nanf(""), __builtin_nanf("")
+			};
+			uint8_t zeros[5 * 4];
+			struct cir_buf_source csrc = {
+				.buf_start = f_nan,
+				.buf_end = f_nan + ARRAY_SIZE(f_nan),
+				.ptr = f_nan,
+			};
+			struct cir_buf_sink csnk_simd = {
+				.buf_start = dst_simd,
+				.buf_end = dst_simd + ARRAY_SIZE(f_nan) * out_bytes,
+				.ptr = dst_simd,
+			};
+			int rc_simd;
+
+			memset(zeros, 0, sizeof(zeros));
+			memset(dst_simd, GUARD_BYTE, sizeof(dst_simd));
+			rc_simd = simd_fn(&csrc, 1, &csnk_simd, 1, ARRAY_SIZE(f_nan), DUMMY_CHMAP);
+			zassert_equal(rc_simd, (int)ARRAY_SIZE(f_nan),
+				      "%s nan: simd rc=%d", f_to_int[i].name, rc_simd);
+			zassert_mem_equal(dst_simd, zeros, ARRAY_SIZE(f_nan) * out_bytes,
+					  "%s nan: expected 0 output", f_to_int[i].name);
+		}
+#endif
+#endif
 	}
 }
 #endif
