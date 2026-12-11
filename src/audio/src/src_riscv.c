@@ -20,7 +20,7 @@ typedef int32_t src_coef_t;
 #define SRC_COEF_QSHIFT 23
 #endif
 
-static __always_inline int32_t src_load_coef(const src_coef_t *p)
+static inline int32_t src_load_coef(const src_coef_t *p)
 {
 #if SRC_SHORT
 	return (int32_t)*p;
@@ -29,7 +29,7 @@ static __always_inline int32_t src_load_coef(const src_coef_t *p)
 #endif
 }
 
-static __always_inline int32_t src_riscv_sat_s32(int64_t val)
+static inline int32_t src_riscv_sat_s32(int64_t val)
 {
 	int32_t lo = (int32_t)val;
 
@@ -38,18 +38,18 @@ static __always_inline int32_t src_riscv_sat_s32(int64_t val)
 	return val > INT32_MAX ? INT32_MAX : INT32_MIN;
 }
 
-static __always_inline int16_t src_riscv_sat_s16(int32_t val)
+static inline int16_t src_riscv_sat_s16(int32_t val)
 {
 	if (__builtin_expect((uint32_t)(val + 32768) <= 65535U, 1))
 		return (int16_t)val;
 	return val > 32767 ? 32767 : -32768;
 }
 
-static __always_inline void src_riscv_mac_2ch_seg(const src_coef_t **coef_p,
-						  const int32_t *data,
-						  size_t count,
-						  int64_t *y0_p,
-						  int64_t *y1_p)
+static inline void src_riscv_mac_2ch_seg(const src_coef_t **coef_p,
+					 const int32_t *data,
+					 size_t count,
+					 int64_t *y0_p,
+					 int64_t *y1_p)
 {
 	const src_coef_t *coef = *coef_p;
 	int64_t y0 = *y0_p;
@@ -87,10 +87,10 @@ static __always_inline void src_riscv_mac_2ch_seg(const src_coef_t **coef_p,
 	*coef_p = coef;
 }
 
-static __always_inline int64_t src_riscv_mac_1ch_seg(const src_coef_t **coef_p,
-						     const int32_t *data,
-						     size_t count,
-						     int64_t y0)
+static inline int64_t src_riscv_mac_1ch_seg(const src_coef_t **coef_p,
+					    const int32_t *data,
+					    size_t count,
+					    int64_t y0)
 {
 	const src_coef_t *coef = *coef_p;
 	size_t i = 0;
@@ -300,7 +300,7 @@ void src_polyphase_stage_cir(struct src_stage_prm *s)
 #endif /* CONFIG_FORMAT_S24LE || CONFIG_FORMAT_S32LE */
 
 #if CONFIG_FORMAT_S16LE
-static __always_inline int16_t src_s32_to_s16_rnd(int32_t x)
+static inline int16_t src_s32_to_s16_rnd(int32_t x)
 {
 	return src_riscv_sat_s16(((x >> 15) + 1) >> 1);
 }

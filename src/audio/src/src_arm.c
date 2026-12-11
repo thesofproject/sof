@@ -29,7 +29,7 @@ typedef int32_t src_coef_t;
 #define SRC_COEF_QSHIFT 23
 #endif
 
-static __always_inline int32_t src_load_coef(const src_coef_t *p)
+static inline int32_t src_load_coef(const src_coef_t *p)
 {
 #if SRC_SHORT
 	return (int32_t)*p;
@@ -38,7 +38,7 @@ static __always_inline int32_t src_load_coef(const src_coef_t *p)
 #endif
 }
 
-static __always_inline int32_t src_sat_s32(int64_t val)
+static inline int32_t src_sat_s32(int64_t val)
 {
 	int32_t lo = (int32_t)val;
 
@@ -49,7 +49,7 @@ static __always_inline int32_t src_sat_s32(int64_t val)
 
 #if defined(SRC_ARM_NEON)
 
-static __always_inline int32x4_t src_neon_load_coef4(const src_coef_t *p)
+static inline int32x4_t src_neon_load_coef4(const src_coef_t *p)
 {
 #if SRC_SHORT
 	return vmovl_s16(vld1_s16(p));
@@ -58,13 +58,13 @@ static __always_inline int32x4_t src_neon_load_coef4(const src_coef_t *p)
 #endif
 }
 
-static __always_inline void src_neon_mac_2ch_seg(const src_coef_t **coef_p,
-						 const int32_t *data,
-						 size_t count,
-						 int64x2_t *acc0,
-						 int64x2_t *acc1,
-						 int64_t *rem0,
-						 int64_t *rem1)
+static inline void src_neon_mac_2ch_seg(const src_coef_t **coef_p,
+					const int32_t *data,
+					size_t count,
+					int64x2_t *acc0,
+					int64x2_t *acc1,
+					int64_t *rem0,
+					int64_t *rem1)
 {
 	const src_coef_t *coef = *coef_p;
 	int64x2_t a0 = *acc0;
@@ -92,11 +92,11 @@ static __always_inline void src_neon_mac_2ch_seg(const src_coef_t **coef_p,
 	*coef_p = coef;
 }
 
-static __always_inline void src_neon_mac_1ch_seg(const src_coef_t **coef_p,
-						 const int32_t *data,
-						 size_t count,
-						 int64x2_t *acc0,
-						 int64_t *rem0)
+static inline void src_neon_mac_1ch_seg(const src_coef_t **coef_p,
+					const int32_t *data,
+					size_t count,
+					int64x2_t *acc0,
+					int64_t *rem0)
 {
 	const src_coef_t *coef = *coef_p;
 	int64x2_t a0 = *acc0;
@@ -116,11 +116,11 @@ static __always_inline void src_neon_mac_1ch_seg(const src_coef_t **coef_p,
 	*coef_p = coef;
 }
 
-static __always_inline void src_neon_mac_4ch_seg(const src_coef_t **coef_p,
-						 const int32_t *data,
-						 size_t count,
-						 int64x2_t acc[4],
-						 int64_t rem[4])
+static inline void src_neon_mac_4ch_seg(const src_coef_t **coef_p,
+					const int32_t *data,
+					size_t count,
+					int64x2_t acc[4],
+					int64_t rem[4])
 {
 	const src_coef_t *coef = *coef_p;
 	int64x2_t a0 = acc[0];
@@ -264,16 +264,16 @@ static __noinline void fir_filter_arm(int32_t *rp, const void *cp, int32_t *wp0,
 
 #else /* ARMv7E-M / ARMv8-M DSP and ARM32 */
 
-static __always_inline int64_t src_mac(int64_t acc, int32_t a, int32_t b)
+static inline int64_t src_mac(int64_t acc, int32_t a, int32_t b)
 {
 	return acc + (int64_t)a * b;
 }
 
-static __always_inline void src_arm_mac_2ch_seg(const src_coef_t **coef_p,
-						const int32_t *data,
-						size_t count,
-						int64_t *y0_p,
-						int64_t *y1_p)
+static inline void src_arm_mac_2ch_seg(const src_coef_t **coef_p,
+				       const int32_t *data,
+				       size_t count,
+				       int64_t *y0_p,
+				       int64_t *y1_p)
 {
 	const src_coef_t *coef = *coef_p;
 	int64_t y0 = *y0_p;
@@ -311,10 +311,10 @@ static __always_inline void src_arm_mac_2ch_seg(const src_coef_t **coef_p,
 	*coef_p = coef;
 }
 
-static __always_inline int64_t src_arm_mac_1ch_seg(const src_coef_t **coef_p,
-						   const int32_t *data,
-						   size_t count,
-						   int64_t y0)
+static inline int64_t src_arm_mac_1ch_seg(const src_coef_t **coef_p,
+					  const int32_t *data,
+					  size_t count,
+					  int64_t y0)
 {
 	const src_coef_t *coef = *coef_p;
 	size_t i = 0;
@@ -555,7 +555,7 @@ void src_polyphase_stage_cir(struct src_stage_prm *s)
 #endif /* CONFIG_FORMAT_S24LE || CONFIG_FORMAT_S32LE */
 
 #if CONFIG_FORMAT_S16LE
-static __always_inline int16_t src_s32_to_s16_rnd(int32_t x)
+static inline int16_t src_s32_to_s16_rnd(int32_t x)
 {
 	int32_t v = ((x >> 15) + 1) >> 1;
 
