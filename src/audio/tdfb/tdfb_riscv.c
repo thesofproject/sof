@@ -15,7 +15,7 @@
 
 #include <sof/math/fir_generic.h>
 
-static __always_inline int32_t tdfb_sat_s32(int64_t v)
+static inline int32_t tdfb_sat_s32(int64_t v)
 {
 	int32_t lo = (int32_t)v;
 	int32_t hi = (int32_t)(v >> 32);
@@ -25,21 +25,21 @@ static __always_inline int32_t tdfb_sat_s32(int64_t v)
 	return lo;
 }
 
-static __always_inline int16_t tdfb_sat_s16(int32_t v)
+static inline int16_t tdfb_sat_s16(int32_t v)
 {
 	if ((v >> 15) != (v >> 31))
 		return (int16_t)(0x7fff ^ (v >> 31));
 	return (int16_t)v;
 }
 
-static __always_inline int32_t tdfb_sat_s24(int32_t v)
+static inline int32_t tdfb_sat_s24(int32_t v)
 {
 	if ((v >> 23) != (v >> 31))
 		return (int32_t)(0x007fffffU ^ (uint32_t)(v >> 31));
 	return v;
 }
 
-static __always_inline int32_t tdfb_shl4_sat(int32_t v)
+static inline int32_t tdfb_shl4_sat(int32_t v)
 {
 	int32_t s = (int32_t)((uint32_t)v << 4);
 
@@ -48,9 +48,9 @@ static __always_inline int32_t tdfb_shl4_sat(int32_t v)
 	return s;
 }
 
-static __always_inline void tdfb_fir_32x16_2x(struct fir_state_32x16 *fir,
-					      int32_t x0, int32_t x1,
-					      int32_t *y0, int32_t *y1)
+static inline void tdfb_fir_32x16_2x(struct fir_state_32x16 *fir,
+				     int32_t x0, int32_t x1,
+				     int32_t *y0, int32_t *y1)
 {
 	const int length = fir->length;
 	const int taps = fir->taps;
@@ -150,8 +150,8 @@ static __always_inline void tdfb_fir_32x16_2x(struct fir_state_32x16 *fir,
 	*y1 = tdfb_sat_s32(a1 >> shift);
 }
 
-static __always_inline void tdfb_core(struct tdfb_comp_data *cd,
-				      unsigned int in_nch, unsigned int out_nch)
+static inline void tdfb_core(struct tdfb_comp_data *cd,
+			     unsigned int in_nch, unsigned int out_nch)
 {
 	const int num_filters = cd->config->num_filters;
 	const int16_t *in_sel = cd->input_channel_select;
