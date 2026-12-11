@@ -11,7 +11,7 @@
 
 LOG_MODULE_DECLARE(asrc, CONFIG_SOF_LOG_LEVEL);
 
-static __always_inline int32_t asrc_riscv_sat_s32(int64_t val)
+static inline int32_t asrc_riscv_sat_s32(int64_t val)
 {
 	int32_t lo = (int32_t)val;
 
@@ -20,14 +20,14 @@ static __always_inline int32_t asrc_riscv_sat_s32(int64_t val)
 	return val > INT32_MAX ? INT32_MAX : INT32_MIN;
 }
 
-static __always_inline int16_t asrc_riscv_sat_s16(int32_t val)
+static inline int16_t asrc_riscv_sat_s16(int32_t val)
 {
 	if (__builtin_expect((uint32_t)(val + 32768) <= 65535U, 1))
 		return (int16_t)val;
 	return val > 32767 ? 32767 : -32768;
 }
 
-static __always_inline int32_t asrc_calc_time_q31(uint32_t time_value)
+static inline int32_t asrc_calc_time_q31(uint32_t time_value)
 {
 	uint64_t shifted = (uint64_t)time_value << 4;
 
@@ -39,7 +39,7 @@ static __always_inline int32_t asrc_calc_time_q31(uint32_t time_value)
  * ((int64_t)a * time + 2^30) >> 31 never overflows int32_t and is bit-exact
  * with q_multsr_sat_32x32(a, time, 31) without saturation branches.
  */
-static __always_inline int32_t asrc_riscv_q31_mul_rnd(int32_t a, int32_t time)
+static inline int32_t asrc_riscv_q31_mul_rnd(int32_t a, int32_t time)
 {
 	return (int32_t)(((int64_t)a * time + (1LL << 30)) >> 31);
 }
@@ -190,7 +190,7 @@ void asrc_fir_filter32(struct asrc_farrow *src_obj, int32_t **output_buffers,
 	}
 }
 
-static __always_inline void asrc_calc_ir_riscv(struct asrc_farrow *src_obj, const int order)
+static inline void asrc_calc_ir_riscv(struct asrc_farrow *src_obj, const int order)
 {
 	const int32_t *filter_p = src_obj->polyphase_filters;
 	int32_t *result_p = src_obj->impulse_response;
