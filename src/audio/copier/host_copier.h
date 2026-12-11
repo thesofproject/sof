@@ -87,6 +87,11 @@ struct host_data {
 	struct hc_buf local;
 
 	size_t partial_size;	/**< add up DMA updates for deep buffer */
+#if CONFIG_SOF_HOST_DMA_IDLE_LTR
+	uint8_t idle_copies;	/**< copies in a row with nothing to send */
+	bool dma_idle;		/**< capture host DMA marked idle */
+	bool nothing_to_send;	/**< last copy: no source data and no DMA data pending */
+#endif
 
 	/* pointers set during params to host or local above */
 	struct hc_buf *source;
