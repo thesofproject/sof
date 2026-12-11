@@ -16,7 +16,7 @@
 #define MFCC_ARM_NEON 1
 #endif
 
-static __always_inline void mfcc_copy_s16(int16_t *dst, const int16_t *src, int n)
+static inline void mfcc_copy_s16(int16_t *dst, const int16_t *src, int n)
 {
 #if defined(MFCC_ARM_NEON)
 	int i = 0;
