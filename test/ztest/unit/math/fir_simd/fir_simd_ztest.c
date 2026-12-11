@@ -45,32 +45,29 @@ static int32_t rnd_sample(void)
 		edge32[rnd_next() % ARRAY_SIZE(edge32)];
 }
 
-struct fir_coef_buf {
-	struct sof_fir_coef_data hdr;
-	int16_t coef[MAX_TAPS + 4];
-};
-
-static struct fir_coef_buf coef_buf __aligned(16);
+static uint8_t coef_buf[sizeof(struct sof_fir_coef_data) +
+			(MAX_TAPS + 4) * sizeof(int16_t)] __aligned(16);
 static int32_t delay_simd[MAX_TAPS + 16] __aligned(16);
 static int32_t delay_ref[MAX_TAPS + 16] __aligned(16);
 static int32_t in_samples[NUM_SAMPLES];
 
 static void verify_fir_config(int taps, int out_shift, bool saturating)
 {
+	struct sof_fir_coef_data *coef_hdr = (struct sof_fir_coef_data *)coef_buf;
 	struct fir_state_32x16 st_simd, st_ref;
 	int32_t *d_simd = &delay_simd[4];
 	int32_t *d_ref = &delay_ref[4];
 	int i, delay_words;
 
-	memset(&coef_buf, 0, sizeof(coef_buf));
-	coef_buf.hdr.length = (int16_t)taps;
-	coef_buf.hdr.out_shift = (int16_t)out_shift;
+	memset(coef_buf, 0, sizeof(coef_buf));
+	coef_hdr->length = (int16_t)taps;
+	coef_hdr->out_shift = (int16_t)out_shift;
 	for (i = 0; i < taps; i++) {
-		coef_buf.hdr.coef[i] = saturating ?
+		coef_hdr->coef[i] = saturating ?
 			((i & 1) ? INT16_MAX : INT16_MIN) : (int16_t)rnd_next();
 	}
 
-	zassert_equal(fir_delay_size(&coef_buf.hdr), ref_fir_delay_size(&coef_buf.hdr),
+	zassert_equal(fir_delay_size(coef_hdr), ref_fir_delay_size(coef_hdr),
 		      "taps=%d: fir_delay_size mismatch", taps);
 
 	for (i = 0; i < NUM_SAMPLES; i++) {
@@ -81,8 +78,8 @@ static void verify_fir_config(int taps, int out_shift, bool saturating)
 	/* 1. Single-sample fir_32x16() */
 	memset(delay_simd, 0, sizeof(delay_simd));
 	memset(delay_ref, 0, sizeof(delay_ref));
-	zassert_ok(fir_init_coef(&st_simd, &coef_buf.hdr));
-	zassert_ok(ref_fir_init_coef(&st_ref, &coef_buf.hdr));
+	zassert_ok(fir_init_coef(&st_simd, coef_hdr));
+	zassert_ok(ref_fir_init_coef(&st_ref, coef_hdr));
 	delay_words = st_simd.length;
 	delay_simd[3] = GUARD_WORD;
 	delay_simd[4 + delay_words + 2] = GUARD_WORD;
@@ -106,8 +103,8 @@ static void verify_fir_config(int taps, int out_shift, bool saturating)
 	d_ref = &delay_ref[4];
 	memset(delay_simd, 0, sizeof(delay_simd));
 	memset(delay_ref, 0, sizeof(delay_ref));
-	zassert_ok(fir_init_coef(&st_simd, &coef_buf.hdr));
-	zassert_ok(ref_fir_init_coef(&st_ref, &coef_buf.hdr));
+	zassert_ok(fir_init_coef(&st_simd, coef_hdr));
+	zassert_ok(ref_fir_init_coef(&st_ref, coef_hdr));
 	delay_simd[3] = GUARD_WORD;
 	delay_simd[4 + delay_words + 2] = GUARD_WORD;
 	fir_init_delay(&st_simd, &d_simd);

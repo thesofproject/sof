@@ -47,6 +47,7 @@ int fir_delay_size(struct sof_fir_coef_data *config)
 	if (config->length > SOF_FIR_MAX_LENGTH || config->length < 4)
 		return -EINVAL;
 
+	/* Match fir_generic.c / fir_hifi3.c API contract: tap count is a multiple of 4 */
 	if (config->length & 0x3)
 		return -EINVAL;
 
