@@ -9,7 +9,7 @@
 
 #ifdef CONFIG_MIXER_RISCV_SIMD
 
-#if defined(CONFIG_SOC_SERIES_ESP32P4) || defined(CONFIG_ESP32P4_PIE_SIMD)
+#if defined(CONFIG_ESP32P4_PIE_SIMD)
 #include <sof/math/esp32p4_pie.h>
 #define MIXER_USE_ESP32P4_PIE 1
 #endif

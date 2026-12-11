@@ -18,7 +18,7 @@
 #define LEVEL_MULTIPLIER_S32_SHIFT	Q_SHIFT_BITS_64(31, LEVEL_MULTIPLIER_QXY_Y, 31)
 #define LEVEL_MULTIPLIER_RND_BIAS	(1LL << (LEVEL_MULTIPLIER_QXY_Y - 1))
 
-#if SOF_USE_ARM_SIMD(VOLUME)
+#if SOF_USE_ARM_SIMD(LEVEL_MULTIPLIER)
 
 #if defined(__ARM_NEON) || defined(__aarch64__)
 #include <arm_neon.h>
@@ -388,4 +388,4 @@ level_multiplier_func level_multiplier_find_proc_func(enum sof_ipc_frame src_fmt
 	return NULL;
 }
 
-#endif /* SOF_USE_ARM_SIMD(VOLUME) */
+#endif /* SOF_USE_ARM_SIMD(LEVEL_MULTIPLIER) */
