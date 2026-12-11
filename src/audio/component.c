@@ -34,7 +34,7 @@
 #elif defined(__aarch64__) && defined(__ARM_NEON)
 #include <arm_neon.h>
 #define STREAMCOPY_NEON
-#elif defined(CONFIG_SOC_SERIES_ESP32P4) || defined(CONFIG_ESP32P4_PIE_SIMD)
+#elif defined(CONFIG_ESP32P4_PIE_SIMD)
 #include <sof/math/esp32p4_pie.h>
 #define STREAMCOPY_ESP32P4_PIE
 #endif
