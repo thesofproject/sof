@@ -29,4 +29,8 @@ if(zephyr) ###  Zephyr ###
     add_local_sources(sof clk.c)
   endif()
 
+  if(CONFIG_SOF_HOST_DMA_IDLE_LTR)
+    add_local_sources(sof host_dma_ltr.c)
+  endif()
+
 endif()
