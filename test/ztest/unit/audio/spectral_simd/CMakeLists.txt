@@ -17,8 +17,6 @@ target_include_directories(app PRIVATE
 	${SOF_ROOT}/zephyr/include
 	${SOF_ROOT}/src/include
 	${SOF_ROOT}/src/kernel/include
-	${SOF_ROOT}/src/kernel/platform/posix/include
-	${SOF_ROOT}/src/platform/posix/include
 	${SOF_ROOT}/src/audio/stft_process
 	${SOF_ROOT}/src/audio/mfcc
 	${SOF_ROOT}/test/ztest/unit/common
@@ -27,10 +25,16 @@ target_include_directories(app PRIVATE
 )
 
 target_compile_definitions(app PRIVATE
-	-DCONFIG_ZEPHYR_POSIX=1
-	-DCONFIG_LIBRARY=1
 	-DUNIT_TEST=1
 )
+
+if(CONFIG_BOARD_NATIVE_SIM)
+	target_include_directories(app PRIVATE
+		${SOF_ROOT}/src/kernel/platform/posix/include
+		${SOF_ROOT}/src/platform/posix/include
+	)
+	target_compile_definitions(app PRIVATE -DCONFIG_ZEPHYR_POSIX=1)
+endif()
 
 if(CONFIG_ASAN)
 	target_compile_options(app PRIVATE -fno-omit-frame-pointer)
