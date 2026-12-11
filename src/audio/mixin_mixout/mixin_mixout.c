@@ -614,6 +614,7 @@ static int mixout_reset(struct processing_module *mod)
 
 		for (i = 0; i < mod->num_of_sources; i++) {
 			const struct comp_buffer *source_buf;
+			const struct comp_dev *source_dev;
 			bool stop;
 
 			/* WORKAROUND: since mixin is always connected to mixout, we can safely
@@ -623,8 +624,16 @@ static int mixout_reset(struct processing_module *mod)
 			 * sof_source implementation.
 			 */
 			source_buf = comp_buffer_get_from_source(mod->sources[i]);
-			stop = (dev->pipeline ==
-					comp_buffer_get_source_component(source_buf)->pipeline &&
+			source_dev = comp_buffer_get_source_component(source_buf);
+
+			/* The host may delete a mixin instance without unbinding it first;
+			 * ipc_comp_free() then clears the producer of the buffer, which stays
+			 * attached to this mixout. There is no pipeline left to compare with.
+			 */
+			if (!source_dev)
+				continue;
+
+			stop = (dev->pipeline == source_dev->pipeline &&
 				comp_buffer_get_source_state(source_buf) > COMP_STATE_PAUSED);
 
 			if (stop)
@@ -715,6 +724,12 @@ static int mixin_prepare(struct processing_module *mod,
 
 	if (!num_of_sinks) {
 		comp_err(dev, "no sink buffer");
+		return -ENOTCONN;
+	}
+
+	/* mixin_process() reads sources[0] unconditionally */
+	if (!num_of_sources) {
+		comp_err(dev, "no source buffer");
 		return -ENOTCONN;
 	}
 
