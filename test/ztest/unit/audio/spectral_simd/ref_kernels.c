@@ -9,8 +9,6 @@
 
 #include <sof/audio/format.h>
 #include <sof/common.h>
-#include "stft_process.h"
-#include <sof/audio/mfcc/mfcc_comp.h>
 
 #undef CONFIG_COMP_STFT_PROCESS_ARM_SIMD
 #undef CONFIG_COMP_STFT_PROCESS_RISCV_SIMD
@@ -18,6 +16,12 @@
 #undef CONFIG_COMP_STFT_PROCESS_HIFI_MAX
 #undef CONFIG_COMP_STFT_PROCESS_HIFI_NONE
 #define CONFIG_COMP_STFT_PROCESS_HIFI_NONE 1
+
+#undef CONFIG_MFCC_ARM_SIMD
+#undef CONFIG_MFCC_RISCV_SIMD
+
+#include "stft_process.h"
+#include <sof/audio/mfcc/mfcc_comp.h>
 
 #undef MFCC_ARM
 #undef MFCC_RISCV
@@ -32,5 +36,5 @@
 #define mfcc_fill_prev_samples ref_mfcc_fill_prev_samples
 #define mfcc_apply_window ref_mfcc_apply_window
 
-#include "../../../../../src/audio/stft_process/stft_process-generic.c"
-#include "../../../../../src/audio/mfcc/mfcc_generic.c"
+#include "stft_process-generic.c"
+#include "mfcc_generic.c"

@@ -28,6 +28,8 @@ static inline void mfcc_pie_copy_32b(void *dst, const void *src, int blocks)
 		ESP_PIE_VST_128_IP_Q0_A1();
 		ESP_PIE_VST_128_IP_Q1_A1();
 	}
+	(void)src_a0;
+	(void)dst_a1;
 }
 #endif
 
