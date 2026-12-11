@@ -375,6 +375,8 @@ is at N1 (50/51, 60/61, 70/71, 80/81).
 |---|---|---|
 | Analog Playback FE / BE | 1 / 2 | — |
 | Analog Capture FE / BE | 3 / 4 | — |
+| HDMI-IN 1 Capture Host / DAI | 7 / 8 | `HDMI_IN_1_CP_HOST_PIPELINE_ID` / `HDMI_IN_1_CP_DAI_PIPELINE_ID` |
+| HDMI-IN 2 Capture Host / DAI | 9 / 10 | `HDMI_IN_2_CP_HOST_PIPELINE_ID` / `HDMI_IN_2_CP_DAI_PIPELINE_ID` |
 | DMIC0 Host / DAI | 11 / 12 | `DMIC0_HOST_PIPELINE_ID` / `DMIC0_DAI_PIPELINE_ID` |
 | Deep Buffer | 15 | `DEEP_BUFFER_PIPELINE_ID` |
 | HDMI 1 Host / DAI | 50 / 51 | `HDMI1_HOST_PIPELINE_ID` / `HDMI1_DAI_PIPELINE_ID` |
@@ -382,6 +384,12 @@ is at N1 (50/51, 60/61, 70/71, 80/81).
 | HDMI 3 Host / DAI | 70 / 71 | `HDMI3_HOST_PIPELINE_ID` / `HDMI3_DAI_PIPELINE_ID` |
 | HDMI 4 Host / DAI | 80 / 81 | `HDMI4_HOST_PIPELINE_ID` / `HDMI4_DAI_PIPELINE_ID` |
 | Compress HDA Analog Host / DAI | 90 / 91 | `COMPR_PIPELINE_ID` |
+| UAOL0 Playback Host / DAI | 210 / 211 | `UAOL_PB_HOST_PIPELINE_ID` / `UAOL_PB_DAI_PIPELINE_ID` |
+| UAOL0 Capture Host / DAI | 212 / 213 | `UAOL_CP_HOST_PIPELINE_ID` / `UAOL_CP_DAI_PIPELINE_ID` |
+| UAOL0 Deepbuffer | 214 | `UAOL_DB_PIPELINE_ID` |
+| UAOL1 Playback Host / DAI | 215 / 216 | `UAOL_PB1_HOST_PIPELINE_ID` / `UAOL_PB1_DAI_PIPELINE_ID` |
+| UAOL1 Capture Host / DAI | 217 / 218 | `UAOL_CP1_HOST_PIPELINE_ID` / `UAOL_CP1_DAI_PIPELINE_ID` |
+| UAOL1 Deepbuffer | 219 | `UAOL_DB1_PIPELINE_ID` |
 
 Key rules:
 
@@ -469,6 +477,17 @@ function topologies are the `sof-<platform>-<function>-id<BE id>` targets (see `
 the HDA codec and HDMI ones have no NHLT blob and no `<platform>`) in
 `production/tplg-targets-hda-generic.cmake`. They are loaded next to each other, so choose
 non-overlapping PCM and pipeline IDs for each of them.
+
+The HDA codec and HDMI function topologies use the default pipeline IDs from the Intel HDA table
+above. The other functions override them in their targets, and the UAOL function topology
+(`sof-uaol-id9`, built from `cavs-uaol.conf`) can be loaded next to them on an HDA machine:
+
+| Function | Pipeline IDs | Where |
+|---|---|---|
+| PCH DMIC0 Host / DAI | 100 / 101 | `sof-<platform>-dmic-*-id6` overrides |
+| Bluetooth Playback / Capture / Deepbuffer | 200–201 / 202–203 / 204 | `sof-<platform>-ssp2-bt-id8` overrides, Deepbuffer default |
+| UAOL | 210–219 | `cavs-uaol.conf` defaults |
+| HDMI-IN 1 / HDMI-IN 2 Capture Host / DAI | 220–221 / 222–223 | `sof-<platform>-ssp6-hdmiin-id14` overrides |
 
 ### Registering CMake Targets
 
