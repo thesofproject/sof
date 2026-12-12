@@ -705,14 +705,21 @@ static void *lifetime_alloc(struct vlinear_heap *heap, size_t size, size_t align
 	aligned_ptr = UINT_TO_POINTER(ALIGN_UP(POINTER_TO_UINT(heap->ptr), align));
 
 	/* also align up size to D$ bytes if asked - allocation head and tail aligned */
-	if (align == CONFIG_DCACHE_LINE_SIZE)
+	if (align == CONFIG_DCACHE_LINE_SIZE) {
+		if (size > SIZE_MAX - CONFIG_DCACHE_LINE_SIZE)
+			return NULL;
 		size = ALIGN_UP(size, CONFIG_DCACHE_LINE_SIZE);
+	}
 
 	/* calculate new heap object size for object and alignment */
 	heap_obj_size = aligned_ptr - heap->ptr + size;
 
+	/* size comes from vregion_alloc_align(), so refuse one that wraps the sum */
+	if (heap_obj_size < size)
+		return NULL;
+
 	/* check we have enough lifetime space left */
-	if (heap_obj_size + heap->used > heap->size) {
+	if (heap_obj_size > heap->size - heap->used) {
 		LOG_WRN("lifetime alloc failed for object %d heap %d bytes free %d",
 			size, heap_obj_size, heap->size - heap->used);
 		return NULL;
@@ -904,6 +911,8 @@ static void *vregion_alloc_coherent_mode(struct vregion *vr, size_t size, size_t
 {
 	if (alignment < CONFIG_DCACHE_LINE_SIZE)
 		alignment = CONFIG_DCACHE_LINE_SIZE;
+	if (size > SIZE_MAX - CONFIG_DCACHE_LINE_SIZE)
+		return NULL;
 	size = ALIGN_UP(size, CONFIG_DCACHE_LINE_SIZE);
 
 	void *p = vregion_alloc_mode(vr, size, alignment, lifetime_only);

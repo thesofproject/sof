@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdlib.h>
 
 #include <sof/boot_test.h>
@@ -38,6 +39,15 @@ static void test_vreg_alloc_lifet(struct vregion *vreg)
 
 	zassert_not_null(ptr_align);
 	zassert_equal((uintptr_t)ptr_align & 15, 0);
+
+	/*
+	 * A size the lifetime allocator cannot align up, or add to its
+	 * alignment padding, without wrapping must be refused: accepting one
+	 * hands out a block that was never reserved and leaves the used count
+	 * behind, so a later allocation returns the same address.
+	 */
+	zassert_is_null(vregion_alloc(vreg, SIZE_MAX));
+	zassert_is_null(vregion_alloc_align(vreg, SIZE_MAX, 128));
 
 	/*
 	 * Seal lifetime, switch to interim. The interim heap is created
