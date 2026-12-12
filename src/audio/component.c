@@ -30,7 +30,13 @@
 #  define STREAMCOPY_HIFI5
 # elif XCHAL_HAVE_HIFI3 || XCHAL_HAVE_HIFI4
 #  define STREAMCOPY_HIFI3
-#endif
+# endif
+#elif defined(__aarch64__) && defined(__ARM_NEON)
+#include <arm_neon.h>
+#define STREAMCOPY_NEON
+#elif defined(CONFIG_ESP32P4_PIE_SIMD)
+#include <sof/math/esp32p4_pie.h>
+#define STREAMCOPY_ESP32P4_PIE
 #endif
 
 LOG_MODULE_REGISTER(component, CONFIG_SOF_LOG_LEVEL);
@@ -427,6 +433,118 @@ void cir_buf_copy(const void *src, const void *src_addr, const void *src_end, vo
 	}
 }
 
+#elif defined(STREAMCOPY_NEON) || defined(STREAMCOPY_ESP32P4_PIE)
+
+static inline void stream_copy_fast(uint8_t *dst, const uint8_t *src, size_t bytes)
+{
+#if defined(STREAMCOPY_NEON)
+	while (bytes >= 64) {
+		uint8x16_t v0 = vld1q_u8(src);
+		uint8x16_t v1 = vld1q_u8(src + 16);
+		uint8x16_t v2 = vld1q_u8(src + 32);
+		uint8x16_t v3 = vld1q_u8(src + 48);
+
+		vst1q_u8(dst, v0);
+		vst1q_u8(dst + 16, v1);
+		vst1q_u8(dst + 32, v2);
+		vst1q_u8(dst + 48, v3);
+		src += 64;
+		dst += 64;
+		bytes -= 64;
+	}
+	while (bytes >= 16) {
+		vst1q_u8(dst, vld1q_u8(src));
+		src += 16;
+		dst += 16;
+		bytes -= 16;
+	}
+	if (bytes)
+		memcpy(dst, src, bytes);
+#elif defined(STREAMCOPY_ESP32P4_PIE)
+	if (bytes >= 32 && ((((uintptr_t)src ^ (uintptr_t)dst) & 0xfU) == 0)) {
+		size_t lead = (16U - ((uintptr_t)src & 0xfU)) & 0xfU;
+
+		if (lead) {
+			memcpy(dst, src, lead);
+			src += lead;
+			dst += lead;
+			bytes -= lead;
+		}
+		if (bytes >= 16) {
+			register const void *src_a0 asm("a0") = src;
+			register void *dst_a1 asm("a1") = dst;
+			size_t pairs = bytes >> 5;
+
+			for (size_t k = 0; k < pairs; k++) {
+				ESP_PIE_VLD_128_IP_Q0_A0();
+				ESP_PIE_VLD_128_IP_Q1_A0();
+				ESP_PIE_VST_128_IP_Q0_A1();
+				ESP_PIE_VST_128_IP_Q1_A1();
+			}
+			bytes &= 0x1fU;
+			if (bytes >= 16) {
+				ESP_PIE_VLD_128_IP_Q0_A0();
+				ESP_PIE_VST_128_IP_Q0_A1();
+				bytes -= 16;
+			}
+			src = (const uint8_t *)src_a0;
+			dst = (uint8_t *)dst_a1;
+		}
+	}
+	if (bytes)
+		memcpy(dst, src, bytes);
+#endif
+}
+
+int audio_stream_copy(const struct audio_stream *source, uint32_t ioffset,
+		      struct audio_stream *sink, uint32_t ooffset, uint32_t samples)
+{
+	int ssize = audio_stream_sample_bytes(source); /* src fmt == sink fmt */
+	uint8_t *src = audio_stream_wrap(source, (uint8_t *)audio_stream_get_rptr(source) +
+					 ioffset * ssize);
+	uint8_t *snk = audio_stream_wrap(sink, (uint8_t *)audio_stream_get_wptr(sink) +
+					 ooffset * ssize);
+	size_t bytes = samples * ssize;
+	size_t bytes_src;
+	size_t bytes_snk;
+	size_t bytes_copied;
+
+	while (bytes) {
+		bytes_src = audio_stream_bytes_without_wrap(source, src);
+		bytes_snk = audio_stream_bytes_without_wrap(sink, snk);
+		bytes_copied = MIN(bytes_src, bytes_snk);
+		bytes_copied = MIN(bytes, bytes_copied);
+		stream_copy_fast(snk, src, bytes_copied);
+		bytes -= bytes_copied;
+		src = audio_stream_wrap(source, src + bytes_copied);
+		snk = audio_stream_wrap(sink, snk + bytes_copied);
+	}
+
+	return samples;
+}
+
+void cir_buf_copy(const void *src, const void *src_addr, const void *src_end, void *dst,
+		  void *dst_addr, void *dst_end, size_t byte_size)
+{
+	size_t bytes = byte_size;
+	size_t bytes_src;
+	size_t bytes_dst;
+	size_t bytes_copied;
+	const uint8_t *in = src;
+	uint8_t *out = (uint8_t *)dst;
+
+	while (bytes) {
+		bytes_src = cir_buf_bytes_without_wrap(in, src_end);
+		bytes_dst = cir_buf_bytes_without_wrap(out, dst_end);
+		bytes_copied = MIN(bytes_src, bytes_dst);
+		bytes_copied = MIN(bytes, bytes_copied);
+		stream_copy_fast(out, in, bytes_copied);
+		bytes -= bytes_copied;
+		in = cir_buf_wrap(in + bytes_copied, src_addr, src_end);
+		out = cir_buf_wrap(out + bytes_copied, dst_addr, dst_end);
+	}
+}
+
 #else
 
 int audio_stream_copy(const struct audio_stream *source, uint32_t ioffset,
@@ -497,7 +615,11 @@ void audio_stream_copy_from_linear(const void *linear_source, int ioffset,
 	while (bytes) {
 		bytes_snk = audio_stream_bytes_without_wrap(sink, snk);
 		bytes_copied = MIN(bytes, bytes_snk);
+#if defined(STREAMCOPY_NEON) || defined(STREAMCOPY_ESP32P4_PIE)
+		stream_copy_fast(snk, src, bytes_copied);
+#else
 		memcpy(snk, src, bytes_copied);
+#endif
 		bytes -= bytes_copied;
 		src += bytes_copied;
 		snk = audio_stream_wrap(sink, snk + bytes_copied);
@@ -518,7 +640,11 @@ void audio_stream_copy_to_linear(const struct audio_stream *source, int ioffset,
 	while (bytes) {
 		bytes_src = audio_stream_bytes_without_wrap(source, src);
 		bytes_copied = MIN(bytes, bytes_src);
+#if defined(STREAMCOPY_NEON) || defined(STREAMCOPY_ESP32P4_PIE)
+		stream_copy_fast(snk, src, bytes_copied);
+#else
 		memcpy(snk, src, bytes_copied);
+#endif
 		bytes -= bytes_copied;
 		src = audio_stream_wrap(source, src + bytes_copied);
 		snk += bytes_copied;

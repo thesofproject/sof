@@ -5,7 +5,30 @@ comment "COPIER optimization level select"
 choice "COPIER_SIMD_LEVEL_SELECT"
 	prompt "choose which SIMD level used for COPIER module"
 	depends on COMP_COPIER
-	default COPIER_HIFI_MAX
+	default COPIER_HIFI_MAX if XTENSA
+	default COPIER_ARM_SIMD if ARM || ARM64
+	default COPIER_RISCV_SIMD if RISCV
+	default COPIER_HIFI_NONE
+
+	config COPIER_ARM_SIMD
+		prompt "choose ARM SIMD & DSP optimized COPIER module"
+		bool
+		depends on ARM || ARM64
+		help
+		  Build ARMv7E-M/v8-M DSP and AArch64 NEON SIMD optimized
+		  COPIER attenuation and gain processing kernels. Vectorizes
+		  S16/S32 static gain, fade transitions, and S24/S32 right-
+		  shift attenuation bit-exact with copier_generic.c.
+
+	config COPIER_RISCV_SIMD
+		prompt "choose RISC-V SIMD optimized COPIER module"
+		bool
+		depends on RISCV
+		help
+		  Build RISC-V and ESP32-P4 PIE 128-bit SIMD optimized COPIER
+		  attenuation and gain processing kernels. Uses PIE 128-bit
+		  vector right shifts for S24/S32 attenuation and unrolled
+		  sequential loops for S16/S32 gain and fade processing.
 
 	config COPIER_HIFI_MAX
 		prompt "SIMD will selected by toolchain pre-defined header"

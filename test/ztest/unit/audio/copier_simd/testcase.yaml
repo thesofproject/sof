@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Copyright(c) 2026 Sound Open Firmware Authors. All rights reserved.
+
+common:
+  tags:
+    - SOF
+    - unit_test
+    - audio
+    - copier
+    - simd
+  arch_exclude: xtensa
+
+tests:
+  sof.unit.audio.copier_simd:
+    platform_allow:
+      - mps2/an386
+      - qemu_cortex_a53
+      - mps2/an521/cpu0
+      - qemu_cortex_m3
+      - qemu_riscv32
+      - qemu_riscv64
+    integration_platforms:
+      - mps2/an386
+      - qemu_cortex_a53
+      - qemu_riscv32
+  sof.unit.audio.copier_simd.arm_native:
+    platform_allow:
+      - native_sim
+    integration_platforms:
+      - native_sim
+    extra_args:
+      - COPIER_TEST_SIMD=arm
+  sof.unit.audio.copier_simd.riscv_native:
+    platform_allow:
+      - native_sim
+    integration_platforms:
+      - native_sim
+    extra_args:
+      - COPIER_TEST_SIMD=riscv
