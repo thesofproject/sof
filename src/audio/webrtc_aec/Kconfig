@@ -3,11 +3,18 @@
 config COMP_WEBRTC_AEC
 	tristate "WebRTC AEC — Acoustic Echo Canceller"
 	depends on IPC_MAJOR_4
+	# The DP thread memory domain of a built-in module does not have the
+	# firmware data, so the module globals fault in userspace DP threads.
+	depends on m || !SOF_USERSPACE_APPLICATION
 	help
 	  Select to include the WebRTC AECm (Mobile) acoustic echo canceller.
 	  AECm is a fixed-point Q15 implementation derived from the WebRTC
 	  audio processing library. It requires no floating-point unit and is
 	  well suited to Xtensa HiFi3/HiFi4 class DSPs.
+
+	  The tuning options below are the defaults of an instance. The
+	  bytes control of the instance, struct webrtc_aec_config in
+	  webrtc_aec.h, overrides them, e.g. from the topology.
 
 	  The module accepts two input streams (2 input pins):
 	    Pin 0 — microphone capture (same pipeline as the output)
@@ -23,40 +30,105 @@ config COMP_WEBRTC_AEC
 	  (west module modules/audio/webrtc-apm, same as COMP_WEBRTC_NS).
 	  For CI/testing without that source, select COMP_WEBRTC_AEC_STUB.
 
+	  With SOF_USERSPACE_APPLICATION the module can only be built as
+	  LLEXT. The LLEXT sections are mapped into the memory domain of the
+	  DP thread, the firmware data of a built-in module is not.
+
 if COMP_WEBRTC_AEC
 
-choice WEBRTC_AEC_BACKEND
-	prompt "WebRTC AEC processing backend"
-	default COMP_WEBRTC_AEC_STUB if COMP_STUBS
-	default WEBRTC_AEC_BACKEND_FLOAT if COMP_WEBRTC_AEC = y
-	default WEBRTC_AEC_BACKEND_AECM
+config COMP_WEBRTC_AEC_STUB
+	bool "WebRTC AEC stub backend (no WebRTC source dependency)"
+	default y if COMP_STUBS
+	help
+	  Build the webrtc_aec module against a dependency-free stub backend
+	  that passes microphone audio through without modification. The
+	  other backends are not built.
 
 config WEBRTC_AEC_BACKEND_FLOAT
 	bool "Classic Float AEC (Multidelay Block Frequency Domain with hardware FPU)"
+	default y if COMP_WEBRTC_AEC = y
+	depends on !COMP_WEBRTC_AEC_STUB
 	help
 	  Single-precision floating-point AEC using partitioned-block
 	  frequency domain adaptive filtering (MDF) accelerated by the
-	  hardware FPU and HiFi4 VFPU.
+	  hardware FPU and HiFi4 VFPU. One instance per microphone channel
+	  with a mono echo reference, a multi-channel reference is
+	  downmixed.
 
 config WEBRTC_AEC_BACKEND_AEC3
 	bool "Modern WebRTC AEC3 (State-of-the-art C++17 Echo Canceller)"
-	depends on COMP_WEBRTC_AEC = y
+	depends on COMP_WEBRTC_AEC = y && !COMP_WEBRTC_AEC_STUB
 	help
 	  Modern WebRTC AEC3 with matched filter delay estimator, multi-partition
 	  linear adaptive filter, non-linear suppression, and full-band ERLE estimator.
+	  Cancels a multi-channel echo reference jointly.
 
 config WEBRTC_AEC_BACKEND_AECM
 	bool "AECm (Mobile fixed-point integer AEC)"
+	default y if COMP_WEBRTC_AEC = m && !WEBRTC_AEC_BACKEND_FLOAT
+	depends on !COMP_WEBRTC_AEC_STUB
 	help
 	  Pure integer Q15 fixed-point echo cancellation. Low memory (~12 KB/ch)
 	  and low CPU (~1.5 MCPS).
 
-config COMP_WEBRTC_AEC_STUB
-	bool "WebRTC AEC stub backend (no WebRTC source dependency)"
+choice WEBRTC_AEC_BACKEND_SELECT
+	prompt "WebRTC AEC backend selection"
+	default WEBRTC_AEC_SELECT_AUTO
+	depends on !COMP_WEBRTC_AEC_STUB
 	help
-	  Build the webrtc_aec module against a dependency-free stub backend
-	  that passes microphone audio through without modification.
+	  Several backends can be built into the module. The backend of an
+	  instance is selected in prepare from the negotiated formats. This
+	  is the default of the backend field of the bytes control.
+
+config WEBRTC_AEC_SELECT_AUTO
+	bool "By echo reference channel count"
+	help
+	  With a multi-channel echo reference use AEC3, or the Float AEC
+	  if AEC3 is not built. With a mono reference use the Float AEC,
+	  or AECm if the Float AEC is not built, or AEC3 if it is the only
+	  built backend. With WEBRTC_AEC_STEREO_DOWNMIX_REF the reference is
+	  mono.
+
+config WEBRTC_AEC_SELECT_FLOAT
+	bool "Classic Float AEC"
+	depends on WEBRTC_AEC_BACKEND_FLOAT
+
+config WEBRTC_AEC_SELECT_AEC3
+	bool "AEC3"
+	depends on WEBRTC_AEC_BACKEND_AEC3
+
+config WEBRTC_AEC_SELECT_AECM
+	bool "AECm"
+	depends on WEBRTC_AEC_BACKEND_AECM
 endchoice
+
+config WEBRTC_AEC_AEC3_HW_FPU
+	bool "Use the hardware FPU for AEC3"
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Compile the AEC3 backend with the hardware floating point
+	  instructions. By default the webrtc_aec sources are built with the
+	  FPU disabled and the float operations are done with soft-float
+	  library calls, which makes AEC3 too slow for real time 16 kHz
+	  processing with a stereo echo reference.
+
+	  This applies to all webrtc_aec sources, so with several backends
+	  built in also the Float AEC uses the hardware FPU.
+
+config WEBRTC_AEC_AEC3_ARENA_SIZE
+	int "AEC3 instance memory arena size in bytes"
+	default 0
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Without C++ exceptions a failed allocation inside AEC3 panics the
+	  DSP. With a non-zero size the backend allocates this much memory
+	  as one block in prepare, which fails gracefully with -ENOMEM, and
+	  creates the AEC3 instance into it. Each AEC3 instance has its own
+	  arena, it is freed on reset. The used size is printed after the
+	  creation. Allocations that do not fit come from the heap, as
+	  without the arena. E.g. 2R x 1C at 16 kHz with 12 filter blocks
+	  needs about 600 kB. Zero allocates the instance directly from the
+	  heap. The bytes control default is this size rounded up to kB.
 
 config WEBRTC_AEC_PERF_TELEMETRY
 	bool "Enable AEC3 cycle profiling telemetry via printk"
@@ -64,7 +136,9 @@ config WEBRTC_AEC_PERF_TELEMETRY
 	depends on WEBRTC_AEC_BACKEND_AEC3
 	help
 	  Periodically emits [AEC3_P1] and [AEC3_P2] cycle count breakdowns
-	  every 200ms to monitor DSP cycle budgets.
+	  every 200ms to monitor DSP cycle budgets. Every 1 s the AEC3
+	  delay estimate, ERL, ERLE and the maximum frame load in the
+	  last second are traced too.
 
 config WEBRTC_AEC_FILTER_LEN_MS
 	int "AECm adaptive filter length in ms (32, 64 or 128)"
@@ -74,6 +148,98 @@ config WEBRTC_AEC_FILTER_LEN_MS
 	  can handle larger acoustic echo delays (e.g. in rooms with long
 	  reverb tails) at the cost of increased memory and CPU.
 	  Valid values: 32, 64, 128.
+
+config WEBRTC_AEC_DELAY_MS
+	int "Float AEC echo path delay in ms"
+	range 0 15
+	default 0
+	depends on WEBRTC_AEC_BACKEND_FLOAT
+	help
+	  Delay in milliseconds reported to the Float AEC (msInSndCardBuf),
+	  from a reference sample entering the AEC to its echo appearing in
+	  the microphone input of the AEC, for the shortest (direct) acoustic
+	  path. The linear filter covers this delay plus 48 ms, so a value
+	  larger than the real delay makes the echo non-causal and prevents
+	  cancellation. Use the "delay median" trace to tune it.
+
+config WEBRTC_AEC_AEC3_DELAY_MS
+	int "AEC3 nominal echo path delay in ms"
+	range 0 500
+	default 20
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Nominal delay in milliseconds between echo reference playback and
+	  microphone capture for AEC3. With WEBRTC_AEC_AEC3_EXTERNAL_DELAY_EST
+	  AEC3 uses this delay instead of its matched filter estimate.
+
+config WEBRTC_AEC_AECM_DELAY_MS
+	int "AECm nominal echo path delay in ms"
+	range 0 500
+	default 20
+	depends on WEBRTC_AEC_BACKEND_AECM
+	help
+	  Nominal delay in milliseconds between echo reference playback and
+	  microphone capture, reported to AECm (msInSndCardBuf).
+
+config WEBRTC_AEC_FLOAT_LINEAR_OUTPUT
+	bool "Float AEC outputs the linear filter error"
+	default y
+	depends on WEBRTC_AEC_BACKEND_FLOAT
+	help
+	  Output the linear filter error of the Float AEC without the
+	  residual echo suppression (NLP). This keeps the near-end talker
+	  intact for wake on voice and barge-in. Disable for e.g. a VoIP
+	  capture where the residual echo must be suppressed.
+
+config WEBRTC_AEC_REF_GAIN
+	int "Float AEC echo reference linear gain"
+	range 1 256
+	default 16
+	depends on WEBRTC_AEC_BACKEND_FLOAT
+	help
+	  Linear gain applied to the echo reference in float before the
+	  AEC. The filter update is clamped per block, so convergence time
+	  grows with the echo-to-reference level ratio. A quiet reference
+	  with loud echo converges in tens of seconds; raising the
+	  reference level shortens that. No clipping risk, the AEC is float.
+
+config WEBRTC_AEC_MIC_DELAY_MS
+	int "AEC microphone delay in ms"
+	range 0 20
+	default 8
+	depends on WEBRTC_AEC_BACKEND_FLOAT || WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Delay the microphone signal before the AEC. The AEC cannot cancel
+	  echo that arrives before the reference, so if the reference path
+	  latency varies by a few ms between stream starts, a mic delay of
+	  a few ms keeps the echo causal. Adds the same latency to the
+	  capture. With AEC3 this sets the fixed capture delay in the
+	  AEC3 delay configuration.
+
+config WEBRTC_AEC_DELAY_DEBUG
+	bool "Float AEC echo delay estimation trace"
+	depends on WEBRTC_AEC_BACKEND_FLOAT
+	help
+	  Run the AEC signal based delay estimator and trace every 5 s the
+	  echo delay median, spread and the reference and microphone peak
+	  levels. Use it to tune WEBRTC_AEC_DELAY_MS and WEBRTC_AEC_REF_GAIN.
+	  Also traces a coarse delay from the reference and microphone
+	  10 ms energy envelopes in -200 .. +600 ms, to catch offsets
+	  outside the AEC estimator range.
+	  Costs a few MCPS.
+
+config WEBRTC_AEC_ERLE_TRACE
+	bool "AEC echo return loss enhancement trace"
+	depends on WEBRTC_AEC_BACKEND_FLOAT || WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Trace every 1 s the echo return loss enhancement (ERLE), the
+	  microphone and reference levels and the share of frames with an
+	  active reference. Only frames with the reference above -50 dBFS
+	  are counted. Near-end speech in those frames lowers the reported
+	  ERLE, so read it from far-end only periods. With AEC3 the mean
+	  of the reference channels is used, and with the linear output the
+	  value is the linear filter ERLE, so it is not comparable to the
+	  Float AEC ERLE that includes the nonlinear processing.
 
 config WEBRTC_AEC_SUPPRESSION_LEVEL
 	int "AECm comfort-noise suppression level (0=off, 1=low, 2=medium)"
@@ -95,15 +261,6 @@ config WEBRTC_AEC_SAMPLE_RATE_HZ
 	  to 16 kHz before AEC processing and upsamples afterward. 16 kHz is
 	  recommended for best echo suppression quality.
 	  Valid values: 8000, 16000.
-
-config WEBRTC_AEC_DELAY_MS
-	int "Nominal echo path / soundcard buffer delay in ms"
-	range 0 500
-	default 20
-	help
-	  Nominal delay in milliseconds between echo reference playback and
-	  microphone capture. Used by AECm/Float AEC (msInSndCardBuf) and by
-	  AEC3 when WEBRTC_AEC_AEC3_EXTERNAL_DELAY_EST is enabled.
 
 config WEBRTC_AEC_STEREO_DOWNMIX_REF
 	bool "Downmix stereo echo reference to mono before AEC"
@@ -130,7 +287,7 @@ config WEBRTC_AEC_AEC3_EXTERNAL_DELAY_EST
 	help
 	  When disabled (recommended), AEC3 uses its internal matched-filter
 	  delay estimator to align render and capture automatically. Enable
-	  to lock AEC3 to WEBRTC_AEC_DELAY_MS for reduced cycle usage when
+	  to lock AEC3 to WEBRTC_AEC_AEC3_DELAY_MS for reduced cycle usage when
 	  the hardware echo path delay is fixed and known.
 
 config WEBRTC_AEC_AEC3_FILTER_BLOCKS
@@ -149,6 +306,41 @@ config WEBRTC_AEC_AEC3_COARSE_FILTER
 	help
 	  Enable AEC3 coarse linear filter output selection when the refined
 	  filter temporarily diverges.
+
+config WEBRTC_AEC_AEC3_COARSE_FILTER_BLOCKS
+	int "AEC3 coarse adaptive filter length in 4 ms blocks"
+	range 0 30
+	default 0
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Length of the AEC3 coarse filter, 0 for the same length as the
+	  refined filter. The coarse filter is always adapted, also with
+	  WEBRTC_AEC_AEC3_COARSE_FILTER disabled, so a shorter coarse filter
+	  saves MCPS. A value larger than WEBRTC_AEC_AEC3_FILTER_BLOCKS is
+	  limited to it.
+
+config WEBRTC_AEC_AEC3_LINEAR_OUTPUT
+	bool "Output the AEC3 linear filter result"
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Output the echo cancelled signal of the AEC3 linear adaptive filter,
+	  without the residual echo suppression and comfort noise. This gives
+	  a more linear signal for e.g. keyword recognition, with more
+	  residual echo. Supported at 16 kHz processing rate only. The
+	  residual echo suppressor is not run, which also saves MCPS.
+
+config WEBRTC_AEC_AEC3_ADAPT_RATE_PCT
+	int "AEC3 converged state adaptation speed in percent"
+	range 10 100
+	default 100
+	depends on WEBRTC_AEC_BACKEND_AEC3
+	help
+	  Scale the AEC3 coarse filter NLMS step and the refined filter
+	  leakage, which limits how fast the refined filter step size can
+	  grow, after the initial convergence. A smaller value gives a more
+	  stable filter with less misadjustment during double talk and music,
+	  but slower tracking of echo path changes. 100 keeps the WebRTC
+	  defaults.
 
 config WEBRTC_AEC_DELAY_AGNOSTIC
 	bool "Enable delay-agnostic mode in Classic Float AEC"

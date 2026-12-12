@@ -30,19 +30,23 @@ set(WEBRTC_AECM_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/webrtc-aecm-install"
 
 set(_aecm_src "${SOF_WEBRTC_APM_SRC_DIR}/webrtc")
 
+# All selected C backends go to the same library
+set(_aec_backend_srcs "")
+set(_aec_backend_hdr "")
 if(CONFIG_WEBRTC_AEC_BACKEND_FLOAT)
-  set(_aec_backend_srcs "
+  string(APPEND _aec_backend_srcs "
   $SRC/modules/audio_processing/aec/echo_cancellation.c
   $SRC/modules/audio_processing/aec/aec_core.c
   $SRC/modules/audio_processing/aec/aec_rdft.c
   $SRC/modules/audio_processing/aec/aec_resampler.c")
-  set(_aec_backend_hdr "$SRC/modules/audio_processing/aec/include/echo_cancellation.h")
-else()
-  set(_aec_backend_srcs "
+  string(APPEND _aec_backend_hdr " $SRC/modules/audio_processing/aec/include/echo_cancellation.h")
+endif()
+if(CONFIG_WEBRTC_AEC_BACKEND_AECM)
+  string(APPEND _aec_backend_srcs "
   $SRC/modules/audio_processing/aecm/aecm_core.c
   $SRC/modules/audio_processing/aecm/aecm_core_c.c
   $SRC/modules/audio_processing/aecm/echo_control_mobile.c")
-  set(_aec_backend_hdr "$SRC/modules/audio_processing/aecm/include/echo_control_mobile.h")
+  string(APPEND _aec_backend_hdr " $SRC/modules/audio_processing/aecm/include/echo_control_mobile.h")
 endif()
 
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/webrtc-aecm-build.sh.tmp"

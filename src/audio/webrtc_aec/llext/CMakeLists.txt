@@ -9,10 +9,13 @@ if(CONFIG_COMP_WEBRTC_AEC_STUB)
 else()
   include(${CMAKE_CURRENT_LIST_DIR}/../webrtc_aec.cmake)
 
+  # AEC3 is not available as LLEXT, see WEBRTC_AEC_BACKEND_AEC3
+  set(_aec_backend_glue "")
   if(CONFIG_WEBRTC_AEC_BACKEND_FLOAT)
-    set(_aec_backend_glue ../webrtc_aec-aec.c ../webrtc_aec-math.c)
-  else()
-    set(_aec_backend_glue ../webrtc_aec-aecm.c)
+    list(APPEND _aec_backend_glue ../webrtc_aec-aec.c ../webrtc_aec-math.c)
+  endif()
+  if(CONFIG_WEBRTC_AEC_BACKEND_AECM)
+    list(APPEND _aec_backend_glue ../webrtc_aec-aecm.c)
   endif()
 
   sof_llext_build("webrtc_aec"
