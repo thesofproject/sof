@@ -15,7 +15,6 @@
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>
-#include <sof/lib/notifier.h>
 #include <rtos/wait.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
@@ -47,8 +46,7 @@ SOF_DEFINE_REG_UUID(google_hotword);
 
 struct comp_data {
 	struct comp_data_blob_handler *model_handler;
-	struct kpb_event_data event_data;
-	struct kpb_client client_data;
+	uint32_t drain_req; /**< draining length in milliseconds */
 
 	struct ipc_msg *msg;
 
@@ -69,18 +67,13 @@ static void notify_host(const struct comp_dev *dev)
 static void notify_kpb(const struct comp_dev *dev)
 {
 	struct comp_data *cd = comp_get_drvdata(dev);
+	int ret;
 
 	comp_dbg(dev, "entry");
 
-	cd->client_data.r_ptr = NULL;
-	cd->client_data.sink = NULL;
-	cd->client_data.id = 0;
-	cd->event_data.event_id = KPB_EVENT_BEGIN_DRAINING;
-	cd->event_data.client_data = &cd->client_data;
-
-	notifier_event(dev, NOTIFIER_ID_KPB_CLIENT_EVT,
-		       NOTIFIER_TARGET_CORE_ALL_MASK, &cd->event_data,
-		       sizeof(cd->event_data));
+	ret = kpb_notifier_schedule(0, cd->drain_req);
+	if (ret < 0)
+		comp_err(dev, "KPB draining request error %d", ret);
 }
 
 static struct comp_dev *ghd_create(const struct comp_driver *drv,
@@ -357,14 +350,14 @@ static void ghd_detect(struct comp_dev *dev,
 		 * length so KPB doesn't complain not enough data to drain when
 		 * the hotword is detected right after pcm device open.
 		 */
-		cd->client_data.drain_req =
+		cd->drain_req =
 			MIN((size_t)preamble_length_ms,
 			    (cd->history_bytes / sample_bytes) /
 			     KPB_SAMPLES_PER_MS);
 
 		/* drain_req is actually in ms. See kpb_init_draining. */
 		comp_info(dev, "Hotword detected %dms",
-			  cd->client_data.drain_req);
+			  cd->drain_req);
 		notify_host(dev);
 		notify_kpb(dev);
 	}
