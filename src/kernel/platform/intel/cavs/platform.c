@@ -109,7 +109,6 @@ int platform_init(struct sof *sof)
 {
 	int ret;
 
-	trace_point(TRACE_BOOT_PLATFORM_SCHED);
 	scheduler_init_edf();
 
 	/* init low latency timer domain and scheduler */
@@ -124,14 +123,9 @@ int platform_init(struct sof *sof)
 #endif /* CONFIG_ZEPHYR_DP_SCHEDULER */
 
 	/* init the system agent */
-	trace_point(TRACE_BOOT_PLATFORM_AGENT);
 	sa_init(sof, CONFIG_SYSTICK_PERIOD);
 
-	/* Set CPU to max frequency for booting (single shim_write below) */
-	trace_point(TRACE_BOOT_PLATFORM_CPU_FREQ);
-
 	/* init DMACs */
-	trace_point(TRACE_BOOT_PLATFORM_DMA);
 	ret = dmac_init(sof);
 	if (ret < 0)
 		return ret;
@@ -141,17 +135,14 @@ int platform_init(struct sof *sof)
 	pm_notifier_register(&pm_state_notifier);
 
 	/* initialize the host IPC mechanisms */
-	trace_point(TRACE_BOOT_PLATFORM_IPC);
 	ipc_init(sof);
 
 	/* initialize IDC mechanism */
-	trace_point(TRACE_BOOT_PLATFORM_IDC);
 	ret = idc_init();
 	if (ret < 0)
 		return ret;
 
 	/* init DAIs */
-	trace_point(TRACE_BOOT_PLATFORM_DAI);
 	ret = dai_init(sof);
 	if (ret < 0)
 		return ret;

@@ -97,7 +97,6 @@ __cold int platform_init(struct sof *sof)
 
 	assert_can_be_cold();
 
-	trace_point(TRACE_BOOT_PLATFORM_CLOCK);
 	platform_clock_init(sof);
 
 #if CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
@@ -108,7 +107,6 @@ __cold int platform_init(struct sof *sof)
 		return ret;
 #endif
 
-	trace_point(TRACE_BOOT_PLATFORM_SCHED);
 	scheduler_init_edf();
 
 	/* init low latency timer domain and scheduler. Any failure is fatal */
@@ -131,11 +129,9 @@ __cold int platform_init(struct sof *sof)
 #endif
 
 	/* init the system agent */
-	trace_point(TRACE_BOOT_PLATFORM_AGENT);
 	sa_init(sof, CONFIG_SYSTICK_PERIOD);
 
 	/* init DMACs */
-	trace_point(TRACE_BOOT_PLATFORM_DMA);
 	ret = dmac_init(sof);
 	if (ret < 0)
 		return ret;
@@ -146,7 +142,6 @@ __cold int platform_init(struct sof *sof)
 #endif
 
 	/* initialize the host IPC mechanisms */
-	trace_point(TRACE_BOOT_PLATFORM_IPC);
 	ipc_init(sof);
 	idc_init();
 
