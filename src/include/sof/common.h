@@ -138,10 +138,6 @@
 
 #define popcount(x) __builtin_popcount(x)
 
-/* count number of var args */
-#define PP_NARG(...) (sizeof((unsigned int[]){0, ##__VA_ARGS__}) \
-	/ sizeof(unsigned int) - 1)
-
 /* Compile-time assertion.
  *
  * The first, typedef-based solution silently succeeds with variables,
