@@ -616,9 +616,6 @@ endif()
 # Commented files will be added/removed as integration dictates.
 zephyr_library_sources(
 
-	# SOF core infrastructure - runs on top of Zephyr
-	${SOF_SRC_PATH}/kernel/arch/xtensa/drivers/cache_attr.c
-
 	# Bridge wrapper between SOF and Zephyr APIs - Will shrink over time.
 	wrapper.c
 	edf_schedule.c
