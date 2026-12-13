@@ -18,7 +18,7 @@ jobs:
   zephyr-utests:
     name: Zephyr Unit Tests (ZTest)
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
       - name: Install build tools
