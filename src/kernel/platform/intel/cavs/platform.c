@@ -75,11 +75,6 @@ static const struct sof_ipc_fw_ready ready
 
 #define SRAM_WINDOW_HOST_OFFSET(x) (0x80000 + x * 0x20000)
 
-#if CONFIG_TIGERLAKE
-#define CAVS_DEFAULT_RO		SHIM_CLKCTL_RHROSCC
-#define CAVS_DEFAULT_RO_FOR_MEM	SHIM_CLKCTL_OCS_HP_RING
-#endif
-
 #include <cavs/drivers/sideband-ipc.h>
 
 /* DSP IPC for Host Registers */
