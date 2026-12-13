@@ -411,7 +411,6 @@ __cold static int ipc4_module_process_dx(struct ipc4_message_request *ipc4)
 
 #if !defined(CONFIG_ZEPHYR_NATIVE_DRIVERS)
 		arch_irq_lock();
-		platform_timer_stop(timer_get());
 #endif
 #if defined(CONFIG_PM)
 		ipc_ks(ipc_get())->pm_prepare_D3 = 1;
