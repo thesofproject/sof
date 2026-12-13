@@ -28,8 +28,6 @@ static inline uint64_t sof_cycle_get_64(void)
 		return k_ticks_to_cyc_floor64(k_uptime_ticks());
 }
 
-#define platform_timer_stop(x)
-
 /* get timestamp for host stream DMA position */
 void platform_host_timestamp(struct comp_dev *host,
 			     struct sof_ipc_stream_posn *posn);
