@@ -127,10 +127,8 @@ __cold int secondary_core_init(struct sof *sof)
 	if (check_restore())
 		return secondary_core_restore();
 
-	trace_point(TRACE_BOOT_SYS_NOTIFIER);
 	init_system_notify(sof);
 
-	trace_point(TRACE_BOOT_PLATFORM_SCHED);
 	scheduler_init_ll(timer_domain_get());
 
 	dma_domain = dma_domain_get();
@@ -150,7 +148,6 @@ __cold int secondary_core_init(struct sof *sof)
 #endif /* CONFIG_ZEPHYR_DP_SCHEDULER */
 
 	/* initialize IDC mechanism */
-	trace_point(TRACE_BOOT_PLATFORM_IDC);
 	err = idc_init();
 	if (err < 0)
 		return err;
@@ -160,8 +157,6 @@ __cold int secondary_core_init(struct sof *sof)
 	if (err < 0)
 		return err;
 #endif
-
-	trace_point(TRACE_BOOT_PLATFORM);
 
 	LOG_INF("init done");
 
@@ -217,10 +212,8 @@ __cold static int primary_core_init(int argc, char *argv[], struct sof *sof)
 
 	print_version_banner();
 
-	trace_point(TRACE_BOOT_SYS_NOTIFIER);
 	init_system_notify(sof);
 
-	trace_point(TRACE_BOOT_SYS_POWER);
 	pm_runtime_init(sof);
 
 #ifdef CONFIG_SOF_TELEMETRY_IO_PERFORMANCE_MEASUREMENTS
@@ -248,8 +241,6 @@ __cold static int primary_core_init(int argc, char *argv[], struct sof *sof)
 	mailbox_sw_reg_write(ipc4_abi_ver_offset, IPC4_FW_REGS_ABI_VER);
 #endif
 
-	trace_point(TRACE_BOOT_PLATFORM);
-
 #if CONFIG_NO_SECONDARY_CORE_ROM
 	lp_sram_unpack();
 #endif
@@ -260,7 +251,6 @@ __cold static int primary_core_init(int argc, char *argv[], struct sof *sof)
 
 int sof_main(int argc, char *argv[])
 {
-	trace_point(TRACE_BOOT_START);
 
 	return start_complete();
 }

@@ -32,7 +32,6 @@
 #include <sof/lib/uuid.h>
 #endif
 #include <sof/trace/preproc.h>
-#include <sof/trace/trace-boot.h>
 
 /* Silences compiler warnings about unused variables */
 #define trace_unused(class, ctx, id_1, id_2, format, ...) \
@@ -74,9 +73,6 @@
 		     get_subid_m(dev), fmt, ##__VA_ARGS__)
 
 #endif
-
-/* Boot progress markers; no longer reported anywhere */
-#define trace_point(x)  do {} while (0)
 
 /** Default value when there is no specific pipeline, dev, dai, etc. */
 #define _TRACE_INV_ID		-1
