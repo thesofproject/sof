@@ -68,7 +68,6 @@ LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 
 #if CONFIG_CAVS
 #include <ipc/header-intel-cavs.h>
-#include <cavs/drivers/sideband-ipc.h>
 #define CAVS_IPC_TYPE_S(x)		((x) & CAVS_IPC_TYPE_MASK)
 #endif
 
