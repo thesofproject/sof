@@ -6,7 +6,6 @@
 
 #include <sof/compiler_info.h>
 #include <sof/debug/debug.h>
-#include <sof/kernel/drivers/edma.h>
 #include <rtos/interrupt.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/kernel/drivers/mu.h>
