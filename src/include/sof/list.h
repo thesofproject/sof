@@ -84,44 +84,14 @@ static inline int list_item_is_last(struct list_item *item,
 #define list_first_item(list, type, member) \
 	__list_object((list)->next, type, offsetof(type, member))
 
-/* get the next container object in the list */
-#define list_next_item(object, member) \
-	list_item((object)->member.next, __typeof__(*(object)), member)
-
 /* list iterator */
 #define list_for_item(item, list) \
 	for (item = (list)->next; item != (list); item = item->next)
-
-/* list iterator */
-#define list_for_item_prev(item, list) \
-	for (item = (list)->prev; item != (list); item = item->prev)
 
 /* list iterator - safe to delete items */
 #define list_for_item_safe(item, tmp, list) \
 	for (item = (list)->next, tmp = item->next;\
 		item != (list); \
 		item = tmp, tmp = item->next)
-
-/**
- * Re-links the list when head address changed (list moved).
- * @param new_list New address of the head.
- * @param old_list Old address of the head.
- */
-static inline void list_relink(struct list_item *new_list,
-			       struct list_item *old_list)
-{
-	struct list_item *li;
-
-	if (new_list->next == old_list) {
-		list_init(new_list);
-	} else {
-		list_for_item(li, new_list)
-			if (li->next == old_list)
-				li->next = new_list; /* for stops here */
-		list_for_item_prev(li, new_list)
-			if (li->prev == old_list)
-				li->prev = new_list; /* for stops here */
-	}
-}
 
 #endif /* __SOF_LIST_H__ */
