@@ -117,14 +117,17 @@ static void mix_s16_gain(struct cir_buf_ptr *sink, int32_t start_sample, int32_t
 
 		int32_t n4 = n & ~3;
 		for (i = 0; i < n4; i += 4) {
-			dst[i + 0] = q_mults_16x16(src[i + 0], gain, IPC4_MIXIN_GAIN_SHIFT);
-			dst[i + 1] = q_mults_16x16(src[i + 1], gain, IPC4_MIXIN_GAIN_SHIFT);
-			dst[i + 2] = q_mults_16x16(src[i + 2], gain, IPC4_MIXIN_GAIN_SHIFT);
-			dst[i + 3] = q_mults_16x16(src[i + 3], gain, IPC4_MIXIN_GAIN_SHIFT);
+			dst[i + 0] = sat_int16(q_mults_16x16(src[i + 0], gain,
+							     IPC4_MIXIN_GAIN_SHIFT));
+			dst[i + 1] = sat_int16(q_mults_16x16(src[i + 1], gain,
+							     IPC4_MIXIN_GAIN_SHIFT));
+			dst[i + 2] = sat_int16(q_mults_16x16(src[i + 2], gain,
+							     IPC4_MIXIN_GAIN_SHIFT));
+			dst[i + 3] = sat_int16(q_mults_16x16(src[i + 3], gain,
+							     IPC4_MIXIN_GAIN_SHIFT));
 		}
-		for (; i < n; i++) {
-			dst[i] = q_mults_16x16(src[i], gain, IPC4_MIXIN_GAIN_SHIFT);
-		}
+		for (; i < n; i++)
+			dst[i] = sat_int16(q_mults_16x16(src[i], gain, IPC4_MIXIN_GAIN_SHIFT));
 		dst += n;
 		src += n;
 	}
