@@ -191,6 +191,19 @@ __cold int basefw_vendor_modules_info_get(uint32_t *data_offset, char *data)
 			continue;
 
 		curr_mod_cnt = desc->header.num_module_entries;
+
+		/*
+		 * The product below is uint32_t, so a manifest count of
+		 * 0x40000000 truncates it to 0: memcpy_s() would then pass and
+		 * the runtime_info loop would still run that many times, writing
+		 * past the reply buffer. Bound the count against the space left.
+		 */
+		if (curr_mod_cnt > total_size_left / sizeof(struct sof_man_module)) {
+			tr_err(&basefw_comp_tr, "Module count %u of lib %d does not fit the reply",
+			       curr_mod_cnt, lib_id);
+			return IPC4_OUT_OF_MEMORY;
+		}
+
 		curr_cpy_size = sizeof(struct sof_man_module) * curr_mod_cnt;
 
 		ret = memcpy_s(&module_info->modules[total_mod_cnt], total_size_left,
