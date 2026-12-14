@@ -273,6 +273,7 @@ void scheduler_dp_ll_post_tick(unsigned int core);
 int scheduler_dp_test_record_add(struct task *task, struct k_event *event,
 				 struct k_thread *thread, uint16_t core,
 				 struct processing_module *mod);
+void scheduler_dp_test_record_mdom(struct task *task, struct k_mem_domain *mdom);
 void scheduler_dp_test_record_del(struct task *task);
 #endif
 
