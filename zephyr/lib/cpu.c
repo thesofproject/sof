@@ -373,21 +373,4 @@ int cpu_enabled_cores(void)
 }
 #endif /* CONFIG_ZEPHYR_NATIVE_DRIVERS */
 
-void cpu_power_down_core(uint32_t flags)
-{
-	/* TODO: use Zephyr version */
-}
-
-int cpu_restore_secondary_cores(void)
-{
-	/* TODO: use Zephyr API */
-	return 0;
-}
-
-int cpu_secondary_cores_prepare_d0ix(void)
-{
-	/* TODO: use Zephyr API */
-	return 0;
-}
-
 #endif /* CONFIG_MULTICORE && CONFIG_SMP */
