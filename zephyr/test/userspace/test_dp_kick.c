@@ -8,17 +8,20 @@
  * kernel-only DP task records, never from the caller, and only the LL user
  * thread may call it.
  *
- * Also tests the fast_get() references that the DP task records keep.
+ * Also tests the fast_get() references that the DP task records keep, and
+ * the fast_get_dp() and fast_put_dp() system calls that use them.
  */
 
 #include <sof/boot_test.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/lib/cpu.h>
+#include <sof/lib/fast-get.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/userspace/syscall_caller.h>
 #include <rtos/task.h>
 
+#include <zephyr/app_memory/app_memdomain.h>
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
 #include <zephyr/logging/log.h>
@@ -239,6 +242,206 @@ ZTEST(userspace_dp_kick, fast_get_record)
 ZTEST_SUITE(userspace_dp_kick, sof_boot_test_standalone_predicate, dp_kick_setup,
 	    dp_kick_before, NULL, dp_kick_teardown);
 
+#if CONFIG_FAST_GET && CONFIG_SOF_VREGION_OWNER_HEAP && FAST_GET_STAGED
+/* more than FAST_GET_MAX_COPY_SIZE: a shared copy that the kernel makes */
+#define DPFG_SIZE	(FAST_GET_MAX_COPY_SIZE + 1000)
+
+K_APPMEM_PARTITION_DEFINE(dp_fg_part);
+
+/* source data and results, the DP thread reads and writes them */
+K_APP_BMEM(dp_fg_part) static uint8_t dpfg_data[DPFG_SIZE];
+K_APP_BMEM(dp_fg_part) static const void *dpfg_ptr;
+K_APP_BMEM(dp_fg_part) static const void *dpfg_bad_ptr;
+K_APP_BMEM(dp_fg_part) static bool dpfg_copy_ok;
+K_APP_BMEM(dp_fg_part) static int dpfg_ret;
+/*
+ * 1 when the thread started, 2 when it completed its case. A zassert in the
+ * thread would fault too, so the kernel side checks the results instead.
+ */
+K_APP_BMEM(dp_fg_part) static unsigned int dpfg_steps;
+
+/* kernel-only, the DP thread must not get a copy of it */
+static uint8_t dpfg_kernel_data[DPFG_SIZE];
+
+/*
+ * Only the addresses are used, as record keys. The record of dpfg_mod has
+ * user_thread as its DP thread, the record of dpfg_other_mod another thread,
+ * dpfg_unknown_mod has no record.
+ */
+static struct task dpfg_task, dpfg_other_task;
+static struct processing_module dpfg_mod, dpfg_other_mod, dpfg_unknown_mod;
+
+/* the memory domain of the DP thread, as a DP task has one */
+static struct k_mem_domain dpfg_domain;
+
+enum dp_fast_get_test_case {
+	/* get a copy of dpfg_data, check it, keep it in dpfg_ptr */
+	DPFG_GET,
+	/* check the copy in dpfg_ptr */
+	DPFG_READ,
+	/* put dpfg_ptr */
+	DPFG_PUT,
+	/* put dpfg_ptr and then dpfg_data, neither has a reference */
+	DPFG_PUT_UNREFERENCED,
+	/* get with the module of another DP thread */
+	DPFG_GET_OTHER_THREAD,
+	/* put dpfg_ptr with the module of another DP thread */
+	DPFG_PUT_OTHER_THREAD,
+	/* get with a module that has no DP task */
+	DPFG_GET_UNKNOWN_MOD,
+	/* get a copy of kernel memory */
+	DPFG_GET_KERNEL_DATA,
+};
+
+static void dpfg_user_function(void *p1, void *p2, void *p3)
+{
+	enum dp_fast_get_test_case test_case = (enum dp_fast_get_test_case)(uintptr_t)p1;
+
+	dpfg_steps = 1;
+
+	switch (test_case) {
+	case DPFG_GET:
+		dpfg_ptr = fast_get_dp(&dpfg_mod, dpfg_data, DPFG_SIZE);
+		dpfg_copy_ok = dpfg_ptr && dpfg_ptr != dpfg_data &&
+			       !memcmp(dpfg_ptr, dpfg_data, DPFG_SIZE);
+		break;
+	case DPFG_READ:
+		dpfg_copy_ok = !memcmp(dpfg_ptr, dpfg_data, DPFG_SIZE);
+		break;
+	case DPFG_PUT:
+		dpfg_ret = fast_put_dp(&dpfg_mod, dpfg_ptr);
+		break;
+	case DPFG_PUT_UNREFERENCED:
+		dpfg_ret = fast_put_dp(&dpfg_mod, dpfg_ptr);
+		if (dpfg_ret == -EINVAL)
+			dpfg_ret = fast_put_dp(&dpfg_mod, dpfg_data);
+		break;
+	case DPFG_GET_OTHER_THREAD:
+		dpfg_bad_ptr = fast_get_dp(&dpfg_other_mod, dpfg_data, DPFG_SIZE);
+		break;
+	case DPFG_PUT_OTHER_THREAD:
+		dpfg_ret = fast_put_dp(&dpfg_other_mod, dpfg_ptr);
+		break;
+	case DPFG_GET_UNKNOWN_MOD:
+		dpfg_bad_ptr = fast_get_dp(&dpfg_unknown_mod, dpfg_data, DPFG_SIZE);
+		break;
+	case DPFG_GET_KERNEL_DATA:
+		dpfg_bad_ptr = fast_get_dp(&dpfg_mod, dpfg_kernel_data, DPFG_SIZE);
+		break;
+	}
+
+	dpfg_steps = 2;
+}
+
+static void run_dpfg_case(enum dp_fast_get_test_case test_case, bool expect_fault)
+{
+	int ret;
+
+	dpfg_steps = 0;
+	k_thread_create(&user_thread, user_stack, USER_STACKSIZE,
+			dpfg_user_function, (void *)(uintptr_t)test_case, NULL, NULL,
+			-1, K_USER, K_FOREVER);
+	zassert_ok(k_mem_domain_add_thread(&dpfg_domain, &user_thread));
+
+	if (expect_fault)
+		sof_boot_test_set_fault_valid(&user_thread);
+
+	k_thread_start(&user_thread);
+	ret = k_thread_join(&user_thread, K_FOREVER);
+
+	sof_boot_test_set_fault_valid(NULL);
+
+	zassert_equal(ret, 0, "user thread join failed: %d", ret);
+	/* a fault only in the system call */
+	zassert_equal(dpfg_steps, expect_fault ? 1 : 2, "case %d steps %u", test_case,
+		      dpfg_steps);
+}
+
+static void *dp_fast_get_setup(void)
+{
+	struct k_mem_partition *parts[] = { &dp_fg_part };
+	int i;
+
+	for (i = 0; i < DPFG_SIZE; i++)
+		dpfg_data[i] = i;
+
+	zassert_ok(k_mem_domain_init(&dpfg_domain, ARRAY_SIZE(parts), parts));
+
+	/* user_thread is the DP thread of dpfg_mod, each case recreates it */
+	zassert_ok(scheduler_dp_test_record_add(&dpfg_task, &dp_event, &user_thread,
+						cpu_get_id(), &dpfg_mod));
+	scheduler_dp_test_record_mdom(&dpfg_task, &dpfg_domain);
+	zassert_ok(scheduler_dp_test_record_add(&dpfg_other_task, &dp_event, &dp_thread,
+						cpu_get_id(), &dpfg_other_mod));
+
+	return NULL;
+}
+
+static void dp_fast_get_teardown(void *fixture)
+{
+	scheduler_dp_test_record_del(&dpfg_task);
+	scheduler_dp_test_record_del(&dpfg_other_task);
+
+	/* give back the page tables of the domain */
+	k_mem_domain_remove_partition(&dpfg_domain, &dp_fg_part);
+	zassert_ok(k_mem_domain_deinit(&dpfg_domain));
+}
+
+ZTEST(userspace_dp_fast_get, get_put)
+{
+	struct k_mem_domain *mdom;
+	struct vregion *vreg;
+	struct k_heap *heap;
+	const void *first;
+
+	run_dpfg_case(DPFG_GET, false);
+	zassert_true(dpfg_copy_ok, "bad copy %p", dpfg_ptr);
+	first = dpfg_ptr;
+
+	/* the same copy, a second reference */
+	run_dpfg_case(DPFG_GET, false);
+	zassert_equal(dpfg_ptr, first, "copy not shared");
+
+	run_dpfg_case(DPFG_PUT, false);
+	zassert_ok(dpfg_ret);
+	/* still mapped for the other reference */
+	dpfg_copy_ok = false;
+	run_dpfg_case(DPFG_READ, false);
+	zassert_true(dpfg_copy_ok);
+	/* the last put frees the copy */
+	run_dpfg_case(DPFG_PUT, false);
+	zassert_ok(dpfg_ret);
+
+	/* no reference left in the kernel record */
+	zassert_equal(scheduler_dp_fast_get_del(&dpfg_mod, first, &mdom, &vreg, &heap),
+		      -EINVAL);
+
+	/* a pointer without a reference is not released */
+	run_dpfg_case(DPFG_PUT_UNREFERENCED, false);
+	zassert_equal(dpfg_ret, -EINVAL);
+}
+
+ZTEST(userspace_dp_fast_get, caller_checks)
+{
+	run_dpfg_case(DPFG_GET, false);
+	zassert_true(dpfg_copy_ok, "bad copy %p", dpfg_ptr);
+
+	/* the module of another DP thread, a module without a DP task */
+	run_dpfg_case(DPFG_GET_OTHER_THREAD, true);
+	run_dpfg_case(DPFG_PUT_OTHER_THREAD, true);
+	run_dpfg_case(DPFG_GET_UNKNOWN_MOD, true);
+	/* memory that the DP thread cannot read */
+	run_dpfg_case(DPFG_GET_KERNEL_DATA, true);
+
+	/* the refused put left the reference, the DP thread still releases it */
+	run_dpfg_case(DPFG_PUT, false);
+	zassert_ok(dpfg_ret);
+}
+
+ZTEST_SUITE(userspace_dp_fast_get, sof_boot_test_standalone_predicate, dp_fast_get_setup,
+	    NULL, NULL, dp_fast_get_teardown);
+#endif
+
 /**
  * SOF main has booted up and IPC handling is stopped.
  * Run test suites with ztest_run_all.
@@ -246,6 +449,9 @@ ZTEST_SUITE(userspace_dp_kick, sof_boot_test_standalone_predicate, dp_kick_setup
 static int run_tests(void)
 {
 	ztest_run_test_suite(userspace_dp_kick, false, 1, 1, NULL);
+#if CONFIG_FAST_GET && CONFIG_SOF_VREGION_OWNER_HEAP && FAST_GET_STAGED
+	ztest_run_test_suite(userspace_dp_fast_get, false, 1, 1, NULL);
+#endif
 	return 0;
 }
 

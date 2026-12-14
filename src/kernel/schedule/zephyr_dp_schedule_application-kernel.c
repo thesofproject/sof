@@ -910,6 +910,18 @@ int scheduler_dp_test_record_add(struct task *task, struct k_event *event,
 	return 0;
 }
 
+/* The memory domain of the DP thread, fast_put() unmaps the copies from it */
+void scheduler_dp_test_record_mdom(struct task *task, struct k_mem_domain *mdom)
+{
+	k_spinlock_key_t key = k_spin_lock(&dp_task_kobj_lock);
+	struct scheduler_dp_task_kobj *kobj = dp_task_kobj_find(task);
+
+	if (kobj)
+		kobj->mdom = mdom;
+
+	k_spin_unlock(&dp_task_kobj_lock, key);
+}
+
 void scheduler_dp_test_record_del(struct task *task)
 {
 	struct scheduler_dp_task_kobj *kobj = dp_task_kobj_take(task, NULL);
