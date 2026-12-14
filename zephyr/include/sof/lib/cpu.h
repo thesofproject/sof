@@ -84,12 +84,6 @@ void cpu_disable_core(int id);
 int cpu_is_core_enabled(int id);
 
 int cpu_enabled_cores(void);
-
-void cpu_power_down_core(uint32_t flags);
-
-int cpu_restore_secondary_cores(void);
-
-int cpu_secondary_cores_prepare_d0ix(void);
 #else
 
 #if defined(CONFIG_SOF_FULL_ZEPHYR_APPLICATION)
@@ -109,10 +103,6 @@ static inline void cpu_disable_core(int id) { };
 static inline int cpu_is_core_enabled(int id) { return 1; };
 
 static inline int cpu_enabled_cores(void) { return 1; };
-
-static inline int cpu_restore_secondary_cores(void) { return 0; };
-
-static inline int cpu_secondary_cores_prepare_d0ix(void) { return 0; };
 
 #endif /* CONFIG_MULTICORE && CONFIG_SMP */
 
