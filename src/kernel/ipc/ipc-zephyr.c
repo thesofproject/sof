@@ -236,9 +236,8 @@ enum task_state ipc_platform_do_cmd(struct ipc *ipc)
 
 	dbg_path_hot_stop_watching();
 
-	if (ipc_ks(ipc)->task_mask & IPC_TASK_POWERDOWN ||
-	    ipc_ks(ipc_get())->pm_prepare_D3) {
 #if defined(CONFIG_PM)
+	if (ipc_ks(ipc)->task_mask & IPC_TASK_POWERDOWN || ipc_ks(ipc_get())->pm_prepare_D3) {
 		/**
 		 * @note For primary core this function
 		 * will only force set lower power state
@@ -247,14 +246,8 @@ enum task_state ipc_platform_do_cmd(struct ipc *ipc)
 		 * IPC thread during idle.
 		 */
 		cpu_disable_core(PLATFORM_PRIMARY_CORE_ID);
-#else
-		/**
-		 * @note no return - memory will be
-		 * powered off and IPC sent.
-		 */
-		platform_pm_runtime_power_off();
-#endif /* CONFIG_PM  */
 	}
+#endif /* CONFIG_PM */
 
 	return SOF_TASK_STATE_COMPLETED;
 }
