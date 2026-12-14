@@ -124,7 +124,8 @@ int scheduler_dp_fast_get_add(const struct processing_module *mod, const void *p
  *
  * @param[in] mod Module of the DP task.
  * @param[in] ptr Copy returned by fast_get().
- * @param[out] mdom Memory domain of the DP task.
+ * @param[out] mdom Memory domain of the DP task, or NULL while the task holds
+ *		    another reference to @p ptr: the domain keeps its mapping.
  * @param[out] vreg Region of the module, or NULL.
  * @param[out] heap Heap recorded with the reference.
  * @return 0 on success, -ENOENT if @p mod has no DP task, -EINVAL if the

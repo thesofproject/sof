@@ -163,7 +163,8 @@ int scheduler_dp_fast_get_del(const struct processing_module *mod, const void *p
 {
 	struct scheduler_dp_task_kobj *kobj;
 	struct dp_fast_get_ref *ref, *found = NULL;
-	sys_snode_t *prev = NULL;
+	sys_snode_t *prev = NULL, *found_prev = NULL;
+	bool held = false;
 	k_spinlock_key_t key;
 
 	key = k_spin_lock(&dp_task_kobj_lock);
@@ -171,15 +172,27 @@ int scheduler_dp_fast_get_del(const struct processing_module *mod, const void *p
 	if (kobj) {
 		SYS_SLIST_FOR_EACH_CONTAINER(&kobj->fast_get_refs, ref, node) {
 			if (ref->ptr == ptr) {
-				sys_slist_remove(&kobj->fast_get_refs, prev, &ref->node);
+				if (found) {
+					held = true;
+					break;
+				}
 				found = ref;
-				*mdom = kobj->mdom;
-				*vreg = kobj->vreg;
-				*heap = ref->heap;
-				break;
+				found_prev = prev;
 			}
 			prev = &ref->node;
 		}
+	}
+	if (found) {
+		sys_slist_remove(&kobj->fast_get_refs, found_prev, &found->node);
+		/*
+		 * The DP thread is the only thread of the domain. While it
+		 * holds another reference, fast_put() must not unmap the copy
+		 * from the domain, the thread still uses it, and the last put
+		 * frees the pages through the domain.
+		 */
+		*mdom = held ? NULL : kobj->mdom;
+		*vreg = kobj->vreg;
+		*heap = found->heap;
 	}
 	k_spin_unlock(&dp_task_kobj_lock, key);
 
