@@ -390,6 +390,11 @@ static void scheduler_dp_domain_free(struct processing_module *pmod, struct k_me
 	k_mem_domain_remove_partition(mdom, mpart + SOF_DP_PART_HEAP_CACHE);
 	k_mem_domain_remove_partition(mdom, mpart + SOF_DP_PART_CFG);
 	k_mem_domain_remove_partition(mdom, mpart + SOF_DP_PART_CFG_CACHE);
+#ifdef CONFIG_COLD_STORE_EXECUTE_DRAM
+	/* not added if the section is empty */
+	if (mpart[SOF_DP_PART_COLDRODATA].size)
+		k_mem_domain_remove_partition(mdom, mpart + SOF_DP_PART_COLDRODATA);
+#endif
 
 	if (mdom->num_partitions) {
 		/* Violation: all partitions should be freed by now */
@@ -719,8 +724,28 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 		.size = MAILBOX_HOSTBOX_SIZE,
 		.attr = K_MEM_PARTITION_P_RO_U_RO | XTENSA_MMU_CACHED_WB,
 	};
+#ifdef CONFIG_COLD_STORE_EXECUTE_DRAM
+	/*
+	 * The __cold_rodata data of the base firmware, read-only, as for the
+	 * LL user threads: the module reads its tables there, also in its
+	 * fast_get() calls. LLEXT modules get their own from
+	 * llext_manager_add_domain().
+	 */
+	extern char __coldrodata_start[];
+	extern char _imr_end[];
+
+	kobj->mpart[SOF_DP_PART_COLDRODATA] = (struct k_mem_partition){
+		.start = (uintptr_t)__coldrodata_start,
+		.size = ALIGN_UP((uintptr_t)_imr_end - (uintptr_t)__coldrodata_start,
+				 CONFIG_MMU_PAGE_SIZE),
+		.attr = K_MEM_PARTITION_P_RO_U_RO,
+	};
+#endif
 
 	for (pidx = 0; pidx < SOF_DP_PART_TYPE_COUNT; pidx++) {
+		/* an empty section has no partition */
+		if (!kobj->mpart[pidx].size)
+			continue;
 		ret = k_mem_domain_add_partition(mdom, kobj->mpart + pidx);
 		if (ret < 0)
 			goto e_dom;

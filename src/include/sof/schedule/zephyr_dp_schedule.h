@@ -48,6 +48,9 @@ enum sof_dp_part_type {
 	SOF_DP_PART_HEAP_CACHE,		/**< Cached heap memory partition. */
 	SOF_DP_PART_CFG,		/**< Module configuration and parameters memory partition. */
 	SOF_DP_PART_CFG_CACHE,		/**< Cached module configuration partition. */
+#ifdef CONFIG_COLD_STORE_EXECUTE_DRAM
+	SOF_DP_PART_COLDRODATA,		/**< Read-only data of the base firmware in DRAM. */
+#endif
 	SOF_DP_PART_TYPE_COUNT,		/**< Total number of DP partition types. */
 };
 
