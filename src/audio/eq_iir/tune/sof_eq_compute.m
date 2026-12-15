@@ -65,6 +65,12 @@ eq.err_db = eq.t_db - eq.m_db;
 %% Parametric IIR EQ definition
 if eq.enable_iir
         [eq.p_z, eq.p_p, eq.p_k] = sof_eq_define_parametric_eq(eq.peq, eq.fs);
+        if ~isempty(eq.iir_extra_zpk)
+                % Biquads from a non-parametric fit after the parametric ones
+                eq.p_z = [eq.p_z(:); eq.iir_extra_zpk{1}(:)];
+                eq.p_p = [eq.p_p(:); eq.iir_extra_zpk{2}(:)];
+                eq.p_k = eq.p_k * eq.iir_extra_zpk{3};
+        end
         if max(length(eq.p_z), length(eq.p_p)) > 2*eq.iir_biquads_max
                 error('Maximum number of IIR biquads is exceeded');
         end
@@ -76,11 +82,16 @@ end
 
 
 %% FIR EQ computation
-%  Find remaining responses error ater IIR for FIR to handle
+%  Find remaining responses error ater IIR for FIR to handle. The optional
+%  eq.err_max_db limits the total correction of IIR and FIR.
+err_db_s = eq.err_db_s;
+if ~isempty(eq.err_max_db)
+        err_db_s = min(err_db_s, eq.err_max_db);
+end
 if eq.fir_compensate_iir
-        eq.err2_db = eq.err_db_s-eq.iir_eq_db;
+        eq.err2_db = err_db_s-eq.iir_eq_db;
 else
-        eq.err2_db = eq.err_db_s;
+        eq.err2_db = err_db_s;
 end
 
 if eq.enable_fir

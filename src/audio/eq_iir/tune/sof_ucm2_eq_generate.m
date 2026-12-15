@@ -1,8 +1,9 @@
-function sof_ucm2_eq_generate(sys_vendor, product_name, endpoint, meas_file)
+function sof_ucm2_eq_generate(sys_vendor, product_name, endpoint, meas_file, iir_opt)
 
 % SOF_UCM2_EQ_GENERATE  Fit IIR + FIR endpoint EQ from a measurement.
 %
 %   sof_ucm2_eq_generate(SYS_VENDOR, PRODUCT_NAME, ENDPOINT, MEAS_FILE)
+%   sof_ucm2_eq_generate(SYS_VENDOR, PRODUCT_NAME, ENDPOINT, MEAS_FILE, IIR_OPT)
 %
 %   SYS_VENDOR   DMI /sys/devices/virtual/dmi/id/sys_vendor value, e.g.
 %                'Acme Ltd.'. Kept verbatim (with spaces and case) for the
@@ -32,6 +33,22 @@ function sof_ucm2_eq_generate(sys_vendor, product_name, endpoint, meas_file)
 %                together. All files must share the same frequency
 %                grid; a mismatch raises an error.
 %
+%   IIR_OPT      Optional struct to override the IIR fit options of
+%                design_iir_levy_sm(), e.g. struct('n_bq', 4) for one
+%                more biquad. See sof_eq_levy_sm_fit.m for the fields.
+%
+%   The IIR is a fixed HP2 at 80 Hz and IIR_OPT.n_bq (default 3) biquads
+%   fitted to the desired response with the classic Levy equation error
+%   method and Steiglitz-McBride iterations on a frequency warped axis,
+%   see sof_eq_levy_sm_fit.m. A short minimum phase FIR corrects the
+%   residual in the mid band. The IIR and
+%   FIR levels and the IIR biquads scaling are set with the IEC 60268-1
+%   simulated programme signal so that a 0 dBFS peak signal does not clip
+%   in the EQ, with eq.norm_program_noise_margin_db margin. The output
+%   level is lower than with a loudness normalization, a DRC after the
+%   EQ is expected to restore it. At the end the quantized blobs are
+%   checked with an independent programme signal.
+%
 %   The binary IIR and FIR blobs consumed by UCM are written to
 %     ./ucm2_blobs_sof/ipc4/eq_iir/<endpoint>_<vendor>_<product>_iir.bin
 %     ./ucm2_blobs_sof/ipc4/eq_fir/<endpoint>_<vendor>_<product>_fir.bin
@@ -54,6 +71,9 @@ function sof_ucm2_eq_generate(sys_vendor, product_name, endpoint, meas_file)
 %
 % Copyright (c) 2026, Intel Corporation.
 
+if nargin < 5
+	iir_opt = struct();
+end
 if nargin < 4
 	help sof_ucm2_eq_generate
 	printf('\n');
@@ -116,18 +136,19 @@ eq.logsmooth_plot = 1.0;
 eq.logsmooth_eq = 1.0;
 eq.enable_iir = 1;
 eq.enable_fir = 1;
-eq.iir_norm_type = 'loudness';
-eq.iir_norm_offs_db = -1;
-eq.fir_norm_type = 'loudness';
-eq.fir_norm_offs_db = -1;
+eq.iir_norm_type = 'program_noise';
+eq.iir_norm_offs_db = 0;
+eq.fir_norm_type = 'program_noise';
+eq.fir_norm_offs_db = 0;
+eq.iir_scaling = 'program_noise';
 eq.p_fmin = 20;
 eq.p_fmax = 20e3;
 
 %% Parametric target: keep the corrected response band-limited so the fit
 %% does not chase noise below 80 Hz (below the speaker's useful range) or
 %% brighten the top octave. HP2 80 Hz rolls off sub-bass in the target,
-%% LP2 10 kHz tames the highs. Both the IIR stage fit (stage_rms) and the
-%% FIR design in sof_eq_compute honor eq.t_db that this generates.
+%% LP2 10 kHz tames the highs. Both the IIR fit and the FIR
+%% design in sof_eq_compute honor eq.t_db that this generates.
 eq.parametric_target_response = [ ...
 	eq.PEQ_HP2  80    0  0; ...
 	eq.PEQ_LP2  10000   0  0; ...
@@ -135,12 +156,26 @@ eq.parametric_target_response = [ ...
 
 %% Load measurement, fit IIR + FIR, compute the final response and export
 eq = load_measurement(eq, meas_file);
-eq = design_iir_stages(eq);
+eq = design_iir_levy_sm(eq, iir_opt);
 eq = configure_fir(eq);
 eq = sof_eq_compute(eq);
 sof_eq_plot(eq, 1);
 export_blobs(eq, cpath4, iir_txt, iir_bin, fir_txt, fir_bin);
 write_product_conf(conf_file, sys_vendor, product_name, endpoint, base, eq);
+
+%% Output level check of the quantized blobs with the IEC 60268-1 simulated
+%% programme signal at 0 dBFS peak. A different random seed than in the
+%% normalization gives an independent check. A positive peak is clipping.
+x_psn = sof_iec60268_program_noise(eq.fs, eq.norm_program_noise_s, ...
+				   eq.norm_program_noise_crest, 2);
+r_psn = sof_eq_clip_test(iir_txt, fir_txt, x_psn, eq.fs, ...
+			 'IEC 60268-1 programme noise, 0 dBFS peak, seed 2');
+if r_psn.margin_db < 0
+	printf('The EQ clips the programme noise by %.1f dB, lower the EQ gain by at least that.\n', ...
+	       -r_psn.margin_db);
+else
+	printf('Programme noise margin %.1f dB.\n', r_psn.margin_db);
+end
 
 enable_common_paths(script_dir, false);
 
@@ -233,102 +268,11 @@ end
 end
 
 %% -----------------------------------------------------------------------
-%% Multi-stage IIR fit
-%% -----------------------------------------------------------------------
-function eq = design_iir_stages(eq)
-
-%% Cap on the combined response shaping between the mid PN2 (stage 1) and
-%  the bass LS2 (stage 2). If stage 1 pulls the mids down by A dB, the
-%  LS2 upper bound is reduced so that bass_boost + |mid_atten| does not
-%  exceed this limit. This keeps the bass-to-mid tilt from becoming
-%  excessive (e.g. 26 dB total is already an aggressive shape).
-max_bass_plus_mid_atten_db = 26;
-
-%% Filter budget (4 biquads max):
-%   1) HP2 at 80 Hz to protect the speaker
-%   2) PN2 mid shaper                    -> fc [2000, 4000], gain [-12, +6],  Q [0.5, 1.0]
-%   3) LS2 bass boost                    -> fc [120, 1000],  gain [0,   +12]
-%   4) PN2 fine correction (low band)    -> fc [200, 4000],  gain [-6,  +12], Q [0.5, 1.0]
-% Fitting order matters: the mid PN2 is fit first so the subsequent low
-% shelf can settle on top of an already-flattened midrange instead of
-% chasing a mid bump with bass gain. The remaining high-band correction
-% is left to the mid-band FIR that runs after the IIR, which keeps the
-% IIR order low and avoids the audible ringing seen with a larger IIR
-% budget.
-hp_fc = 80;
-
-opts = optimset('Display', 'notify', 'MaxIter', 300, 'MaxFunEvals', 2000, ...
-                'TolX', 1e-3, 'TolFun', 1e-3);
-
-peq_fixed = [eq.PEQ_HP2, hp_fc, 0, 0];
-
-%% Stage 1: fit a mid PN2 peak/notch first, on top of the HP2. Doing this
-%   before the low shelf keeps the shelf from over-compensating for a
-%   broad midrange bump. The gain upper bound is kept low (+6 dB) so this
-%   stage stays a mid *attenuator* rather than a boost.
-%   Params: [fc, gain, Q]. fc [2000, 4000] Hz, gain [-12, +6] dB, Q [0.5, 1.0].
-fmin_fit = 400;
-fmax_fit = 7000;
-p1_0 = [2500, -6, 0.6];
-p1_bounds = [2000, 4000; -12, +6;  0.5, 1.0];
-p1 = fminsearch(@(p) stage_rms(peq_fixed, pn_row(p, p1_bounds, eq), eq, fmin_fit, fmax_fit), ...
-                p1_0, opts);
-peq_fixed = [peq_fixed; pn_row(p1, p1_bounds, eq)];
-fprintf('Stage 1 (mid PN2): fc=%.1f Hz  g=%.2f dB  Q=%.2f\n', ...
-        clamp(p1(1), p1_bounds(1,1), p1_bounds(1,2)), ...
-        clamp(p1(2), p1_bounds(2,1), p1_bounds(2,2)), ...
-        clamp(p1(3), p1_bounds(3,1), p1_bounds(3,2)));
-
-%% Stage 2: fit the low shelf on top of the flattened midrange.
-%   Params: [ls_fc, ls_g]. fc [120, 1000] Hz, gain [0, +12] dB.
-%   The upper bass gain bound is shrunk when stage 1 attenuated the mids,
-%   so the total bass-to-mid shaping stays within max_bass_plus_mid_atten_db.
-fmin_fit = 200;
-fmax_fit = 2000;
-ls0 = [200, 8];
-ls_bounds = [120, 1000;   0, 12];
-mid_atten_db = min(0, clamp(p1(2), p1_bounds(2,1), p1_bounds(2,2)));
-ls_bounds(2,2) = min(ls_bounds(2,2), max(0, max_bass_plus_mid_atten_db - abs(mid_atten_db)));
-if ls_bounds(2,2) < ls0(2)
-	ls0(2) = ls_bounds(2,2);
-end
-fprintf('Stage 2 bass gain upper bound = %.2f dB (mid atten %.2f dB, cap %.1f dB)\n', ...
-        ls_bounds(2,2), mid_atten_db, max_bass_plus_mid_atten_db);
-ls = fminsearch(@(p) stage_rms(peq_fixed, shelf_row(eq.PEQ_LS2, p, ls_bounds), ...
-                                eq, fmin_fit, fmax_fit), ls0, opts);
-peq_fixed = [peq_fixed; shelf_row(eq.PEQ_LS2, ls, ls_bounds)];
-fprintf('Stage 2 (LS2): fc=%.1f Hz  g=%.2f dB\n', clamp(ls(1), ls_bounds(1,1), ls_bounds(1,2)), ...
-        clamp(ls(2), ls_bounds(2,1), ls_bounds(2,2)));
-
-%% Widen the fit band for the fine correction stage: below 400 Hz the LS2
-%  already dominates and above the mid we still want to shape the response
-%  out to 7 kHz.
-fmin_fit = 400;
-fmax_fit = 7000;
-
-%% Stage 3: single fine correction across the low/mid band. The higher
-%   frequencies are left to the mid-band FIR, so this biquad can focus on
-%   whatever residual the shelf + mid PN2 left behind.
-%   Params: [fc, gain, Q]. fc [200, 4000] Hz, gain [-6, +12] dB, Q [0.5, 1.0].
-p2_0 = [800, -3, 1.0];
-p2_bounds = [200, 4000; -6, 12;  0.5, 1.0];
-p2 = fminsearch(@(p) stage_rms(peq_fixed, pn_row(p, p2_bounds, eq), eq, fmin_fit, fmax_fit), ...
-                p2_0, opts);
-peq_fixed = [peq_fixed; pn_row(p2, p2_bounds, eq)];
-fprintf('Stage 3 (fine PN2): fc=%.1f Hz  g=%.2f dB  Q=%.2f\n', ...
-        clamp(p2(1), p2_bounds(1,1), p2_bounds(1,2)), ...
-        clamp(p2(2), p2_bounds(2,1), p2_bounds(2,2)), ...
-        clamp(p2(3), p2_bounds(3,1), p2_bounds(3,2)));
-
-eq.peq = peq_fixed;
-end
-
-%% -----------------------------------------------------------------------
 %% FIR configuration for mid-band residual correction
 %% -----------------------------------------------------------------------
 function eq = configure_fir(eq)
-%% The IIR takes care of the coarse bass shelf plus two low/mid PN2
-%  shapers. Whatever residual vs. the target is left after the IIR
+%% The IIR takes care of the bass and the main mid band
+%  corrections. Whatever residual vs. the target is left after the IIR
 %  (fir_compensate_iir = 1 in the defaults) is picked up here by a short
 %  minimum-phase FIR limited to [fmin_fir, fmax_fir], so it does not
 %  spend taps on the LF/HF regions the IIR already handles or where the
@@ -360,7 +304,9 @@ num_responses = 1;
 assign_response = [0 0];
 
 %% IIR blob
-bq_iir = sof_eq_iir_blob_quant(eq.p_z, eq.p_p, eq.p_k);
+qopt = struct('scaling', eq.iir_scaling, 'margin_db', eq.iir_scaling_margin_db, ...
+	      'fs', eq.fs, 'crest', eq.norm_program_noise_crest, 't', eq.norm_program_noise_s);
+bq_iir = sof_eq_iir_blob_quant(eq.p_z, eq.p_p, eq.p_k, qopt);
 bm_iir = sof_eq_iir_blob_merge(channels_in_config, num_responses, ...
                                assign_response, bq_iir);
 bp_iir = sof_eq_iir_blob_pack(bm_iir, 4);  % IPC4
@@ -377,48 +323,7 @@ sof_ucm_blob_write(fullfile(cpath, fir_bin), bp_fir);
 end
 
 %% -----------------------------------------------------------------------
-%% Small helpers used by the IIR stages
-%% -----------------------------------------------------------------------
-function peq = shelf_row(type, p, b)
-peq = [type, clamp(p(1), b(1,1), b(1,2)), clamp(p(2), b(2,1), b(2,2)), 0];
-end
-
-function peq = pn_row(p, b, eq)
-peq = [eq.PEQ_PN2, clamp(p(1), b(1,1), b(1,2)), ...
-                   clamp(p(2), b(2,1), b(2,2)), ...
-                   clamp(p(3), b(3,1), b(3,2))];
-end
-
-function e = stage_rms(peq_fixed, new_row, eq, fmin_fit, fmax_fit)
-eq.peq = [peq_fixed; new_row];
-%% Skip the FIR design pass on every fminsearch evaluation. The stage
-%% objective below only looks at eq.err_db_s and eq.iir_eq_db, which
-%% sof_eq_compute produces before the FIR stage, so designing the FIR
-%% here would just be wasted work inside the optimization loop.
-eq.enable_fir = 0;
-try
-    eq2 = sof_eq_compute(eq);
-catch
-    e = 1e6;
-    return;
-end
-idx = eq2.f >= fmin_fit & eq2.f <= fmax_fit;
-%% eq.err_db_s is the eq-smoothed (logsmooth_eq) target-minus-measurement
-%% error the FIR will pick up. What remains for the FIR after the IIR is
-%% err_db_s - iir_eq_db, so minimizing its shape here fits the IIR against
-%% the same signal the FIR design consumes and applies logsmooth_eq (not
-%% the plot-only logsmooth_plot).
-residual = eq2.err_db_s(idx) - eq2.iir_eq_db(idx);
-residual = residual - mean(residual);
-e = sqrt(mean(residual .^ 2));
-end
-
-function y = clamp(x, lo, hi)
-y = min(hi, max(lo, x));
-end
-
-%% -----------------------------------------------------------------------
-%% UCM product .conf generation and misc string / filesystem helpers
+%% UCM product configuration
 %% -----------------------------------------------------------------------
 function write_product_conf(conf_file, sys_vendor, product_name, endpoint, base, eq)
 ep_cap = capitalize(endpoint);
@@ -435,16 +340,25 @@ fprintf(fid, '# Add bespoke %s equalizer for %s %s\n', endpoint, sys_vendor, pro
 fprintf(fid, '#\n');
 fprintf(fid, '# This file was generated with %s.m\n', mfilename());
 fprintf(fid, '#\n');
-fprintf(fid, '# IIR is defined as parametric equalizer and FIR carries the mid-band residual\n');
-fprintf(fid, '# correction, see:\n');
+fprintf(fid, '# IIR is a high-pass filter and a Levy + Steiglitz-McBride fitted IIR, FIR\n');
+fprintf(fid, '# carries the mid-band residual correction, see:\n');
 fprintf(fid, '# https://github.com/thesofproject/sof/tree/main/src/audio/eq_iir/tune\n');
 fprintf(fid, '#\n');
-fprintf(fid, '# IIR biquad stages:\n');
+fprintf(fid, '# IIR parametric stages:\n');
 fprintf(fid, '#     type    fc [Hz]    gain [dB]      Q\n');
 for i = 1:size(eq.peq, 1)
 	fprintf(fid, '#     %-4s  %8.1f     %+6.2f     %5.2f\n', ...
 	        peq_short_name(eq, eq.peq(i, 1)), ...
 	        eq.peq(i, 2), eq.peq(i, 3), eq.peq(i, 4));
+end
+if ~isempty(eq.iir_extra_zpk)
+	fprintf(fid, '# Fitted IIR poles:\n');
+	p = eq.iir_extra_zpk{2};
+	p = p(imag(p) >= 0);
+	for i = 1:numel(p)
+		fprintf(fid, '#     f = %7.1f Hz  r = %.4f\n', ...
+		        abs(angle(p(i))) * eq.fs / (2 * pi), abs(p(i)));
+	end
 end
 fprintf(fid, '#\n');
 fprintf(fid, '# FIR parameters:\n');
@@ -562,4 +476,53 @@ name = peq_type_name(eq, type_num);
 if strncmp(name, 'PEQ_', 4)
 	name = name(5:end);
 end
+end
+
+
+%% -----------------------------------------------------------------------
+%% Levy + Steiglitz-McBride fit of the IIR biquads
+%% -----------------------------------------------------------------------
+function eq = design_iir_levy_sm(eq, iir_opt)
+%% Fixed HP2 to protect the speaker, then a general IIR of order
+%  2 * n_bq fitted to the rest of the desired response. The desired boost
+%  is limited to max_boost above the mid band level, and narrow boosts to
+%  dip_db above the 1 octave smoothed response, so that the fit does not
+%  fill deep notches that depend on the measurement position. The same
+%  limits are passed to the FIR design with eq.err_max_db so that the FIR
+%  does not restore the boosts that were excluded from the IIR.
+hp_fc = 80;
+opt.n_bq = 3;			% plus the HP2, 4 biquads in total
+opt.fixed = [eq.PEQ_HP2, hp_fc, 0, 0];
+opt.fmin = 150;
+opt.fmax = 8000;
+opt.f_lo = 100;
+opt.f_hi = 12000;
+opt.w_edge = 0.3;
+opt.noct = 1/3;
+opt.max_boost = 12;
+opt.dip_db = 3;
+opt.lambda = 0.75;		% about Bark scale warping at 48 kHz
+opt.iter = 10;
+opt.nfft = 4096;
+fn = fieldnames(iir_opt);
+for i = 1:numel(fn)
+	opt.(fn{i}) = iir_opt.(fn{i});
+end
+
+%% Desired EQ response from a pass with the HP2 only
+eq0 = eq;
+eq0.peq = opt.fixed;
+eq0.iir_extra_zpk = {};
+eq0.enable_fir = 0;
+eq0 = sof_eq_compute(eq0);
+
+[z, p, k, info] = sof_eq_levy_sm_fit(eq0.f, eq0.err_db, eq.fs, opt);
+pp = p(imag(p) >= 0);
+for i = 1:numel(pp)
+	printf('  IIR pole %d: f=%7.1f Hz  r=%.4f\n', i, ...
+	       abs(angle(pp(i))) * eq.fs / (2 * pi), abs(pp(i)));
+end
+eq.peq = opt.fixed;
+eq.iir_extra_zpk = {z, p, k};
+eq.err_max_db = reshape(info.d_max, size(eq0.err_db));
 end

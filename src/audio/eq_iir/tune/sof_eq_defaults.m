@@ -118,6 +118,12 @@ p.fir_norm_offs_db = 0;
 % is this margin below full scale. The norm offsets are applied on top.
 p.norm_program_noise_margin_db = 1.0;
 p.norm_program_noise_crest = 2.0; % EN 50332-1 crest factor 1.8 - 2.2
+% Zeros, poles and gain {z, p, k} of a non-parametric IIR, e.g. from
+% sof_eq_levy_sm_fit(), cascaded after the parametric EQ of peq.
+p.iir_extra_zpk = {};
+% Optional upper limit in dB on f for the total correction of IIR and FIR,
+% e.g. d_max from sof_eq_levy_sm_fit(). Empty for no limit.
+p.err_max_db = [];
 % IIR biquads scaling in sof_eq_iir_blob_quant(), 'sine' scales each biquad
 % to -6 dB peak gain, 'program_noise' scales each biquad output to the
 % programme signal peak with this margin below full scale.
