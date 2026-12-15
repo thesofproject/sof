@@ -51,6 +51,11 @@ switch lower(eq.iir_norm_type)
                 g_iir = 1/m_lin_iir(i1k);
         case 'peak'
                 g_iir = 10^(-m_max_iir/20);
+        case 'program_noise'
+                x_psn = program_noise_signal(eq);
+                [sos, g] = zp2sos(eq.p_z, eq.p_p, eq.p_k);
+                y_iir = sosfilt(sos, x_psn) * g;
+                g_iir = 10^(-eq.norm_program_noise_margin_db/20) / max(abs(y_iir));
         otherwise
                 error('Requested IIR normalization is not supported');
 end
@@ -61,6 +66,18 @@ switch lower(eq.fir_norm_type)
                 g_fir = 1/m_lin_fir(i1k);
         case 'peak'
                 g_fir = 10^(-m_max_fir/20);
+        case 'program_noise'
+                % The FIR input is the normalized IIR output when the IIR
+                % is enabled, so that the margin applies to the EQ output.
+                % The norm offsets are applied after this as linear gains.
+                x_psn = program_noise_signal(eq);
+                if eq.enable_iir
+                        [sos, g] = zp2sos(eq.p_z, eq.p_p, eq.p_k);
+                        x_psn = sosfilt(sos, x_psn) * g * g_iir;
+                end
+                y_fir = filter(eq.b_fir, 1, x_psn);
+                g_fir = 10^(-eq.norm_program_noise_margin_db/20) / ...
+                        max(abs(y_fir));
         otherwise
                 error('Requested FIR normalization is not supported');
 end
@@ -76,6 +93,19 @@ end
 %% Re-compute response after adjusting gain
 eq = sof_eq_compute_tot_response(eq);
 
+end
+
+function x = program_noise_signal(eq)
+% IEC 60268-1 simulated programme signal at 0 dBFS peak, the same signal
+% for the IIR and FIR normalization of one design
+persistent x_cache key_cache
+key = [eq.fs, eq.norm_program_noise_s, eq.norm_program_noise_crest];
+if isempty(x_cache) || ~isequal(key_cache, key)
+        x_cache = sof_iec60268_program_noise(eq.fs, eq.norm_program_noise_s, ...
+                                             eq.norm_program_noise_crest, 1);
+        key_cache = key;
+end
+x = x_cache;
 end
 
 function m_lin = level_norm_fweight(f)

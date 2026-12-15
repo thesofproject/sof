@@ -109,9 +109,15 @@ p.fir_compensate_iir = 1;
 p.p_fmin = 10;
 p.p_fmax = 30e3;
 p.name = '';
-p.iir_norm_type = 'loudness'; % loudness/peak/1k
+p.iir_norm_type = 'loudness'; % loudness/peak/1k/program_noise
 p.iir_norm_offs_db = 0;
-p.fir_norm_type = 'loudness'; % loudness/peak/1k
+p.fir_norm_type = 'loudness'; % loudness/peak/1k/program_noise
 p.fir_norm_offs_db = 0;
+% Normalization 'program_noise': the IEC 60268-1 simulated programme signal
+% at 0 dBFS peak is filtered and the EQ is scaled so that its output peak
+% is this margin below full scale. The norm offsets are applied on top.
+p.norm_program_noise_margin_db = 1.0;
+p.norm_program_noise_crest = 2.0; % EN 50332-1 crest factor 1.8 - 2.2
+p.norm_program_noise_s = 60; % signal length in seconds, peak spread +/-0.4 dB over seeds
 
 end
