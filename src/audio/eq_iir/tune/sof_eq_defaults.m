@@ -118,6 +118,11 @@ p.fir_norm_offs_db = 0;
 % is this margin below full scale. The norm offsets are applied on top.
 p.norm_program_noise_margin_db = 1.0;
 p.norm_program_noise_crest = 2.0; % EN 50332-1 crest factor 1.8 - 2.2
+% IIR biquads scaling in sof_eq_iir_blob_quant(), 'sine' scales each biquad
+% to -6 dB peak gain, 'program_noise' scales each biquad output to the
+% programme signal peak with this margin below full scale.
+p.iir_scaling = 'sine';
+p.iir_scaling_margin_db = 1.0;
 p.norm_program_noise_s = 60; % signal length in seconds, peak spread +/-0.4 dB over seeds
 
 end
