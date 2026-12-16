@@ -286,6 +286,7 @@ graph TD
     PROXY -.selects.-> DHEAP
     PROXY --> MODIPC[SOF_USERSPACE_MOD_IPC_BY_DP_THREAD]
     APP["SOF_USERSPACE_APPLICATION (auto = USERSPACE && !PROXY, needs SOF_VREGIONS)"]
+    APP --> DPFR["ZEPHYR_DP_FAULT_RECOVERY (needs ZEPHYR_DP_SCHEDULER, XTENSA)"]
 ```
 
 Key options:
@@ -298,6 +299,10 @@ Key options:
   `USERSPACE && !SOF_USERSPACE_PROXY` (`depends on SOF_VREGIONS`), used to switch the DP
   scheduler between the `_application` and `_thread` implementations in
   [`schedule/CMakeLists.txt`](../../../schedule/CMakeLists.txt).
+- **`ZEPHYR_DP_FAULT_RECOVERY`** — default `n`. When a DP module thread faults in user mode,
+  only that thread is aborted: its DP task is freed on a per-core kernel work queue, IPCs to the
+  module stop waiting for it, and the host can delete and re-create the module. Without it, a
+  DP thread fault halts the DSP.
 - **`SOF_USERSPACE`** — a separate WIP flag for userspace *modules*; do not confuse with
   `USERSPACE` (the Zephyr option) or `SOF_USERSPACE_LL`.
 

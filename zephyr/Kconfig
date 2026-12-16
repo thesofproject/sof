@@ -309,10 +309,28 @@ config ZEPHYR_DP_SCHEDULER_MIN_STACK_SIZE
          ext_init payload. If the stack size requested in the IPC is
          smaller than this, then the value defined here takes over.
 
+config ZEPHYR_DP_FAULT_RECOVERY
+	bool "Recover from faults of DP module threads"
+	depends on ZEPHYR_DP_SCHEDULER && SOF_USERSPACE_APPLICATION
+	depends on XTENSA && USERSPACE
+	help
+	  When a DP module faults in user mode, abort only its DP thread,
+	  free its DP task on a per-core kernel work queue and keep the
+	  firmware running, so that the host can delete the module and
+	  create it again. IPCs to the faulted module don't wait for the
+	  dead thread: the ones that tear it down succeed, the others fail
+	  with -ENODEV. Without this option, a fault of a DP thread halts
+	  the DSP like any other fatal error.
+
+	  Only CPU exceptions taken in user mode and kernel oopses raised
+	  for a DP thread are recovered from. A fault while the DP thread
+	  holds the DP scheduler lock still blocks DP scheduling on its
+	  core.
+
 config ZEPHYR_DP_FAULT_WQ_STACK_SIZE
 	int "Stack size of the per-core DP fault recovery work queue"
 	default 4096
-	depends on ZEPHYR_DP_SCHEDULER && SOF_USERSPACE_APPLICATION
+	depends on ZEPHYR_DP_FAULT_RECOVERY
 	help
 	  When a DP module faults, only its DP thread is aborted. A kernel
 	  work queue on the core of the faulting thread then frees the

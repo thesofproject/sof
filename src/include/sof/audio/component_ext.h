@@ -195,7 +195,7 @@ static inline int comp_trigger_local(struct comp_dev *dev, int cmd)
 {
 	int ret;
 
-#if CONFIG_ZEPHYR_DP_SCHEDULER
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	/*
 	 * A DP module only loses its task when its DP thread has faulted, see
 	 * scheduler_dp_thread_faulted(). It can't process any more, so it must

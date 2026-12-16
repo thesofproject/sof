@@ -58,7 +58,7 @@ void scheduler_dp_grant(k_tid_t thread_id, uint16_t core)
 		k_thread_access_grant(thread_id, &dp_lock[core]);
 }
 
-#if CONFIG_SOF_USERSPACE_APPLICATION
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 #define DP_FREE_LOCK_INIT(i, _)	Z_MUTEX_INITIALIZER(dp_free_lock[i])
 #define DP_FREE_LOCK_INIT_LIST	LISTIFY(CONFIG_CORE_COUNT, DP_FREE_LOCK_INIT, (,))
 
@@ -76,7 +76,7 @@ void scheduler_dp_free_lock_grant(k_tid_t thread_id, uint16_t core)
 	if (thread_id)
 		k_thread_access_grant(thread_id, &dp_free_lock[core]);
 }
-#endif /* CONFIG_SOF_USERSPACE_APPLICATION */
+#endif /* CONFIG_ZEPHYR_DP_FAULT_RECOVERY */
 
 /* dummy LL task - to start LL on secondary cores */
 static enum task_state scheduler_dp_ll_tick_dummy(void *data)
@@ -321,7 +321,7 @@ __cold int scheduler_dp_init(void)
 
 	scheduler_init(SOF_SCHEDULE_DP, &schedule_dp_ops, dp_sch);
 
-#if CONFIG_SOF_USERSPACE_APPLICATION
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	int ret = scheduler_dp_fault_wq_init();
 
 	if (ret < 0)

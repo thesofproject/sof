@@ -172,8 +172,11 @@ static void ipc_thread_unflatten_run(struct processing_module *pmod, struct ipc4
 	}
 }
 
-/* How long an IPC waits for the DP thread, and how often it checks for a fault meanwhile */
+/* How long an IPC waits for the DP thread */
 #define DP_THREAD_IPC_TIMEOUT_MS	100
+
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+/* How often an IPC checks for a fault of the DP thread while it waits */
 #define DP_THREAD_IPC_POLL_MS		5
 
 /*
@@ -261,6 +264,58 @@ static int scheduler_dp_thread_ipc_wait(struct processing_module *pmod, unsigned
 
 	return ret;
 }
+#else
+/**
+ * @brief Whether the DP thread of a module has faulted.
+ *
+ * Without CONFIG_ZEPHYR_DP_FAULT_RECOVERY a fault of a DP thread halts the DSP,
+ * so an IPC never finds a faulted DP thread.
+ *
+ * @param[in] pmod The module.
+ * @return Always false.
+ */
+static inline bool scheduler_dp_task_faulted(struct processing_module *pmod)
+{
+	ARG_UNUSED(pmod);
+
+	return false;
+}
+
+/**
+ * @brief Result of an IPC to a module whose DP thread has faulted.
+ *
+ * Not reached without CONFIG_ZEPHYR_DP_FAULT_RECOVERY: there is no faulted DP
+ * thread, and scheduler_dp_task_ipc_params() doesn't return -ENODEV.
+ *
+ * @param[in] pmod The module.
+ * @param[in] cmd The IPC command.
+ * @param[in] param The IPC parameters.
+ * @return -ENODEV.
+ */
+static inline int scheduler_dp_faulted_ipc_ret(struct processing_module *pmod, unsigned int cmd,
+					       const union scheduler_dp_thread_ipc_param *param)
+{
+	ARG_UNUSED(pmod);
+	ARG_UNUSED(cmd);
+	ARG_UNUSED(param);
+
+	return -ENODEV;
+}
+
+/**
+ * @brief Wait for the DP thread to give dp_sync, for up to DP_THREAD_IPC_TIMEOUT_MS.
+ *
+ * @param[in] pmod The module.
+ * @param[in] core The core of its DP thread.
+ * @return 0 when the DP thread gave dp_sync, -EAGAIN on timeout.
+ */
+static inline int scheduler_dp_thread_ipc_wait(struct processing_module *pmod, unsigned int core)
+{
+	ARG_UNUSED(pmod);
+
+	return k_sem_take(&dp_sync[core], K_MSEC(DP_THREAD_IPC_TIMEOUT_MS));
+}
+#endif /* CONFIG_ZEPHYR_DP_FAULT_RECOVERY */
 
 /* Signal an IPC and wait for processing completion */
 int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,

@@ -73,11 +73,13 @@ static void dp_mdom_free(struct k_mem_domain *mdom)
 #define DP_SYNC_INIT_LIST	LISTIFY(CONFIG_CORE_COUNT, DP_SYNC_INIT, (,))
 STRUCT_SECTION_ITERABLE_ARRAY(k_sem, dp_sync, CONFIG_CORE_COUNT) = { DP_SYNC_INIT_LIST };
 
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 /* State of a DP task record */
 enum scheduler_dp_task_kobj_state {
 	DP_KOBJ_ALIVE = 0,	/* the DP thread is running, 0 so zeroed records are alive */
 	DP_KOBJ_FAULTED,	/* the DP thread faulted, queued for the fault recovery */
 };
+#endif
 
 /*
  * Kernel-only record of the kernel objects owned by a DP task.
@@ -98,17 +100,41 @@ struct scheduler_dp_task_kobj {
 	struct k_thread *thread;
 	k_thread_stack_t *stack;	/* the DP thread stack, pdata->p_stack is user-writable */
 	struct ipc4_flat *flat;		/* IPC parameter area in task memory */
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	struct task_dp_pdata *pdata;	/* in task memory, only written for the fault hint */
+#endif
 	void *config_data;		/* LARGE_CONFIG_GET reply buffer in task memory */
 	struct k_mem_domain *mdom;
 	struct k_mem_partition mpart[SOF_DP_PART_TYPE_COUNT];
 	uint32_t comp_id;
 	uint16_t core;
 	uint32_t gen;			/* unique per record, see dp_task_kobj_take() */
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	enum scheduler_dp_task_kobj_state state;
 	struct list_item faulted;	/* in dp_fault_wq::faulted while DP_KOBJ_FAULTED */
+#endif
 };
 
+/**
+ * @brief Whether the DP thread of a DP task record is alive.
+ *
+ * Without CONFIG_ZEPHYR_DP_FAULT_RECOVERY a fault of a DP thread halts the DSP,
+ * so every record is alive.
+ *
+ * @param[in] kobj DP task record.
+ * @return false if the DP thread of @p kobj has faulted, true otherwise.
+ */
+static inline bool dp_task_kobj_alive(const struct scheduler_dp_task_kobj *kobj)
+{
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+	return kobj->state == DP_KOBJ_ALIVE;
+#else
+	ARG_UNUSED(kobj);
+	return true;
+#endif
+}
+
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 /*
  * Per-core DP fault recovery work queue. Allocated from the kernel heap, not
  * defined statically, so that its thread isn't a kernel object and doesn't
@@ -125,6 +151,7 @@ struct dp_fault_wq {
 static struct dp_fault_wq *dp_fault_wq[CONFIG_CORE_COUNT];
 static K_KERNEL_STACK_ARRAY_DEFINE(dp_fault_wq_stack, CONFIG_CORE_COUNT,
 				   CONFIG_ZEPHYR_DP_FAULT_WQ_STACK_SIZE);
+#endif /* CONFIG_ZEPHYR_DP_FAULT_RECOVERY */
 
 static struct list_item dp_task_kobj_list = LIST_INIT(dp_task_kobj_list);
 static struct k_spinlock dp_task_kobj_lock;
@@ -155,6 +182,7 @@ static struct scheduler_dp_task_kobj *dp_task_kobj_find(const struct task *task)
 	return NULL;
 }
 
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 /* Find the record of the DP thread @thread, caller holds dp_task_kobj_lock */
 static struct scheduler_dp_task_kobj *dp_task_kobj_find_thread(const struct k_thread *thread)
 {
@@ -169,6 +197,7 @@ static struct scheduler_dp_task_kobj *dp_task_kobj_find_thread(const struct k_th
 
 	return NULL;
 }
+#endif
 
 /* Copy the record for @mod to @copy */
 static bool dp_task_kobj_peek_mod(const struct processing_module *mod,
@@ -227,12 +256,14 @@ dp_task_kobj_take(const struct task *task, const struct scheduler_dp_task_kobj *
 
 	if (kobj) {
 		list_item_del(&kobj->list);
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 		/*
 		 * A faulted record still queued for the fault recovery, the
 		 * recovery work must not find it after it is freed. A no-op
 		 * if it isn't queued: the item is then linked to itself.
 		 */
 		list_item_del(&kobj->faulted);
+#endif
 	}
 
 	k_spin_unlock(&dp_task_kobj_lock, key);
@@ -411,7 +442,10 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	 * it into pdata for the DP thread.
 	 */
 	struct task_dp_pdata *pdata = &task_memory->pdata;
-	/* zeroed: a new record is DP_KOBJ_ALIVE and fields added later start as NULL */
+	/*
+	 * zeroed: fields added later start as 0 or NULL, and with the DP fault
+	 * recovery a new record is DP_KOBJ_ALIVE
+	 */
 	struct scheduler_dp_task_kobj *kobj = rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT,
 						      sizeof(*kobj));
 
@@ -428,7 +462,9 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	kobj->orig_drv = drv;
 	/* the stack is freed from here, see dp_task_kobj_release(): pdata is user-writable */
 	kobj->stack = p_stack;
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	list_init(&kobj->faulted);
+#endif
 	kobj->core = core;
 	comp_id = mod->dev->ipc_config.id;
 	kobj->comp_id = comp_id;
@@ -446,7 +482,9 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	kobj->flat = &task_memory->flat;
 	pdata->flat = kobj->flat;
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	kobj->pdata = pdata;
+#endif
 
 	kobj->event = k_object_alloc(K_OBJ_EVENT);
 	if (!kobj->event) {
@@ -504,8 +542,10 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	k_thread_access_grant(thread_ipc, kobj->event, thread_id, p_stack, &dp_sync[core]);
 	scheduler_dp_grant(thread_ipc, core);
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	/* the IPC user thread frees DP tasks, see pipeline_comp_dp_task_free() */
 	scheduler_dp_free_lock_grant(thread_ipc, core);
+#endif
 	scheduler_dp_grant(zephyr_ll_domain_thread(), core);
 #endif
 
@@ -614,7 +654,7 @@ e_tmem:
 /*
  * Get the objects needed to send an IPC to the DP thread of @mod from the
  * kernel-only record. Returns -EINVAL if @mod has no DP task, -ENODEV if its
- * DP thread has faulted.
+ * DP thread has faulted, which only happens with CONFIG_ZEPHYR_DP_FAULT_RECOVERY.
  */
 int scheduler_dp_task_ipc_params(const struct processing_module *mod, struct k_event **event,
 				 struct ipc4_flat **flat, const void **config_data,
@@ -625,7 +665,7 @@ int scheduler_dp_task_ipc_params(const struct processing_module *mod, struct k_e
 	if (!dp_task_kobj_peek_mod(mod, &kobj))
 		return -EINVAL;
 
-	if (kobj.state != DP_KOBJ_ALIVE)
+	if (!dp_task_kobj_alive(&kobj))
 		return -ENODEV;
 
 	*event = kobj.event;
@@ -651,7 +691,7 @@ int z_impl_scheduler_dp_kick(const struct scheduler_dp_kick *kicks, uint32_t cou
 	for (i = 0; i < count; i++) {
 		kobj = dp_task_kobj_find(kicks[i].task);
 		/* a faulted DP thread is dead, its objects are about to be freed */
-		if (!kobj || kobj->core != core || kobj->state != DP_KOBJ_ALIVE) {
+		if (!kobj || kobj->core != core || !dp_task_kobj_alive(kobj)) {
 			skipped++;
 			continue;
 		}
@@ -686,7 +726,7 @@ unsigned int scheduler_dp_task_count(unsigned int core)
 	 */
 	list_for_item(item, &dp_task_kobj_list) {
 		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
-		if (kobj->core == core && kobj->state == DP_KOBJ_ALIVE &&
+		if (kobj->core == core && dp_task_kobj_alive(kobj) &&
 		    task_is_active(kobj->task))
 			count++;
 	}
@@ -696,6 +736,7 @@ unsigned int scheduler_dp_task_count(unsigned int core)
 	return count;
 }
 
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 /*
  * DP fault recovery
  *
@@ -1037,6 +1078,7 @@ bool scheduler_dp_thread_faulted(k_tid_t thread)
 
 	return true;
 }
+#endif /* CONFIG_ZEPHYR_DP_FAULT_RECOVERY */
 
 #if CONFIG_SOF_BOOT_TEST_STANDALONE
 /* Add a DP task record for zephyr/test/userspace/test_dp_kick.c */
@@ -1053,7 +1095,9 @@ int scheduler_dp_test_record_add(struct task *task, struct k_event *event,
 	kobj->event = event;
 	kobj->thread = thread;
 	kobj->core = core;
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	list_init(&kobj->faulted);
+#endif
 	dp_task_kobj_add(kobj);
 
 	return 0;

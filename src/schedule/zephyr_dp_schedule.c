@@ -50,7 +50,7 @@ void scheduler_dp_unlock(unsigned int key)
 	k_sem_give(&dp_lock[key]);
 }
 
-#if CONFIG_SOF_USERSPACE_APPLICATION
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 void scheduler_dp_free_lock(uint16_t core)
 {
 	k_mutex_lock(&dp_free_lock[core], K_FOREVER);
@@ -95,7 +95,7 @@ void scheduler_dp_tick_cancel_idle(uint16_t core)
 	user_ll_unlock_sched(core);
 #endif
 }
-#endif
+#endif /* CONFIG_ZEPHYR_DP_FAULT_RECOVERY */
 
 #if CONFIG_SOF_USERSPACE_APPLICATION && CONFIG_SOF_USERSPACE_LL
 /* Runs in the LL user thread, see scheduler_dp_ll_post_tick() documentation */
