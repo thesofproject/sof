@@ -54,7 +54,12 @@ p.amax_fir =  20;
 p.amin_fir = -20;
 p.fir_beta = 8;
 p.fir_length = 63;
-p.fir_minph = 0; % 0 = linear phase, 1 = minimum phase
+p.fir_minph = 0; % 0 = linear phase, 1 = minimum phase, 2 = automatic
+% With fir_minph = 2 both FIR types are designed and the minimum phase FIR
+% is used unless its RMS deviation from the target exceeds the linear
+% phase FIR deviation by more than this.
+p.fir_minph_tol_db = 0.5;
+p.fir_minph_used = [];
 % Adjust fmin_fir, fmax_fir automatically for least gain loss in FIR
 p.fir_autoband = 1;
 p.enable_fir = 0;

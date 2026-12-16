@@ -41,7 +41,8 @@ function sof_ucm2_eq_generate(sys_vendor, product_name, endpoint, meas_file, iir
 %   fitted to the desired response with the classic Levy equation error
 %   method and Steiglitz-McBride iterations on a frequency warped axis,
 %   see sof_eq_levy_sm_fit.m. A short minimum phase FIR corrects the
-%   residual in the mid band. The IIR and
+%   residual in the mid band, a linear phase FIR is used if the minimum
+%   phase design deviates more from the target. The IIR and
 %   FIR levels and the IIR biquads scaling are set with the IEC 60268-1
 %   simulated programme signal so that a 0 dBFS peak signal does not clip
 %   in the EQ, with eq.norm_program_noise_margin_db margin. The output
@@ -276,10 +277,11 @@ function eq = configure_fir(eq)
 %  (fir_compensate_iir = 1 in the defaults) is picked up here by a short
 %  minimum-phase FIR limited to [fmin_fir, fmax_fir], so it does not
 %  spend taps on the LF/HF regions the IIR already handles or where the
-%  measurement is unreliable.
+%  measurement is unreliable. The linear phase FIR is used instead if the
+%  minimum phase design fails to follow the target.
 eq.fir_length = 63;
 eq.fir_beta = 10;
-eq.fir_minph = 1;
+eq.fir_minph = 2;
 eq.fir_autoband = 0;
 eq.fmin_fir = 400;
 eq.fmax_fir = 7000;
@@ -364,7 +366,7 @@ fprintf(fid, '#\n');
 fprintf(fid, '# FIR parameters:\n');
 fprintf(fid, '#     length      = %d taps\n', eq.fir_length);
 fprintf(fid, '#     kaiser beta = %g\n', eq.fir_beta);
-fprintf(fid, '#     minph       = %d\n', eq.fir_minph);
+fprintf(fid, '#     minph       = %d\n', eq.fir_minph_used);
 fprintf(fid, '#     band        = [%g, %g] Hz\n', eq.fmin_fir, eq.fmax_fir);
 fprintf(fid, '\n');
 fprintf(fid, '%s "%s"\n', iir_key, iir_path);

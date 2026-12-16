@@ -99,12 +99,19 @@ if eq.enable_fir
                 get_fir_target(eq.f, eq.err2_db, eq.fmin_fir, eq.fmax_fir, ...
                 eq.amin_fir, eq.amax_fir, eq.logsmooth_noct, eq.fir_autoband);
 
-        if eq.fir_minph
-                eq.b_fir = compute_minph_fir(eq.f, eq.t_fir_db, ...
-                        eq.fir_length, eq.fs, eq.fir_beta);
-        else
+        switch eq.fir_minph
+        case 0
                 eq.b_fir = compute_linph_fir(eq.f, eq.t_fir_db, ...
                         eq.fir_length, eq.fs, eq.fir_beta);
+                eq.fir_minph_used = 0;
+        case 1
+                eq.b_fir = compute_minph_fir(eq.f, eq.t_fir_db, ...
+                        eq.fir_length, eq.fs, eq.fir_beta);
+                eq.fir_minph_used = 1;
+        case 2
+                [eq.b_fir, eq.fir_minph_used] = select_fir(eq);
+        otherwise
+                error('Unknown eq.fir_minph %d', eq.fir_minph);
         end
 else
         eq.b_fir = 1;
@@ -340,6 +347,50 @@ if length(b) < taps
         % Append to even length
         b = [b 0];
 end
+end
+
+function [b_fir, minph] = select_fir(eq)
+%% Design both the minimum phase and the linear phase FIR and use the
+%  minimum phase FIR unless its RMS deviation from the target in the FIR
+%  band exceeds the linear phase FIR deviation by more than
+%  eq.fir_minph_tol_db. The minimum phase design from the roots of a long
+%  polynomial can fail in difficult cases, the linear phase design is
+%  robust. The level is excluded from the deviation since the FIR is
+%  normalized later.
+b_min = compute_minph_fir(eq.f, eq.t_fir_db, eq.fir_length, eq.fs, eq.fir_beta);
+b_lin = compute_linph_fir(eq.f, eq.t_fir_db, eq.fir_length, eq.fs, eq.fir_beta);
+band = eq.f >= eq.fmin_fir & eq.f <= eq.fmax_fir;
+[rms_min, max_min] = fir_deviation(b_min, eq.f(band), eq.t_fir_db(band), eq.fs);
+[rms_lin, max_lin] = fir_deviation(b_lin, eq.f(band), eq.t_fir_db(band), eq.fs);
+fprintf('FIR deviation from target in [%.0f, %.0f] Hz: minimum phase %.2f dB RMS %.2f dB max, linear phase %.2f dB RMS %.2f dB max\n', ...
+        eq.fmin_fir, eq.fmax_fir, rms_min, max_min, rms_lin, max_lin);
+if ~isfinite(rms_lin) && ~isfinite(rms_min)
+        error('Both minimum and linear phase FIR designs failed');
+end
+if isfinite(rms_min) && ~(rms_min > rms_lin + eq.fir_minph_tol_db)
+        b_fir = b_min;
+        minph = 1;
+        fprintf('Using the minimum phase FIR.\n');
+else
+        b_fir = b_lin;
+        minph = 0;
+        fprintf('Warning: Using the linear phase FIR, the minimum phase design deviates more from the target.\n');
+end
+end
+
+function [d_rms, d_max] = fir_deviation(b, f, t_db, fs)
+%% RMS and max deviation in dB of the FIR response from the target with
+%  the mean level difference removed. Inf for an invalid FIR.
+if isempty(b) || ~all(isfinite(b)) || ~any(b)
+        d_rms = Inf;
+        d_max = Inf;
+        return
+end
+h_db = 20 * log10(abs(freqz(b, 1, f, fs)) + 1e-12);
+d = h_db(:) - t_db(:);
+d = d - mean(d);
+d_rms = sqrt(mean(d .^ 2));
+d_max = max(abs(d));
 end
 
 function b_fir = compute_minph_fir(f, m_db, fir_length, fs, beta)
