@@ -86,17 +86,12 @@ plot_fr = 0;
 %  This a simple implementation of zp2sos() function. It is not used here due
 %  to utilization of rather strong scaling and resulting low SNR with the
 %  available word length in EQ in SOF. This poles and zeros allocation to
-%  biquads is base only in ascending sort of angular frequency.
-sz = length(eq_z);
-sp = length(eq_p);
-sk = length(eq_k);
-nb = max(sz, sp)/2;
-az = angle(eq_z);
-ap = angle(eq_p);
-[~, iz] = sort(abs(az));
-[~, ip] = sort(abs(ap));
-eq_z = eq_z(iz);
-eq_p = eq_p(ip);
+%  biquads is base only in ascending sort of angular frequency. The roots
+%  are grouped first into complex conjugate pairs and pairs of real roots
+%  so that every biquad has real coefficients.
+nb = ceil(max(length(eq_z), length(eq_p)) / 2);
+eq_z = pair_roots(eq_z, 2 * nb);
+eq_p = pair_roots(eq_p, 2 * nb);
 sos = zeros(nb, 6);
 for i = 1:nb
         j = 2*(i-1)+1;
@@ -105,8 +100,8 @@ for i = 1:nb
         else
                 [b, a] = zp2tf(eq_z(j:j+1), eq_p(j:j+1), 1);
         end
-        sos(i,1:3) = b;
-        sos(i,4:6) = a;
+        sos(i,1:3) = real(b);
+        sos(i,4:6) = real(a);
 end
 gain = 1;
 
@@ -180,4 +175,41 @@ for n=1:nbr_sections
 
 end
 
+end
+
+function r = pair_roots(r, n)
+% Order the roots for the biquads, padded with roots at origin to length n.
+% Complex roots are taken as conjugate pairs, the real roots in pairs of
+% two in ascending order of angle. The pairs are then sorted by ascending
+% angular frequency.
+r = r(:);
+r = [r; zeros(n - numel(r), 1)];
+is_real = abs(imag(r)) <= 1e-9 * max(1, abs(r));
+rr = real(r(is_real));
+rc = r(~is_real);
+cp = rc(imag(rc) > 0);
+cn = rc(imag(rc) < 0);
+if numel(cp) ~= numel(cn)
+	error('Complex roots are not in conjugate pairs');
+end
+pairs = zeros(0, 2);
+keys = [];
+for i = 1:numel(cp)
+	[d, j] = min(abs(cn - conj(cp(i))));
+	if d > 1e-6 * max(1, abs(cp(i)))
+		error('No complex conjugate found for root %s', num2str(cp(i)));
+	end
+	cn(j) = [];
+	pairs(end + 1, :) = [cp(i), conj(cp(i))];
+	keys(end + 1) = abs(angle(cp(i)));
+end
+[~, i] = sort(abs(angle(rr)));
+rr = rr(i);
+for i = 1:2:numel(rr)
+	pairs(end + 1, :) = [rr(i), rr(i + 1)];
+	keys(end + 1) = mean(abs(angle(rr(i:i + 1))));
+end
+[~, i] = sort(keys);
+pairs = pairs(i, :);
+r = reshape(pairs.', [], 1);
 end
