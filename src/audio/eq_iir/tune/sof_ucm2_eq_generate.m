@@ -12,7 +12,9 @@ function sof_ucm2_eq_generate(sys_vendor, product_name, endpoint, meas_file, iir
 %                verbatim for the .conf file name.
 %   ENDPOINT     Endpoint being tuned, e.g. 'speaker' or 'headphone'. Used
 %                lower case in blob file names and capitalized in the
-%                Define.PostMixer<Endpoint>Playback... UCM keys.
+%                Define.PostMixerAnalogPlayback<Endpoint>... (HDA) and
+%                Define.PostMixer<Endpoint>Playback... (SoundWire) UCM
+%                keys. Both are written so the file suits either type.
 %   MEAS_FILE    Path to a comma separated numbers text file whose first
 %                column is the measurement frequency in Hz and whose
 %                remaining columns are one or more measured magnitude
@@ -329,8 +331,14 @@ end
 %% -----------------------------------------------------------------------
 function write_product_conf(conf_file, sys_vendor, product_name, endpoint, base, eq)
 ep_cap = capitalize(endpoint);
-iir_key = sprintf('Define.PostMixer%sPlaybackIirBlob', ep_cap);
-fir_key = sprintf('Define.PostMixer%sPlaybackFirBlob', ep_cap);
+% The SOF UCM dsp.conf uses different variable names for the HDA analog
+% and the SoundWire endpoints, e.g. PostMixerAnalogPlaybackSpeakerIirBlob
+% vs. PostMixerSpeakerPlaybackIirBlob. Define both so the same generated
+% file works with either codec type, the unused pair is ignored by UCM.
+iir_keys = {sprintf('Define.PostMixerAnalogPlayback%sIirBlob', ep_cap), ...
+            sprintf('Define.PostMixer%sPlaybackIirBlob', ep_cap)};
+fir_keys = {sprintf('Define.PostMixerAnalogPlayback%sFirBlob', ep_cap), ...
+            sprintf('Define.PostMixer%sPlaybackFirBlob', ep_cap)};
 iir_path = sprintf('/usr/share/alsa/ucm2/blobs/sof/ipc4/eq_iir/%s_iir.bin', base);
 fir_path = sprintf('/usr/share/alsa/ucm2/blobs/sof/ipc4/eq_fir/%s_fir.bin', base);
 
@@ -369,8 +377,13 @@ fprintf(fid, '#     kaiser beta = %g\n', eq.fir_beta);
 fprintf(fid, '#     minph       = %d\n', eq.fir_minph_used);
 fprintf(fid, '#     band        = [%g, %g] Hz\n', eq.fmin_fir, eq.fmax_fir);
 fprintf(fid, '\n');
-fprintf(fid, '%s "%s"\n', iir_key, iir_path);
-fprintf(fid, '%s "%s"\n', fir_key, fir_path);
+fprintf(fid, '# HDA analog endpoint\n');
+fprintf(fid, '%s "%s"\n', iir_keys{1}, iir_path);
+fprintf(fid, '%s "%s"\n', fir_keys{1}, fir_path);
+fprintf(fid, '\n');
+fprintf(fid, '# SoundWire endpoint\n');
+fprintf(fid, '%s "%s"\n', iir_keys{2}, iir_path);
+fprintf(fid, '%s "%s"\n', fir_keys{2}, fir_path);
 fclose(fid);
 fprintf('Wrote %s\n', conf_file);
 end
