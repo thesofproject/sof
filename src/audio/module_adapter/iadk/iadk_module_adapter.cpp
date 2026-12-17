@@ -7,6 +7,7 @@
 #include <iadk_module_adapter.h>
 #include <system_error.h>
 #include <errno.h>
+#include <module/audio/audio_stream.h>
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
 #include <sof/audio/module_adapter/iadk/iadk_execution_context.h>
@@ -58,7 +59,7 @@ int IadkModuleAdapter::IadkModuleAdapter_Process(struct sof_source **sources,
 		intel_adsp::OutputStreamBuffer output_stream_buffers[OUTPUT_PIN_COUNT];
 		for (int i = 0; i < (int)num_of_sources; i++) {
 			uint8_t *input, *input_start;
-			size_t input_end, i_size;
+			size_t buf_size, i_size, to_wrap;
 
 			intel_adsp::InputStreamFlags flags = {};
 			i_size = source_get_data_available(sources[i]);
@@ -68,9 +69,12 @@ int IadkModuleAdapter::IadkModuleAdapter_Process(struct sof_source **sources,
 				i_size = min_available;
 
 			ret = source_get_data(sources[i], i_size, (const void **)&input,
-					      (const void **)&input_start, &input_end);
+					      (const void **)&input_start, &buf_size);
 			if (ret != 0)
 				return ret;
+
+			to_wrap = cir_buf_bytes_without_wrap(input, input_start + buf_size);
+			i_size = MIN(i_size, to_wrap);
 
 			const intel_adsp::InputStreamBuffer isb_data(
 				(uint8_t *)input, i_size, flags);
@@ -79,13 +83,16 @@ int IadkModuleAdapter::IadkModuleAdapter_Process(struct sof_source **sources,
 
 		for (int i = 0; i < num_of_sinks; i++) {
 			uint8_t *output, *output_start;
-			size_t output_end, o_size;
+			size_t buf_size, o_size, to_wrap;
 
 			o_size = sink_get_free_size(sinks[i]);
 			ret = sink_get_buffer(sinks[i], o_size, (void **)&output,
-					(void **)&output_start, &output_end);
+					(void **)&output_start, &buf_size);
 			if (ret != 0)
 				return ret;
+
+			to_wrap = cir_buf_bytes_without_wrap(output, output_start + buf_size);
+			o_size = MIN(o_size, to_wrap);
 
 			const intel_adsp::OutputStreamBuffer osb_data(
 					(uint8_t *)output, o_size);
