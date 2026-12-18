@@ -26,6 +26,9 @@
 #include <ipc4/base_fw.h>
 
 #include <sof/schedule/zephyr_dp_schedule.h>
+#if CONFIG_SOF_USERSPACE_LL
+#include <sof/schedule/zephyr_ll.h>
+#endif
 
 #include <zephyr/kernel/thread.h>
 
@@ -302,9 +305,19 @@ __cold int scheduler_dp_init(void)
 	scheduler_init(SOF_SCHEDULE_DP, &schedule_dp_ops, dp_sch);
 
 	/* init src of DP tick */
+#if CONFIG_SOF_USERSPACE_LL
+	/*
+	 * dp_sch is in the kernel RW area and the user threads of the other
+	 * cores run when a secondary core powers up, so do not go through
+	 * schedule_task_init_ll(), which reads the task back
+	 */
+	return zephyr_ll_task_init_kernel(&dp_sch->ll_tick_src, SOF_UUID(dp_sched_uuid),
+					  scheduler_dp_ll_tick_dummy, dp_sch, cpu_get_id());
+#else
 	return schedule_task_init_ll(&dp_sch->ll_tick_src,
 				     SOF_UUID(dp_sched_uuid),
 				     SOF_SCHEDULE_LL_TIMER,
 				     0, scheduler_dp_ll_tick_dummy, dp_sch,
 				     cpu_get_id(), 0);
+#endif
 }

@@ -126,6 +126,60 @@ static int zephyr_ll_task_sem_free_pdata(struct task *task, struct zephyr_ll_pda
 	 */
 	return ret;
 }
+
+int zephyr_ll_task_init_kernel(struct task *task, const struct sof_uuid_entry *uid,
+			       enum task_state (*run)(void *data), void *data, uint16_t core)
+{
+	struct schedulers **schedulers = arch_user_schedulers_get_for_core(core);
+	struct zephyr_ll_pdata *pdata;
+	struct schedule_data *sch = NULL;
+	struct list_item *slist;
+	int ret;
+
+	__ASSERT_NO_MSG(!k_is_user_context());
+
+	if (core >= CONFIG_CORE_COUNT || !schedulers || !*schedulers)
+		return -ENODEV;
+
+	/* the kernel copy of the scheduler list, its entries are read-only to users */
+	list_for_item(slist, &(*schedulers)->list) {
+		struct schedule_data *s = container_of(slist, struct schedule_data, list);
+
+		if (s->type == SOF_SCHEDULE_LL_TIMER) {
+			sch = s;
+			break;
+		}
+	}
+
+	if (!sch)
+		return -ENODEV;
+
+	/*
+	 * The task and its data are in the kernel RW area, which LL user
+	 * threads can write, so they are only written here, never read back.
+	 */
+	pdata = zephyr_ll_karea_alloc(ZEPHYR_LL_KAREA_RW, SOF_MEM_FLAG_COHERENT,
+				      sizeof(*pdata), 0);
+	if (!pdata)
+		return -ENOMEM;
+
+	memset(pdata, 0, sizeof(*pdata));
+	ret = zephyr_ll_task_sem_alloc_pdata(task, pdata);
+	if (ret < 0)
+		return ret;
+
+	memset(task, 0, sizeof(*task));
+	task->sch = sch;
+	task->uid = uid;
+	task->type = SOF_SCHEDULE_LL_TIMER;
+	task->core = core;
+	task->state = SOF_TASK_STATE_INIT;
+	task->ops.run = run;
+	task->data = data;
+	task->priv_data = pdata;
+
+	return 0;
+}
 #else /* CONFIG_SOF_USERSPACE_LL */
 static struct list_item zephyr_ll_task_sem_list = LIST_INIT(zephyr_ll_task_sem_list);
 
