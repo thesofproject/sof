@@ -262,6 +262,23 @@ jobs:
           done
           exit $rc
 
+      # Fails when kernel code references user-space code outside of the
+      # [kernel-user-refs] and [kernel-user-baseline] sections of
+      # scripts/kernel_user_partition.txt, see scripts/check_kernel_calls.py
+      - name: kernel to user-space reference check
+        if: always()
+        env:
+          PLATFORMS: ${{ matrix.IPC_platforms }}
+        run: |
+          rc=0
+          for p in $PLATFORMS; do
+            test -f build-"$p"/build.ninja || continue
+            printf '\n==== %s ====\n' "$p"
+            ZEPHYR_BASE="$(pwd)"/zephyr \
+              python3 sof/scripts/check_kernel_calls.py --strict --summary build-"$p" || rc=1
+          done
+          exit $rc
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         if: always()
