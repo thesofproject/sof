@@ -276,12 +276,46 @@ __cold int ipc4_init_module_instance(struct ipc4_message_request *ipc4)
 }
 
 
+#if CONFIG_SOF_USERSPACE_LL
+/*
+ * Reply buffer of the base firmware large config handlers. ipc->comp_data is
+ * in the kernel RW area of the LL region, which the LL and IPC user threads
+ * can write, and the handlers read back what they wrote, such as TLV lengths
+ * and counters. So build base firmware replies in kernel memory. Only used by
+ * the IPC handlers in kernel mode, which are serialized, and only through the
+ * uncached alias, as comp_data, because the reply can be built on another
+ * core than the one sending it.
+ *
+ * The vendor config getters can write a whole value past the DSPBOX, whatever
+ * maximum the host asked for, so there is room for one more. Such a reply is
+ * not sent, being too long.
+ */
+static uint8_t basefw_reply[2 * SOF_IPC_MSG_MAX_SIZE] __aligned(PLATFORM_DCACHE_ALIGN);
+
+/*
+ * The buffer was zeroed at boot through its cached alias. Drop those cache
+ * lines before it is used through the uncached alias, or their write-back
+ * would overwrite a reply.
+ */
+static int basefw_reply_init(void)
+{
+	sys_cache_data_flush_and_invd_range(basefw_reply, sizeof(basefw_reply));
+	return 0;
+}
+SYS_INIT(basefw_reply_init, PRE_KERNEL_2, 0);
+#endif
+
 __cold int ipc4_get_large_config_module_instance(struct ipc4_message_request *ipc4)
 {
 	struct ipc4_module_large_config_reply reply;
 	const struct ipc4_module_large_config *config =
 		(const struct ipc4_module_large_config *)ipc4;
+#if CONFIG_SOF_USERSPACE_LL
+	char *data = config->primary.r.module_id ? ipc_ks(ipc_get())->comp_data :
+		     sys_cache_uncached_ptr_get((__sparse_force void __sparse_cache *)basefw_reply);
+#else
 	char *data = ipc_ks(ipc_get())->comp_data;
+#endif
 	const struct comp_driver *drv;
 	struct comp_dev *dev = NULL;
 	uint32_t data_offset;

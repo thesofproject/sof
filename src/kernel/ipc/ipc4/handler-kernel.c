@@ -74,10 +74,12 @@ static inline struct ipc4_message_request *ipc4_get_message_request(void)
 
 static inline void ipc4_send_reply(struct ipc4_message_reply *reply)
 {
-	struct ipc *ipc = ipc_get();
-	char *data = ipc_ks(ipc)->comp_data;
-
-	ipc_msg_send(&msg_reply, data, true);
+	/*
+	 * The handler left the reply data in msg_reply.tx_data, usually the
+	 * IPC data buffer, with user-space LL a kernel buffer for the base
+	 * firmware: pass the same pointer, so nothing is copied over it.
+	 */
+	ipc_msg_send(&msg_reply, msg_reply.tx_data, true);
 }
 
 __cold static bool is_any_ppl_active(void)
