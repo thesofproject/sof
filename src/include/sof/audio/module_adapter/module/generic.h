@@ -637,10 +637,24 @@ int module_ext_init_decode(const struct comp_driver *drv, struct module_ext_init
 	return 0;
 }
 #endif
+struct vregion;
+
+/**
+ * \brief Initialize the configuration of a module from its init request.
+ * \param[in] dev Component of the module.
+ * \param[out] dst Configuration of the module.
+ * \param[in] config Component IPC descriptor.
+ * \param[in] spec Data passed down from the driver.
+ * \param[in] vreg Region of a DP module that kernel code creates, for the
+ *		   allocations made here, NULL otherwise. The allocation context
+ *		   of such a module is in user-writable memory.
+ * \return 0 on success, negative error code on failure.
+ */
 int module_adapter_init_data(struct comp_dev *dev,
 			     struct module_config *dst,
 			     const struct comp_ipc_config *config,
-			     const void *spec);
+			     const void *spec,
+			     struct vregion *vreg);
 void module_adapter_reset_data(struct module_config *dst);
 void module_adapter_set_params(struct processing_module *mod, struct sof_ipc_stream_params *params);
 int module_adapter_set_state(struct processing_module *mod, struct comp_dev *dev,
