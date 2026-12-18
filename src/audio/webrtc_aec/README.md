@@ -193,6 +193,11 @@ are in `tools/ctl/ipc4/webrtc_aec/`, e.g.
 sof-ctl -i 4 -c name='AEC config' -s tools/ctl/ipc4/webrtc_aec/voip.txt
 ```
 
+The ERLE of configuration variants can be measured on a device with the
+Python tools in `tune/`, with real echo from the speakers or with simulated
+echo from a measured echo path model on a nocodec device, see
+[tune/README.md](tune/README.md).
+
 ---
 
 ## Usage & Topology
