@@ -419,7 +419,8 @@ struct k_thread *zephyr_domain_thread_tid_for_core(int core)
 
 #endif /* CONFIG_SOF_USERSPACE_LL */
 
-APP_TASK_DATA static const struct ll_schedule_domain_ops zephyr_domain_ops = {
+/* rodata: readable by the LL user threads, writable by none */
+static const struct ll_schedule_domain_ops zephyr_domain_ops = {
 #ifdef CONFIG_SOF_USERSPACE_LL
 	.domain_register	= zephyr_domain_register_user,
 	.domain_unregister	= zephyr_domain_unregister_user,

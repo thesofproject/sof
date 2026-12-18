@@ -273,7 +273,8 @@ void z_vrfy_scheduler_dp_check_deadline(uint16_t core, uint32_t deadline_clock_t
 #include <zephyr/syscalls/scheduler_dp_check_deadline_mrsh.c>
 #endif
 
-APP_SYSUSER_DATA static struct scheduler_ops schedule_dp_ops = {
+/* rodata: readable by the LL user threads, writable by none */
+static const struct scheduler_ops schedule_dp_ops = {
 	.schedule_task		= scheduler_dp_task_shedule,
 #if CONFIG_SOF_USERSPACE_APPLICATION
 	.schedule_task_cancel	= scheduler_dp_task_cancel,
