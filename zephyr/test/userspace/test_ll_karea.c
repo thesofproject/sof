@@ -18,6 +18,7 @@
 #include <sof/boot_test.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
+#include <sof/lib/mailbox.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/schedule/schedule.h>
@@ -25,6 +26,7 @@
 #include <ipc/header.h>
 #include <ipc4/base_fw.h>
 
+#include <zephyr/cache.h>
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
 #include <zephyr/logging/log.h>
@@ -58,6 +60,8 @@ enum karea_test_case {
 	KAREA_WRITE_SCHEDULERS,
 	/* use the semaphore in p3, then write the RW object */
 	KAREA_USE_SEM,
+	/* read the word in p3, write obj[1], write the word, then obj[0] */
+	KAREA_WRITE_WORD,
 };
 
 static void user_function(void *p1, void *p2, void *p3)
@@ -89,6 +93,13 @@ static void user_function(void *p1, void *p2, void *p3)
 	case KAREA_USE_SEM:
 		/* only reached with a permission on the semaphore */
 		(void)k_sem_count_get(p3);
+		obj[0] = TEST_PATTERN;
+		return;
+	case KAREA_WRITE_WORD:
+		(void)*(volatile uint32_t *)p3;
+		obj[1] = TEST_PATTERN;
+		/* only reached with a writable mapping of the word */
+		*(volatile uint32_t *)p3 = 0;
 		obj[0] = TEST_PATTERN;
 		return;
 	default:
@@ -269,6 +280,40 @@ ZTEST(userspace_ll_karea, dma_grant_kernel_device)
 	sof_dma_put(dma);
 
 	zassert_equal(rw_obj[0], 0, "semaphore granted through dma[]");
+}
+
+ZTEST(userspace_ll_karea, hostbox_read_only)
+{
+	uint32_t *hostbox = sys_cache_cached_ptr_get((void *)MAILBOX_HOSTBOX_BASE);
+
+	/*
+	 * Kernel code parses host payloads in place: the LL and IPC user
+	 * threads may read the cached host mailbox, but not write it
+	 */
+	static bool mapped;
+
+	rw_obj[0] = 0;
+	rw_obj[1] = 0;
+	k_thread_create(&user_thread, user_stack, USER_STACKSIZE,
+			user_function, (void *)(uintptr_t)KAREA_WRITE_WORD, rw_obj,
+			hostbox, -1, K_USER, K_FOREVER);
+	k_thread_cpu_pin(&user_thread, cpu_get_id());
+	k_mem_domain_add_thread(zephyr_ll_mem_domain(), &user_thread);
+	/*
+	 * Stand-alone tests skip the IPC setup, which maps the mailbox into
+	 * the LL domain: map it with the same function, once
+	 */
+	if (!mapped) {
+		zassert_ok(user_access_to_mailbox(zephyr_ll_mem_domain(), &user_thread));
+		mapped = true;
+	}
+	sof_boot_test_set_fault_valid(&user_thread);
+	k_thread_start(&user_thread);
+	zassert_ok(k_thread_join(&user_thread, K_FOREVER));
+	sof_boot_test_set_fault_valid(NULL);
+
+	zassert_equal(rw_obj[1], TEST_PATTERN, "cached host mailbox not readable");
+	zassert_equal(rw_obj[0], 0, "cached host mailbox writable by LL user threads");
 }
 
 /* base firmware reply buffer, as ipc->comp_data */
