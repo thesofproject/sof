@@ -39,3 +39,11 @@ checker in `scripts/check_kernel_includes.py` reports kernel-only includes from 
 sources, and CI fails when one is added. The user-space sources that still include
 kernel-only headers are listed in the `[leak-baseline]` section of
 `scripts/kernel_user_partition.txt`; that list must only shrink.
+
+The other direction is checked too: code here must not call user-space code or use its
+data, because user-space code may be untrusted and its data is writable by user threads.
+`scripts/check_kernel_calls.py` lists the user-space symbols that kernel objects reference,
+from the objects of a build, and CI fails when a new reference is added. The references that
+still have to be removed are listed in the `[kernel-user-baseline]` section of
+`scripts/kernel_user_partition.txt`; that list must only shrink. `[kernel-user-refs]` lists the
+references that are allowed, such as the entry functions of user threads.
