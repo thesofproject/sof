@@ -293,7 +293,8 @@ __cold static int basefw_config(uint32_t *data_offset, char *data)
 {
 	uint16_t version[4] = {SOF_MAJOR, SOF_MINOR, SOF_MICRO, SOF_BUILD};
 	struct sof_tlv *tuple = (struct sof_tlv *)data;
-	struct ipc4_scheduler_config sche_cfg;
+	/* zeroed: the whole struct, sys_tick_cfg[] included, goes to the host */
+	struct ipc4_scheduler_config sche_cfg = { 0 };
 	uint32_t plat_data_offset = 0;
 	uint32_t log_bytes_size = 0;
 
