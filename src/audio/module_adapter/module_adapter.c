@@ -434,7 +434,7 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 	}
 #endif /* CONFIG_ZEPHYR_DP_SCHEDULER */
 
-	ret = module_adapter_init_data(dev, dst, config, &spec);
+	ret = module_adapter_init_data(dev, dst, config, &spec, dp_vreg);
 	if (ret) {
 		comp_err(dev, "%d: module init data failed",
 			 ret);
