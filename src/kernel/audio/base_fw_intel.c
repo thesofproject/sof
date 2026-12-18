@@ -250,6 +250,14 @@ __cold static int basefw_mem_state_info(uint32_t *data_offset, char *data)
 		return IPC4_ERROR_INVALID_PARAM;
 	}
 
+	/* The tuple length is sizeof(info) plus a full dword per page alloc
+	 * entry, while the loops below fill two bytes per entry and skip the
+	 * placeholder members of info, so part of the buffer is never
+	 * written. Clear it so the slack sent to the host is zeroes rather
+	 * than whatever the heap held.
+	 */
+	memset(tuple_data, 0, size);
+
 	/* save memory info in data array since info length is variable */
 	index = 0;
 	tuple_data[index++] = info.free_phys_mem_pages;
@@ -274,6 +282,9 @@ __cold static int basefw_mem_state_info(uint32_t *data_offset, char *data)
 	size = sizeof(info) + info.ebb_state_dword_count * sizeof(uint32_t) +
 		info.page_alloc_struct.page_alloc_count * sizeof(uint32_t);
 	size = ALIGN(size, 4);
+
+	/* the buffer still holds the HPSRAM tuple, clear its slack again */
+	memset(tuple_data, 0, size);
 
 	index = 0;
 	tuple_data[index++] = info.free_phys_mem_pages;
