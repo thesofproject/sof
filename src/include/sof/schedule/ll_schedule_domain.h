@@ -573,12 +573,6 @@ struct k_thread *zephyr_domain_thread_tid_for_core(int core);
  * @return Pointer to k_mem_domain.
  */
 struct k_mem_domain *zephyr_ll_mem_domain(void);
-
-/**
- * @brief Retrieve the Zephyr LL thread handle for the calling core.
- * @return Pointer to k_thread instance.
- */
-struct k_thread *zephyr_ll_domain_thread(void);
 #endif /* CONFIG_SOF_USERSPACE_LL */
 
 #ifdef CONFIG_SOF_FULL_ZEPHYR_APPLICATION
