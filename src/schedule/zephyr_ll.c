@@ -652,15 +652,13 @@ int zephyr_ll_task_init(struct task *task,
 }
 EXPORT_SYMBOL(zephyr_ll_task_init);
 
+/* with CONFIG_SOF_USERSPACE_LL in src/kernel/schedule/zephyr_ll-kernel.c */
+#if !CONFIG_SOF_USERSPACE_LL
 void scheduler_get_task_info_ll(struct scheduler_props *scheduler_props,
 				uint32_t *data_off_size)
 {
-	uint32_t flags;
-#if CONFIG_SOF_USERSPACE_LL
-	struct zephyr_ll *ll_sch = scheduler_get_user_data(SOF_SCHEDULE_LL_TIMER);
-#else
 	struct zephyr_ll *ll_sch = scheduler_get_data(SOF_SCHEDULE_LL_TIMER);
-#endif
+	uint32_t flags;
 
 	scheduler_props->processing_domain = COMP_PROCESSING_DOMAIN_LL;
 
@@ -668,6 +666,7 @@ void scheduler_get_task_info_ll(struct scheduler_props *scheduler_props,
 	scheduler_get_task_info(scheduler_props, data_off_size, &ll_sch->tasks);
 	zephyr_ll_unlock(ll_sch, &flags);
 }
+#endif
 
 /* Return a pointer to the LL scheduler timer domain */
 struct ll_schedule_domain *zephyr_ll_domain(void)
