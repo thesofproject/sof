@@ -75,11 +75,9 @@ jobs:
           filter: 'tree:0'
 
       - name: west update
-        run: |
-          cd workspace/sof
-          pip3 install west
-          west init -l
-          west update --narrow --fetch-opt=--filter=tree:0
+        uses: redzynix/west-update@ae698a05c61686ba9e46b876f4ca7707a36d8310  # v2
+        with:
+          directory: workspace/sof
 
       - name: generate IPC dictionary
         # A generator failure (e.g. after a header rename) must not break
