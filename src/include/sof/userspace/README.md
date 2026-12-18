@@ -290,8 +290,11 @@ thread adds the component to the component list. So creating a DP module does no
 from the LL user heap in kernel code.
 
 The LL timer interrupt and the LL thread setup and teardown use kernel-only copies of the
-domain data pointer, the per-core semaphores and the LL threads, not the user-writable domain
-data.
+domain data pointer, its lock and timer, the per-core semaphores, scheduler locks and
+scheduler pointers and the LL threads, not the user-writable domain and scheduler data:
+`zephyr_ll_thread_init()` creates the LL thread of a core from that state only. The LL task
+that kernel code creates at boot, the DP tick task, is initialised with
+`zephyr_ll_task_init_kernel()`, which only writes the task and its data, never reads them back.
 
 Chain DMA messages are forwarded to the IPC user thread like the pipeline messages, so the
 chain DMA component is created, run and freed in user space. The kernel only looks up the
@@ -345,8 +348,32 @@ modules.
 
 DP modules keep their copies in their own memory: small copies are private, in the module
 memory, and large copies come from `vpage_alloc()`, mapped read-only into the domain of each
-user. Kernel code still follows
-some pointers stored in user-writable memory, for example `task->sch` and the domain `ops`.
+user.
+
+### Kernel code and LL-writable memory
+
+Kernel code only writes the objects in the kernel RW area, the LL user heap and the regions.
+It may read plain values from them, bounded before use, but never pointers, kernel objects to
+lock, initialise or grant, or function pointers. It keeps its own copy of what it needs:
+
+- The IPC routing finds the core of a module or pipeline in a kernel-only record
+  (`CONFIG_SOF_IPC4_USER_ROUTES`, [`kernel/ipc/ipc4/handler-ll-user.c`](../../../kernel/ipc/ipc4/handler-ll-user.c)),
+  filled from the creation and deletion requests that the IPC user threads complete, not in
+  the component list. The D3 check and the base firmware pipeline list use it too.
+- Base firmware replies are built in a kernel-only buffer, not in `ipc->comp_data`.
+- The host mailbox is mapped read-only, also its cached alias, so kernel code can parse host
+  payloads in place. User threads invalidate it with the `ipc4_hostbox_invalidate()` syscall.
+- The LL task semaphores come from a static pool (`CONFIG_SOF_ZEPHYR_LL_TASK_SEMS`) with a
+  kernel-only owner table, and are never freed, as a user thread may still wait on one.
+- The kernel creates DP modules from the module, component, driver and region it allocated
+  and the ID and core of the request (`struct scheduler_dp_module`), never from module memory.
+- The component driver list head and the scheduler and domain ops tables are kernel memory or
+  rodata, and `sof_dma_get()` selects the controller from `struct sof_dma_kinfo`.
+- The DMIC gain update of the base firmware DMA_CONTROL request is refused, as it would have to
+  reach the copier through user memory.
+
+Kernel code still calls user-space code in places, see `[kernel-user-baseline]` in
+`scripts/kernel_user_partition.txt` and `scripts/check_kernel_calls.py`.
 
 ## Memory-partition markers
 
