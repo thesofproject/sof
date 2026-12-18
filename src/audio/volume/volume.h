@@ -258,34 +258,39 @@ static inline vol_scale_func vol_get_processing_function(struct comp_dev *dev,
 							 struct vol_data *cd)
 {
 	struct processing_module *mod = comp_mod(dev);
+	uint16_t frame_fmt;
+	size_t i;
 
-	if (cd->is_passthrough) {
-		switch (mod->priv.cfg.base_cfg.audio_fmt.valid_bit_depth) {
-		case IPC4_DEPTH_16BIT:
-			return volume_func_map[0].passthrough_func;
-		case IPC4_DEPTH_24BIT:
-			return volume_func_map[1].passthrough_func;
-		case IPC4_DEPTH_32BIT:
-			return volume_func_map[2].passthrough_func;
-		default:
-			comp_err(dev, "unsupported depth %d",
-				 mod->priv.cfg.base_cfg.audio_fmt.depth);
-			return NULL;
-		}
+	if (mod->priv.cfg.base_cfg.audio_fmt.s_type == IPC4_TYPE_FLOAT) {
+		frame_fmt = SOF_IPC_FRAME_FLOAT;
 	} else {
 		switch (mod->priv.cfg.base_cfg.audio_fmt.valid_bit_depth) {
 		case IPC4_DEPTH_16BIT:
-			return volume_func_map[0].func;
+			frame_fmt = SOF_IPC_FRAME_S16_LE;
+			break;
 		case IPC4_DEPTH_24BIT:
-			return volume_func_map[1].func;
+			frame_fmt = SOF_IPC_FRAME_S24_4LE;
+			break;
 		case IPC4_DEPTH_32BIT:
-			return volume_func_map[2].func;
+			frame_fmt = SOF_IPC_FRAME_S32_LE;
+			break;
 		default:
 			comp_err(dev, "unsupported depth %d",
 				 mod->priv.cfg.base_cfg.audio_fmt.depth);
 			return NULL;
 		}
 	}
+
+	for (i = 0; i < volume_func_count; i++) {
+		if (volume_func_map[i].frame_fmt == frame_fmt) {
+			return cd->is_passthrough ?
+				volume_func_map[i].passthrough_func :
+				volume_func_map[i].func;
+		}
+	}
+
+	comp_err(dev, "unsupported frame_fmt %u", frame_fmt);
+	return NULL;
 }
 #endif
 
