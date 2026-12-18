@@ -92,28 +92,37 @@ __cold struct sof_dma *z_impl_sof_dma_get(uint32_t dir, uint32_t cap, uint32_t d
 	/* find DMAC with free channels that matches request */
 	for (d = info->dma_array; d < info->dma_array + info->num_dmas;
 	     d++) {
+#ifdef CONFIG_SOF_USERSPACE_INTERFACE_DMA
+		/* dma[] is user-writable, select from the kernel snapshot */
+		const struct sof_dma_kinfo *kinfo = sof_dma_kinfo_get(d);
+		uint32_t d_dir = kinfo->dir, d_caps = kinfo->caps, d_devs = kinfo->devs;
+#else
+		uint32_t d_dir = d->plat_data.dir, d_caps = d->plat_data.caps;
+		uint32_t d_devs = d->plat_data.devs;
+#endif
+
 		/* skip if this DMAC does not support the requested dir */
-		if (dir && (d->plat_data.dir & dir) == 0)
+		if (dir && (d_dir & dir) == 0)
 			continue;
 
 		/* skip if this DMAC does not support the requested caps */
-		if (cap && (d->plat_data.caps & cap) == 0)
+		if (cap && (d_caps & cap) == 0)
 			continue;
 
 		/* skip if this DMAC does not support the requested dev */
-		if (dev && (d->plat_data.devs & dev) == 0)
+		if (dev && (d_devs & dev) == 0)
 			continue;
 
 		/* if exclusive access is requested */
 		if (flags & SOF_DMA_ACCESS_EXCLUSIVE) {
 			/* ret DMA with no users */
-			if (!d->sref) {
+			if (!*dma_sref(d)) {
 				dmin = d;
 				break;
 			}
 		} else {
 			/* get number of users for this DMAC*/
-			users = d->sref;
+			users = *dma_sref(d);
 
 			/* pick DMAC with the least num of users */
 			if (users < min_users) {
