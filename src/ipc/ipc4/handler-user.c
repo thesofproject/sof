@@ -1201,6 +1201,9 @@ int ipc_user_thread_dispatch(struct ipc_user *ipc_user)
 							      IPC4_COMP_ID(mi.primary.r.module_id,
 									   mi.primary.r.instance_id),
 							      mi.extension.r.core_id);
+				/* in user mode, see comp_new_ipc4() */
+				if (result == IPC4_SUCCESS)
+					comp_update_ibs_obs_cpc(kdev);
 				break;
 			}
 
