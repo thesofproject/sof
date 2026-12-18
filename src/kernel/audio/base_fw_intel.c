@@ -557,6 +557,15 @@ __cold int basefw_vendor_dma_control(uint32_t node_id, const char *config_data, 
 
 	switch (node.f.dma_type) {
 	case ipc4_dmic_link_input_class:
+#if CONFIG_SOF_USERSPACE_LL
+		/*
+		 * The gain coefficients are in the copier, which LL and IPC user
+		 * threads own: the kernel would have to find it through the
+		 * component list and copier data, which they can write.
+		 */
+		LOG_ERR("DMIC gain DMA control not supported with user-space LL");
+		return IPC4_UNAVAILABLE;
+#endif
 		/* In DMIC case we don't need to update zephyr dai params */
 		ret = copier_gain_dma_control(node, config_data, data_size,
 					      SOF_DAI_INTEL_DMIC);
