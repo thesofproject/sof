@@ -7,6 +7,8 @@ manifest:
     remote: thesofproject
 
   remotes:
+    - name: lrg
+      url-base: https://github.com/lgirdwood
     - name: thesofproject
       url-base: https://github.com/thesofproject
     - name: zephyrproject
@@ -58,6 +60,26 @@ manifest:
       repo-path: rnnoise
       path: modules/audio/rnnoise
       revision: 5bd733d7a950715774582dda49aeff0e8f71ccc2
+
+    # Google Resonance Audio spatializer + Eigen3 + PFFFT
+    # Forked on lgirdwood (branch sof-dsp) until mirrored under thesofproject.
+    - name: resonance-audio
+      remote: lrg
+      repo-path: resonance-audio
+      path: modules/audio/resonance-audio
+      revision: 342500e5256deb00ae732907ca96e93e9aeb7d5d
+
+    - name: eigen
+      remote: lrg
+      repo-path: eigen
+      path: modules/audio/resonance-audio/third_party/eigen
+      revision: 3147391d946bb4b6c68edd901f2add6ac1f31f8c
+
+    - name: pffft
+      remote: lrg
+      repo-path: pffft
+      path: modules/audio/resonance-audio/third_party/pffft
+      revision: 67a4a6a113179ab4ac398298f46fce8dd60498dc
 
     # FFmpeg (libavcodec) source for the ffmpeg_dec module. Cross-built by
     # src/audio/ffmpeg_dec/ffmpeg.cmake, enabling only the Kconfig-selected
