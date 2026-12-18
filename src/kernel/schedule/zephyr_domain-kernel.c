@@ -311,6 +311,7 @@ struct k_thread *zephyr_domain_thread_create(unsigned int core)
 
 	k_mem_domain_add_thread(zephyr_ll_mem_domain(), thread);
 	k_thread_access_grant(thread, sem, zephyr_domain_klock, zephyr_domain_ktimer);
+	zephyr_ll_task_sems_grant(thread);
 	user_grant_dai_access_all(thread);
 	user_grant_dma_access_all(thread);
 	user_grant_uaol_access_all(thread);

@@ -178,6 +178,17 @@ config SOF_ZEPHYR_SYS_USER_HEAP_SIZE
 	 buffers, chain DMA data, SG elements, and module adapter buffers
 	 for all simultaneously active pipelines.
 
+config SOF_ZEPHYR_LL_TASK_SEMS
+	int "Number of LL task semaphores"
+	default 64
+	depends on SOF_USERSPACE_LL
+	help
+	 Size of the static pool of semaphores for the LL scheduler tasks:
+	 each LL task takes one from task initialization until it is freed.
+	 With user-space LL the semaphores are not allocated per task, as
+	 user threads could otherwise have a semaphore freed that a thread
+	 still waits on.
+
 config SOF_ZEPHYR_LL_KAREA_RW_SIZE
 	hex "Size of the kernel-managed read-write area for LL user threads"
 	default 0x4000
