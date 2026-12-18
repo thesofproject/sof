@@ -30,6 +30,19 @@ menu "Processing modules"
 		  files specific to CADENCE base codecs.
 
 if CADENCE_CODEC
+	config CADENCE_CODEC_LIB_DIR
+		string "Cadence codec library directory"
+		default "../cadence_libs/hifi5" if SOC_SERIES_INTEL_ADSP_ACE40
+		default "../cadence_libs/hifi4"
+		help
+		  Directory of the Cadence codec libraries. The libraries are
+		  built for a specific HiFi ISA and are not binary compatible
+		  between HiFi versions: ACE1.x, ACE2.x and ACE3.x are HiFi4
+		  cores, ACE4.x is a HiFi5 core. A relative path is relative to
+		  the SOF top directory. The library options (for example
+		  CADENCE_CODEC_AAC_DEC_LIB) holding a plain file name are looked
+		  up in this directory.
+
 	config CADENCE_CODEC_WRAPPER
 		bool 'Cadence codec wrapper'
 		help
@@ -54,8 +67,11 @@ if CADENCE_CODEC
 	if CADENCE_CODEC_AAC_DEC
 		config CADENCE_CODEC_AAC_DEC_LIB
 		string "Cadence AAC decoder library name"
+		default "xa_aac_dec.a"
 		help
 		  This option is a string and takes the full name of the AAC decoder library binary.
+		  A plain file name is looked up in CADENCE_CODEC_LIB_DIR, a value
+		  with a directory component is used as is.
 	endif
 
 	config CADENCE_CODEC_BSAC_DEC
@@ -110,8 +126,11 @@ if CADENCE_CODEC
 	if CADENCE_CODEC_MP3_DEC
 		config CADENCE_CODEC_MP3_DEC_LIB
 		string "Cadence MP3 decoder library name"
+		default "xa_mp3_dec.a"
 		help
 		  This option is a string and takes the full name of the MP3 library binary.
+		  A plain file name is looked up in CADENCE_CODEC_LIB_DIR, a value
+		  with a directory component is used as is.
 	endif
 
 	config CADENCE_CODEC_MP3_ENC
@@ -124,8 +143,11 @@ if CADENCE_CODEC
 	if CADENCE_CODEC_MP3_ENC
 		config CADENCE_CODEC_MP3_ENC_LIB
 		string "Cadence MP3 encoder library name"
+		default "xa_mp3_enc.a"
 		help
 		  This option is a string and takes the full name of the MP3 library binary.
+		  A plain file name is looked up in CADENCE_CODEC_LIB_DIR, a value
+		  with a directory component is used as is.
 	endif
 
 	config CADENCE_CODEC_SBC_DEC
@@ -153,8 +175,11 @@ if CADENCE_CODEC
 	if CADENCE_CODEC_VORBIS_DEC
 		config CADENCE_CODEC_VORBIS_DEC_LIB
 		string "Cadence VORBIS decoder library name"
+		default "xa_vorbis_dec.a"
 		help
 		  This option is a string and takes the full name of the VORBIS library binary.
+		  A plain file name is looked up in CADENCE_CODEC_LIB_DIR, a value
+		  with a directory component is used as is.
 	endif
 
 	config CADENCE_CODEC_FLAC_DEC
@@ -169,8 +194,11 @@ if CADENCE_CODEC
 	if CADENCE_CODEC_FLAC_DEC
 		config CADENCE_CODEC_FLAC_DEC_LIB
 		string "Cadence FLAC decoder library name"
+		default "xa_flac_dec.a"
 		help
 		  This option is a string and takes the full name of the FLAC library binary.
+		  A plain file name is looked up in CADENCE_CODEC_LIB_DIR, a value
+		  with a directory component is used as is.
 	endif
 
 	config CADENCE_CODEC_SRC_PP
