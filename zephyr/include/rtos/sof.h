@@ -101,6 +101,14 @@ struct sof {
 
 	/* pipelines stream position */
 	struct pipeline_posn *pipeline_posn;
+#ifdef CONFIG_SOF_USERSPACE_LL
+	/*
+	 * Kernel-only copy of the mutex of the pipeline positions. The user
+	 * threads take it from user-writable memory, kernel code granting it
+	 * must use this copy.
+	 */
+	struct k_mutex *pipeline_posn_mutex;
+#endif
 
 #ifdef CONFIG_LIBRARY_MANAGER
 	/* dynamically loaded libraries */

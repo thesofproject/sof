@@ -158,7 +158,6 @@ src/kernel/idc/idc.c:zephyr_ll_task_init
 src/kernel/idc/zephyr_idc.c:ipc_user_xcore_send
 src/kernel/init/init.c:init_system_notify
 src/kernel/init/init.c:pipeline_posn_init
-src/kernel/ipc/ipc-common-kernel.c:pipeline_posn_grant_access
 src/kernel/ipc/ipc3/dai.c:audio_stream_recalc_align
 src/kernel/ipc/ipc3/dai.c:dai_assign_group
 src/kernel/ipc/ipc3/dai.c:dai_get_fifo_depth
