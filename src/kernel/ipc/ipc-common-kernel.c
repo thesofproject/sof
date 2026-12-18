@@ -595,6 +595,7 @@ __cold static int ipc_user_init_thread(struct ipc_user *ipc_user, unsigned int c
 	 * and signal completion on the primary core semaphore
 	 */
 	k_thread_access_grant(thread, ipc_user_ksem, event);
+	zephyr_ll_task_sems_grant(thread);
 	user_grant_dai_access_all(thread);
 	user_grant_dma_access_all(thread);
 	k_mem_domain_add_thread(zephyr_ll_mem_domain(), thread);

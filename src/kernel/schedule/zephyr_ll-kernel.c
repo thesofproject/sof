@@ -45,6 +45,88 @@ static struct zephyr_ll *zephyr_ll_ksch[CONFIG_CORE_COUNT];
 #endif
 
 #if CONFIG_DYNAMIC_OBJECTS
+#if CONFIG_SOF_USERSPACE_LL
+/*
+ * The per-task semaphores come from a static pool, not from k_object_alloc().
+ * LL and IPC user threads on any core take and give them and can call the
+ * free system call at any time, so a freed semaphore object could still
+ * have a user thread pending on it. Pool semaphores are never freed: a
+ * returned one is reset, which wakes any thread still waiting on it. The
+ * owner table and its lock are kernel-only, and the pool bounds the number
+ * of kernel objects that user threads can claim.
+ */
+#define ZEPHYR_LL_TASK_SEM_INIT(i, _) \
+	Z_SEM_INITIALIZER(zephyr_ll_task_sems[i], 0, 1)
+
+STRUCT_SECTION_ITERABLE_ARRAY(k_sem, zephyr_ll_task_sems, CONFIG_SOF_ZEPHYR_LL_TASK_SEMS) = {
+	LISTIFY(CONFIG_SOF_ZEPHYR_LL_TASK_SEMS, ZEPHYR_LL_TASK_SEM_INIT, (,))
+};
+
+static struct task *zephyr_ll_task_sem_owner[CONFIG_SOF_ZEPHYR_LL_TASK_SEMS];
+static struct k_spinlock zephyr_ll_task_sem_lock;
+
+void zephyr_ll_task_sems_grant(struct k_thread *thread)
+{
+	unsigned int i;
+
+	for (i = 0; i < CONFIG_SOF_ZEPHYR_LL_TASK_SEMS; i++)
+		k_object_access_grant(&zephyr_ll_task_sems[i], thread);
+}
+
+/*
+ * The syscall validators pass in pdata that they read once from user memory
+ * and validated, so these helpers must not read task->priv_data again.
+ */
+static int zephyr_ll_task_sem_alloc_pdata(struct task *task, struct zephyr_ll_pdata *pdata)
+{
+	k_spinlock_key_t key = k_spin_lock(&zephyr_ll_task_sem_lock);
+	unsigned int i;
+
+	for (i = 0; i < CONFIG_SOF_ZEPHYR_LL_TASK_SEMS; i++)
+		if (!zephyr_ll_task_sem_owner[i]) {
+			zephyr_ll_task_sem_owner[i] = task;
+			break;
+		}
+
+	k_spin_unlock(&zephyr_ll_task_sem_lock, key);
+
+	if (i == CONFIG_SOF_ZEPHYR_LL_TASK_SEMS) {
+		tr_err(&ll_tr, "no LL task semaphore left");
+		return -ENOMEM;
+	}
+
+	/* count 0, wakes a thread that still waits on the previous owner */
+	k_sem_reset(&zephyr_ll_task_sems[i]);
+	pdata->sem_p = &zephyr_ll_task_sems[i];
+
+	return 0;
+}
+
+static int zephyr_ll_task_sem_free_pdata(struct task *task, struct zephyr_ll_pdata *pdata)
+{
+	k_spinlock_key_t key = k_spin_lock(&zephyr_ll_task_sem_lock);
+	unsigned int i;
+	int ret = -ENOENT;
+
+	for (i = 0; i < CONFIG_SOF_ZEPHYR_LL_TASK_SEMS; i++)
+		if (zephyr_ll_task_sem_owner[i] == task) {
+			ret = pdata->sem_p == &zephyr_ll_task_sems[i] ? 0 : -EINVAL;
+			break;
+		}
+
+	if (!ret)
+		zephyr_ll_task_sem_owner[i] = NULL;
+
+	k_spin_unlock(&zephyr_ll_task_sem_lock, key);
+
+	/*
+	 * No reset here: another core can take the slot as soon as it is
+	 * released, and a late reset would disturb the new owner. The
+	 * semaphore is reset when it is handed out again.
+	 */
+	return ret;
+}
+#else /* CONFIG_SOF_USERSPACE_LL */
 static struct list_item zephyr_ll_task_sem_list = LIST_INIT(zephyr_ll_task_sem_list);
 
 struct zephyr_ll_task_sem {
@@ -53,10 +135,6 @@ struct zephyr_ll_task_sem {
 	struct list_item list;
 };
 
-/*
- * The syscall validators pass in pdata that they read once from user memory
- * and validated, so these helpers must not read task->priv_data again.
- */
 static int zephyr_ll_task_sem_alloc_pdata(struct task *task, struct zephyr_ll_pdata *pdata)
 {
 	struct zephyr_ll_task_sem *ts = rmalloc(SOF_MEM_FLAG_COHERENT, sizeof(*ts));
@@ -72,36 +150,12 @@ static int zephyr_ll_task_sem_alloc_pdata(struct task *task, struct zephyr_ll_pd
 
 	k_sem_init(ts->sem, 0, 1);
 
-#if CONFIG_SOF_USERSPACE_LL
-	/*
-	 * The per-task semaphore is signalled from zephyr_ll_task_done(),
-	 * which runs in the (unprivileged) LL scheduler thread when a task is
-	 * freed while it is still running. k_object_alloc() only grants access
-	 * to the calling thread (the IPC handler that creates the task), so the
-	 * LL thread must be granted access explicitly, otherwise its
-	 * k_sem_give() traps with a userspace permission fault.
-	 *
-	 * Resolve the LL thread from kernel-only per-core state keyed by the
-	 * task's target core; never traverse the user-accessible scheduler or
-	 * domain objects from privileged context.
-	 */
-	struct k_thread *ll_tid = zephyr_domain_thread_tid_for_core(task->core);
-
-	if (ll_tid)
-		k_thread_access_grant(ll_tid, ts->sem);
-#endif /* CONFIG_SOF_USERSPACE_LL */
-
 	ts->task = task;
 	pdata->sem_p = ts->sem;
 	/* List is protected by IPC serialization */
 	list_item_append(&ts->list, &zephyr_ll_task_sem_list);
 
 	return 0;
-}
-
-int z_impl_zephyr_ll_task_sem_alloc(struct task *task)
-{
-	return zephyr_ll_task_sem_alloc_pdata(task, task->priv_data);
 }
 
 static int zephyr_ll_task_sem_free_pdata(struct task *task, struct zephyr_ll_pdata *pdata)
@@ -130,6 +184,12 @@ static int zephyr_ll_task_sem_free_pdata(struct task *task, struct zephyr_ll_pda
 	rfree(ts);
 
 	return 0;
+}
+#endif /* CONFIG_SOF_USERSPACE_LL */
+
+int z_impl_zephyr_ll_task_sem_alloc(struct task *task)
+{
+	return zephyr_ll_task_sem_alloc_pdata(task, task->priv_data);
 }
 
 int z_impl_zephyr_ll_task_sem_free(struct task *task)

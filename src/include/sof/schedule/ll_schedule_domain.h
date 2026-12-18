@@ -573,6 +573,22 @@ struct k_thread *zephyr_domain_thread_tid_for_core(int core);
  * @return Pointer to k_mem_domain.
  */
 struct k_mem_domain *zephyr_ll_mem_domain(void);
+
+#if CONFIG_DYNAMIC_OBJECTS
+/**
+ * @brief Grant a thread access to the pool of LL task semaphores.
+ *
+ * The LL and IPC user threads take and give the semaphores of the tasks
+ * they create and free. Kernel context only.
+ *
+ * @param[in] thread An LL or IPC user thread.
+ */
+void zephyr_ll_task_sems_grant(struct k_thread *thread);
+#else
+static inline void zephyr_ll_task_sems_grant(struct k_thread *thread)
+{
+}
+#endif
 #endif /* CONFIG_SOF_USERSPACE_LL */
 
 #ifdef CONFIG_SOF_FULL_ZEPHYR_APPLICATION
