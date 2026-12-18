@@ -236,9 +236,11 @@ __cold int ipc4_init_module_instance(struct ipc4_message_request *ipc4)
 			 * The IPC user thread did not finish in time and may
 			 * still add the component, so it cannot be freed here.
 			 * Withdraw it in case the thread has not taken it yet.
+			 * Report the timeout, so that the router keeps the
+			 * route of the module.
 			 */
 			ipc_user_get()->init_dev = NULL;
-			return IPC4_MOD_NOT_INITIALIZED;
+			return -EAGAIN;
 		}
 
 		/*

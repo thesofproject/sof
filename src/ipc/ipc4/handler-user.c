@@ -1195,7 +1195,8 @@ int ipc_user_thread_dispatch(struct ipc_user *ipc_user)
 			comp_id = IPC4_COMP_ID(module.primary.r.module_id,
 					       module.primary.r.instance_id);
 			result = ipc_comp_free(ipc_user->ipc, comp_id);
-			if (result < 0)
+			/* the kernel router drops its entry of a module that is gone */
+			if (result < 0 && result != -ENODEV)
 				result = IPC4_INVALID_RESOURCE_ID;
 			break;
 		}

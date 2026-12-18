@@ -179,6 +179,17 @@ config SOF_ZEPHYR_SYS_USER_HEAP_SIZE
 	 buffers, chain DMA data, SG elements, and module adapter buffers
 	 for all simultaneously active pipelines.
 
+config SOF_IPC4_USER_ROUTES
+	int "Number of IPC4 objects that the kernel routes"
+	default 256
+	depends on SOF_USERSPACE_LL && IPC_MAJOR_4
+	help
+	 Size of the kernel-only record of the pipelines and modules that
+	 the IPC user threads create, which the kernel uses to route the
+	 IPC messages naming them instead of the component list, which user
+	 threads can write. A creation request is refused when the record
+	 is full. Each entry takes 8 bytes.
+
 config SOF_ZEPHYR_LL_TASK_SEMS
 	int "Number of LL task semaphores"
 	default 64

@@ -43,6 +43,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/internal/syscall_handler.h>
 #include <sof/userspace/syscall_caller.h>
+#include <sof/kernel/ipc/ipc4_route.h>
 
 #include <errno.h>
 #include <stdbool.h>
@@ -82,6 +83,10 @@ static inline void ipc4_send_reply(struct ipc4_message_reply *reply)
 	ipc_msg_send(&msg_reply, msg_reply.tx_data, true);
 }
 
+#if CONFIG_SOF_USERSPACE_LL
+/* the IPC component list is user-writable, use the kernel routing record */
+#define is_any_ppl_active() ipc4_route_any_ppl_active()
+#else
 __cold static bool is_any_ppl_active(void)
 {
 	struct ipc_comp_dev *icd;
@@ -100,6 +105,7 @@ __cold static bool is_any_ppl_active(void)
 
 	return false;
 }
+#endif
 
 void z_impl_ipc_compound_pre_start(int msg_id)
 {
@@ -598,6 +604,10 @@ void ipc_cmd(struct ipc_cmd_hdr *_hdr)
 	/* no process on scheduled thread */
 	atomic_set(&msg_data.delayed_reply, 0);
 	msg_data.delayed_error = 0;
+#ifdef CONFIG_SOF_USERSPACE_LL
+	/* forget a pause or reset of a message that got no reply here */
+	ipc4_route_state_done(false);
+#endif
 	msg_reply.tx_data = NULL;
 	msg_reply.tx_size = 0;
 	msg_reply.header = in->primary.dat;
@@ -706,6 +716,10 @@ void ipc_cmd(struct ipc_cmd_hdr *_hdr)
 			reply.primary.r.status = msg_data.delayed_error;
 		else
 			reply.primary.r.status = err;
+
+#ifdef CONFIG_SOF_USERSPACE_LL
+		ipc4_route_state_done(!reply.primary.r.status);
+#endif
 
 		msg_reply.header = reply.primary.dat;
 
