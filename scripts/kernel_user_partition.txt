@@ -264,7 +264,6 @@ src/kernel/schedule/zephyr_domain-kernel.c:zephyr_domain_block
 src/kernel/schedule/zephyr_domain-kernel.c:zephyr_domain_register_user
 src/kernel/schedule/zephyr_domain-kernel.c:zephyr_domain_unblock
 src/kernel/schedule/zephyr_domain-kernel.c:zephyr_domain_unregister_user
-src/kernel/schedule/zephyr_domain-kernel.c:zephyr_ll_domain
 src/kernel/schedule/zephyr_dp_schedule-kernel.c:scheduler_dp_lock
 src/kernel/schedule/zephyr_dp_schedule-kernel.c:scheduler_dp_recalculate
 src/kernel/schedule/zephyr_dp_schedule-kernel.c:scheduler_dp_task_cancel
