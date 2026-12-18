@@ -644,10 +644,14 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	ptask->priv_data = pdata;
 	list_init(&ptask->list);
 
-	/* create a zephyr thread for the task */
+	/*
+	 * Create a zephyr thread for the task, with the options of the caller:
+	 * ptask->flags is in task memory, which user threads can write, and
+	 * without K_USER the module code would run in supervisor mode.
+	 */
 	thread_id = k_thread_create(kobj->thread, p_stack,
 				    stack_size, dp_thread_fn, ptask, NULL, NULL,
-				    CONFIG_DP_THREAD_PRIORITY, ptask->flags, K_FOREVER);
+				    CONFIG_DP_THREAD_PRIORITY, options, K_FOREVER);
 	pdata->thread_id = thread_id;
 	scheduler_dp_thread_name_set(thread_id, mod);
 
