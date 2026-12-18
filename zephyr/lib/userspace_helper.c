@@ -18,6 +18,7 @@
 #include <rtos/sof.h>
 #include <rtos/userspace_helper.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/pipeline.h>
 #include <sof/audio/module_adapter/library/userspace_proxy.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/dai.h>
@@ -189,6 +190,12 @@ void user_grant_dma_access_all(struct k_thread *thread)
 		k_thread_access_grant(thread, dev);
 		LOG_DBG("Granted DMA device access: %s to thread %p", dev->name, thread);
 	}
+}
+
+void pipeline_posn_grant_access(struct k_thread *thread)
+{
+	/* the kernel-only copy, the user threads can write their pointer */
+	k_thread_access_grant(thread, sof_get()->pipeline_posn_mutex);
 }
 
 void user_grant_uaol_access_all(struct k_thread *thread)

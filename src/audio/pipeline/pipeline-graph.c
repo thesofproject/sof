@@ -162,15 +162,10 @@ __cold void pipeline_posn_init(struct sof *sof)
 		k_panic();
 	}
 	k_mutex_init(pipeline_posn_mutex);
+	/* runs at boot in kernel mode, see pipeline_posn_grant_access() */
+	sof->pipeline_posn_mutex = pipeline_posn_mutex;
 #endif
 }
-
-#ifdef CONFIG_SOF_USERSPACE_LL
-void pipeline_posn_grant_access(struct k_thread *thread)
-{
-	k_thread_access_grant(thread, pipeline_posn_mutex);
-}
-#endif
 
 /* create new pipeline - returns pipeline id or negative error */
 __cold struct pipeline *pipeline_new(struct k_heap *heap, uint32_t pipeline_id, uint32_t priority,
