@@ -173,16 +173,6 @@ struct scheduler_ops {
 	 */
 	void (*scheduler_free)(void *data);
 #endif
-
-	/**
-	 * @brief Initialize execution thread context for a scheduled task.
-	 * @param[in,out] data Private state of the selected scheduler.
-	 * @param[in,out] task Task requiring dedicated execution context.
-	 * @return Pointer to allocated Zephyr thread object, or NULL on error or unsupported.
-	 *
-	 * This operation is optional.
-	 */
-	struct k_thread *(*scheduler_init_context)(void *data, struct task *task);
 };
 
 /**
@@ -469,24 +459,6 @@ static inline void schedule_free(void)
 	}
 }
 #endif
-
-/**
- * @brief Initialize thread execution context for a task.
- * @param[in,out] task Task requiring execution context initialization.
- * @return Pointer to allocated Zephyr thread, or NULL if unsupported or failed.
- */
-static inline struct k_thread *scheduler_init_context(struct task *task)
-{
-	struct schedule_data *sch;
-
-	assert(task && task->sch);
-	sch = task->sch;
-
-	if (sch->ops->scheduler_init_context)
-		return sch->ops->scheduler_init_context(sch->data, task);
-
-	return NULL;
-}
 
 /**
  * @brief Initialize a scheduling task and bind it to the registered scheduler for its type and core.

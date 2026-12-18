@@ -67,6 +67,16 @@ K_KERNEL_STACK_ARRAY_DEFINE(ll_sched_stack, CONFIG_CORE_COUNT, ZEPHYR_LL_STACK_S
  */
 static struct zephyr_domain *zephyr_domain_kptr;
 static struct k_sem *ll_thread_ksem[CONFIG_CORE_COUNT];
+
+/*
+ * Kernel-only copies of the domain, of its lock and of the timer. The
+ * domain and struct zephyr_domain hold the same pointers, but in memory
+ * that LL user threads can write, so kernel code must not take kernel
+ * objects from there to lock, initialize or grant them.
+ */
+static struct ll_schedule_domain *zephyr_domain_kll;
+static struct k_mutex *zephyr_domain_klock;
+static struct k_timer *zephyr_domain_ktimer;
 #endif
 
 /* Timer callback: runs in timer IRQ context */
@@ -223,34 +233,37 @@ static int zephyr_domain_unregister(struct ll_schedule_domain *domain,
  */
 static struct k_thread *ll_thread_tid[CONFIG_CORE_COUNT];
 
-/*
- * Privileged thread initialization for userspace LL scheduling.
- * Creates the scheduling thread, sets up timer, grants access to kernel
- * objects. Must be called from kernel context before any user-space
- * domain_register() calls.
+/**
+ * @brief Create and start the LL scheduler user thread of a core.
+ *
+ * Creates the thread and its semaphore, grants the thread its kernel
+ * objects and starts the timer when the first thread is created. Kernel
+ * context only. Only uses kernel-only state: the domain and struct
+ * zephyr_domain are writable by LL user threads, so the domain lock, the
+ * timer and the existing threads are taken from the kernel-only copies,
+ * and the domain is only written.
+ *
+ * @param core Core of the thread.
+ * @return The thread, also if it already existed, or NULL on failure.
  */
-static int zephyr_domain_thread_init(struct ll_schedule_domain *domain,
-				     struct task *task)
+struct k_thread *zephyr_domain_thread_create(unsigned int core)
 {
-	/* kernel context: do not take the domain data from user memory */
 	struct zephyr_domain *zephyr_domain = zephyr_domain_kptr;
 	struct zephyr_domain_thread *dt;
 	char thread_name[] = "ll_thread0";
 	struct k_sem *sem;
 	k_tid_t thread;
-	int core = task->core;
 
 	tr_dbg(&ll_tr, "entry");
 
-	if (core >= CONFIG_CORE_COUNT)
-		return -EINVAL;
-
-	dt = zephyr_domain->domain_thread + core;
+	if (core >= CONFIG_CORE_COUNT || !zephyr_domain)
+		return NULL;
 
 	/* thread only needs to be created once per core */
-	if (dt->ll_thread)
-		return 0;
+	if (ll_thread_tid[core])
+		return ll_thread_tid[core];
 
+	dt = zephyr_domain->domain_thread + core;
 	dt->handler = NULL;
 	dt->arg = NULL;
 
@@ -258,7 +271,7 @@ static int zephyr_domain_thread_init(struct ll_schedule_domain *domain,
 	sem = k_object_alloc(K_OBJ_SEM);
 	if (!sem) {
 		tr_err(&ll_tr, "Failed to allocate semaphore for core %d", core);
-		return -ENOMEM;
+		return NULL;
 	}
 
 	/* 10 is rather random, we better not accumulate 10 missed timer interrupts */
@@ -277,7 +290,7 @@ static int zephyr_domain_thread_init(struct ll_schedule_domain *domain,
 		tr_err(&ll_tr, "Failed to allocate thread object for core %d", core);
 		k_object_free(sem);
 		dt->sem = NULL;
-		return -ENOMEM;
+		return NULL;
 	}
 
 	k_thread_create(thread, ll_sched_stack[core], ZEPHYR_LL_STACK_SIZE,
@@ -297,7 +310,7 @@ static int zephyr_domain_thread_init(struct ll_schedule_domain *domain,
 	k_thread_name_set(thread, thread_name);
 
 	k_mem_domain_add_thread(zephyr_ll_mem_domain(), thread);
-	k_thread_access_grant(thread, sem, domain->lock, zephyr_domain->timer);
+	k_thread_access_grant(thread, sem, zephyr_domain_klock, zephyr_domain_ktimer);
 	user_grant_dai_access_all(thread);
 	user_grant_dma_access_all(thread);
 	user_grant_uaol_access_all(thread);
@@ -305,57 +318,65 @@ static int zephyr_domain_thread_init(struct ll_schedule_domain *domain,
 
 	k_thread_start(thread);
 
-	k_mutex_lock(domain->lock, K_FOREVER);
-	if (!k_timer_user_data_get(zephyr_domain->timer)) {
+	k_mutex_lock(zephyr_domain_klock, K_FOREVER);
+	if (!k_timer_user_data_get(zephyr_domain_ktimer)) {
 		k_timeout_t start = {0};
 
-		k_timer_init(zephyr_domain->timer, zephyr_domain_timer_fn, NULL);
-		k_timer_user_data_set(zephyr_domain->timer, zephyr_domain);
+		k_timer_init(zephyr_domain_ktimer, zephyr_domain_timer_fn, NULL);
+		k_timer_user_data_set(zephyr_domain_ktimer, zephyr_domain);
 
-		k_timer_start(zephyr_domain->timer, start, K_USEC(LL_TIMER_PERIOD_US));
+		k_timer_start(zephyr_domain_ktimer, start, K_USEC(LL_TIMER_PERIOD_US));
 
 		/* Enable the watchdog */
 		watchdog_enable(core);
 	}
 
-	k_mutex_unlock(domain->lock);
+	k_mutex_unlock(zephyr_domain_klock);
 
-	tr_info(&ll_tr, "domain->type %d domain->clk %d domain->ticks_per_ms %d period %d",
-		domain->type, domain->clk, domain->ticks_per_ms, (uint32_t)LL_TIMER_PERIOD_US);
+	tr_info(&ll_tr, "LL thread of core %u created, period %u us", core,
+		(uint32_t)LL_TIMER_PERIOD_US);
 
-	return 0;
+	return thread;
 }
 
-/*
- * Free resources acquired by zephyr_domain_thread_init().
- * Stops the timer, aborts the scheduling thread and frees the thread object.
- * Must be called from kernel context.
+#if CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY
+/**
+ * @brief Free the LL scheduler thread of a core.
+ *
+ * Frees what zephyr_domain_thread_create() acquired and stops the timer
+ * when no LL tasks are left. Kernel context only, on the core of the
+ * thread.
+ *
+ * @param core Core of the thread, the calling core.
+ * @param num_tasks Number of LL tasks still active on the core.
  */
-static void zephyr_domain_thread_free(struct ll_schedule_domain *domain,
-				      uint32_t num_tasks)
+void zephyr_domain_thread_destroy(unsigned int core, uint32_t num_tasks)
 {
-	/* kernel context: do not take the domain data from user memory */
 	struct zephyr_domain *zephyr_domain = zephyr_domain_kptr;
-	int core = cpu_get_id();
-	struct zephyr_domain_thread *dt = zephyr_domain->domain_thread + core;
+	struct zephyr_domain_thread *dt;
 
-	tr_dbg(&ll_tr, "thread_free entry, core %d, num_tasks %u", core, num_tasks);
+	tr_dbg(&ll_tr, "thread_free entry, core %u, num_tasks %u", core, num_tasks);
+
+	if (core >= CONFIG_CORE_COUNT || !zephyr_domain)
+		return;
+
+	dt = zephyr_domain->domain_thread + core;
 
 	/* Still tasks on other cores, only clean up this core's thread */
-	k_mutex_lock(domain->lock, K_FOREVER);
+	k_mutex_lock(zephyr_domain_klock, K_FOREVER);
 
-	if (!num_tasks && !atomic_get(&domain->total_num_tasks)) {
+	if (!num_tasks && !atomic_get(&zephyr_domain_kll->total_num_tasks)) {
 		/* Last task globally: stop the timer and watchdog */
 		watchdog_disable(core);
 
-		k_timer_stop(zephyr_domain->timer);
-		k_timer_user_data_set(zephyr_domain->timer, NULL);
+		k_timer_stop(zephyr_domain_ktimer);
+		k_timer_user_data_set(zephyr_domain_ktimer, NULL);
 	}
 
 	dt->handler = NULL;
 	dt->arg = NULL;
 
-	k_mutex_unlock(domain->lock);
+	k_mutex_unlock(zephyr_domain_klock);
 
 	/* free the kernel-recorded objects, not the user-writable dt copies */
 	if (ll_thread_tid[core]) {
@@ -376,19 +397,9 @@ static void zephyr_domain_thread_free(struct ll_schedule_domain *domain,
 		dt->sem = NULL;
 	}
 
-	tr_info(&ll_tr, "thread_free done, core %d", core);
+	tr_info(&ll_tr, "thread_free done, core %u", core);
 }
-
-struct k_thread *zephyr_domain_thread_tid(struct ll_schedule_domain *domain)
-{
-	struct zephyr_domain *zephyr_domain = ll_sch_domain_get_pdata(domain);
-	int core = cpu_get_id();
-	struct zephyr_domain_thread *dt = zephyr_domain->domain_thread + core;
-
-	tr_dbg(&ll_tr, "entry");
-
-	return dt->ll_thread;
-}
+#endif /* CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY */
 
 /*
  * Return the LL scheduling thread for an explicitly given core.
@@ -423,8 +434,6 @@ APP_TASK_DATA static const struct ll_schedule_domain_ops zephyr_domain_ops = {
 #ifdef CONFIG_SOF_USERSPACE_LL
 	.domain_register	= zephyr_domain_register_user,
 	.domain_unregister	= zephyr_domain_unregister_user,
-	.domain_thread_init	= zephyr_domain_thread_init,
-	.domain_thread_free	= zephyr_domain_thread_free,
 #else
 	.domain_register	= zephyr_domain_register,
 	.domain_unregister	= zephyr_domain_unregister,
@@ -468,12 +477,20 @@ struct ll_schedule_domain *zephyr_domain_init(int clk)
 
 #if CONFIG_SOF_USERSPACE_LL
 	/* Allocate timer dynamically for userspace access */
-	zephyr_domain->timer = k_object_alloc(K_OBJ_TIMER);
-	if (!zephyr_domain->timer) {
+	zephyr_domain_ktimer = k_object_alloc(K_OBJ_TIMER);
+	if (!zephyr_domain_ktimer) {
 		tr_err(&ll_tr, "timer allocation failed");
 		k_panic();
 		return NULL;
 	}
+	zephyr_domain->timer = zephyr_domain_ktimer;
+
+	/*
+	 * Runs at boot before any user thread, so the lock that domain_init()
+	 * stored in the domain can still be read back for the kernel copy.
+	 */
+	zephyr_domain_klock = domain->lock;
+	zephyr_domain_kll = domain;
 #else
 	/* not allocated dynamically when LL in kernel space */
 	zephyr_domain->timer = &zephyr_domain->timer_obj;

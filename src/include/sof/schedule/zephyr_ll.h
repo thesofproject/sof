@@ -93,7 +93,17 @@ int zephyr_ll_task_cancel(void *data, struct task *task);
 /* per-core LL scheduler locks, see zephyr_ll.c */
 extern struct k_mutex *zephyr_ll_locks[CONFIG_CORE_COUNT];
 
-struct k_thread *zephyr_ll_init_context(void *data, struct task *task);
+/**
+ * @brief Create the LL scheduler user thread of a core.
+ *
+ * Creates and starts the thread and grants it the scheduler lock of the
+ * core. Kernel context only, after zephyr_ll_scheduler_init() ran for the
+ * core. Only uses kernel-only state.
+ *
+ * @param[in] core Core of the thread.
+ * @return The thread, or NULL on failure.
+ */
+struct k_thread *zephyr_ll_thread_init(unsigned int core);
 #endif
 
 struct zephyr_domain_thread {
