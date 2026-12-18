@@ -66,8 +66,6 @@ struct pcan_state {
 	int32_t snr_shift;			/**< SNR bit shift */
 	uint16_t smoothing_bits;		/**< Smoothing bits */
 	bool enable_pcan;			/**< PCAN enabled */
-	bool allocated_noise;			/**< Internally allocated noise buffer */
-	bool allocated_lut;			/**< Internally allocated gain LUT buffer */
 };
 
 /**
@@ -113,7 +111,12 @@ int pcan_compute_lut(int32_t strength, int32_t offset, int32_t gain_bits,
 		     int32_t input_bits, int16_t *gain_lut);
 
 /**
- * \brief Initialize PCAN state with supplied buffers or allocate them.
+ * \brief Initialize PCAN state with caller supplied buffers.
+ *
+ * \param noise_estimate_buffer Noise estimate buffer of num_channels entries.
+ * \param gain_lut_buffer Gain table buffer of PCAN_LUT_SIZE entries.
+ * \return 0 on success, -EINVAL if a buffer is NULL or the configuration is
+ *	   invalid. Nothing is done and 0 is returned if PCAN is disabled.
  */
 int pcan_populate_state(const struct pcan_config *config, struct pcan_state *state,
 			uint32_t *noise_estimate_buffer, int16_t *gain_lut_buffer,
@@ -121,7 +124,7 @@ int pcan_populate_state(const struct pcan_config *config, struct pcan_state *sta
 			int32_t input_correction_bits);
 
 /**
- * \brief Free allocated resources in PCAN state.
+ * \brief Clear PCAN state. The buffers belong to the caller.
  */
 void pcan_free_state(struct pcan_state *state);
 

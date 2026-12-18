@@ -9,7 +9,6 @@
 #include <sof/math/pcan.h>
 #include <rtos/symbol.h>
 #include <errno.h>
-#include <stdlib.h>
 #include <string.h>
 
 /* ln(2) in Q5.27:  round(ln(2) * 2^27) */
@@ -150,26 +149,13 @@ int pcan_populate_state(const struct pcan_config *config, struct pcan_state *sta
 	if (state->snr_shift < 0)
 		return -EINVAL;
 
-	if (noise_estimate_buffer) {
-		state->noise_estimate = noise_estimate_buffer;
-	} else {
-		state->noise_estimate = malloc(num_channels * sizeof(uint32_t));
-		if (!state->noise_estimate)
-			return -ENOMEM;
-		state->allocated_noise = true;
-	}
-	memset(state->noise_estimate, 0, num_channels * sizeof(uint32_t));
+	/* the caller owns the buffers, e.g. allocated with mod_alloc() */
+	if (!noise_estimate_buffer || !gain_lut_buffer)
+		return -EINVAL;
 
-	if (gain_lut_buffer) {
-		state->gain_lut = gain_lut_buffer;
-	} else {
-		state->gain_lut = malloc(PCAN_LUT_SIZE * sizeof(int16_t));
-		if (!state->gain_lut) {
-			pcan_free_state(state);
-			return -ENOMEM;
-		}
-		state->allocated_lut = true;
-	}
+	state->noise_estimate = noise_estimate_buffer;
+	memset(state->noise_estimate, 0, num_channels * sizeof(uint32_t));
+	state->gain_lut = gain_lut_buffer;
 
 	ret = pcan_compute_lut(config->strength, config->offset, config->gain_bits,
 			       (int32_t)smoothing_bits - input_correction_bits,
@@ -205,11 +191,7 @@ void pcan_free_state(struct pcan_state *state)
 	if (!state)
 		return;
 
-	if (state->allocated_noise)
-		free(state->noise_estimate);
-	if (state->allocated_lut)
-		free(state->gain_lut);
-
+	/* the buffers belong to the caller */
 	memset(state, 0, sizeof(*state));
 }
 
