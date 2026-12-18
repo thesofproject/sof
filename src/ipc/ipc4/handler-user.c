@@ -1160,9 +1160,19 @@ int ipc_user_thread_dispatch(struct ipc_user *ipc_user)
 							      IPC4_COMP_ID(mi.primary.r.module_id,
 									   mi.primary.r.instance_id),
 							      mi.extension.r.core_id);
-				/* in user mode, see comp_new_ipc4() */
-				if (result == IPC4_SUCCESS)
+				if (result == IPC4_SUCCESS) {
+					struct ipc_comp_dev *ipc_pipe =
+						ipc_get_comp_by_ppl_id(ipc_user->ipc,
+								       COMP_TYPE_PIPELINE,
+								       mi.extension.r.ppl_instance_id,
+								       IPC_COMP_IGNORE_REMOTE);
+
+					/* not looked up in kernel mode, see module_adapter_new_ext() */
+					if (ipc_pipe)
+						kdev->pipeline = ipc_pipe->pipeline;
+					/* in user mode, see comp_new_ipc4() */
 					comp_update_ibs_obs_cpc(kdev);
+				}
 				break;
 			}
 

@@ -363,14 +363,26 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 
 	struct mod_alloc_ctx *ppl_alloc = NULL;
 #if CONFIG_IPC_MAJOR_4
-	struct ipc_comp_dev *ipc_pipe;
+	struct ipc_comp_dev *ipc_pipe = NULL;
 	struct ipc *ipc = ipc_get();
 
-	/* resolve the pipeline pointer early to pass its alloc to mem_alloc */
-	ipc_pipe = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE, config->pipeline_id,
-					  IPC_COMP_IGNORE_REMOTE);
-	if (ipc_pipe && ipc_pipe->pipeline)
-		ppl_alloc = ipc_pipe->pipeline->alloc;
+	/*
+	 * With user-space LL the kernel creates DP modules, and the component
+	 * list is user-writable: the IPC user thread sets the pipeline when it
+	 * adds the component. DP modules do not use the pipeline allocator.
+	 */
+	bool ppl_lookup = true;
+
+#if CONFIG_SOF_USERSPACE_LL
+	ppl_lookup = k_is_user_context();
+#endif
+	if (ppl_lookup) {
+		/* resolve the pipeline pointer early to pass its alloc to mem_alloc */
+		ipc_pipe = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE, config->pipeline_id,
+						  IPC_COMP_IGNORE_REMOTE);
+		if (ipc_pipe && ipc_pipe->pipeline)
+			ppl_alloc = ipc_pipe->pipeline->alloc;
+	}
 #endif
 
 	struct vregion *dp_vreg;
