@@ -205,17 +205,27 @@ static int mtk_host_dma_init(const struct device *dev)
 	return 0;
 }
 
-static struct sof_host_dma_channel channels[] = {
-	SOF_HOST_DMA_CHANNELS_DECLARE(0),
-};
+/**
+ * @brief Define one host DMA device for devicetree instance @p inst.
+ *
+ * Expanded through DT_INST_FOREACH_STATUS_OKAY() so that nothing is
+ * instantiated, and nothing fails to compile, when the board provides no
+ * "mediatek,sof-host-dma" node.
+ *
+ * @param inst Devicetree instance number.
+ */
+#define MTK_HOST_DMA_INIT(inst)                                                                    \
+	static struct sof_host_dma_channel channels_##inst[] = {                                   \
+		SOF_HOST_DMA_CHANNELS_DECLARE(inst),                                               \
+	};                                                                                         \
+                                                                                                   \
+	static struct sof_host_dma_data mtk_host_dma_data_##inst = {                               \
+		.ctx.magic = DMA_MAGIC,                                                            \
+		.ctx.dma_channels = ARRAY_SIZE(channels_##inst),                                   \
+		.channels = channels_##inst,                                                       \
+	};                                                                                         \
+                                                                                                   \
+	DEVICE_DT_INST_DEFINE(inst, mtk_host_dma_init, NULL, &mtk_host_dma_data_##inst, NULL,      \
+			      PRE_KERNEL_1, CONFIG_DMA_INIT_PRIORITY, &mtk_host_dma_api);
 
-static struct sof_host_dma_data mtk_host_dma_data = {
-	.ctx.magic = DMA_MAGIC,
-	.ctx.dma_channels = ARRAY_SIZE(channels),
-	.channels = channels,
-};
-
-DEVICE_DT_INST_DEFINE(0, mtk_host_dma_init, NULL,
-		      &mtk_host_dma_data, NULL,
-		      PRE_KERNEL_1, CONFIG_DMA_INIT_PRIORITY,
-		      &mtk_host_dma_api);
+DT_INST_FOREACH_STATUS_OKAY(MTK_HOST_DMA_INIT)

@@ -142,8 +142,8 @@ int main(void)
 
 		printf("\tafe_%s: afe_%s {\n", sym, sym);
 		printf("\t\tcompatible = \"mediatek,afe\";\n");
-		printf("\t\tafe_name = \"%s\";\n", m->name);
-		printf("\t\tdai_id = <%d>;\n", dai_id);
+		printf("\t\tafe-name = \"%s\";\n", m->name);
+		printf("\t\tdai-id = <%d>;\n", dai_id);
 		if (downlink)
 			printf("\t\tdownlink;\n");
 
@@ -161,15 +161,15 @@ int main(void)
 		print_fld("fs", m->fs_reg, m->fs_shift, m->fs_maskbit);
 		print_fld("mono", m->mono_reg, m->mono_shift, 1);
 		if (m->mono_invert)
-			printf("\t\tmono_invert;\n");
-		print_fld("quad_ch", m->quad_ch_reg, m->quad_ch_shift, m->quad_ch_mask);
-		print_fld("int_odd", m->int_odd_flag_reg, m->int_odd_flag_shift, 1);
+			printf("\t\tmono-invert;\n");
+		print_fld("quad-ch", m->quad_ch_reg, m->quad_ch_shift, m->quad_ch_mask);
+		print_fld("int-odd", m->int_odd_flag_reg, m->int_odd_flag_shift, 1);
 		print_fld("enable", m->enable_reg, m->enable_shift, 1);
 		print_fld("hd", m->hd_reg, m->hd_shift, 1);
 		print_fld("msb", m->msb_reg, m->msb_shift, 1);
 		print_fld("msb2", m->msb2_reg, m->msb2_shift, 1);
-		print_fld("agent_disable", m->agent_disable_reg, m->agent_disable_shift, 1);
-		print_fld("ch_num", m->ch_num_reg, m->ch_num_shift, m->ch_num_maskbit);
+		print_fld("agent-disable", m->agent_disable_reg, m->agent_disable_shift, 1);
+		print_fld("ch-num", m->ch_num_reg, m->ch_num_shift, m->ch_num_maskbit);
 
 		/* Note: there are also "pbuf" and "minlen" registers defined
 		 * in the memif_data struct, but they are unused by the
