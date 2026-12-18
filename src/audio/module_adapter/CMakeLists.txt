@@ -17,24 +17,43 @@ elseif (CONFIG_IPC_MAJOR_4)
 	zephyr_library_sources_ifdef(CONFIG_CADENCE_CODEC module/cadence.c module/cadence_ipc4.c)
 endif()
 
+	# Import a Cadence codec library. A plain file name is looked up in
+	# CONFIG_CADENCE_CODEC_LIB_DIR (relative to the SOF top directory),
+	# a path with a directory component is used as is.
+	function(sof_cadence_lib_import name lib)
+		cmake_path(GET lib PARENT_PATH lib_dir)
+		if(lib_dir STREQUAL "")
+			cmake_path(ABSOLUTE_PATH CONFIG_CADENCE_CODEC_LIB_DIR
+				BASE_DIRECTORY ${sof_top_dir} NORMALIZE
+				OUTPUT_VARIABLE lib_dir)
+			set(lib "${lib_dir}/${lib}")
+			if(NOT EXISTS "${lib}")
+				message(FATAL_ERROR "Cadence library ${lib} not found, "
+					"check CONFIG_CADENCE_CODEC_LIB_DIR. The libraries "
+					"must be built for the HiFi version of the DSP.")
+			endif()
+		endif()
+		zephyr_library_import(${name} ${lib})
+	endfunction()
+
 	if (CONFIG_CADENCE_CODEC_AAC_DEC)
-		zephyr_library_import(xa_aac_dec ${CONFIG_CADENCE_CODEC_AAC_DEC_LIB})
+		sof_cadence_lib_import(xa_aac_dec ${CONFIG_CADENCE_CODEC_AAC_DEC_LIB})
 	endif()
 
 	if (CONFIG_CADENCE_CODEC_VORBIS_DEC)
-		zephyr_library_import(xa_vorbis_dec ${CONFIG_CADENCE_CODEC_VORBIS_DEC_LIB})
+		sof_cadence_lib_import(xa_vorbis_dec ${CONFIG_CADENCE_CODEC_VORBIS_DEC_LIB})
 	endif()
 
 	if (CONFIG_CADENCE_CODEC_FLAC_DEC)
-		zephyr_library_import(xa_flac_dec ${CONFIG_CADENCE_CODEC_FLAC_DEC_LIB})
+		sof_cadence_lib_import(xa_flac_dec ${CONFIG_CADENCE_CODEC_FLAC_DEC_LIB})
 	endif()
 
 	if (CONFIG_CADENCE_CODEC_MP3_DEC)
-		zephyr_library_import(xa_mp3_dec ${CONFIG_CADENCE_CODEC_MP3_DEC_LIB})
+		sof_cadence_lib_import(xa_mp3_dec ${CONFIG_CADENCE_CODEC_MP3_DEC_LIB})
 	endif()
 
 	if (CONFIG_CADENCE_CODEC_MP3_ENC)
-		zephyr_library_import(xa_mp3_enc ${CONFIG_CADENCE_CODEC_MP3_ENC_LIB})
+		sof_cadence_lib_import(xa_mp3_enc ${CONFIG_CADENCE_CODEC_MP3_ENC_LIB})
 	endif()
 
 	zephyr_library_sources_ifdef(CONFIG_SOF_COMPRESS_CODEC_PCM_DEC
