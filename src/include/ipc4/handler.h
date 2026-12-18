@@ -199,6 +199,18 @@ __syscall void ipc_compound_post_start(uint32_t msg_id, int ret, bool delayed);
  */
 __syscall int ipc_wait_for_compound_msg(void);
 
+/**
+ * \brief Invalidate the data cache over the start of the host mailbox.
+ * \ingroup ipc4_envelope_api
+ *
+ * Before reading a payload from the host mailbox. User threads map the
+ * cached mailbox read-only, so they cannot invalidate it themselves, and
+ * they cannot make kernel code read a payload that they changed.
+ *
+ * @param[in] size Bytes from the start of the mailbox, bounded by its size.
+ */
+__syscall void ipc4_hostbox_invalidate(size_t size);
+
 #include <zephyr/syscalls/handler.h>
 #else
 /**
@@ -223,6 +235,13 @@ void z_impl_ipc_compound_post_start(uint32_t msg_id, int ret, bool delayed);
  */
 int z_impl_ipc_wait_for_compound_msg(void);
 #define ipc_wait_for_compound_msg z_impl_ipc_wait_for_compound_msg
+
+/**
+ * @brief Invalidate the data cache over the start of the host mailbox.
+ * @param size Bytes from the start of the mailbox, bounded by its size.
+ */
+void z_impl_ipc4_hostbox_invalidate(size_t size);
+#define ipc4_hostbox_invalidate z_impl_ipc4_hostbox_invalidate
 #endif
 
 #endif /* __SOF_IPC4_HANDLER_H__ */

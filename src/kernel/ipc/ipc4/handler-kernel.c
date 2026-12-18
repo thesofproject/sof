@@ -109,6 +109,24 @@ void z_impl_ipc_compound_pre_start(int msg_id)
 	atomic_add(&msg_data.delayed_reply, 1);
 }
 
+void z_impl_ipc4_hostbox_invalidate(size_t size)
+{
+#if !CONFIG_LIBRARY
+	sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE, MIN(size, MAILBOX_HOSTBOX_SIZE));
+#endif
+}
+
+#ifdef CONFIG_USERSPACE
+void z_vrfy_ipc4_hostbox_invalidate(size_t size)
+{
+	/* only drops cache lines of the mailbox, which kernel code never writes */
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+
+	z_impl_ipc4_hostbox_invalidate(size);
+}
+#include <zephyr/syscalls/ipc4_hostbox_invalidate_mrsh.c>
+#endif
+
 #ifdef CONFIG_USERSPACE
 /**
  * \brief Userspace verification wrapper for ipc_compound_pre_start().

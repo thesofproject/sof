@@ -194,10 +194,8 @@ __cold struct comp_dev *comp_new_ipc4_user(struct ipc4_message_request *ipc4,
 
 #ifdef CONFIG_DCACHE_LINE_SIZE
 	if (!IS_ENABLED(CONFIG_LIBRARY))
-		sys_cache_data_invd_range(
-			(__sparse_force void __sparse_cache *)MAILBOX_HOSTBOX_BASE,
-			ROUND_UP(ipc_config.ipc_config_size,
-				 CONFIG_DCACHE_LINE_SIZE));
+		ipc4_hostbox_invalidate(ROUND_UP(ipc_config.ipc_config_size,
+						 CONFIG_DCACHE_LINE_SIZE));
 #endif
 	data = ipc4_get_comp_new_data();
 
@@ -268,9 +266,9 @@ __cold static int ipc4_create_pipeline_payload_decode(char *data,
 	size_t size;
 
 #ifdef CONFIG_DCACHE_LINE_SIZE
+	/* data is at the start of the host mailbox */
 	if (!IS_ENABLED(CONFIG_LIBRARY))
-		sys_cache_data_invd_range((__sparse_force void __sparse_cache *)data,
-					  hdr_cache_size);
+		ipc4_hostbox_invalidate(hdr_cache_size);
 #endif
 	size = hdr->payload_words * sizeof(uint32_t);
 	last_object = !hdr->data_obj_array;
@@ -290,9 +288,7 @@ __cold static int ipc4_create_pipeline_payload_decode(char *data,
 
 #ifdef CONFIG_DCACHE_LINE_SIZE
 	if (!IS_ENABLED(CONFIG_LIBRARY) && ROUND_UP(size, cache_line_size) > hdr_cache_size)
-		sys_cache_data_invd_range((__sparse_force void __sparse_cache *)
-					  ((char *)data + hdr_cache_size),
-					  ROUND_UP(size, cache_line_size) - hdr_cache_size);
+		ipc4_hostbox_invalidate(ROUND_UP(size, cache_line_size));
 #endif
 
 	obj = (const struct ipc4_pipeline_ext_object *)(hdr + 1);
