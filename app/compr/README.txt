@@ -6,9 +6,21 @@ in SOF firmware builds.
 
 Prerequisites
 -------------
-The Cadence codec libraries must be placed in the cadence_libs directory, one level
-up from the SOF project directory:
-  sof/../cadence_libs/
+The Cadence codec libraries are built for a specific HiFi version and are not
+binary compatible between HiFi versions. They must be placed in the cadence_libs
+directory, one level up from the SOF project directory, in a subdirectory
+matching the HiFi version of the DSP:
+  sof/../cadence_libs/hifi4/   - ACE1.x (MTL), ACE2.x (LNL), ACE3.x (PTL, WCL)
+  sof/../cadence_libs/hifi5/   - ACE4.x (NVL, NVL-S)
+
+The directory is selected by CONFIG_CADENCE_CODEC_LIB_DIR based on the platform
+and can be overridden, for example:
+  CONFIG_CADENCE_CODEC_LIB_DIR="/path/to/my/libs"
+
+The libraries are looked up by their default names (xa_aac_dec.a, xa_flac_dec.a,
+xa_mp3_dec.a, xa_mp3_enc.a, xa_vorbis_dec.a). A library can also be given with a
+full path, for example:
+  CONFIG_CADENCE_CODEC_AAC_DEC_LIB="/path/to/xa_aac_dec.a"
 
 Available Overlay Files
 -----------------------
