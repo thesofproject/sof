@@ -259,7 +259,15 @@ __cold int ipc4_init_module_instance(struct ipc4_message_request *ipc4)
 								     module_init->primary.r.instance_id));
 #endif
 		} else {
-			comp_free(dev);
+			/*
+			 * Only DP modules are created here, and the task record
+			 * went away: comp_free() would call through the driver
+			 * and the task in module memory, which user threads can
+			 * write, so leave the module.
+			 */
+			ipc_cmd_err(&ipc_tr, "no DP task of module %x : %x, not freed",
+				    (uint32_t)module_init->primary.r.module_id,
+				    (uint32_t)module_init->primary.r.instance_id);
 		}
 		return IPC4_MOD_NOT_INITIALIZED;
 	}
