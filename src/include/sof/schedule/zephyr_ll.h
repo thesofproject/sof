@@ -104,6 +104,24 @@ extern struct k_mutex *zephyr_ll_locks[CONFIG_CORE_COUNT];
  * @return The thread, or NULL on failure.
  */
 struct k_thread *zephyr_ll_thread_init(unsigned int core);
+
+/**
+ * @brief Initialize an LL timer task that kernel code creates.
+ *
+ * For tasks in the kernel RW area of the LL region, which kernel code
+ * creates at boot or when a core powers up and which are never freed.
+ * Unlike schedule_task_init_ll(), the task and its data are only written,
+ * never read back, as LL user threads can write them. Kernel context only.
+ *
+ * @param[out] task Task in the kernel RW area.
+ * @param[in] uid UUID of the task.
+ * @param[in] run Run callback, called in the LL user thread.
+ * @param[in] data Callback data.
+ * @param[in] core Core of the task.
+ * @return 0 on success, negative error code on failure.
+ */
+int zephyr_ll_task_init_kernel(struct task *task, const struct sof_uuid_entry *uid,
+			       enum task_state (*run)(void *data), void *data, uint16_t core);
 #endif
 
 struct zephyr_domain_thread {
