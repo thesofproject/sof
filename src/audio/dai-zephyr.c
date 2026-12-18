@@ -1880,6 +1880,10 @@ static void set_new_local_buffer(struct dai_data *dd, struct comp_dev *dev)
 	else
 		dd->local_buffer = comp_dev_get_first_data_consumer(dev);
 
+	/* the last buffer can be unbound while the DAI is still running */
+	if (!dd->local_buffer)
+		return;
+
 	local_fmt = audio_stream_get_frm_fmt(&dd->local_buffer->stream);
 
 	dd->process = pcm_get_conversion_function(local_fmt, dma_fmt);
@@ -1941,7 +1945,7 @@ int dai_common_copy(struct dai_data *dd, struct comp_dev *dev, pcm_converter_fun
 		set_new_local_buffer(dd, dev);
 
 		if (!dd->local_buffer) {
-			comp_warn(dev, "local buffer unbound, cannot copy");
+			comp_dbg(dev, "local buffer unbound, cannot copy");
 			return 0;
 		}
 	}
