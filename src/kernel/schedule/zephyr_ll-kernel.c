@@ -17,6 +17,7 @@
 #include <rtos/task.h>
 #include <sof/lib/perf_cnt.h>
 #include <zephyr/kernel.h>
+#include <ipc/header.h>
 #include <ipc4/base_fw.h>
 #include <sof/debug/telemetry/telemetry.h>
 
@@ -34,6 +35,13 @@ LOG_MODULE_DECLARE(ll_schedule, CONFIG_SOF_LOG_LEVEL);
  * otherwise a user thread could make it grant access to any kernel object.
  */
 static struct k_mutex *zephyr_ll_klocks[CONFIG_CORE_COUNT];
+
+/*
+ * Kernel-only copy of the per-core scheduler pointers. The scheduler data
+ * is in the kernel RW area of the LL region, which LL user threads can
+ * write, so kernel code may only read plain values from it, never pointers.
+ */
+static struct zephyr_ll *zephyr_ll_ksch[CONFIG_CORE_COUNT];
 #endif
 
 #if CONFIG_DYNAMIC_OBJECTS
@@ -214,6 +222,46 @@ struct k_thread *zephyr_ll_thread_init(unsigned int core)
 	return thread;
 }
 
+/*
+ * The base firmware handler runs in kernel mode. The LL task list and the
+ * scheduler lock are in memory that LL user threads can write, so instead
+ * of walking the list under the lock, take the task count once and bound
+ * the reply by it. The reply has no other task data than the count.
+ */
+void scheduler_get_task_info_ll(struct scheduler_props *scheduler_props,
+				uint32_t *data_off_size)
+{
+	struct task_props *task_props = (struct task_props *)(scheduler_props + 1);
+	unsigned int core = cpu_get_id();
+	struct zephyr_ll *sch = zephyr_ll_ksch[core];
+	uint32_t used = *data_off_size + sizeof(*scheduler_props);
+	uint32_t max_tasks = 0;
+	uint32_t count = 0;
+	uint32_t i;
+
+	scheduler_props->processing_domain = COMP_PROCESSING_DOMAIN_LL;
+	scheduler_props->core_id = core;
+
+	/* keep half of the rest of the reply for the schedulers after this one */
+	if (used < SOF_IPC_MSG_MAX_SIZE)
+		max_tasks = (SOF_IPC_MSG_MAX_SIZE - used) / 2 / sizeof(*task_props);
+
+	if (sch) {
+		/* a single read, the bound must hold for the value used */
+		count = *(volatile unsigned int *)&sch->n_tasks;
+		count = MIN(count, max_tasks);
+	}
+
+	scheduler_props->task_count = count;
+	*data_off_size = used;
+
+	for (i = 0; i < count; i++) {
+		task_props[i].task_id = 0;
+		task_props[i].module_instance_count = 0;
+		*data_off_size += sizeof(*task_props);
+	}
+}
+
 void user_ll_grant_access(struct k_thread *thread, int core)
 {
 	__ASSERT_NO_MSG(core < CONFIG_CORE_COUNT && zephyr_ll_klocks[core] != NULL);
@@ -240,6 +288,7 @@ static void zephyr_ll_scheduler_free(void *data)
 
 	zephyr_ll_locks[core] = NULL;
 	zephyr_ll_klocks[core] = NULL;
+	zephyr_ll_ksch[core] = NULL;
 	k_object_free(lock);
 
 	zephyr_domain_thread_destroy(core, n_tasks);
@@ -300,6 +349,7 @@ __cold int zephyr_ll_scheduler_init(struct ll_schedule_domain *domain)
 	__ASSERT_NO_MSG(core < CONFIG_CORE_COUNT && zephyr_ll_locks[core] == NULL);
 	zephyr_ll_locks[core] = sch->lock;
 	zephyr_ll_klocks[core] = sch->lock;
+	zephyr_ll_ksch[core] = sch;
 	k_mutex_init(sch->lock);
 
 	tr_dbg(&ll_tr, "ll-scheduler init done, sch %p sch->lock %p", sch, sch->lock);
