@@ -26,6 +26,9 @@
 #include <sof/kernel/platform.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
+#if CONFIG_SOF_USERSPACE_LL
+#include <sof/schedule/zephyr_ll.h>
+#endif
 #include <rtos/sof.h>
 #include <rtos/spinlock.h>
 #include <ipc/dai.h>
@@ -460,8 +463,6 @@ BUILD_ASSERT(sizeof(((struct ipc_user_xcore *)0)->ipc4_bind_data) ==
 	     "cross-core request bind data size mismatch");
 #endif
 
-SOF_DEFINE_REG_UUID(sec_core_init);
-
 static K_THREAD_STACK_ARRAY_DEFINE(ipc_user_stack, CONFIG_CORE_COUNT,
 				   CONFIG_SOF_IPC_USER_THREAD_STACK_SIZE);
 
@@ -683,17 +684,12 @@ __cold int ipc_user_init_secondary(unsigned int core)
 
 	k_thread_start(ipc_user_kthread[core]);
 
-	struct task *task = zephyr_ll_task_alloc();
-
-	if (!task) {
-		LOG_ERR("user LL task allocation failed");
-		k_panic();
-	}
-
-	schedule_task_init_ll(task, SOF_UUID(sec_core_init_uuid), SOF_SCHEDULE_LL_TIMER,
-			      0, NULL, NULL, core, 0);
-
-	audio_thread = scheduler_init_context(task);
+	/*
+	 * User threads of the other cores are running, so the LL thread is
+	 * created from kernel-only state, not through a task or scheduler
+	 * object in memory that they can write.
+	 */
+	audio_thread = zephyr_ll_thread_init(core);
 	if (!audio_thread) {
 		LOG_ERR("user LL thread init failed");
 		k_panic();
@@ -827,16 +823,7 @@ __cold static void ipc_user_init(void)
 	/* Store references in ipc struct so kernel handler can forward commands */
 	ipc->ipc_user_pdata = ipc_user;
 
-	struct task *task = zephyr_ll_task_alloc();
-
-	if (!task) {
-		LOG_ERR("task allocation failed");
-		k_panic();
-	}
-
-	schedule_task_init_ll(task, SOF_UUID(ipc_uuid), SOF_SCHEDULE_LL_TIMER,
-			      0, NULL, NULL, PLATFORM_PRIMARY_CORE_ID, 0);
-	audio_thread = scheduler_init_context(task);
+	audio_thread = zephyr_ll_thread_init(PLATFORM_PRIMARY_CORE_ID);
 	if (!audio_thread) {
 		LOG_ERR("user LL thread init failed");
 		k_panic();

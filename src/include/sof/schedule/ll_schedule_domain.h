@@ -69,26 +69,6 @@ struct ll_schedule_domain_ops {
 	int (*domain_unregister)(struct ll_schedule_domain *domain,
 				 struct task *task, uint32_t num_tasks);
 
-#if CONFIG_SOF_USERSPACE_LL
-	/**
-	 * @brief Initialize the scheduling thread and privileged resources.
-	 *
-	 * Must be called from kernel context before any user-space tasks register.
-	 * @param[in,out] domain Target scheduling domain.
-	 * @param[in,out] task Task requiring privileged setup.
-	 * @return 0 on success, negative error code on failure.
-	 */
-	int (*domain_thread_init)(struct ll_schedule_domain *domain,
-				  struct task *task);
-
-	/**
-	 * @brief Free resources acquired by domain_thread_init().
-	 * @param[in,out] domain Target scheduling domain.
-	 * @param[in] num_tasks Current total task count.
-	 */
-	void (*domain_thread_free)(struct ll_schedule_domain *domain,
-				   uint32_t num_tasks);
-#endif
 
 	/**
 	 * @brief Enable domain interrupts/triggers on the specified core.
@@ -396,40 +376,6 @@ static inline void domain_task_cancel(struct ll_schedule_domain *domain,
 		domain->ops->domain_task_cancel(domain, task);
 }
 
-#if CONFIG_SOF_USERSPACE_LL
-/**
- * @brief Initialize domain scheduling thread and perform privileged resource allocation.
- *
- * Must be called from kernel context before user-space tasks register.
- *
- * @param[in,out] domain Target scheduling domain.
- * @param[in,out] task Task requiring privileged setup.
- * @return 0 on success, negative error code on failure.
- */
-static inline int domain_thread_init(struct ll_schedule_domain *domain,
-				     struct task *task)
-{
-	assert(domain->ops->domain_thread_init);
-
-	return domain->ops->domain_thread_init(domain, task);
-}
-
-/**
- * @brief Free resources acquired by domain_thread_init().
- *
- * Must be called from kernel context.
- *
- * @param[in,out] domain Target scheduling domain.
- * @param[in] num_tasks Current task count.
- */
-static inline void domain_thread_free(struct ll_schedule_domain *domain,
-				      uint32_t num_tasks)
-{
-	if (domain->ops->domain_thread_free)
-		domain->ops->domain_thread_free(domain, num_tasks);
-}
-#endif
-
 /**
  * @brief Register a real-time task with the scheduling domain.
  * @param[in,out] domain Target scheduling domain.
@@ -593,11 +539,27 @@ struct ll_schedule_domain *zephyr_domain_init(int clk);
 
 #ifdef CONFIG_SOF_USERSPACE_LL
 /**
- * @brief Retrieve the Zephyr domain thread TID for the domain on the current core.
- * @param[in] domain Target scheduling domain.
- * @return Pointer to k_thread instance.
+ * @brief Create and start the LL scheduler user thread of a core.
+ *
+ * Kernel context only. Uses kernel-only state, never the domain data in
+ * memory that LL user threads can write.
+ *
+ * @param[in] core Core of the thread.
+ * @return The thread, also if it already existed, or NULL on failure.
  */
-struct k_thread *zephyr_domain_thread_tid(struct ll_schedule_domain *domain);
+struct k_thread *zephyr_domain_thread_create(unsigned int core);
+
+#if CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY
+/**
+ * @brief Free the LL scheduler thread of the calling core.
+ *
+ * Kernel context only. Stops the timer when no LL tasks are left.
+ *
+ * @param[in] core Core of the thread, the calling core.
+ * @param[in] num_tasks Number of LL tasks still active on the core.
+ */
+void zephyr_domain_thread_destroy(unsigned int core, uint32_t num_tasks);
+#endif
 
 /**
  * @brief Retrieve the Zephyr domain thread TID for the domain on a specific core.

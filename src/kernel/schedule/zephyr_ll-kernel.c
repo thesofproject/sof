@@ -185,32 +185,33 @@ static inline int z_vrfy_zephyr_ll_task_sem_free(struct task *task)
 #endif /* CONFIG_DYNAMIC_OBJECTS */
 
 #if CONFIG_SOF_USERSPACE_LL
-struct k_thread *zephyr_ll_init_context(void *data, struct task *task)
+struct k_thread *zephyr_ll_thread_init(unsigned int core)
 {
-	struct zephyr_ll *sch = data;
-	struct zephyr_ll_pdata *pdata = task->priv_data;
-	int ret;
+	struct k_thread *thread;
+
+	__ASSERT_NO_MSG(!k_is_user_context());
+
+	if (core >= CONFIG_CORE_COUNT || !zephyr_ll_klocks[core])
+		return NULL;
 
 	/*
-	 * Use domain_thread_init() for privileged setup (thread creation,
-	 * timer, access grants). domain_register() is now bookkeeping only
-	 * and will be called later from user context when scheduling tasks.
+	 * Privileged setup (thread creation, timer, access grants) from
+	 * kernel-only per-core state. The scheduler, its domain and the
+	 * domain threads are in memory that LL user threads can write, so
+	 * they are not read here.
 	 */
-	ret = domain_thread_init(sch->ll_domain, task);
-	if (ret < 0) {
-		tr_err(&ll_tr, "cannot init_context %d", ret);
+	thread = zephyr_domain_thread_create(core);
+	if (!thread) {
+		tr_err(&ll_tr, "cannot create the LL thread of core %u", core);
 		return NULL;
 	}
 
-	__ASSERT_NO_MSG(!k_is_user_context());
-	k_thread_access_grant(zephyr_domain_thread_tid(sch->ll_domain), sch->lock, pdata->sem_p);
+	k_thread_access_grant(thread, zephyr_ll_klocks[core]);
 
-	tr_dbg(&ll_tr, "granting access to lock %p for thread %p", sch->lock,
-	       zephyr_domain_thread_tid(sch->ll_domain));
-	tr_dbg(&ll_tr, "granting access to domain lock %p for thread %p", &sch->ll_domain->lock,
-	       zephyr_domain_thread_tid(sch->ll_domain));
+	tr_dbg(&ll_tr, "granted access to lock %p for thread %p", zephyr_ll_klocks[core],
+	       thread);
 
-	return zephyr_domain_thread_tid(sch->ll_domain);
+	return thread;
 }
 
 void user_ll_grant_access(struct k_thread *thread, int core)
@@ -225,21 +226,23 @@ void user_ll_grant_access(struct k_thread *thread, int core)
 static void zephyr_ll_scheduler_free(void *data)
 {
 	struct zephyr_ll *sch = data;
+	unsigned int n_tasks = sch->n_tasks;
 
 	zephyr_ll_assert_core(sch);
 
-#if CONFIG_SOF_USERSPACE_LL
-	zephyr_ll_locks[sch->core] = NULL;
-	zephyr_ll_klocks[sch->core] = NULL;
-	k_object_free(sch->lock);
-#endif
-
-	if (sch->n_tasks)
-		tr_err(&ll_tr, "%u tasks are still active!",
-		       sch->n_tasks);
+	if (n_tasks)
+		tr_err(&ll_tr, "%u tasks are still active!", n_tasks);
 
 #if CONFIG_SOF_USERSPACE_LL
-	domain_thread_free(sch->ll_domain, sch->n_tasks);
+	/* sch is user-writable, use the kernel-only state of the calling core */
+	unsigned int core = cpu_get_id();
+	struct k_mutex *lock = zephyr_ll_klocks[core];
+
+	zephyr_ll_locks[core] = NULL;
+	zephyr_ll_klocks[core] = NULL;
+	k_object_free(lock);
+
+	zephyr_domain_thread_destroy(core, n_tasks);
 #endif
 	zephyr_ll_free(sch);
 }
@@ -253,9 +256,6 @@ static const struct scheduler_ops zephyr_ll_ops = {
 	.schedule_task_cancel	= zephyr_ll_task_cancel,
 #if CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY
 	.scheduler_free		= zephyr_ll_scheduler_free,
-#endif
-#if CONFIG_SOF_USERSPACE_LL
-	.scheduler_init_context	= zephyr_ll_init_context,
 #endif
 };
 
