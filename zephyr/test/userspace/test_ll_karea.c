@@ -8,15 +8,22 @@
  * threads can write objects in the RW area, only read objects in the RO
  * area, such as the user scheduler descriptors, and the kernel allocator
  * state is not in user memory. Also checks the kernel DMA objects that
- * live in the RW area, the kernel DMA wrappers and the DMA device grants.
+ * live in the RW area, the kernel DMA wrappers and the DMA device grants,
+ * and that kernel code using LL scheduler state does not trust the copies
+ * that user threads can write.
  */
 
 #include <rtos/userspace_helper.h>
+#include <sof/audio/component.h>
 #include <sof/boot_test.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
+#include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/schedule/schedule.h>
+#include <sof/schedule/zephyr_ll.h>
+#include <ipc/header.h>
+#include <ipc4/base_fw.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
@@ -262,6 +269,93 @@ ZTEST(userspace_ll_karea, dma_grant_kernel_device)
 	sof_dma_put(dma);
 
 	zassert_equal(rw_obj[0], 0, "semaphore granted through dma[]");
+}
+
+/* base firmware reply buffer, as ipc->comp_data */
+static uint8_t task_info_reply[SOF_IPC_MSG_MAX_SIZE] __aligned(4);
+
+ZTEST(userspace_ll_karea, task_info_from_kernel_state)
+{
+	struct zephyr_ll *sch = scheduler_get_user_data(SOF_SCHEDULE_LL_TIMER);
+	struct scheduler_props *props =
+		(struct scheduler_props *)(task_info_reply + sizeof(struct schedulers_info));
+	uint32_t off = sizeof(struct schedulers_info);
+	unsigned int n_tasks, core;
+	struct k_mutex *lock;
+
+	zassert_not_null(sch, "no LL scheduler");
+	zassert_true(zephyr_ll_in_karea(sch, sizeof(*sch)), "scheduler not in the RW area");
+
+	/*
+	 * User threads can write the scheduler: the kernel task report must
+	 * neither lock its mutex nor index by its core, and must bound the
+	 * task count by the reply buffer
+	 */
+	n_tasks = sch->n_tasks;
+	lock = sch->lock;
+	core = sch->core;
+	sch->n_tasks = UINT_MAX;
+	sch->lock = (struct k_mutex *)&decoy_sem;
+	sch->core = 0x10000;
+
+	scheduler_get_task_info_ll(props, &off);
+
+	sch->n_tasks = n_tasks;
+	sch->lock = lock;
+	sch->core = core;
+
+	zassert_equal(props->processing_domain, COMP_PROCESSING_DOMAIN_LL);
+	zassert_true(props->task_count > 0, "no tasks reported");
+	zassert_true(off <= SOF_IPC_MSG_MAX_SIZE / 2 + sizeof(*props) + sizeof(struct schedulers_info),
+		     "reply size %u not bounded", off);
+	zassert_equal(off, sizeof(struct schedulers_info) + sizeof(*props) +
+		      props->task_count * sizeof(struct task_props));
+	zassert_equal(k_sem_count_get(&decoy_sem), 0, "decoy semaphore touched");
+}
+
+/* one more than the pool, so the last allocation fails even if the pool is unused */
+static struct task sem_tasks[CONFIG_SOF_ZEPHYR_LL_TASK_SEMS + 1];
+static struct zephyr_ll_pdata sem_pdata[CONFIG_SOF_ZEPHYR_LL_TASK_SEMS + 1];
+
+ZTEST(userspace_ll_karea, task_sem_pool)
+{
+	struct zephyr_ll_pdata stale = { 0 };
+	unsigned int n, i;
+	int ret;
+
+	/* take what is left of the pool, the boot tasks hold some */
+	for (n = 0; n < ARRAY_SIZE(sem_tasks); n++) {
+		sem_tasks[n].priv_data = &sem_pdata[n];
+		ret = zephyr_ll_task_sem_alloc(&sem_tasks[n]);
+		if (ret < 0)
+			break;
+		zassert_not_null(sem_pdata[n].sem_p);
+		zassert_equal(k_sem_count_get(sem_pdata[n].sem_p), 0);
+	}
+
+	zassert_equal(ret, -ENOMEM, "pool not bounded: %d", ret);
+	zassert_true(n > 0, "pool empty");
+
+	for (i = 0; i + 1 < n; i++)
+		zassert_not_equal(sem_pdata[i].sem_p, sem_pdata[i + 1].sem_p);
+
+	/* a semaphore is only released by its task, with the semaphore it got */
+	sem_tasks[n].priv_data = &stale;
+	zassert_equal(zephyr_ll_task_sem_free(&sem_tasks[n]), -ENOENT);
+	stale.sem_p = sem_pdata[1].sem_p;
+	sem_tasks[0].priv_data = &stale;
+	zassert_equal(zephyr_ll_task_sem_free(&sem_tasks[0]), -EINVAL);
+	sem_tasks[0].priv_data = &sem_pdata[0];
+
+	/* a returned semaphore is reset before it is handed out again */
+	k_sem_give(sem_pdata[0].sem_p);
+	zassert_ok(zephyr_ll_task_sem_free(&sem_tasks[0]));
+	zassert_equal(zephyr_ll_task_sem_free(&sem_tasks[0]), -ENOENT, "double free");
+	zassert_ok(zephyr_ll_task_sem_alloc(&sem_tasks[0]));
+	zassert_equal(k_sem_count_get(sem_pdata[0].sem_p), 0, "semaphore not reset");
+
+	for (i = 0; i < n; i++)
+		zassert_ok(zephyr_ll_task_sem_free(&sem_tasks[i]));
 }
 
 ZTEST_SUITE(userspace_ll_karea, sof_boot_test_standalone_predicate, ll_karea_setup,
