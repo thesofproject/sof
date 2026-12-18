@@ -59,6 +59,25 @@ struct k_mem_domain;
  */
 int scheduler_dp_init(void);
 
+struct comp_driver;
+struct comp_dev;
+
+/**
+ * @brief The objects of a DP module that its creator holds.
+ *
+ * The module memory is writable by user threads while the module is
+ * created, so the DP task setup takes these from its caller instead of
+ * reading them back from the module.
+ */
+struct scheduler_dp_module {
+	struct processing_module *mod;	/**< the module */
+	struct comp_dev *dev;		/**< its component */
+	const struct comp_driver *drv;	/**< its driver */
+	struct vregion *vreg;		/**< its region, NULL if it has none */
+	uint32_t comp_id;		/**< component ID from the request */
+	uint16_t core;			/**< core from the request */
+};
+
 /**
  * @brief Initialize a Data Processing task and attach a dedicated Zephyr worker thread.
  *
@@ -67,11 +86,7 @@ int scheduler_dp_init(void);
  * @param[out] task Pointer to store the allocated @ref task structure.
  * @param[in] uid UUID identifying the task/module.
  * @param[in] ops Task operations callbacks (@ref task_ops).
- * @param[in] mod Processing module descriptor bound to this task.
- * @param[in] vreg Region that the kernel created for the module, or NULL if
- *		   the module has none. Not read back from module memory, which
- *		   user threads can write.
- * @param[in] core DSP core affinity for the task thread.
+ * @param[in] dpm The module and the objects that the caller created for it.
  * @param[in] stack_size Stack byte size for the Zephyr worker thread.
  * @param[in] options Task configuration flags.
  * @return 0 on success, negative error code on failure.
@@ -79,9 +94,7 @@ int scheduler_dp_init(void);
 int scheduler_dp_task_init(struct task **task,
 			   const struct sof_uuid_entry *uid,
 			   const struct task_ops *ops,
-			   struct processing_module *mod,
-			   struct vregion *vreg,
-			   uint16_t core,
+			   const struct scheduler_dp_module *dpm,
 			   size_t stack_size,
 			   uint32_t options);
 

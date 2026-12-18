@@ -60,17 +60,23 @@ __cold static struct vregion *module_adapter_dp_heap_new(const struct comp_ipc_c
 	assert_can_be_cold();
 
 #if CONFIG_IPC_MAJOR_4
-	if (config->ipc_extended_init && ext_init && ext_init->dp_data &&
-	    ext_init->dp_data->heap_bytes > 0) {
-		if (ext_init->dp_data->heap_bytes > MB(64)) {
-			LOG_ERR("Bad heap size %u bytes for %#x",
-				ext_init->dp_data->heap_bytes, config->id);
+	if (config->ipc_extended_init && ext_init && ext_init->dp_data) {
+		/*
+		 * The request is in the host mailbox, which user threads can
+		 * write: read the size once, so that the check holds for it.
+		 */
+		uint32_t heap_bytes = ext_init->dp_data->heap_bytes;
+
+		if (heap_bytes > MB(64)) {
+			LOG_ERR("Bad heap size %u bytes for %#x", heap_bytes, config->id);
 			return NULL;
 		}
 
-		buf_size = ext_init->dp_data->heap_bytes;
-
-		LOG_INF("%zu byte heap size requested in IPC for %#x", buf_size, config->id);
+		if (heap_bytes) {
+			buf_size = heap_bytes;
+			LOG_INF("%zu byte heap size requested in IPC for %#x", buf_size,
+				config->id);
+		}
 	}
 #endif
 	/* the DP thread runs the interim heap of the region */
@@ -84,7 +90,8 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 						   const struct comp_ipc_config *config,
 						   const struct module_ext_init_data *ext_init,
 						   struct mod_alloc_ctx *ppl_alloc,
-						   struct vregion **dp_vreg)
+						   struct vregion **dp_vreg,
+						   struct comp_dev **devp)
 {
 	struct k_heap *mod_heap;
 	struct vregion *mod_vreg;
@@ -202,6 +209,7 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 
 	/* the region of a DP module, from here and not from module memory */
 	*dp_vreg = use_ppl_alloc ? NULL : mod_vreg;
+	*devp = dev;
 
 	return mod;
 
@@ -366,8 +374,9 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 #endif
 
 	struct vregion *dp_vreg;
+	struct comp_dev *dev;
 	struct processing_module *mod = module_adapter_mem_alloc(drv, config, ext_init, ppl_alloc,
-								 &dp_vreg);
+								 &dp_vreg, &dev);
 	if (!mod)
 		return NULL;
 
@@ -375,8 +384,6 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 #if CONFIG_USERSPACE
 	mod->user_ctx = user_ctx;
 #endif /* CONFIG_USERSPACE */
-
-	struct comp_dev *dev = mod->dev;
 
 	dst = &mod->priv.cfg;
 	/*
@@ -408,8 +415,18 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 #if CONFIG_ZEPHYR_DP_SCHEDULER
 	/* create a task for DP processing */
 	if (config->proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+		/* the objects created here, the module memory is user-writable */
+		const struct scheduler_dp_module dpm = {
+			.mod = mod,
+			.dev = dev,
+			.drv = drv,
+			.vreg = dp_vreg,
+			.comp_id = config->id,
+			.core = config->core,
+		};
+
 		/* All data allocated, create a thread */
-		ret = pipeline_comp_dp_task_init(dev, dp_vreg);
+		ret = pipeline_comp_dp_task_init(&dpm, ext_init);
 		if (ret) {
 			comp_cl_err(drv, "DP task creation failed with error %d.", ret);
 			goto err;

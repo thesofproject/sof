@@ -409,13 +409,18 @@ int pipeline_comp_ll_task_init(struct pipeline *p);
  */
 void pipeline_comp_ll_task_free(struct pipeline *p);
 
+struct scheduler_dp_module;
+struct module_ext_init_data;
+
 /**
  * \brief Initializes a data processing (DP) task for a component.
- * \param[in,out] comp Component device for which the task is created.
- * \param[in] vreg Region of the module created by the kernel, or NULL.
+ * \param[in] dpm The module, its component and the objects that the caller
+ *		  created for it, not read back from module memory.
+ * \param[in] ext_init Decoded extended init data of the request, or NULL.
  * \return 0 on success, or negative error code on failure.
  */
-int pipeline_comp_dp_task_init(struct comp_dev *comp, struct vregion *vreg);
+int pipeline_comp_dp_task_init(const struct scheduler_dp_module *dpm,
+			       const struct module_ext_init_data *ext_init);
 
 /**
  * \brief Schedules a pipeline copy operation to run after a delay.

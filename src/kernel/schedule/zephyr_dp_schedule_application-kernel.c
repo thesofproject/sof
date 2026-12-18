@@ -501,11 +501,11 @@ int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module, struct
 }
 
 #ifdef CONFIG_THREAD_NAME
-static void scheduler_dp_thread_name_set(k_tid_t thread_id, struct processing_module *mod)
+static void scheduler_dp_thread_name_set(k_tid_t thread_id, uint32_t comp_id)
 {
 	char name[CONFIG_THREAD_MAX_NAME_LEN];
 
-	snprintf(name, sizeof(name), "DP:%#x", mod->dev->ipc_config.id);
+	snprintf(name, sizeof(name), "DP:%#x", comp_id);
 
 	k_thread_name_set(thread_id, name);
 }
@@ -516,17 +516,30 @@ static void scheduler_dp_thread_name_set(k_tid_t thread_id, struct processing_mo
 
 /* Called only in IPC context in kernel mode (this can change) */
 int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
-			   const struct task_ops *ops, struct processing_module *mod,
-			   struct vregion *vreg, uint16_t core, size_t stack_size,
-			   uint32_t options)
+			   const struct task_ops *ops, const struct scheduler_dp_module *dpm,
+			   size_t stack_size, uint32_t options)
 {
+	/*
+	 * The module, its component and its region are writable by user
+	 * threads from here on, so use the objects of the caller and never
+	 * read them back from module memory.
+	 */
+	struct processing_module *mod = dpm->mod;
+	struct comp_dev *dev = dpm->dev;
+	const struct comp_driver *drv = dpm->drv;
+	struct vregion *vreg = dpm->vreg;
+	uint32_t comp_id = dpm->comp_id;
+	uint16_t core = dpm->core;
 	k_thread_stack_t *p_stack;
 	struct scheduler_dp_task_memory *task_memory;
 	uint8_t *ipc_config_data = NULL;
 	k_tid_t thread_id;
-	uint32_t comp_id;
 
 	int ret;
+
+	/* the core indexes the DP semaphores */
+	if (core >= CONFIG_CORE_COUNT)
+		return -EINVAL;
 
 	/* must be called on the same core the task will be bound to */
 	__ASSERT_NO_MSG(cpu_get_id() == core);
@@ -551,10 +564,8 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	memset(task_memory, 0, sizeof(*task_memory));
 
-	const struct comp_driver *drv = mod->dev->drv;
-
-	task_memory->drv = *mod->dev->drv;
-	mod->dev->drv = &task_memory->drv;
+	task_memory->drv = *drv;
+	dev->drv = &task_memory->drv;
 
 	/* allocate stack - must be aligned and cached so a separate alloc */
 	p_stack = user_stack_allocate(stack_size, options);
@@ -592,16 +603,15 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	kobj->task = ptask;
 	kobj->mod = mod;
 	/* the DP thread has not run module code yet */
-	kobj->dev = mod->dev;
+	kobj->dev = dev;
 	kobj->stack = p_stack;
 	kobj->vreg = vregion_get(vreg);
 	kobj->heap = heap;
 	sys_slist_init(&kobj->fast_get_refs);
 	kobj->core = core;
-	comp_id = mod->dev->ipc_config.id;
 	kobj->comp_id = comp_id;
 
-	if (mod->dev->drv->adapter_ops->get_configuration) {
+	if (drv->adapter_ops->get_configuration) {
 		ipc_config_data = dp_task_alloc(vreg, heap, SOF_MEM_FLAG_USER,
 						SOF_IPC_MSG_MAX_SIZE);
 		if (!ipc_config_data) {
@@ -653,7 +663,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 				    stack_size, dp_thread_fn, ptask, NULL, NULL,
 				    CONFIG_DP_THREAD_PRIORITY, options, K_FOREVER);
 	pdata->thread_id = thread_id;
-	scheduler_dp_thread_name_set(thread_id, mod);
+	scheduler_dp_thread_name_set(thread_id, comp_id);
 
 	unsigned int pidx;
 	size_t size;
@@ -808,7 +818,7 @@ e_stack:
 	user_stack_free(p_stack);
 e_tmem:
 	/* the copy lives in task_memory, so stop pointing at it before freeing */
-	mod->dev->drv = drv;
+	dev->drv = drv;
 	dp_task_free(vreg, heap, task_memory);
 	return ret;
 }
