@@ -31,6 +31,10 @@ int tplg_get_single_control(struct tplg_context *ctx,
 	*ctl = NULL;
 	*priv_data = NULL;
 
+	/* the control type is read before its size is known, and tplg_get()
+	 * does not check bounds like the typed accessors do
+	 */
+	tplg_check_bounds(ctx, sizeof(*ctl_hdr));
 	ctl_hdr = tplg_get(ctx);
 
 	/* load control based on type */
@@ -99,6 +103,10 @@ int tplg_create_controls(struct tplg_context *ctx, int num_kcontrols,
 
 	for (j = 0; j < num_kcontrols; j++) {
 
+		/* num_kcontrols comes from the widget, so a control it
+		 * announces may not be in the topology at all
+		 */
+		tplg_check_bounds(ctx, sizeof(*ctl_hdr));
 		ctl_hdr = tplg_get(ctx);
 
 		/* load control based on type */
@@ -151,8 +159,14 @@ int tplg_create_controls(struct tplg_context *ctx, int num_kcontrols,
 	}
 
 	if (rctl && ctl_hdr) {
-		/* make sure the CTL will fit if we need to copy it for others */
-		if (ctl_hdr->size > max_ctl_size) {
+		size_t ctl_offset = (uint8_t *)ctl_hdr - (uint8_t *)ctx->tplg_base;
+
+		/* make sure the CTL will fit if we need to copy it for others,
+		 * and that ctl_hdr->size, which the topology declares, does not
+		 * reach past the end of the topology itself
+		 */
+		if (ctl_hdr->size > max_ctl_size ||
+		    ctl_hdr->size > ctx->tplg_size - ctl_offset) {
 			fprintf(stderr, "error: failed control control copy\n");
 			ret = -EINVAL;
 			goto err;
