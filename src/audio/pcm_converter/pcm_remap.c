@@ -5,6 +5,7 @@
 
 #include <sof/audio/pcm_converter.h>
 #include <sof/audio/audio_stream.h>
+#include <sof/common.h>
 
 static void mute_channel_c16(struct cir_buf_sink *sink, uint32_t num_channels, uint32_t channel,
 			     size_t frames)
