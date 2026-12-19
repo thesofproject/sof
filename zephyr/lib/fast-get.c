@@ -10,6 +10,7 @@
 
 #include <sof/audio/component.h>
 #include <sof/debug/telemetry/telemetry.h>
+#include <sof/lib/dma_memcpy.h>
 #include <sof/lib/fast-get.h>
 #include <sof/lib/vregion.h>
 #if CONFIG_SOF_USERSPACE_LL && CONFIG_SOF_VREGIONS
@@ -78,6 +79,18 @@ static void fast_get_unlock(fast_get_key_t key)
 	k_spin_unlock(&fast_get_data.lock, key);
 }
 #endif
+
+/*
+ * Copy an object into SRAM. Large objects, typically from IMR, are copied with
+ * the DMA, which blocks, so only where the lock is a mutex.
+ */
+static void fast_get_copy(void *dst, const void *src, size_t size)
+{
+	if (IS_ENABLED(CONFIG_SOF_USERSPACE_LL))
+		dma_memcpy(dst, src, size);
+	else
+		memcpy(dst, src, size);
+}
 
 #ifdef CONFIG_SOF_TELEMETRY_MEMORY
 static uint32_t fast_get_total_calls;
@@ -328,7 +341,7 @@ const void *fast_get(struct mod_alloc_ctx *alloc, const void *dram_ptr, size_t s
 	if (!ret)
 		goto out;
 
-	memcpy_s(ret, alloc_size, dram_ptr, size);
+	fast_get_copy(ret, dram_ptr, size);
 	sys_cache_data_flush_range(ret, size);
 
 #if CONFIG_USERSPACE
@@ -528,7 +541,7 @@ const void *z_impl_fast_get_ll(const void *dram_ptr, size_t size)
 	if (!copy)
 		goto out;
 
-	memcpy_s(copy, size, dram_ptr, size);
+	fast_get_copy(copy, dram_ptr, size);
 
 	entry->dram_ptr = dram_ptr;
 	entry->size = size;
