@@ -1184,6 +1184,23 @@ __cold static int lib_manager_store_library(struct lib_manager_dma_ext *dma_ext,
 	}
 
 	/*
+	 * num_module_entries comes from the same host-supplied manifest and every
+	 * consumer of this library walks the entry array with it:
+	 * basefw_vendor_modules_info_get(), enable_performance_counters() and
+	 * lib_manager_load_modules() all index it without a bound of their own.
+	 * Require the array to fit in the image being loaded, which is the check
+	 * llext_manager_mod_init() applies, but only to LLEXT libraries and only
+	 * after lib_manager_update_sof_ctx() has published the manifest.
+	 */
+	if (man_desc->header.num_module_entries >
+	    (preload_size - SOF_MAN_ELF_TEXT_OFFSET - SOF_MAN_MODULE_OFFSET(0)) /
+	    sizeof(struct sof_man_module)) {
+		tr_err(&lib_manager_tr, "Invalid module entry count %u.",
+		       man_desc->header.num_module_entries);
+		return -EINVAL;
+	}
+
+	/*
 	 * Prepare storage memory, note: it is never freed, it is assumed, that
 	 * this memory is abundant, so we store all loaded modules there
 	 * permanently, unloading is unsupported
