@@ -340,6 +340,52 @@ config CROSS_CORE_STREAM
 	  can be processed on different cores, however, each stream
 	  is processed entirely on single core.
 
+config SOF_DMA_MEMCPY
+	bool "Copy large memory blocks with a memory to memory DMA"
+	default y if ACE && !ACE_VERSION_1_5 && !ACE_VERSION_2_0
+	depends on DMA_INTEL_ADSP_DPDMA
+	help
+	  Use the DSP paging DMA for large copies, such as loading LLEXT
+	  module sections from IMR into SRAM, where it is about 4 times
+	  faster than memcpy() on ACE 3.0. Available on ACE 3.0 and later.
+	  Copies the DMA cannot do, or that fail, fall back to memcpy().
+
+config SOF_DMA_MEMCPY_MIN_SIZE
+	int "Smallest copy from IMR done with the DMA"
+	default 4096
+	depends on SOF_DMA_MEMCPY
+	help
+	  Copies from IMR shorter than this are done with memcpy(), as
+	  setting up the DMA costs more than it saves. The CPU reads IMR
+	  slowly, so the DMA is already faster for short copies.
+
+config SOF_DMA_MEMCPY_SRAM_MIN_SIZE
+	int "Smallest copy from SRAM done with the DMA"
+	default 32768
+	depends on SOF_DMA_MEMCPY
+	help
+	  Copies from anywhere but IMR shorter than this are done with
+	  memcpy(). The CPU copies within SRAM almost as fast as the DMA,
+	  which only gains on long copies.
+
+config SOF_DMA_MEMCPY_POLL_US
+	int "Time to poll for DMA completion before sleeping, in microseconds"
+	default 1000
+	depends on SOF_DMA_MEMCPY
+	help
+	  Waking up on the DMA completion interrupt takes longer than a
+	  short copy, so the copying thread polls for completion for up to
+	  this long before it sleeps. 0 always sleeps.
+
+config SOF_DMA_MEMCPY_STATS
+	bool "Log the time taken by DMA copies"
+	depends on SOF_DMA_MEMCPY
+	help
+	  Debug option: log the size, the source and destination, the part
+	  copied by the DMA and the duration of every copy made with the
+	  DMA. Useful to check which copies use the DMA and how long they
+	  take, but it adds a log entry for every copy.
+
 config SOF_BOOT_TEST_ALLOWED
 	bool "Enable SOF boot-time testing"
 	help
