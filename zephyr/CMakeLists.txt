@@ -637,6 +637,7 @@ add_subdirectory(../src/module module_unused_install/)
 
 if(CONFIG_COLD_STORE_EXECUTE_DRAM)
 zephyr_library_sources_ifdef(CONFIG_FAST_GET lib/fast-get.c)
+zephyr_library_sources_ifdef(CONFIG_SOF_DMA_MEMCPY_BENCH lib/dma_memcpy_bench.c)
 endif()
 zephyr_library_sources_ifdef(CONFIG_SOF_DMA_MEMCPY lib/dma_memcpy.c)
 
