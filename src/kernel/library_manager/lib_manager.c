@@ -24,6 +24,7 @@
 #include <rtos/timer.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/cpu-clk-manager.h>
+#include <sof/lib/dma_memcpy.h>
 #include <sof/lib_manager.h>
 #include <sof/kernel/llext_manager.h>
 #include <sof/audio/module_adapter/module/generic.h>
@@ -154,9 +155,7 @@ static int lib_manager_load_data_from_storage(void __sparse_cache *vma, void *s_
 	if (ret < 0)
 		return ret;
 
-	ret = memcpy_s((__sparse_force void *)vma, size, s_addr, size);
-	if (ret < 0)
-		return ret;
+	dma_memcpy((__sparse_force void *)vma, s_addr, size);
 
 	sys_cache_data_flush_range((__sparse_force void *)vma, size);
 

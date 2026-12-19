@@ -21,6 +21,7 @@
 #include <rtos/spinlock.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/cpu-clk-manager.h>
+#include <sof/lib/dma_memcpy.h>
 #include <sof/lib_manager.h>
 #include <sof/kernel/lib/regions_mm.h>
 #include <sof/kernel/lib/vpage.h>
@@ -174,10 +175,11 @@ llext_manager_load_data_from_storage(const struct sys_mm_drv_region *virtual_reg
 			continue;
 		}
 
-		ret = memcpy_s((__sparse_force void *)shdr->sh_addr, size - s_offset,
-			       (const uint8_t *)region_addr + s_offset, shdr->sh_size);
-		if (ret < 0)
-			return ret;
+		if (shdr->sh_size > size - s_offset)
+			return -ENOSPC;
+
+		dma_memcpy((__sparse_force void *)shdr->sh_addr,
+			   (const uint8_t *)region_addr + s_offset, shdr->sh_size);
 	}
 
 	/*
