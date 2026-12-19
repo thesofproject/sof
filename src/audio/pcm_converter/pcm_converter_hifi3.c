@@ -443,6 +443,7 @@ static int pcm_convert_s32_to_s24_be(const struct cir_buf_source *source,
 
 #if XCHAL_HAVE_FP
 
+#if CONFIG_PCM_CONVERTER_FORMAT_FLOAT
 static inline int _round_s(xtfloat x)
 {
 #if defined(XT_ROUND_S)
@@ -451,6 +452,7 @@ static inline int _round_s(xtfloat x)
 	return XT_TRUNC_S(XT_FIROUND_S(x), 15);
 #endif
 }
+#endif /* CONFIG_PCM_CONVERTER_FORMAT_FLOAT */
 
 #if CONFIG_PCM_CONVERTER_FORMAT_FLOAT && CONFIG_PCM_CONVERTER_FORMAT_S16LE
 
