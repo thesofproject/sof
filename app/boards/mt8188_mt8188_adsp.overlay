@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Copyright 2026 MediaTek. All rights reserved.
+ *
+ * SOF-specific DMA controllers for the MT8188 ADSP.
+ *
+ * These are firmware constructs rather than describable hardware
+ * blocks, which is why they live in a SOF application overlay instead
+ * of the Zephyr board devicetree (same arrangement as the i.MX
+ * boards).  Both node labels are matched by name in
+ * sof/zephyr/lib/dma.c, so do not rename them.
+ */
+
+/ {
+	/*
+	 * One DMA channel per AFE MEMIF, in the order the "mediatek,afe"
+	 * nodes appear in afe-mt8188.dtsi (DL2, DL3, UL4, UL5).  Keep
+	 * dma-channels in sync with that count.
+	 *
+	 * reg is the AFE register block base, matching MTK_AFE_BASE for
+	 * SOC_SERIES_MT818X in sof/src/platform/mtk/dai.c.
+	 */
+	afe_memif_dma: afe_memif_dma@10b10000 {
+		compatible = "mediatek,afe-memif-dma";
+		reg = <0x10b10000 0x10000>;
+		dma-channels = <4>;
+		#dma-cells = <1>;
+		status = "okay";
+	};
+
+	/*
+	 * Software host DMA.  16 channels mirrors the channel count the
+	 * legacy dummy-dma host DMAC advertised for this platform.
+	 */
+	host_dma: host_dma {
+		compatible = "mediatek,sof-host-dma";
+		dma-channels = <16>;
+		#dma-cells = <0>;
+		status = "okay";
+	};
+};

@@ -117,7 +117,7 @@ manifest:
 
     - name: zephyr
       repo-path: zephyr
-      revision: 25851fa15cdc2dc9c395807bce97fa81c46c10ee
+      revision: pull/129052/head
       remote: zephyrproject
 
       # Import some projects listed in zephyr/west.yml@revision

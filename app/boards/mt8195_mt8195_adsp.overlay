@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Copyright 2026 MediaTek. All rights reserved.
+ *
+ * SOF-specific DMA controllers for the MT8195 ADSP.  These are firmware
+ * constructs, so they live in a SOF overlay rather than the Zephyr board
+ * devicetree; see mt8188_mt8188_adsp.overlay.  Both node labels are
+ * matched by name in sof/zephyr/lib/dma.c, so do not rename them.
+ */
+
+/ {
+	/*
+	 * One DMA channel per AFE MEMIF, in the order the "mediatek,afe"
+	 * nodes appear in afe-mt8195.dtsi (DL2, DL3, UL4, UL5).  Keep dma-channels in sync with that count.
+	 *
+	 * reg is the AFE register block base, matching MTK_AFE_BASE for
+	 * SOC_MT8195 in sof/src/platform/mtk/dai.c.
+	 */
+	afe_memif_dma: afe_memif_dma@10890000 {
+		compatible = "mediatek,afe-memif-dma";
+		reg = <0x10890000 0x10000>;
+		dma-channels = <4>;
+		#dma-cells = <1>;
+		status = "okay";
+	};
+
+	/* Software host DMA, with the 16 channels of the legacy host DMAC. */
+	host_dma: host_dma {
+		compatible = "mediatek,sof-host-dma";
+		dma-channels = <16>;
+		#dma-cells = <0>;
+		status = "okay";
+	};
+};
