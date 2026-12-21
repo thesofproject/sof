@@ -51,7 +51,7 @@ manifest:
     - name: webrtc-apm
       repo-path: webrtc-audio-processing
       path: modules/audio/webrtc-apm
-      revision: 484ab6933c97fc8a55288692b0e4517e0a6454cc
+      revision: ec143669ccb972548a24adeefa5f45bcb4c742ff
 
     # rnnoise — xiph/rnnoise deep-learning noise suppressor (webrtc_ns2)
     - name: rnnoise
