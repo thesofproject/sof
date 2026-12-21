@@ -57,7 +57,7 @@ manifest:
     - name: rnnoise
       repo-path: rnnoise
       path: modules/audio/rnnoise
-      revision: 5bd733d7a950715774582dda49aeff0e8f71ccc2
+      revision: 5293b12d9f70851139d610458feb1759face85f4
 
     # FFmpeg (libavcodec) source for the ffmpeg_dec module. Cross-built by
     # src/audio/ffmpeg_dec/ffmpeg.cmake, enabling only the Kconfig-selected
