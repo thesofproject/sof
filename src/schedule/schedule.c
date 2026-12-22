@@ -18,7 +18,7 @@
 #include <stdint.h>
 #include <ipc4/base_fw.h>
 
-LOG_MODULE_REGISTER(schedule, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_DECLARE(schedule, CONFIG_SOF_LOG_LEVEL);
 
 SOF_DEFINE_REG_UUID(schedule);
 

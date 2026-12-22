@@ -18,7 +18,7 @@
 #include <ipc4/base_fw.h>
 #include <sof/debug/telemetry/telemetry.h>
 
-LOG_MODULE_REGISTER(ll_schedule, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_DECLARE(ll_schedule, CONFIG_SOF_LOG_LEVEL);
 
 SOF_DEFINE_REG_UUID(zll_sched);
 

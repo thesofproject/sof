@@ -21,7 +21,7 @@
 #include <stdint.h>
 #include <ipc4/base_fw.h>
 
-LOG_MODULE_DECLARE(schedule, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_REGISTER(schedule, CONFIG_SOF_LOG_LEVEL);
 
 
 /* Kernel part of the generic scheduler: scheduler registration. The rest is in
