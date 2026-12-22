@@ -134,9 +134,9 @@ parse_args "$@"
 # Path to topologies
 TPLG_DIR=../../build_tools/test/topology
 
-# Testbench path and executable
+# Testbench path and executable, TESTBENCH_BIN overrides the host build
 if [[ -z $XTRUN ]]; then
-    PATH_TESTBENCH=../../testbench/build_testbench/install/bin/$TESTBENCH
+    PATH_TESTBENCH=${TESTBENCH_BIN:-../../testbench/build_testbench/install/bin/$TESTBENCH}
 else
     BUILD_DIR=../../testbench/build_xt_testbench
     PATH_TESTBENCH="$BUILD_DIR"/$TESTBENCH
