@@ -546,9 +546,9 @@ uint64_t module_adapter_get_total_data_processed(struct comp_dev *dev,
 		return interface->endpoint_ops->get_total_data_processed(dev, stream_no, input);
 
 	if (input)
-		return mod->total_data_produced;
-	else
 		return mod->total_data_consumed;
+	else
+		return mod->total_data_produced;
 }
 
 int module_adapter_sink_src_prepare(struct comp_dev *dev)
