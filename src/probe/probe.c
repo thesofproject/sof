@@ -256,7 +256,7 @@ static int probe_dma_deinit(struct probe_dma_ext *dma)
 	int err = 0;
 	dma_sg_free(NULL, &dma->config.elem_array);
 #if CONFIG_ZEPHYR_NATIVE_DRIVERS
-	err = dma_stop(dma->dc.dmac->z_dev, dma->dc.chan->index);
+	err = sof_dma_stop(dma->dc.dmac, dma->dc.chan->index);
 #else
 	err = dma_stop_legacy(dma->dc.chan);
 #endif
@@ -410,7 +410,7 @@ int probe_init(const struct probe_dma *probe_dma)
 			return err;
 		}
 #if CONFIG_ZEPHYR_NATIVE_DRIVERS
-		err = dma_start(_probe->ext_dma.dc.dmac->z_dev, _probe->ext_dma.dc.chan->index);
+		err = sof_dma_start(_probe->ext_dma.dc.dmac, _probe->ext_dma.dc.chan->index);
 #else
 		err = dma_start_legacy(_probe->ext_dma.dc.chan);
 #endif
@@ -1268,8 +1268,8 @@ int probe_point_add(uint32_t count, const struct probe_point *probe)
 				return -EINVAL;
 			}
 #if CONFIG_ZEPHYR_NATIVE_DRIVERS
-			if (dma_start(_probe->inject_dma[j].dc.dmac->z_dev,
-				      _probe->inject_dma[j].dc.chan->index) < 0) {
+			if (sof_dma_start(_probe->inject_dma[j].dc.dmac,
+					  _probe->inject_dma[j].dc.chan->index) < 0) {
 #else
 			if (dma_start_legacy(_probe->inject_dma[j].dc.chan) < 0) {
 #endif

@@ -290,4 +290,12 @@ static inline int z_vrfy_sof_dma_resume(struct sof_dma *dma, uint32_t channel)
 }
 #include <zephyr/syscalls/sof_dma_resume_mrsh.c>
 
+static inline int z_vrfy_sof_dma_idle(struct sof_dma *dma, uint32_t channel, bool idle)
+{
+	K_OOPS(!sof_dma_is_valid(dma));
+
+	return z_impl_sof_dma_idle(dma, channel, idle);
+}
+#include <zephyr/syscalls/sof_dma_idle_mrsh.c>
+
 #endif /* CONFIG_SOF_USERSPACE_INTERFACE_DMA */
