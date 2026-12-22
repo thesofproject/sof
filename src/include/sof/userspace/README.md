@@ -304,7 +304,7 @@ wrappers, which take the Zephyr device from `struct sof_dma_kinfo` (`sof_dma_kde
 never calls the Zephyr DMA API on `dma->z_dev`.
 
 The LL user heap keeps its `sys_heap` metadata in user-writable memory, so its allocator runs
-in user mode only ([`schedule/zephyr_ll_user_heap.c`](../../../schedule/zephyr_ll_user_heap.c)).
+in user mode only ([`kernel/schedule/zephyr_ll_user_heap.c`](../../../kernel/schedule/zephyr_ll_user_heap.c)).
 The `sys_heap` object, its `sys_mutex` lock and the usage counters are in the system user
 partition. The kernel initialises the heap at boot and does not parse it after that: in
 kernel mode, including system calls, `sof_heap_alloc()` and `sof_heap_free()` refuse the LL

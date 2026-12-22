@@ -242,11 +242,7 @@ src/kernel/schedule/zephyr_ll-kernel.c:zephyr_ll_task_free
 src/kernel/schedule/zephyr_ll-kernel.c:zephyr_ll_task_schedule
 src/kernel/schedule/zephyr_ll-kernel.c:zephyr_ll_task_schedule_after
 src/kernel/schedule/zephyr_ll-kernel.c:zephyr_ll_task_schedule_before
-src/kernel/schedule/zephyr_ll_user.c:zephyr_ll_user_heap_init
 src/kernel/schedule/zephyr_twb_schedule.c:zephyr_ll_task_init
-zephyr/lib/alloc.c:zephyr_ll_user_heap_alloc
-zephyr/lib/alloc.c:zephyr_ll_user_heap_free
-zephyr/lib/alloc.c:zephyr_ll_user_heap_stats_get
 zephyr/lib/cpu.c:dai_set_config
 zephyr/lib/fast-get.c:objpool_alloc
 zephyr/lib/fast-get.c:objpool_iterate

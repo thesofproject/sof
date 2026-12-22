@@ -7,9 +7,12 @@
  *
  * The heap metadata is in memory that LL and IPC user threads can write, so
  * the allocator runs in user mode: kernel code only initialises the heap at
- * boot and never parses it after that. The sys_heap object, its lock and the
- * usage counters are in the system user partition, mapped only into the LL
- * memory domain. The lock is a sys_mutex, which user threads can take.
+ * boot and copies the usage counters, and never parses the heap after that.
+ * This is kernel code because kernel code calls those two, but allocation and
+ * freeing only run in the user threads, through sof_heap_alloc() and
+ * sof_heap_free(). The sys_heap object, its lock and the usage counters are
+ * in the system user partition, mapped only into the LL memory domain. The
+ * lock is a sys_mutex, which user threads can take.
  */
 
 #include <zephyr/cache.h>
@@ -46,6 +49,8 @@ void *zephyr_ll_user_heap_alloc(uint32_t flags, size_t bytes, size_t alignment)
 {
 	void *ptr;
 	int ret;
+
+	__ASSERT(k_is_user_context(), "user context only");
 
 	/*
 	 * The heap metadata is next to the allocations and both aliases are
@@ -101,6 +106,8 @@ void zephyr_ll_user_heap_free(void *ptr)
 {
 	size_t usable;
 	int ret;
+
+	__ASSERT(k_is_user_context(), "user context only");
 
 	if (!ptr)
 		return;

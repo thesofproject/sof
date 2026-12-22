@@ -28,8 +28,8 @@ LOG_MODULE_DECLARE(ll_schedule, CONFIG_SOF_LOG_LEVEL);
  * LL user threads must access from the kernel areas, see
  * zephyr_ll_karea_alloc(). The allocator state of those areas is kept in
  * ll_mem_resources, which is kernel-only. The heap allocator runs in user
- * mode, see src/schedule/zephyr_ll_user_heap.c: the kernel initialises the
- * heap at boot and does not parse its metadata after that.
+ * mode, see zephyr_ll_user_heap.c: the kernel initialises the heap at boot
+ * and does not parse its metadata after that.
  *
  * The fast_get area holds the fast_get() copies of the LL modules, see
  * zephyr_ll_fg_alloc(). Only its cached alias is mapped into the LL memory

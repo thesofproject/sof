@@ -9,10 +9,6 @@ zephyr_library_sources(
 	zephyr_ll.c
 )
 
-zephyr_library_sources_ifdef(CONFIG_SOF_USERSPACE_LL
-	zephyr_ll_user_heap.c
-)
-
 if (CONFIG_SOF_USERSPACE_APPLICATION)
 	zephyr_library_sources_ifdef(CONFIG_ZEPHYR_DP_SCHEDULER
 		zephyr_dp_schedule.c
