@@ -1378,6 +1378,12 @@ __cold int module_set_configuration(struct processing_module *mod,
 			return -EINVAL;
 		}
 
+		if (fragment_size > data_offset_size) {
+			comp_err(dev, "fragment size %zu exceeds config size %zu",
+				 fragment_size, data_offset_size);
+			return -EINVAL;
+		}
+
 		/* Allocate buffer for new params */
 		md->runtime_params = module_cfg_staging_get(mod, data_offset_size);
 		if (!md->runtime_params) {
@@ -1398,10 +1404,11 @@ __cold int module_set_configuration(struct processing_module *mod,
 		/* set offset for intermediate and last fragments */
 		offset = data_offset_size;
 		if (offset > md->new_cfg_size ||
-			fragment_size > md->new_cfg_size - offset) {
-				comp_err(dev, "fragment (offset %zu, size %zu) exceeds config buffer %zu",
-					 offset, fragment_size, md->new_cfg_size);
-					return -EINVAL;
+		    fragment_size > md->new_cfg_size - offset) {
+			comp_err(dev, "fragment (offset %zu, size %zu) exceeds config buffer %zu",
+				 offset, fragment_size, md->new_cfg_size);
+			ret = -EINVAL;
+			goto out;
 		}
 		break;
 	}
@@ -1411,7 +1418,7 @@ __cold int module_set_configuration(struct processing_module *mod,
 	ret = memcpy_s(dst, md->new_cfg_size - offset, fragment, fragment_size);
 	if (ret < 0) {
 		comp_err(dev, "error: %d failed to copy fragment", ret);
-		return ret;
+		goto out;
 	}
 
 	/* return as more fragments of config data expected */
@@ -1425,6 +1432,7 @@ __cold int module_set_configuration(struct processing_module *mod,
 	else
 		comp_dbg(dev, "config load successful");
 
+out:
 	md->new_cfg_size = 0;
 
 	module_cfg_staging_put(mod, md->runtime_params);
