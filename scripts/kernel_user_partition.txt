@@ -110,15 +110,8 @@ src/kernel/audio/module_adapter/library/userspace_proxy.c:userspace_proxy_worker
 src/kernel/debug/telemetry/performance_monitor.c:comp_init_performance_data
 src/kernel/debug/telemetry/performance_monitor.c:ipc4_get_comp_dev
 src/kernel/debug/telemetry/performance_monitor.c:module_adapter_heap_usage
-src/kernel/idc/idc.c:comp_copy
-src/kernel/idc/idc.c:comp_verify_params
-src/kernel/idc/idc.c:ipc4_pipeline_prepare
-src/kernel/idc/idc.c:ipc4_pipeline_trigger
-src/kernel/idc/idc.c:ipc_comp_free
-src/kernel/idc/idc.c:ipc_get_comp_by_ppl_id
-src/kernel/idc/idc.c:ipc_get_comp_dev
+src/kernel/idc/idc.c:idc_cmd_comp
 src/kernel/idc/idc.c:notifier_notify_remote
-src/kernel/idc/idc.c:zephyr_ll_task_init
 src/kernel/init/init.c:init_system_notify
 src/kernel/init/init.c:pipeline_posn_init
 src/kernel/ipc/ipc3/dai.c:audio_stream_recalc_align

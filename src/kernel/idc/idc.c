@@ -41,8 +41,6 @@ SOF_DEFINE_REG_UUID(idc);
 
 /* unused with Zephyr, generates no output */
 
-SOF_DEFINE_REG_UUID(idc_task);
-
 /**
  * \brief Sets IDC command status after execution.
  * \param[in] status Status to be set.
@@ -79,223 +77,6 @@ static void idc_ipc(void)
 	ipc_cmd(ipc_ks(ipc)->comp_data);
 }
 
-static int idc_ipc4_bind(uint32_t comp_id, void *payload)
-{
-	struct ipc_comp_dev *ipc_dev;
-	struct bind_info *bu = payload;
-
-	ipc_dev = ipc_get_comp_by_id(ipc_get(), comp_id);
-	if (!ipc_dev)
-		return -ENODEV;
-
-	return comp_bind(ipc_dev->cd, bu);
-}
-
-static int idc_ipc4_unbind(uint32_t comp_id, void *payload)
-{
-	struct ipc_comp_dev *ipc_dev;
-	struct bind_info *bu = payload;
-
-	ipc_dev = ipc_get_comp_by_id(ipc_get(), comp_id);
-	if (!ipc_dev)
-		return -ENODEV;
-
-	return comp_unbind(ipc_dev->cd, bu);
-}
-
-static int idc_get_attribute(uint32_t comp_id, void *payload)
-{
-	struct ipc_comp_dev *ipc_dev;
-	struct get_attribute_remote_payload *get_attr_payload = payload;
-
-	ipc_dev = ipc_get_comp_by_id(ipc_get(), comp_id);
-	if (!ipc_dev)
-		return -ENODEV;
-
-	return comp_get_attribute(ipc_dev->cd, get_attr_payload->type, get_attr_payload->value);
-}
-
-/**
- * \brief Executes IDC component params message.
- * \param[in] comp_id Component id to have params set.
- * \return Error code.
- */
-static int idc_params(uint32_t comp_id, void *payload)
-{
-	struct ipc *ipc = ipc_get();
-	struct ipc_comp_dev *ipc_dev;
-	struct sof_ipc_stream_params *params = payload;
-	int ret;
-
-	ipc_dev = ipc_get_comp_by_id(ipc, comp_id);
-	if (!ipc_dev)
-		return -ENODEV;
-
-	ret = comp_params(ipc_dev->cd, params);
-
-
-	return ret;
-}
-
-static enum task_state comp_task(void *data)
-{
-	if (comp_copy(data) < 0)
-		return SOF_TASK_STATE_COMPLETED;
-
-	return SOF_TASK_STATE_RESCHEDULE;
-}
-
-/**
- * \brief Executes IDC component prepare message.
- * \param[in] comp_id Component id to be prepared.
- * \return Error code.
- */
-static int idc_prepare(uint32_t comp_id)
-{
-	struct ipc *ipc = ipc_get();
-	struct ipc_comp_dev *ipc_dev;
-	struct comp_dev *dev;
-	int ret;
-
-	ipc_dev = ipc_get_comp_by_id(ipc, comp_id);
-	if (!ipc_dev)
-		return -ENODEV;
-
-	dev = ipc_dev->cd;
-
-	/* we're running LL on different core, so allocate our own task */
-	if (!dev->task && dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_LL) {
-#ifdef CONFIG_SOF_USERSPACE_LL
-		/* user-space LL modules must run on their pipeline core */
-		LOG_ERR("comp %#x: LL module on a remote core", comp_id);
-		ret = -EINVAL;
-		goto out;
-#endif
-		/* allocate task for shared component */
-		dev->task = sof_heap_alloc(dev->drv->user_heap, SOF_MEM_FLAG_USER,
-					   sizeof(*dev->task), 0);
-		if (!dev->task) {
-			ret = -ENOMEM;
-			goto out;
-		}
-
-		memset(dev->task, 0, sizeof(*dev->task));
-		ret = schedule_task_init_ll(dev->task,
-					    SOF_UUID(idc_task_uuid),
-					    SOF_SCHEDULE_LL_TIMER,
-					    dev->priority, comp_task, dev,
-					    dev->ipc_config.core, 0);
-		if (ret < 0) {
-			sof_heap_free(dev->drv->user_heap, dev->task);
-			dev->task = NULL;
-			goto out;
-		}
-	}
-
-	ret = comp_prepare(ipc_dev->cd);
-
-out:
-
-	return ret;
-}
-
-/**
- * \brief Executes IDC component trigger message.
- * \param[in] comp_id Component id to be triggered.
- * \return Error code.
- */
-static int idc_trigger(uint32_t comp_id, void *payload)
-{
-	struct ipc *ipc = ipc_get();
-	struct ipc_comp_dev *ipc_dev;
-	uint32_t cmd = *(uint32_t *)payload;
-
-	ipc_dev = ipc_get_comp_by_id(ipc, comp_id);
-	if (!ipc_dev)
-		return -ENODEV;
-
-	return comp_trigger(ipc_dev->cd, cmd);
-}
-
-/**
- * \brief Executes IDC component reset message.
- * \param[in] comp_id Component id to be reset.
- * \return Error code.
- */
-static int idc_reset(uint32_t comp_id)
-{
-	struct ipc *ipc = ipc_get();
-	struct ipc_comp_dev *ipc_dev;
-	int ret;
-
-	ipc_dev = ipc_get_comp_by_id(ipc, comp_id);
-	if (!ipc_dev)
-		return -ENODEV;
-
-	ret = comp_reset(ipc_dev->cd);
-
-	return ret;
-}
-
-/**
- * \brief Executes IDC component reset message.
- * \param[in] comp_id Component id to be reset.
- * \return Error code.
- */
-static int idc_comp_free(uint32_t comp_id)
-{
-	struct ipc *ipc = ipc_get();
-	struct ipc_comp_dev *icd;
-	int ret;
-
-	icd = ipc_get_comp_by_id(ipc, comp_id);
-	if (!icd)
-		return -ENODEV;
-
-	ret = ipc_comp_free(ipc, comp_id);
-	return ret;
-}
-
-/**
- * \brief Executes IDC pipeline set state message.
- * \param[in] ppl_id Pipeline id to be triggered.
- * \return Error code.
- */
-static int idc_ppl_state(uint32_t ppl_id, uint32_t phase)
-{
-	struct ipc *ipc = ipc_get();
-	struct idc *idc = *idc_get();
-	struct idc_payload *payload = idc_payload_get(idc, cpu_get_id());
-	struct ipc_comp_dev *ppl_icd;
-	uint32_t cmd = *(uint32_t *)payload;
-
-	ppl_icd = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE, ppl_id, IPC_COMP_IGNORE_REMOTE);
-	if (!ppl_icd) {
-		LOG_ERR("idc: comp %d not found", ppl_id);
-		return IPC4_INVALID_RESOURCE_ID;
-	}
-
-	/* if no phase specified, correct it to be a ONESHOT */
-	if (!phase)
-		phase = IDC_PPL_STATE_PHASE_ONESHOT;
-
-	if (phase & IDC_PPL_STATE_PHASE_PREPARE) {
-		int ret;
-
-		ret = ipc4_pipeline_prepare(ppl_icd, cmd);
-		if (ret)
-			return ret;
-	}
-
-	if (phase & IDC_PPL_STATE_PHASE_TRIGGER) {
-		bool delayed = false;
-
-		return ipc4_pipeline_trigger(ppl_icd, cmd, &delayed);
-	}
-
-	return 0;
-}
-
 static void idc_prepare_d0ix(void)
 {
 }
@@ -306,7 +87,6 @@ static void idc_prepare_d0ix(void)
  */
 void idc_cmd(struct idc_msg *msg)
 {
-	void *payload = idc_payload_get(*idc_get(), cpu_get_id());
 	uint32_t type = iTS(msg->header);
 	int ret = 0;
 
@@ -320,32 +100,25 @@ void idc_cmd(struct idc_msg *msg)
 		dbg_path_hot_stop_watching();
 		break;
 	case iTS(IDC_MSG_BIND):
-		ret = idc_ipc4_bind(msg->extension, payload);
-		break;
 	case iTS(IDC_MSG_UNBIND):
-		ret = idc_ipc4_unbind(msg->extension, payload);
-		break;
 	case iTS(IDC_MSG_GET_ATTRIBUTE):
-		ret = idc_get_attribute(msg->extension, payload);
-		break;
 	case iTS(IDC_MSG_FREE):
-		ret = idc_comp_free(msg->extension);
-		break;
 	case iTS(IDC_MSG_PARAMS):
-		ret = idc_params(msg->extension, payload);
-		break;
 	case iTS(IDC_MSG_PREPARE):
-		ret = idc_prepare(msg->extension);
-		break;
 	case iTS(IDC_MSG_TRIGGER):
-		ret = idc_trigger(msg->extension, payload);
-		break;
 	case iTS(IDC_MSG_RESET):
-		ret = idc_reset(msg->extension);
-		break;
 	case iTS(IDC_MSG_PPL_STATE):
-		ret = idc_ppl_state(msg->extension & IDC_PPL_STATE_PPL_ID_MASK,
-				    IDC_PPL_STATE_PHASE_GET(msg->extension));
+#ifdef CONFIG_SOF_USERSPACE_LL
+		/*
+		 * Kernel code does not run the component ops: the IPC user
+		 * threads pass these messages to each other, see
+		 * ipc_user_xcore_send().
+		 */
+		LOG_ERR("msg->header = %#x is for user threads", msg->header);
+		ret = -EINVAL;
+#else
+		ret = idc_cmd_comp(msg, idc_payload_get(*idc_get(), cpu_get_id()));
+#endif
 		break;
 	case iTS(IDC_MSG_PREPARE_D0ix):
 		idc_prepare_d0ix();
@@ -357,42 +130,6 @@ void idc_cmd(struct idc_msg *msg)
 
 	idc_msg_status_set(ret, cpu_get_id());
 }
-
-#ifdef CONFIG_SOF_USERSPACE_LL
-/**
- * \brief Executes a component IDC message in a user-space thread.
- * \param[in] msg IDC message, forwarded by a user thread on another core.
- * \param[in,out] payload Message payload.
- * \return Error code.
- *
- * Only the component messages, that can be sent from the user-space IPC
- * and LL threads, are supported.
- */
-int idc_cmd_user(const struct idc_msg *msg, void *payload)
-{
-	switch (iTS(msg->header)) {
-	case iTS(IDC_MSG_BIND):
-		return idc_ipc4_bind(msg->extension, payload);
-	case iTS(IDC_MSG_UNBIND):
-		return idc_ipc4_unbind(msg->extension, payload);
-	case iTS(IDC_MSG_GET_ATTRIBUTE):
-		return idc_get_attribute(msg->extension, payload);
-	case iTS(IDC_MSG_FREE):
-		return idc_comp_free(msg->extension);
-	case iTS(IDC_MSG_PARAMS):
-		return idc_params(msg->extension, payload);
-	case iTS(IDC_MSG_PREPARE):
-		return idc_prepare(msg->extension);
-	case iTS(IDC_MSG_TRIGGER):
-		return idc_trigger(msg->extension, payload);
-	case iTS(IDC_MSG_RESET):
-		return idc_reset(msg->extension);
-	default:
-		LOG_ERR("unsupported user msg->header = %#x", msg->header);
-		return -EINVAL;
-	}
-}
-#endif /* CONFIG_SOF_USERSPACE_LL */
 
 /* Runs on each CPU */
 __cold int idc_init(void)

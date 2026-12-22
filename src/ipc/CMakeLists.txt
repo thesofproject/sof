@@ -13,6 +13,7 @@ add_local_sources(sof
 is_zephyr(zephyr)
 if(zephyr) ###  Zephyr ###
 
-
+# component IDC messages, see src/kernel/idc/idc.c
+add_local_sources_ifdef(CONFIG_SMP sof idc-comp.c)
 
 endif() # Zephyr

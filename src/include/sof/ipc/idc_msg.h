@@ -124,9 +124,11 @@ struct idc_msg {
  */
 int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode);
 
+/* component and pipeline messages, user-space code */
+int idc_cmd_comp(const struct idc_msg *msg, void *payload);
+
 #ifdef CONFIG_SOF_USERSPACE_LL
 /* cross-core component messages between the user-space IPC and LL threads */
-int idc_cmd_user(const struct idc_msg *msg, void *payload);
 int ipc_user_xcore_send(const struct idc_msg *msg);
 #endif
 
