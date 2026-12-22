@@ -311,8 +311,9 @@ config ZEPHYR_DP_SCHEDULER
 	default y if ACE
 	depends on IPC_MAJOR_4
 	depends on ZEPHYR_SOF_MODULE
-	depends on ACE
+	depends on ACE || (IMX8M && XTENSA_CPU_HAS_HIFI4)
 	depends on PIPELINE_2_0
+	select EVENTS
 	imply XTENSA_HIFI_SHARING if XTENSA_HIFI
 	help
 	  Enable Data Processing preemptive scheduler based on
