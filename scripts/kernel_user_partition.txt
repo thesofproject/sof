@@ -235,9 +235,7 @@ src/kernel/schedule/zephyr_dp_schedule-kernel.c:zephyr_ll_task_init
 src/kernel/schedule/zephyr_dp_schedule_application-kernel.c:mod_heap_info
 src/kernel/schedule/zephyr_dp_schedule_application-kernel.c:objpool_alloc
 src/kernel/schedule/zephyr_dp_schedule_application-kernel.c:objpool_free
-src/kernel/schedule/zephyr_dp_schedule_application-kernel.c:schedule_task_init
 src/kernel/schedule/zephyr_dp_schedule_application-kernel.c:scheduler_dp_thread_ipc
-src/kernel/schedule/zephyr_dp_schedule_thread-kernel.c:schedule_task_init
 src/kernel/schedule/zephyr_ll-kernel.c:zephyr_ll_locks
 src/kernel/schedule/zephyr_ll-kernel.c:zephyr_ll_task_cancel
 src/kernel/schedule/zephyr_ll-kernel.c:zephyr_ll_task_free
@@ -245,9 +243,7 @@ src/kernel/schedule/zephyr_ll-kernel.c:zephyr_ll_task_schedule
 src/kernel/schedule/zephyr_ll-kernel.c:zephyr_ll_task_schedule_after
 src/kernel/schedule/zephyr_ll-kernel.c:zephyr_ll_task_schedule_before
 src/kernel/schedule/zephyr_ll_user.c:zephyr_ll_user_heap_init
-src/kernel/schedule/zephyr_twb_schedule.c:schedule_task_init
 src/kernel/schedule/zephyr_twb_schedule.c:zephyr_ll_task_init
-zephyr/edf_schedule.c:schedule_task_init
 zephyr/lib/alloc.c:zephyr_ll_user_heap_alloc
 zephyr/lib/alloc.c:zephyr_ll_user_heap_free
 zephyr/lib/alloc.c:zephyr_ll_user_heap_stats_get
