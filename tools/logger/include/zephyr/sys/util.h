@@ -2,7 +2,8 @@
 /*
  * Copyright(c) 2026 Intel Corporation. All rights reserved.
  *
- * Stub for <zephyr/sys/util.h> used by testbench / posix builds.
+ * Stub for <zephyr/sys/util.h> for sof-logger, which builds SOF headers
+ * without Zephyr.
  */
 
 #ifndef __POSIX_ZEPHYR_SYS_UTIL_H__

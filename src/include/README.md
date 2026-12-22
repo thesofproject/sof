@@ -22,15 +22,11 @@ Previously SOF had the following **mandatory** include PATHS
  ** RTOS Header Decoupling **
 
  Due to the mixing of RTOS, driver and library headers at the top level include
- directory it was necessary to create RTOS specific directories for RTOS specific
- logic and headers i.e.
+ directory it was necessary to create an RTOS specific directory for RTOS specific
+ logic and headers, ```zephyr/include```. (The host replacements of those headers,
+ ```posix/include```, were removed with the host library build.)
 
-```
-posix/include
-zephyr/include
-```
-
-These RTOS include directories will eventually contain RTOS specific headers
+This RTOS include directory will eventually contain RTOS specific headers
 whilst common logic and structures will be placed in non RTOS directories.
 
 This will also mean
