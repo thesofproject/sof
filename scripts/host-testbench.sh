@@ -4,14 +4,15 @@
 
 #
 # Usage:
-# please run following scrits for the test tplg and host build
-# ./scripts/build-tools.sh -t
-# ./scripts/rebuild-testbench.sh
+# please run following scrits for the test tplg and the sof-utils testbench
+# build, with sof-utils next to sof as in the west workspace
+# ./scripts/build-tools.sh -Y
+# ../sof-utils/sof-testbench/scripts/rebuild-testbench.sh
 # Run test
 # ./scripts/host-testbench.sh
 #
-# To test another testbench build, for example the sof-utils one, set
-# TESTBENCH_BIN to its sof-testbench4 binary.
+# To test another testbench build, set TESTBENCH_BIN to its sof-testbench4
+# binary.
 #
 
 # stop on most errors

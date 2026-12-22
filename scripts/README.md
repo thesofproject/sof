@@ -61,21 +61,17 @@ If you want to pull down and explicitly recompile only the associated ALSA libra
 
 Testbench is a host application that is used to run SOF processing modules on developers PC. This allows for module development using regular host based tooling.
 
-### Rebuilding the Testbench (`rebuild-testbench.sh`)
-
-This script cleans and rebuilds the host test application binary. Ensure you supply the correct target platform wrapper or fuzzing backend.
-
-**Usage Options:**
-
-* `-p <platform>` : Build testbench binary for `xt-run` for selected platform (e.g. `-p tgl`). When omitted, performs a `BUILD_TYPE=native`, compile-only check.
-* `-f` : Build testbench via a compiler provided by a fuzzer (default path: `.../AFL/afl-gcc`).
-* `-j` : Number of parallel make jobs (defaults to `nproc`).
+The testbench is in [sof-utils](https://github.com/thesofproject/sof-utils), in
+`sof-testbench/`, with its build (`scripts/rebuild-testbench.sh`, also for `xt-run`),
+helper and profiling scripts. It builds the modules of this SOF tree; see its README.
 
 ### Running the Testbench (`host-testbench.sh`)
 
 Starts the testing sequences. This invokes specific components to ensure basic inputs process without segfaults.
+It runs the sof-utils testbench next to `sof` in the west workspace, or the binary in `TESTBENCH_BIN`.
 
 ```bash
+../sof-utils/sof-testbench/scripts/rebuild-testbench.sh
 ./scripts/host-testbench.sh
 ```
 

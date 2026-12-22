@@ -151,26 +151,8 @@ make tests
 ### testbench
 
 The host testbench is meant to serve as a vehicle to test components for
-functionality and quality of processed samples.
+functionality and quality of processed samples. It is in
+[sof-utils](https://github.com/thesofproject/sof-utils), in `sof-testbench/`,
+and builds the modules of this SOF tree: see its README.
 
-#### Compilation steps
-
-Run the rebuild-testbench.sh to build the required libraries for the testbench.
-It should also build the testbench executable.
-
-#### Running the Testbench
-
-The test can be invoked by running the "testbench" bin in the src/host
-directory.
-
-Compile and run using script provided (Recommended):
-
-Set up the input arguments for the test in
-**host-testbench.sh** and invoke it to compile the host libraries
-and execute the testbench.
-
-Known Limitations:
-
-1. Currently, testbench code supports simple volume topologies only.
-
-2. When setting up arguments, please keep the same file format for input and output files
+`scripts/host-testbench.sh` runs the component tests of `test/audio` with it.

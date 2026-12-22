@@ -10,7 +10,7 @@ fi
 
 CLIP_IN=$1
 WAV_OUT=$2
-TESTBENCH=$SOF_WORKSPACE/sof/tools/testbench/build_testbench/install/bin/sof-testbench4
+TESTBENCH=$SOF_WORKSPACE/sof-utils/sof-testbench/build_testbench/install/bin/sof-testbench4
 TPLG_DIR=$SOF_WORKSPACE/sof/tools/build_tools/topology/topology2/development
 TPLG=sof-hda-benchmark-phase_vocoder16.tplg
 
