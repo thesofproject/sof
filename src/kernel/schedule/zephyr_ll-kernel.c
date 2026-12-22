@@ -384,7 +384,7 @@ void user_ll_grant_access(struct k_thread *thread, int core)
 }
 #endif /* CONFIG_SOF_USERSPACE_LL */
 
-#if CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY
+#if CONFIG_SOF_BOOT_TEST_STANDALONE
 static void zephyr_ll_scheduler_free(void *data)
 {
 	struct zephyr_ll *sch = data;
@@ -409,7 +409,7 @@ static void zephyr_ll_scheduler_free(void *data)
 #endif
 	zephyr_ll_free(sch);
 }
-#endif /* CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY */
+#endif /* CONFIG_SOF_BOOT_TEST_STANDALONE */
 
 static const struct scheduler_ops zephyr_ll_ops = {
 	.schedule_task		= zephyr_ll_task_schedule,
@@ -417,7 +417,7 @@ static const struct scheduler_ops zephyr_ll_ops = {
 	.schedule_task_after	= zephyr_ll_task_schedule_after,
 	.schedule_task_free	= zephyr_ll_task_free,
 	.schedule_task_cancel	= zephyr_ll_task_cancel,
-#if CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY
+#if CONFIG_SOF_BOOT_TEST_STANDALONE
 	.scheduler_free		= zephyr_ll_scheduler_free,
 #endif
 };

@@ -337,9 +337,6 @@ __cold int ipc4_get_large_config_module_instance(struct ipc4_message_request *ip
 							     &data_offset, data,
 							     (const char *)MAILBOX_HOSTBOX_BASE);
 	} else {
-#if CONFIG_LIBRARY
-		data += sizeof(reply);
-#endif
 		ipc4_prepare_for_kcontrol_get(dev, config->extension.r.large_param_id,
 					      data, data_offset);
 
@@ -434,12 +431,7 @@ __cold int ipc4_set_large_config_module_instance(struct ipc4_message_request *ip
 							     config->extension.r.data_off_size,
 							     (const char *)MAILBOX_HOSTBOX_BASE);
 	} else {
-#if CONFIG_LIBRARY
-		struct ipc *ipc = ipc_get();
-		const char *data = (const char *)ipc_ks(ipc)->comp_data + sizeof(*config);
-#else
 		const char *data = (const char *)MAILBOX_HOSTBOX_BASE;
-#endif
 		ret = drv->ops.set_large_config(dev, config->extension.r.large_param_id,
 			config->extension.r.init_block, config->extension.r.final_block,
 			config->extension.r.data_off_size, data);

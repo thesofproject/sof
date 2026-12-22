@@ -71,13 +71,6 @@ extern struct tr_ctx comp_tr;
 
 static const struct comp_driver *ipc4_get_drv(const void *uuid);
 
-#if CONFIG_LIBRARY
-static const struct comp_driver *ipc4_library_get_comp_drv(unsigned char *data)
-{
-	return ipc4_get_drv(data);
-}
-#endif /* CONFIG_LIBRARY */
-
 /* Only called from ipc4_init_module_instance(), which is __cold */
 __cold struct comp_dev *comp_new_ipc4(const struct ipc4_module_init_instance *module_init)
 {
@@ -96,19 +89,13 @@ __cold struct comp_dev *comp_new_ipc4(const struct ipc4_module_init_instance *mo
 		return NULL;
 
 #ifdef CONFIG_DCACHE_LINE_SIZE
-	if (!IS_ENABLED(CONFIG_LIBRARY))
-		sys_cache_data_invd_range((__sparse_force void __sparse_cache *)
-					  MAILBOX_HOSTBOX_BASE,
-					  ALIGN_UP(ipc_config.ipc_config_size,
-						   CONFIG_DCACHE_LINE_SIZE));
+	sys_cache_data_invd_range((__sparse_force void __sparse_cache *)
+				  MAILBOX_HOSTBOX_BASE,
+				  ALIGN_UP(ipc_config.ipc_config_size,
+					   CONFIG_DCACHE_LINE_SIZE));
 #endif
 	data = ipc4_get_comp_new_data();
-#if CONFIG_LIBRARY
-	ipc_config.ipc_config_size -= sizeof(struct sof_uuid);
-	drv = ipc4_library_get_comp_drv(data + ipc_config.ipc_config_size);
-#else
 	drv = ipc4_get_comp_drv(IPC4_MOD_ID(comp_id));
-#endif
 	if (!drv)
 		return NULL;
 
@@ -181,7 +168,7 @@ int ipc4_user_module_load(const struct comp_driver *drv,
 		.size = ipc_config.ipc_config_size,
 	};
 
-#if CONFIG_DCACHE_LINE_SIZE && !CONFIG_LIBRARY
+#if CONFIG_DCACHE_LINE_SIZE
 	sys_cache_data_invd_range((__sparse_force void __sparse_cache *)spec.data, spec.size);
 #endif
 

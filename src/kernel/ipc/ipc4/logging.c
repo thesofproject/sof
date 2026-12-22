@@ -18,10 +18,8 @@
 #include <ipc4/error_status.h>
 #include <ipc4/logging.h>
 #include <rtos/kernel.h>
-#if !CONFIG_LIBRARY
 #include <zephyr/logging/log.h>
 #include <zephyr/logging/log_ctrl.h>
-#endif
 #if CONFIG_LOG_BACKEND_SOF_PROBE
 #include <sof/probe/probe.h>
 #endif
