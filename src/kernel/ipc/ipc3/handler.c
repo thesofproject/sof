@@ -669,7 +669,7 @@ static int ipc_pm_context_save(uint32_t header)
 	/* do platform specific suspending */
 	platform_context_save(sof_get());
 
-#if !defined(CONFIG_LIBRARY) && !defined(CONFIG_ZEPHYR_POSIX)
+#if !defined(CONFIG_ZEPHYR_POSIX)
 	/* TODO: check we are inactive - all streams are suspended */
 
 	/* TODO: mask ALL platform interrupts except DMA */
@@ -691,7 +691,7 @@ static int ipc_pm_context_save(uint32_t header)
 
 	/* write the context to the host driver */
 	//mailbox_hostbox_write(0, pm_ctx, sizeof(*pm_ctx));
-#endif /* !defined(CONFIG_LIBRARY) && !defined(CONFIG_ZEPHYR_POSIX) */
+#endif /* !defined(CONFIG_ZEPHYR_POSIX) */
 	ipc_ks(ipc_get())->pm_prepare_D3 = 1;
 
 	return 0;

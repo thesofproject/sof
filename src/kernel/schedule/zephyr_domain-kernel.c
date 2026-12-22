@@ -340,7 +340,7 @@ struct k_thread *zephyr_domain_thread_create(unsigned int core)
 	return thread;
 }
 
-#if CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY
+#if CONFIG_SOF_BOOT_TEST_STANDALONE
 /**
  * @brief Free the LL scheduler thread of a core.
  *
@@ -400,7 +400,7 @@ void zephyr_domain_thread_destroy(unsigned int core, uint32_t num_tasks)
 
 	tr_info(&ll_tr, "thread_free done, core %u", core);
 }
-#endif /* CONFIG_SOF_BOOT_TEST_STANDALONE || CONFIG_LIBRARY */
+#endif /* CONFIG_SOF_BOOT_TEST_STANDALONE */
 
 /*
  * Return the LL scheduling thread for an explicitly given core.

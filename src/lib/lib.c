@@ -12,7 +12,7 @@
 #include <stdint.h>
 
 /* Not needed for host or Zephyr or CC uses LIBC */
-#if !CONFIG_LIBRARY && !__ZEPHYR__ && !defined(CC_USE_LIBC)
+#if !__ZEPHYR__ && !defined(CC_USE_LIBC)
 
 /* used by gcc - but uses arch_memcpy internally */
 void *memcpy(void *dest, const void *src, size_t n)
@@ -79,7 +79,7 @@ int memset_s(void *dest, size_t dest_size, int data, size_t count)
 	return arch_memset_s(dest, dest_size, data, count);
 }
 
-#if !__XCC__ || !XCHAL_HAVE_HIFI3 || CONFIG_LIBRARY
+#if !__XCC__ || !XCHAL_HAVE_HIFI3
 void *__vec_memcpy(void *dst, const void *src, size_t len)
 {
 	return memcpy(dst, src, len);

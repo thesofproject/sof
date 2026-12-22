@@ -57,19 +57,6 @@
 
 LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 
-#if CONFIG_LIBRARY
-
-static inline const struct ipc4_pipeline_set_state_data *ipc4_get_pipeline_data(void)
-{
-	const struct ipc4_pipeline_set_state_data *ppl_data;
-	struct ipc *ipc = ipc_get();
-
-	ppl_data = (const struct ipc4_pipeline_set_state_data *)ipc->comp_data;
-
-	return ppl_data;
-}
-#else
-
 static inline const struct ipc4_pipeline_set_state_data *ipc4_get_pipeline_data(void)
 {
 	const struct ipc4_pipeline_set_state_data *ppl_data;
@@ -80,7 +67,6 @@ static inline const struct ipc4_pipeline_set_state_data *ipc4_get_pipeline_data(
 
 	return ppl_data;
 }
-#endif /* CONFIG_LIBRARY */
 /*
  * Global IPC Operations.
  */
@@ -732,11 +718,7 @@ __cold void ipc4_prepare_for_kcontrol_get(struct comp_dev *dev, uint8_t param_id
 {
 	const char *hostbox;
 
-#if CONFIG_LIBRARY
-	hostbox = (const char *)ipc_get()->comp_data + sizeof(struct ipc4_module_large_config);
-#else
 	hostbox = (const char *)MAILBOX_HOSTBOX_BASE;
-#endif
 
 	assert_can_be_cold();
 
@@ -927,9 +909,6 @@ __cold static int ipc4_process_large_config_get(struct ipc4_message_request *ipc
 							     data,
 							     (const char *)MAILBOX_HOSTBOX_BASE);
 	} else {
-#if CONFIG_LIBRARY
-		data += sizeof(reply);
-#endif
 		ipc4_prepare_for_kcontrol_get(dev, config->extension.r.large_param_id,
 					      data, data_offset);
 
@@ -1108,12 +1087,7 @@ __cold int ipc4_process_large_config_set(struct ipc4_message_request *ipc4)
 							     config->extension.r.data_off_size,
 							     (const char *)MAILBOX_HOSTBOX_BASE);
 	} else {
-#if CONFIG_LIBRARY
-		struct ipc *ipc = ipc_get();
-		const char *data = (const char *)ipc->comp_data + sizeof(*config);
-#else
 		const char *data = (const char *)MAILBOX_HOSTBOX_BASE;
-#endif
 		ret = drv->ops.set_large_config(dev, config->extension.r.large_param_id,
 			config->extension.r.init_block, config->extension.r.final_block,
 			config->extension.r.data_off_size, data);

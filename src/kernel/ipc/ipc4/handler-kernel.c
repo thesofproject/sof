@@ -80,25 +80,6 @@ static struct ipc_msg msg_reply = {0, 0, 0, 0, LIST_INIT(msg_reply.list)};
 
 static struct ipc_msg msg_notify = {0, 0, 0, 0, LIST_INIT(msg_notify.list)};
 
-#if CONFIG_LIBRARY
-static inline struct ipc4_message_request *ipc4_get_message_request(void)
-{
-	struct ipc *ipc = ipc_get();
-
-	return (struct ipc4_message_request *)ipc->comp_data;
-}
-
-static inline void ipc4_send_reply(struct ipc4_message_reply *reply)
-{
-	struct ipc *ipc = ipc_get();
-	int ret;
-
-	/* copy the extension from the message reply */
-	reply->extension.dat = msg_reply.extension;
-	ret = memcpy_s(ipc->comp_data, sizeof(*reply), reply, sizeof(*reply));
-	__ASSERT_NO_MSG(!ret);
-}
-#else /* CONFIG_LIBRARY */
 static inline struct ipc4_message_request *ipc4_get_message_request(void)
 {
 	/* ignoring _hdr as it does not contain valid data in IPC4/IDC case */
@@ -112,8 +93,6 @@ static inline void ipc4_send_reply(struct ipc4_message_reply *reply)
 
 	ipc_msg_send(&msg_reply, data, true);
 }
-
-#endif /* CONFIG_LIBRARY */
 
 __cold static bool is_any_ppl_active(void)
 {
@@ -209,17 +188,6 @@ void ipc_compound_msg_done(uint32_t msg_id, int error)
 	}
 }
 
-#if CONFIG_LIBRARY
-/* There is no parallel execution in testbench for scheduler and pipelines, so the result would
- * be always IPC4_FAILURE. Therefore the compound messages handling is simplified. The pipeline
- * triggers will require an explicit scheduler call to get the components to desired state.
- */
-int z_impl_ipc_wait_for_compound_msg(void)
-{
-	atomic_set(&msg_data.delayed_reply, 0);
-	return IPC4_SUCCESS;
-}
-#else
 int z_impl_ipc_wait_for_compound_msg(void)
 {
 	int try_count = 30;
@@ -254,7 +222,6 @@ int z_vrfy_ipc_wait_for_compound_msg(void)
 }
 #include <zephyr/syscalls/ipc_wait_for_compound_msg_mrsh.c>
 #endif
-#endif /* CONFIG_LIBRARY */
 
 #if CONFIG_LIBRARY_MANAGER
 __cold static int ipc4_load_library(struct ipc4_message_request *ipc4)
@@ -442,7 +409,7 @@ __cold static int ipc4_module_process_dx(struct ipc4_message_request *ipc4)
 		/* do platform specific suspending */
 		platform_context_save(sof_get());
 
-#if !defined(CONFIG_LIBRARY) && !defined(CONFIG_ZEPHYR_NATIVE_DRIVERS)
+#if !defined(CONFIG_ZEPHYR_NATIVE_DRIVERS)
 		arch_irq_lock();
 		platform_timer_stop(timer_get());
 #endif
