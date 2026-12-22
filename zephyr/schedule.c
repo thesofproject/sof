@@ -39,9 +39,7 @@ static struct schedulers *_ku_schedulers[CONFIG_CORE_COUNT];
  */
 struct schedulers **arch_schedulers_get(void)
 {
-#ifdef __ZEPHYR__
 	__ASSERT_NO_MSG(!k_is_user_context());
-#endif
 	return _k_schedulers + cpu_get_id();
 }
 EXPORT_SYMBOL(arch_schedulers_get);

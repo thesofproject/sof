@@ -12,10 +12,8 @@
 #include <ipc4/notification.h>
 #include <sof/ipc/notification_pool.h>
 
-#ifdef __ZEPHYR__
 #include <zephyr/kernel.h>
 #include <zephyr/internal/syscall_handler.h>
-#endif
 
 static uint32_t notification_mask = 0xFFFFFFFF;
 

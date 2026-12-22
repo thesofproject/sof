@@ -11,9 +11,6 @@
 
 #include <rtos/kernel.h>
 
-#ifndef __ZEPHYR__
-#error "This file should only be included in Zephyr builds."
-#endif /* __ZEPHYR__ */
 
 #define sof_panic(x) k_panic()
 #define assert(x) __ASSERT_NO_MSG(x)

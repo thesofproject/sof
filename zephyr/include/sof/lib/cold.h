@@ -44,11 +44,7 @@
 #define __cold_rodata
 #endif
 
-#ifdef __ZEPHYR__
 bool ll_sch_is_current(void);
-#else
-#define ll_sch_is_current() false
-#endif
 
 #if CONFIG_COLD_STORE_EXECUTE_DEBUG
 #include <rtos/panic.h>
