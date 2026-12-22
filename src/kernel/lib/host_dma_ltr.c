@@ -26,6 +26,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/util.h>
 #include <adsp_shim.h>
+#include <intel_adsp_hda.h>
 #include <sof/lib/dma.h>
 #include <errno.h>
 #include <stdbool.h>
@@ -87,17 +88,6 @@ static struct host_dma_ltr_chan *host_dma_ltr_free_slot(void)
 	return NULL;
 }
 
-/*
- * The Zephyr HDA DMA driver changes other SVCFG bits (the L1 exit forcing)
- * from any core without a lock that is shared with this file. Until Zephyr
- * offers a serialized SVCFG update, keep the read-modify-write as short as
- * possible.
- */
-static void host_dma_ltr_svcfg_update(uint32_t clear, uint32_t set)
-{
-	ACE_DfPMCCH.svcfg = (ACE_DfPMCCH.svcfg & ~clear) | set;
-}
-
 /* Called with the lock held. Returns true if the LTR mode changed. */
 static bool host_dma_ltr_update(void)
 {
@@ -109,9 +99,9 @@ static bool host_dma_ltr_update(void)
 
 	host_dma_ltr_relaxed = relax;
 	if (relax)
-		host_dma_ltr_svcfg_update(0, HOST_DMA_LTR_SVCFG_DHDLD);
+		intel_adsp_svcfg_update(0, HOST_DMA_LTR_SVCFG_DHDLD);
 	else
-		host_dma_ltr_svcfg_update(HOST_DMA_LTR_SVCFG_DHDLD, 0);
+		intel_adsp_svcfg_update(HOST_DMA_LTR_SVCFG_DHDLD, 0);
 	/* no FW requirement in either mode: when the HW calculates the LTR,
 	 * the host DMA value is the one reported
 	 */
