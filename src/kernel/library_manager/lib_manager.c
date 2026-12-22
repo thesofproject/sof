@@ -78,6 +78,11 @@ __cold static int lib_manager_auth_init(struct auth_api_ctx *auth_ctx, void **au
 
 	assert_can_be_cold();
 
+	if (!auth_api_get_callbacks()) {
+		tr_err(&lib_manager_tr, "auth API not published by the ROM extension");
+		return -ENODEV;
+	}
+
 	if (auth_api_version().major != AUTH_API_VERSION_MAJOR) {
 		tr_err(&lib_manager_tr, "auth API version %u, expected %u",
 		       auth_api_version().major, AUTH_API_VERSION_MAJOR);
