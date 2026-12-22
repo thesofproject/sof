@@ -40,11 +40,9 @@
 #include <rtos/string.h>
 #include <sof/lib_manager.h>
 
-#ifdef __ZEPHYR__
 #include <zephyr/kernel.h>
 #include <zephyr/internal/syscall_handler.h>
 #include <sof/userspace/syscall_caller.h>
-#endif
 
 #include <errno.h>
 #include <stdbool.h>

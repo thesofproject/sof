@@ -281,27 +281,6 @@ void platform_interrupt_init(void)
 	acp_dsp_sw_intr_enable();
 }
 
-#ifndef __ZEPHYR__
-void platform_interrupt_set(uint32_t irq)
-{
-	arch_interrupt_set(irq);
-}
-
-void platform_interrupt_clear(uint32_t irq, uint32_t mask)
-{
-	switch (irq) {
-	case IRQ_NUM_TIMER0:
-	case IRQ_NUM_SOFTWARE0:
-	case IRQ_NUM_EXT_LEVEL3:
-	case IRQ_NUM_EXT_LEVEL4:
-	case IRQ_NUM_EXT_LEVEL5:
-		arch_interrupt_clear(irq);
-		break;
-	default:
-		break;
-	}
-}
-#endif
 
 uint32_t platform_interrupt_get_enabled(void)
 {

@@ -43,10 +43,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#ifdef __ZEPHYR__
 #include <zephyr/kernel.h>
 #include <zephyr/internal/syscall_handler.h>
-#endif
 
 #ifdef CONFIG_SOF_USERSPACE_LL
 #include <rtos/userspace_helper.h>
@@ -158,7 +156,6 @@ out:
 	k_spin_unlock(&ipc_ks(ipc)->lock, key);
 }
 
-#ifdef __ZEPHYR__
 static K_THREAD_STACK_DEFINE(ipc_send_wq_stack, CONFIG_STACK_SIZE_IPC_TX);
 
 /*
@@ -173,11 +170,10 @@ struct k_work_q *ipc_send_wq_get(void)
 {
 	return &ipc_send_wq;
 }
-#endif
 
 static void schedule_ipc_worker(void)
 {
-#if defined(__ZEPHYR__) && !CONFIG_SOF_BOOT_TEST_STANDALONE
+#if !CONFIG_SOF_BOOT_TEST_STANDALONE
 	/* with SOF_BOOT_TEST_STANDALONE, ipc_init() does not set up the work queue */
 	k_work_schedule_for_queue(&ipc_send_wq, &ipc_send_work, K_USEC(IPC_PERIOD_USEC));
 #endif
@@ -227,16 +223,6 @@ void z_impl_ipc_msg_send(struct ipc_msg *msg, void *data, bool high_priority)
 	 * of sending IPC immediately by any context/core to secure IPC registers/mailbox
 	 * access.
 	 */
-#ifndef __ZEPHYR__
-	/* try to send critical notifications right away */
-	if (high_priority) {
-		ret = ipc_platform_send_msg(msg);
-		if (!ret) {
-			k_spin_unlock(&ipc_ks(ipc)->lock, key);
-			return;
-		}
-	}
-#endif
 	/* add to queue unless already there */
 	if (list_is_empty(&msg->list)) {
 		if (high_priority)
@@ -423,7 +409,6 @@ void z_vrfy_ipc_msg_list_remove(struct ipc_msg *msg)
 #include <zephyr/syscalls/ipc_msg_list_remove_mrsh.c>
 #endif /* CONFIG_USERSPACE */
 
-#ifdef __ZEPHYR__
 static void ipc_work_handler(struct k_work *work)
 {
 	struct ipc *ipc = ipc_get();
@@ -438,7 +423,6 @@ static void ipc_work_handler(struct k_work *work)
 
 	k_spin_unlock(&ipc_ks(ipc)->lock, key);
 }
-#endif
 
 void ipc_schedule_process(struct ipc *ipc)
 {
@@ -922,7 +906,6 @@ __cold int ipc_init(struct sof *sof)
 	return 0;
 #endif
 
-#ifdef __ZEPHYR__
 	k_tid_t thread;
 
 	k_work_queue_init(&ipc_send_wq);
@@ -941,7 +924,6 @@ __cold int ipc_init(struct sof *sof)
 	k_thread_resume(thread);
 
 	k_work_init_delayable(&ipc_send_work, ipc_work_handler);
-#endif /* __ZEPHYR__ */
 
 	ipc_user_init();
 

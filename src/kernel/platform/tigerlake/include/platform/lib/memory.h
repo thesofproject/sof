@@ -16,9 +16,7 @@
 #include <sof/lib/cpu.h>
 
 /* prioritize definitions in Zephyr SoC layer */
-#ifdef __ZEPHYR__
 #include <adsp_memory.h>
-#endif
 
 /* physical DSP addresses */
 
@@ -149,14 +147,6 @@
 
 /* boot loader in IMR */
 
-#ifndef __ZEPHYR__
-#define IMR_BOOT_LDR_MANIFEST_BASE	0xB0032000
-#define IMR_BOOT_LDR_MANIFEST_SIZE	0x6000
-
-#ifndef IMR_BOOT_LDR_TEXT_ENTRY_BASE
-#define IMR_BOOT_LDR_TEXT_ENTRY_BASE	0xB0038000
-#endif
-#endif
 
 #define host_to_local(addr) (addr)
 #define local_to_host(addr) (addr)
