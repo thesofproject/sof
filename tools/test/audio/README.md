@@ -66,8 +66,8 @@ sof-testbench3 use the 3rd column names.
 | Time domain fixed beamformer    | tdfb          | tdfb          |
 
 
-See README.md in tools/testbench provdes more information about using
-the testbench.
+The README.md of sof-testbench in sof-utils provides more information
+about using the testbench.
 
 ### Tests for component SRC and ASRC
 

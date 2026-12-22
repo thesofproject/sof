@@ -9,7 +9,7 @@
 
 # These variables are currently used in/by:
 #
-# - script/rebuild-testbench.sh
+# - sof-testbench/scripts/rebuild-testbench.sh of sof-utils
 # - before Zephyr's `twister` or `west build`
 #
 # Not all variables are used in all use cases. Some are.
@@ -162,7 +162,7 @@ case "$platform" in
 	;;
 esac
 
-# Testbench build (rebuild-testbench.sh)
+# Testbench build (rebuild-testbench.sh of sof-utils)
 case "$platform" in
     mtl|lnl|ptl|acp_7_0|mt8196|nvl)
 	SOF_CC_BASE='clang';;

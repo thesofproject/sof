@@ -9,7 +9,7 @@ script.
 
 The configuration can be test run with testbench. First the test topologies
 need to be created with `scripts/build-tools.sh -t`. Next the testbench
-is built with `scripts/rebuild-testbench.sh`.
+is built with `sof-testbench/scripts/rebuild-testbench.sh` of sof-utils.
 
 Once the previous steps are done, a sample wav file can be processed
 with script `run_mfcc.sh`. The script converts the input to raw 16 kHz

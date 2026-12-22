@@ -10,7 +10,7 @@ RAW_INPUT_S32=in_s32.raw
 
 VALGRIND="valgrind --leak-check=full"
 #VALGRIND=""
-TESTBENCH=$SOF_WORKSPACE/sof/tools/testbench/build_testbench/install/bin/sof-testbench4
+TESTBENCH=$SOF_WORKSPACE/sof-utils/sof-testbench/build_testbench/install/bin/sof-testbench4
 TESTBENCH_RUN="$VALGRIND $TESTBENCH"
 
 convert_input() {
@@ -46,7 +46,7 @@ main() {
 	run_testbench "sof-hda-benchmark-mfccmel" mel_s16.raw mel_s24.raw mel_s32.raw "MFCC Mel"
 
 	if [ -n "$XTENSA_PATH" ]; then
-		TESTBENCH_RUN="$XTENSA_PATH/xt-run $SOF_WORKSPACE/sof/tools/testbench/build_xt_testbench/sof-testbench4"
+		TESTBENCH_RUN="$XTENSA_PATH/xt-run $SOF_WORKSPACE/sof-utils/sof-testbench/build_xt_testbench/sof-testbench4"
 		run_testbench "sof-hda-benchmark-mfcc" xt_mfcc_s16.raw xt_mfcc_s24.raw xt_mfcc_s32.raw "Xtensa MFCC"
 		run_testbench "sof-hda-benchmark-mfccmel" xt_mel_s16.raw xt_mel_s24.raw xt_mel_s32.raw "Xtensa MFCC Mel"
 	fi

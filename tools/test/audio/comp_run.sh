@@ -134,11 +134,13 @@ parse_args "$@"
 # Path to topologies
 TPLG_DIR=../../build_tools/test/topology
 
-# Testbench path and executable, TESTBENCH_BIN overrides the host build
+# Testbench path and executable: the sof-utils testbench next to sof, as in
+# the west workspace, or TESTBENCH_DIR. TESTBENCH_BIN overrides the host build.
+TESTBENCH_DIR=${TESTBENCH_DIR:-../../../../sof-utils/sof-testbench}
 if [[ -z $XTRUN ]]; then
-    PATH_TESTBENCH=${TESTBENCH_BIN:-../../testbench/build_testbench/install/bin/$TESTBENCH}
+    PATH_TESTBENCH=${TESTBENCH_BIN:-$TESTBENCH_DIR/build_testbench/install/bin/$TESTBENCH}
 else
-    BUILD_DIR=../../testbench/build_xt_testbench
+    BUILD_DIR=$TESTBENCH_DIR/build_xt_testbench
     PATH_TESTBENCH="$BUILD_DIR"/$TESTBENCH
     source "$BUILD_DIR"/xtrun_env.sh
     XTRUN_CMD=$XTENSA_PATH/$XTRUN

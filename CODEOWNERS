@@ -76,7 +76,6 @@ src/kernel/schedule			@dbaluta @LaurentiuM1234
 # tools/logger/*			TODO
 # tools/topology/**			TODO
 # tools/topology/topology2/**		TODO
-# tools/testbench/*			TODO
 tools/test/audio/*			@singalsu
 tools/ctl/*				@singalsu
 tools/tune/*				@singalsu
