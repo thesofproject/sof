@@ -783,6 +783,7 @@ static int copier_module_copy(struct processing_module *mod,
 
 	/* consume the data read by the converter from the source */
 	source_release_data(source, frames * source_get_frame_bytes(source));
+	cd->input_total_data_processed += frames * source_get_frame_bytes(source);
 
 	return 0;
 }
