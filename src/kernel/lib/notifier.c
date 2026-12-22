@@ -172,7 +172,7 @@ void notifier_event(const void *caller, enum notify_id type, uint32_t core_mask,
 				sys_cache_data_flush_range((void *)
 							   notify_data->data, data_size);
 
-				idc_send_msg(&notify_msg, IDC_NON_BLOCKING);
+				idc_send_msg_kernel(&notify_msg, IDC_NON_BLOCKING);
 			}
 		}
 	}

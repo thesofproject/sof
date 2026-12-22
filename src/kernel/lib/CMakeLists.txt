@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
-# The kernel parts of src/lib/dma.c and dai.c, built with them
-set(common_files dma-kernel.c dai-kernel.c)
+# The kernel parts of src/lib/dma.c and dai.c, built with them, and the
+# notifier, which only kernel code uses
+set(common_files dma-kernel.c dai-kernel.c notifier.c)
 
 add_local_sources(sof ${common_files})
 
