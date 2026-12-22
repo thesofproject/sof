@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
-include(${CMAKE_CURRENT_LIST_DIR}/defconfigs.cmake)
 
 
            ### configure-time .config ###
@@ -12,12 +11,9 @@ if(NOT INIT_CONFIG_found)
 # Default value when no -DINIT_CONFIG on the command line
 set(INIT_CONFIG "initial.config" CACHE STRING "Initial .config file")
 
-# - ".' is the top source directory.
-# - "src/kernel/arch/host/configs" holds the library (testbench) configurations
-#   and is also used by defconfigs.cmake.
-# - First found wins.
-
-set(init_config_search_list "." "src/kernel/arch/host/configs")
+# Relative to the source directory that includes this file, as the
+# library_defconfig of the sof-utils testbench.
+set(init_config_search_list ".")
 
 find_file(INIT_CONFIG_found
 	NAMES ${INIT_CONFIG}
@@ -42,8 +38,7 @@ if(NOT INIT_CONFIG_found)
 message(FATAL_ERROR
 	"Initial configuration missing, no ${INIT_CONFIG} found. "
 	"Provide a ${PROJECT_SOURCE_DIR}/initial.config file or specify some "
-	"other -DINIT_CONFIG=location relative to '${PROJECT_SOURCE_DIR}/' or "
-	"'${PROJECT_SOURCE_DIR}/src/kernel/arch/*/configs/'"
+	"other -DINIT_CONFIG=location relative to '${CMAKE_CURRENT_SOURCE_DIR}/'"
 )
 endif()
 

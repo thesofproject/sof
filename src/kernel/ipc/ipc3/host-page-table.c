@@ -19,9 +19,8 @@ LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 
 /*
  * Size in bytes of the DSP-side buffer that receives the compressed host page
- * table. DSP targets define PLATFORM_PAGE_TABLE_SIZE; the host/library builds
- * (e.g. testbench, fuzzer) allocate it as HOST_PAGE_SIZE in kernel/drivers/host/ipc.c
- * and do not define PLATFORM_PAGE_TABLE_SIZE, so fall back to that.
+ * table. DSP targets define PLATFORM_PAGE_TABLE_SIZE; the builds that do not
+ * define it, as the native_sim fuzzer, fall back to HOST_PAGE_SIZE.
  */
 #ifndef PLATFORM_PAGE_TABLE_SIZE
 #define PLATFORM_PAGE_TABLE_SIZE HOST_PAGE_SIZE

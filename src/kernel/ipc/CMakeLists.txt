@@ -6,7 +6,6 @@ elseif (CONFIG_IPC_MAJOR_4)
 	add_subdirectory(ipc4)
 endif()
 
-# Files common to Zephyr and the host library
 add_local_sources(sof ipc-common-kernel.c notification_pool.c)
 
 is_zephyr(zephyr)

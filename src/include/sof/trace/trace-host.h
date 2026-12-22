@@ -5,7 +5,7 @@
 
 /**
  * \file include/sof/trace/trace-host.h
- * \brief Trace output of the host builds (testbench, host library).
+ * \brief Trace output of the host builds (the unit tests, the posix/include headers).
  * \ingroup trace_logging_api
  *
  * Messages are printed to stderr when their level is at or below
