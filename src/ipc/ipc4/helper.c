@@ -1155,6 +1155,7 @@ __cold static int ipc4_update_comps_direction(struct ipc *ipc, uint32_t ppl_id)
 	struct ipc_comp_dev *icd;
 	struct list_item *clist;
 	struct comp_buffer *src_buf;
+	struct comp_dev *src_comp;
 
 	assert_can_be_cold();
 
@@ -1173,8 +1174,16 @@ __cold static int ipc4_update_comps_direction(struct ipc *ipc, uint32_t ppl_id)
 			continue;
 
 		src_buf = comp_dev_get_first_data_producer(icd->cd);
-		if (comp_buffer_get_source_component(src_buf)->direction_set) {
-			icd->cd->direction = comp_buffer_get_source_component(src_buf)->direction;
+		src_comp = comp_buffer_get_source_component(src_buf);
+
+		/* The host may free a source module without unbinding it first, which
+		 * leaves the buffer attached to this component without a source.
+		 */
+		if (!src_comp)
+			return -EINVAL;
+
+		if (src_comp->direction_set) {
+			icd->cd->direction = src_comp->direction;
 			icd->cd->direction_set = true;
 			continue;
 		}
