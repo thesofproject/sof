@@ -30,6 +30,15 @@ void audio_stream_recalc_align(struct audio_stream *stream)
 	stream->runtime_stream_params.align_frame_cnt =
 			audio_stream_frame_align_get(byte_align, frame_align_req, frame_size);
 	process_size = stream->runtime_stream_params.align_frame_cnt * frame_size;
+
+	/* A host-supplied all-zero format (e.g. channels = 0) gives a zero frame size,
+	 * for which clz() is undefined. There is no alignment to apply then.
+	 */
+	if (!process_size) {
+		stream->runtime_stream_params.align_shift_idx = 0;
+		return;
+	}
+
 	stream->runtime_stream_params.align_shift_idx	=
 			(is_power_of_2(process_size) ? 31 : 32) - clz(process_size);
 }
