@@ -703,7 +703,8 @@ static int copier_module_copy(struct processing_module *mod,
 	struct copier_data *cd = module_get_private_data(mod);
 	struct cir_buf_source src_cir;
 	struct sof_source *source;
-	uint32_t src_frames_avail, frames = 0;
+	bool active = false;
+	uint32_t frames;
 	int ret;
 	int i;
 
@@ -712,9 +713,39 @@ static int copier_module_copy(struct processing_module *mod,
 
 	source = sources[0];
 
-	src_frames_avail = source_get_data_frames_available(source);
-	ret = copier_source_get_stream(&src_cir, source,
-				       src_frames_avail * source_get_frame_bytes(source));
+	/*
+	 * Copy the same frames to every active sink: as many as the source has
+	 * and the sink with the least free space can take. Taking the count of
+	 * each sink separately and consuming the count of the last one repeats
+	 * or drops frames on the other sinks.
+	 */
+	frames = source_get_data_frames_available(source);
+	for (i = 0; i < num_of_sinks; i++) {
+		/*
+		 * The consumer component's activity state is a pipeline-topology property
+		 * with no sink/source API equivalent, so it is still read via comp_buffer.
+		 */
+		struct comp_buffer *sink_c = comp_buffer_get_from_sink(sinks[i]);
+
+		if (comp_buffer_get_sink_component(sink_c)->state != COMP_STATE_ACTIVE)
+			continue;
+
+		/*
+		 * Buffer ID is constructed as IPC4_COMP_ID(src_queue, dst_queue).
+		 * From the buffer's perspective, copier's sink is the source,
+		 * so we use IPC4_SRC_QUEUE_ID() to get the correct copier sink index.
+		 */
+		if (IPC4_SRC_QUEUE_ID(sink_get_id(sinks[i])) >= IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT)
+			return -EINVAL;
+
+		frames = MIN(frames, sink_get_free_frames(sinks[i]));
+		active = true;
+	}
+
+	if (!active)
+		return 0;
+
+	ret = copier_source_get_stream(&src_cir, source, frames * source_get_frame_bytes(source));
 	if (ret)
 		return ret;
 
@@ -726,27 +757,12 @@ static int copier_module_copy(struct processing_module *mod,
 		size_t sink_bytes, source_samples;
 		int sink_queue_id;
 
-		/*
-		 * The consumer component's activity state is a pipeline-topology property
-		 * with no sink/source API equivalent, so it is still read via comp_buffer.
-		 */
 		sink_c = comp_buffer_get_from_sink(sinks[i]);
 		sink_dev = comp_buffer_get_sink_component(sink_c);
 		if (sink_dev->state != COMP_STATE_ACTIVE)
 			continue;
 
-		/*
-		 * Buffer ID is constructed as IPC4_COMP_ID(src_queue, dst_queue).
-		 * From the buffer's perspective, copier's sink is the source,
-		 * so we use IPC4_SRC_QUEUE_ID() to get the correct copier sink index.
-		 */
 		sink_queue_id = IPC4_SRC_QUEUE_ID(sink_get_id(sinks[i]));
-		if (sink_queue_id >= IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT) {
-			source_release_data(source, 0);
-			return -EINVAL;
-		}
-
-		frames = MIN(src_frames_avail, sink_get_free_frames(sinks[i]));
 		sink_bytes = frames * sink_get_frame_bytes(sinks[i]);
 		source_samples = frames * source_get_channels(source);
 
