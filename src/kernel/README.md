@@ -27,8 +27,8 @@ Kconfig files are sourced from [`Kconfig`](Kconfig).
 
 Kernel-only headers are in [`include/sof/kernel`](include/sof/kernel) and are included as
 `<sof/kernel/...>`, keeping the path they had below `sof/`: `sof/platform.h` is
-`<sof/kernel/platform.h>`. The directory is on the include path of the firmware, the host
-library and the testbench, but not of LLEXT modules. Kernel-only headers that the host builds
+`<sof/kernel/platform.h>`. The directory is on the include path of the firmware and of the
+unit tests, but not of LLEXT modules. Kernel-only headers that the host builds
 replace with their own versions, such as the `rtos/` headers, have not moved yet.
 User-space code must not include anything from here: the `codestyle` CI workflow runs
 `scripts/check_kernel_includes.py --sources --strict`, which fails when a user-space source or

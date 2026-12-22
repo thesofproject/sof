@@ -10,7 +10,7 @@ set(base_files
 	channel_map.c
 )
 
-### Common actions for Zephyr and the host library ###
+### Common actions ###
 # directories included unconditionally (alphabetical order)
 add_subdirectory(buffers)
 add_subdirectory(pcm_converter)
@@ -133,7 +133,7 @@ add_subdirectory(nxp)
 if(CONFIG_COMP_CHAIN_DMA)
 	add_local_sources(sof chain_dma.c)
 endif()
-if(CONFIG_COMP_KPB AND NOT CONFIG_LIBRARY)
+if(CONFIG_COMP_KPB)
 	add_local_sources(sof
 		kpb.c
 	)
@@ -158,26 +158,9 @@ sof_list_append_ifdef(CONFIG_COMP_BLOB base_files data_blob.c)
 
 ### (end of common files)
 
-is_zephyr(zephyr)
-if(zephyr) ###  Zephyr ###
-
-	zephyr_library_sources(
-		${base_files}
-	)
-
-else() ### library, e.g. testbench ###
-
-	add_local_sources(sof
-		host-legacy.c
-		${base_files}
-	)
-
-	if(CONFIG_COMP_DAI)
-		add_local_sources(sof
-			dai-legacy.c
-		)
-	endif()
-endif()
+zephyr_library_sources(
+	${base_files}
+)
 
 if(CONFIG_COMP_BT_CODEC)
 	add_subdirectory(bt_codec)

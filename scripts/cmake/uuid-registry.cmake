@@ -14,12 +14,8 @@ elseif(${PROJECT_NAME} STREQUAL "SOF_TOOLS")
   set(TOPDIR "${PROJECT_SOURCE_DIR}/..")
   set(UUID_REG_H "${CMAKE_CURRENT_BINARY_DIR}/uuid-registry.h")
   set(DEP_TARGET sof-logger)
-elseif(${PROJECT_NAME} STREQUAL "SOF_TPLG_PARSER")
-  set(TOPDIR "${PROJECT_SOURCE_DIR}/../..")
-  set(UUID_REG_H "${PROJECT_BINARY_DIR}/include/uuid-registry.h")
-  set(DEP_TARGET sof_tplg_parser)
 else()
-  # Legacy SOF, or CONFIG_LIBRARY
+  # Host builds of the modules, as the sof-utils testbench
   set(TOPDIR ${PROJECT_SOURCE_DIR})
   set(UUID_REG_H ${PROJECT_BINARY_DIR}/generated/include/uuid-registry.h)
   set(DEP_TARGET sof_public_headers)
