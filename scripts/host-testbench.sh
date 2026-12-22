@@ -10,9 +10,6 @@
 # Run test
 # ./scripts/host-testbench.sh
 #
-# To test another testbench build, for example the sof-utils one, set
-# TESTBENCH_BIN to its sof-testbench4 binary.
-#
 
 # stop on most errors
 set -e
@@ -76,12 +73,6 @@ test_component() {
     die "$1 test failed!"
   fi
 }
-
-if [ -n "$TESTBENCH_BIN" ]; then
-  TESTBENCH_BIN=$(realpath "$TESTBENCH_BIN")
-  test -x "$TESTBENCH_BIN" || die "TESTBENCH_BIN %s is not executable\n" "$TESTBENCH_BIN"
-  export TESTBENCH_BIN
-fi
 
 SCRIPTS_DIR=$(dirname "${BASH_SOURCE[0]}")
 SOF_DIR=$SCRIPTS_DIR/../

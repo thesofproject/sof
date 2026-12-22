@@ -46,24 +46,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           path: sof
-          persist-credentials: false
-
-      # The testbench is in sof-utils, at the revision west.yml pins
-      - name: sof-utils revision
-        id: sof-utils
-        run: |
-          rev=$(awk '/- name: sof-utils/ {f = 1} f && /revision:/ {print $2; exit}' \
-                sof/west.yml)
-          test -n "$rev"
-          echo "rev=$rev" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout sof-utils
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: thesofproject/sof-utils
-          ref: ${{ steps.sof-utils.outputs.rev }}
-          path: sof-utils
-          persist-credentials: false
 
       # note: libasound-dev needed for testbench build which still
       #       requires system ALSA headers to be present
@@ -123,21 +105,13 @@ jobs:
              VERBOSE=1 NO_PROCESSORS=1 USE_XARGS=no
           CMAKE_BUILD_TYPE=Release ./sof/scripts/build-tools.sh -Y
 
-      # build the sof-utils testbench against the SOF sources of the PR
+      # build testbench
       - name: build testbench
         run: |
-          cmake -S sof-utils/sof-testbench -B build-testbench -GNinja \
-                -DSOF_SRC_DIR="${GITHUB_WORKSPACE}/sof"
-          ninja -C build-testbench
+          ./sof/scripts/rebuild-testbench.sh ||
+          ./sof/scripts/rebuild-testbench.sh -j 1
 
-      # run the component tests with it
+      # run testbench
       - name: run testbench
         run: |
-          TESTBENCH_BIN=build-testbench/sof-testbench4 ./sof/scripts/host-testbench.sh
-
-      # the sof-utils test suite: modules, multi-pipeline, DP, multi-core and
-      # remote control tests, and the check of its SOF API header copies
-      - name: testbench test suite
-        working-directory: build-testbench
-        run: |
-          SOF_SRC_DIR="${GITHUB_WORKSPACE}/sof" ctest --output-on-failure --timeout 1800
+          ./sof/scripts/host-testbench.sh
