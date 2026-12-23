@@ -350,6 +350,13 @@ int pipeline_trigger_run(struct pipeline *p, struct comp_dev *host, int cmd);
 int pipeline_copy(struct pipeline *p);
 
 /**
+ * \brief Get the host DMA position.
+ * \param[in] host Host DMA component device.
+ * \param[in,out] posn Stream position structure to populate.
+ */
+void pipeline_host_timestamp(struct comp_dev *host, struct sof_ipc_stream_posn *posn);
+
+/**
  * \brief Get pipeline timestamps from host to DAI.
  * \param[in] p Target pipeline.
  * \param[in] host_dev Host DMA component device.

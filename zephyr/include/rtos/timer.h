@@ -5,7 +5,7 @@
 
 /**
  * @file rtos/timer.h
- * @brief RTOS cycle counter, hardware timer, and timestamp utilities.
+ * @brief RTOS cycle counter, now in sof/lib/cycle.h, for kernel code.
  * @ingroup rtos_api
  */
 
@@ -17,19 +17,5 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/cycle.h>
 #include <rtos/sof.h>
-
-struct comp_dev;
-struct sof_ipc_stream_posn;
-
-/* get timestamp for host stream DMA position */
-void platform_host_timestamp(struct comp_dev *host,
-			     struct sof_ipc_stream_posn *posn);
-
-/* get timestamp for DAI stream DMA position */
-void platform_dai_timestamp(struct comp_dev *dai,
-			    struct sof_ipc_stream_posn *posn);
-
-/* get current wallclock for componnent */
-void platform_dai_wallclock(struct comp_dev *dai, uint64_t *wallclock);
 
 #endif /* __ZEPHYR_RTOS_TIMER_H__ */

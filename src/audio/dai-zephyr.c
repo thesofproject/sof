@@ -15,7 +15,7 @@
 #include <sof/common.h>
 #include <rtos/panic.h>
 #include <sof/ipc/msg.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <rtos/init.h>
@@ -1515,7 +1515,7 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 			dd->xrun = 0;
 		}
 
-		platform_dai_wallclock(dev, &dd->wallclock);
+		dd->wallclock = sof_cycle_get_64();
 		break;
 	case COMP_TRIGGER_RELEASE:
 		/* before release, we clear the buffer data to 0s,
@@ -1570,7 +1570,7 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 			dd->xrun = 0;
 		}
 
-		platform_dai_wallclock(dev, &dd->wallclock);
+		dd->wallclock = sof_cycle_get_64();
 		break;
 	case COMP_TRIGGER_XRUN:
 		comp_info(dev, "XRUN");

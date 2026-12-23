@@ -15,7 +15,7 @@
 #include <sof/lib/mailbox.h>
 #include <sof/lib/notifier.h>
 #include <rtos/sof.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <ipc4/gateway.h>
 #include <ipc/header.h>
 #include <ipc4/alh.h>
@@ -460,7 +460,7 @@ int dai_common_position(struct dai_data *dd, struct comp_dev *dev,
 	/* total processed bytes count */
 	posn->dai_posn = dd->total_data_processed;
 
-	platform_dai_wallclock(dev, &dd->wallclock);
+	dd->wallclock = sof_cycle_get_64();
 	posn->wallclock = dd->wallclock;
 
 	ret = sof_dma_get_status(dd->dma, dd->chan_index, &status);
@@ -492,7 +492,7 @@ void dai_dma_position_update(struct dai_data *dd, struct comp_dev *dev)
 	if (ret < 0)
 		return;
 
-	platform_dai_wallclock(dev, &dd->wallclock);
+	dd->wallclock = sof_cycle_get_64();
 
 	slot.node_id = dd->slot_info.node_id;
 	slot.reading.llp_l = (uint32_t)status.total_copied;
