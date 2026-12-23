@@ -181,9 +181,6 @@ __cold struct pipeline *pipeline_new(struct k_heap *heap, uint32_t pipeline_id, 
 	pipe_cl_info("pipeline new pipe_id %d priority %d",
 		     pipeline_id, priority);
 
-	/* show heap status */
-	heap_trace_all(0);
-
 	alloc = sof_heap_alloc(heap, SOF_MEM_FLAG_USER, sizeof(*alloc), 0);
 	if (!alloc) {
 		pipe_cl_err("Failed to allocate pipeline alloc context");
@@ -382,9 +379,6 @@ __cold int pipeline_free(struct pipeline *p)
 		pipe_cl_warn("pipeline vregion still in use");
 	sof_heap_free(alloc->heap, alloc);
 
-	/* show heap status */
-	heap_trace_all(0);
-
 	return 0;
 }
 
@@ -517,9 +511,6 @@ int pipeline_complete(struct pipeline *p, struct comp_dev *source,
 	}
 
 	p->status = COMP_STATE_READY;
-
-	/* show heap status */
-	heap_trace_all(0);
 
 	return ret;
 }

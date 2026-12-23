@@ -247,10 +247,6 @@ int pipeline_params(struct pipeline *p, struct comp_dev *host,
 			 ret, dev_comp_id(host));
 	}
 
-#if CONFIG_DEBUG_HEAP
-	/* show heap status update with this pipeline run */
-	heap_trace_all(0);
-#endif
 	return ret;
 }
 

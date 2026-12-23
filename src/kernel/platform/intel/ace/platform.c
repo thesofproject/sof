@@ -154,9 +154,6 @@ __cold int platform_init(struct sof *sof)
 		return ret;
 #endif
 
-	/* show heap status */
-	heap_trace_all(1);
-
 	return 0;
 }
 
