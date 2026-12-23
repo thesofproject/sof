@@ -24,7 +24,7 @@
 #include <rtos/task.h>
 #include <rtos/sof.h>
 #include <sof/trace/trace.h>
-#include <rtos/idc.h>
+#include <sof/kernel/rtos/idc.h>
 #include <rtos/string_macro.h>
 #include <rtos/symbol.h>
 #include <sof/schedule/schedule.h>

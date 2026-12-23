@@ -8,7 +8,7 @@
 #include <sof/init.h>
 #include <sof/boot_test.h>
 #include <sof/kernel/llext_manager.h>
-#include <rtos/idc.h>
+#include <sof/kernel/rtos/idc.h>
 #include <rtos/interrupt.h>
 #include <sof/kernel/drivers/interrupt-map.h>
 #include <sof/lib/dma.h>

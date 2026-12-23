@@ -6,7 +6,7 @@
  */
 
 /**
- * \file include/rtos/idc.h
+ * \file include/sof/kernel/rtos/idc.h
  * \brief IDC header file
  * \authors Tomasz Lauda <tomasz.lauda@linux.intel.com>
  */

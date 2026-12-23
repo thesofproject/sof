@@ -7,7 +7,7 @@
 
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
-#include <rtos/idc.h>
+#include <sof/kernel/rtos/idc.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/msg.h>

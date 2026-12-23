@@ -11,7 +11,7 @@
 #include <sof/common.h>
 #include <sof/compiler_info.h>
 #include <sof/debug/debug.h>
-#include <rtos/idc.h>
+#include <sof/kernel/rtos/idc.h>
 #include <sof/ipc/common.h>
 #include <rtos/timer.h>
 #include <sof/fw-ready-metadata.h>
