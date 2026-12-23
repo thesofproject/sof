@@ -105,7 +105,7 @@ static void scheduler_dp_recalculate_thread(struct scheduler_dp_data *dp_sch, bo
 				deadline = deadline / 1000;
 
 				/* calculate number of ticks */
-				deadline = deadline * (CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC / 1000);
+				deadline = deadline * dp_sch->cycles_per_ms;
 
 				/* add to "NOW", overflows are OK  */
 				deadline = dp_sch->last_ll_tick_timestamp + deadline;

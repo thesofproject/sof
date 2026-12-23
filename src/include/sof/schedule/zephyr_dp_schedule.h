@@ -38,6 +38,7 @@ struct scheduler_dp_data {
 	sys_dlist_t tasks;		/**< Head of the linked list of active DP tasks. */
 	struct task ll_tick_src;	/**< Low-Latency driver task generating periodic DP tick notifications. */
 	uint32_t last_ll_tick_timestamp; /**< Timestamp (via k_cycle_get_32()) of last LL tick, defining "NOW" for DP deadline calculation. */
+	uint32_t cycles_per_ms;		/**< System timer cycles per millisecond, read once at init. */
 };
 
 /**
