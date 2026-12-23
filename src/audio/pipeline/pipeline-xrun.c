@@ -14,7 +14,6 @@
 #include <sof/lib/mailbox.h>
 #include <rtos/spinlock.h>
 #include <rtos/string.h>
-#include <rtos/timer.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -43,7 +42,7 @@ static int pipeline_comp_xrun(struct comp_dev *current,
 
 	if (dev_comp_type(current) == SOF_COMP_HOST) {
 		/* get host timestamps */
-		platform_host_timestamp(current, ppl_data->posn);
+		pipeline_host_timestamp(current, ppl_data->posn);
 
 		/* send XRUN to host */
 		mailbox_stream_write(ppl_data->p->posn_offset, ppl_data->posn,

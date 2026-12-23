@@ -195,56 +195,6 @@ int start_complete(void)
 }
 
 /*
- * Timestamps.
- *
- * TODO: move to generic code in SOF, currently platform code.
- */
-
-/* get timestamp for host stream DMA position */
-void platform_host_timestamp(struct comp_dev *host,
-			     struct sof_ipc_stream_posn *posn)
-{
-	int err;
-
-	/* get host position */
-	err = comp_position(host, posn);
-	if (err == 0)
-		posn->flags |= SOF_TIME_HOST_VALID;
-}
-
-/* get timestamp for DAI stream DMA position */
-void platform_dai_timestamp(struct comp_dev *dai,
-			    struct sof_ipc_stream_posn *posn)
-{
-	int err;
-
-	/* get DAI position */
-	err = comp_position(dai, posn);
-	if (err == 0)
-		posn->flags |= SOF_TIME_DAI_VALID;
-
-	/* get SSP wallclock - DAI sets this to stream start value */
-#ifndef CONFIG_SOF_USERSPACE_LL
-	posn->wallclock = sof_cycle_get_64() - posn->wallclock;
-	posn->wallclock_hz = sys_clock_hw_cycles_per_sec();
-#else
-	posn->wallclock = k_uptime_ticks() - posn->wallclock;
-	posn->wallclock_hz = CONFIG_SYS_CLOCK_TICKS_PER_SEC;
-#endif
-	posn->flags |= SOF_TIME_WALL_VALID;
-}
-
-/* get current wallclock for componnent */
-void platform_dai_wallclock(struct comp_dev *dai, uint64_t *wallclock)
-{
-#ifndef CONFIG_SOF_USERSPACE_LL
-	*wallclock = sof_cycle_get_64();
-#else
-	*wallclock = k_uptime_ticks();
-#endif
-}
-
-/*
  * Multicore
  *
  * Mostly empty today waiting pending Zephyr CAVS SMP integration.

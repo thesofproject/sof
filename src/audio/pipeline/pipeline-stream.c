@@ -10,7 +10,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/lib/dai.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <sof/list.h>
 #include <rtos/spinlock.h>
 #include <rtos/string.h>
@@ -642,13 +642,32 @@ out:
 	return ret;
 }
 
+/* Get the host DMA position. */
+void pipeline_host_timestamp(struct comp_dev *host, struct sof_ipc_stream_posn *posn)
+{
+	if (!comp_position(host, posn))
+		posn->flags |= SOF_TIME_HOST_VALID;
+}
+
+/* Get the DAI DMA position and the wallclock since the DAI started. */
+static void pipeline_dai_timestamp(struct comp_dev *dai, struct sof_ipc_stream_posn *posn)
+{
+	/* the DAI sets the wallclock to its value at stream start */
+	if (!comp_position(dai, posn))
+		posn->flags |= SOF_TIME_DAI_VALID;
+
+	posn->wallclock = sof_cycle_get_64() - posn->wallclock;
+	posn->wallclock_hz = sys_clock_hw_cycles_per_sec();
+	posn->flags |= SOF_TIME_WALL_VALID;
+}
+
 /* Get the timestamps for host and first active DAI found. */
 void pipeline_get_timestamp(struct pipeline *p, struct comp_dev *host,
 			    struct sof_ipc_stream_posn *posn)
 {
 	struct comp_dev *dai;
 
-	platform_host_timestamp(host, posn);
+	pipeline_host_timestamp(host, posn);
 
 	if (host->direction == SOF_IPC_STREAM_PLAYBACK)
 		dai = pipeline_get_dai_comp(host->pipeline->pipeline_id, PPL_DIR_DOWNSTREAM);
@@ -660,7 +679,7 @@ void pipeline_get_timestamp(struct pipeline *p, struct comp_dev *host,
 		return;
 	}
 
-	platform_dai_timestamp(dai, posn);
+	pipeline_dai_timestamp(dai, posn);
 
 	/* set timestamp resolution */
 	posn->timestamp_ns = p->period * 1000;

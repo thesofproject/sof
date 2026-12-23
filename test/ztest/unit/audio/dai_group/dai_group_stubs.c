@@ -13,7 +13,6 @@
 #include <zephyr/ztest.h>
 
 #include <rtos/interrupt.h>
-#include <rtos/timer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/pipeline.h>
 #include <sof/ipc/common.h>
@@ -24,12 +23,6 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-
-/* called on START and RELEASE, the tests do not check the wall clock */
-void platform_dai_wallclock(struct comp_dev *dai, uint64_t *wallclock)
-{
-	*wallclock = 0;
-}
 
 /* called by dai_common_free(), the tests do not use LLP slots */
 void dai_release_llp_slot(struct dai_data *dd)

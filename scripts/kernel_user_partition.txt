@@ -79,8 +79,6 @@ src/audio/dai-zephyr.c
 src/audio/kpb.c
 src/audio/pipeline/pipeline-schedule.c
 src/audio/pipeline/pipeline-stream.c
-src/audio/pipeline/pipeline-xrun.c
-src/ipc/ipc4/dai.c
 src/lib/notifier.c
 src/schedule/zephyr_domain.c
 src/schedule/zephyr_dp_schedule.c
