@@ -212,15 +212,6 @@ static inline struct k_heap *sof_sys_heap_get(void)
  */
 struct k_heap *sof_sys_user_heap_get(void);
 
-/**
- * @brief Trace and log memory allocation statistics across all active heaps.
- * @deprecated No-op stub. Heap diagnostics are tracked via Zephyr runtime
- *             statistics (CONFIG_SYS_HEAP_RUNTIME_STATS), IPC4 telemetry,
- *             and VMH diagnostics (vmh_log_stats()).
- * @param[in] force Force dumping heap trace even if logging threshold is not met.
- */
-static inline void heap_trace_all(int force) {}
-
 #if CONFIG_SOF_USERSPACE_USE_SHARED_HEAP
 /**
  * @brief Returns the start address of shared memory heap for buffers.

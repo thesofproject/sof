@@ -186,8 +186,6 @@ int platform_init(struct sof *sof)
 		return -ENODEV;
 	}
 
-	/* show heap status */
-	heap_trace_all(1);
 	return 0;
 }
 
