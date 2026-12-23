@@ -93,6 +93,8 @@ ZTEST(pcan_suite, test_pcan_streaming)
 	struct pcan_config cfg;
 	struct pcan_state pstate;
 	uint32_t channel_data[PCAN_STREAM_NUM_CHANNELS];
+	uint32_t noise[PCAN_STREAM_NUM_CHANNELS];
+	int16_t gain_lut[PCAN_LUT_SIZE];
 	int ret;
 	int f;
 	int c;
@@ -105,7 +107,7 @@ ZTEST(pcan_suite, test_pcan_streaming)
 	cfg.input_correction_bits = PCAN_STREAM_INPUT_CORRECTION_BITS;
 	cfg.enable_pcan = true;
 
-	ret = pcan_populate_state(&cfg, &pstate, NULL, NULL,
+	ret = pcan_populate_state(&cfg, &pstate, noise, gain_lut,
 				  PCAN_STREAM_NUM_CHANNELS,
 				  PCAN_STREAM_SMOOTHING_BITS,
 				  PCAN_STREAM_INPUT_CORRECTION_BITS);
@@ -168,6 +170,11 @@ ZTEST(pcan_suite, test_pcan_corner_cases)
 
 	ret = pcan_populate_state(&bad_cfg, &bad_state, NULL, NULL, 0, 10, 0);
 	zassert_true(ret < 0);
+
+	/* valid configuration but no buffers */
+	bad_cfg.gain_bits = 21;
+	ret = pcan_populate_state(&bad_cfg, &bad_state, NULL, NULL, 16, 10, 0);
+	zassert_equal(ret, -EINVAL);
 }
 
 ZTEST_SUITE(pcan_suite, NULL, NULL, NULL, NULL, NULL);
