@@ -77,11 +77,9 @@ include/zephyr/pm/device_runtime.h
 src/audio/component.c
 src/audio/dai-zephyr.c
 src/audio/kpb.c
-src/audio/pipeline/pipeline-graph.c
 src/audio/pipeline/pipeline-schedule.c
 src/audio/pipeline/pipeline-stream.c
 src/audio/pipeline/pipeline-xrun.c
-src/debug/tester/tester_simple_dram_test.c
 src/ipc/ipc4/dai.c
 src/lib/notifier.c
 src/schedule/zephyr_domain.c
