@@ -13,11 +13,9 @@
 #include <sof/audio/pipeline.h>
 #include <sof/common.h>
 #include <rtos/panic.h>
-#include <rtos/interrupt.h>
 #include <sof/ipc/msg.h>
 #include <sof/ipc/topology.h>
 #include <sof/schedule/ll_schedule.h>
-#include <rtos/interrupt.h>
 #include <rtos/cache.h>
 #include <rtos/init.h>
 #include <sof/lib/cold.h>
@@ -991,10 +989,8 @@ __cold static int set_chmap(struct comp_dev *dev, const void *data, size_t data_
 	struct ipc4_audio_format out_fmt = cd->config.out_fmt;
 	pcm_converter_func process;
 	pcm_converter_func converters[IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT];
+	uint32_t key;
 	int i;
-#ifndef CONFIG_SOF_USERSPACE_LL
-	uint32_t irq_flags;
-#endif
 
 	assert_can_be_cold();
 
@@ -1048,26 +1044,15 @@ __cold static int set_chmap(struct comp_dev *dev, const void *data, size_t data_
 		}
 	}
 
-	/* Atomically update chmap, process and converters.
-	 * In user-space builds irq_local_disable() is privileged,
-	 * use the LL scheduler lock instead.
-	 */
-#ifdef CONFIG_SOF_USERSPACE_LL
-	user_ll_lock_sched(dev->pipeline->core);
-#else
-	irq_local_disable(irq_flags);
-#endif
+	/* Atomically update chmap, process and converters. */
+	key = ll_sch_lock(dev->pipeline->core);
 
 	cd->dd[0]->chmap = chmap_cfg->channel_map;
 	cd->dd[0]->process = process;
 	for (i = 0; i < IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT; i++)
 		cd->converter[i] = converters[i];
 
-#ifdef CONFIG_SOF_USERSPACE_LL
-	user_ll_unlock_sched(dev->pipeline->core);
-#else
-	irq_local_enable(irq_flags);
-#endif
+	ll_sch_unlock(dev->pipeline->core, key);
 
 	return 0;
 }

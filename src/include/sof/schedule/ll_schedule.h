@@ -154,6 +154,56 @@ void zephyr_ll_user_heap_test_get(struct sys_heap **heap, struct sys_mutex **loc
 #endif
 #endif /* CONFIG_SOF_USERSPACE_LL */
 
+/**
+ * @brief Keep the LL tasks of a core from running.
+ *
+ * For code that changes what the LL tasks of a core use: pipeline
+ * connections, buffer lists, processing functions. With user-space LL it
+ * takes the LL scheduler lock of the core, which is re-entrant. Otherwise
+ * it disables the interrupts of the calling core, which must be that core,
+ * as irq_local_disable() does.
+ *
+ * @param[in] core Core of the LL tasks.
+ * @return Key for ll_sch_unlock().
+ */
+#if CONFIG_SOF_USERSPACE_LL
+static inline uint32_t ll_sch_lock(int core)
+{
+	user_ll_lock_sched(core);
+	return 0;
+}
+#elif CONFIG_LIBRARY
+/* the unit tests that build SOF code with CONFIG_LIBRARY have no LL tasks */
+static inline uint32_t ll_sch_lock(int core)
+{
+	ARG_UNUSED(core);
+	return 0;
+}
+#else
+uint32_t ll_sch_lock(int core);
+#endif
+
+/**
+ * @brief Let the LL tasks of a core run again.
+ * @param[in] core Core of the LL tasks, as given to ll_sch_lock().
+ * @param[in] key Value returned by ll_sch_lock().
+ */
+#if CONFIG_SOF_USERSPACE_LL
+static inline void ll_sch_unlock(int core, uint32_t key)
+{
+	ARG_UNUSED(key);
+	user_ll_unlock_sched(core);
+}
+#elif CONFIG_LIBRARY
+static inline void ll_sch_unlock(int core, uint32_t key)
+{
+	ARG_UNUSED(core);
+	ARG_UNUSED(key);
+}
+#else
+void ll_sch_unlock(int core, uint32_t key);
+#endif
+
 /* ll tracing */
 extern struct tr_ctx ll_tr;
 
