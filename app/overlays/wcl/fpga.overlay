@@ -1,0 +1,17 @@
+/*
+ * Copyright (c) 2026 Intel Corporation
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
+/*
+ * Clocks of the WCL FPGA. Applied automatically by app/CMakeLists.txt together
+ * with fpga_overlay.conf.
+ */
+
+/* XTAL oscillator */
+&sysclk {
+	clock-frequency = <19200000>;
+};
+
+/* No core clock is given for this FPGA, ipllclk keeps the silicon value */

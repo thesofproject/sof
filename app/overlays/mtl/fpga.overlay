@@ -1,0 +1,20 @@
+/*
+ * Copyright (c) 2026 Intel Corporation
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
+/*
+ * Clocks of the MTL FPGA. Applied automatically by app/CMakeLists.txt together
+ * with fpga_overlay.conf.
+ */
+
+/* XTAL oscillator */
+&sysclk {
+	clock-frequency = <19200000>;
+};
+
+/* Core clock in the integrated PLL slot */
+&ipllclk {
+	clock-frequency = <40000000>;
+};
