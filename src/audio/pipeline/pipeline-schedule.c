@@ -584,9 +584,6 @@ int pipeline_comp_dp_task_init(const struct scheduler_dp_module *dpm,
 		.complete	= NULL
 	};
 
-	if (comp->task)
-		return 0;
-
 #if CONFIG_SOF_USERSPACE_PROXY
 	unsigned int flags = dpm->mod->user_ctx ? K_USER : 0;
 #else
