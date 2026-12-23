@@ -7,7 +7,11 @@
 #include "tester_simple_dram_test.h"
 #include <sof/audio/component.h>
 #include <sof/audio/module_adapter/module/generic.h>
-#include <sof/lib/memory.h>
+#include <sof/lib/cold.h>
+
+#if CONFIG_L3_HEAP
+#include <adsp_memory.h>
+#endif
 
 /*
  * This is a simple test case for DRAM execution
@@ -19,6 +23,7 @@ struct tester_module_simple_dram_test_data {
 	bool do_copy_data;
 };
 
+#if CONFIG_L3_HEAP
 static int validate_l3_memory(void *ptr)
 {
 	if (!((POINTER_TO_UINT(ptr) >= L3_MEM_BASE_ADDR) &&
@@ -27,12 +32,13 @@ static int validate_l3_memory(void *ptr)
 
 	return 0;
 }
+#endif
 
 __cold static int simple_dram_test_case_init(struct processing_module *mod, void **ctx)
 {
 #if !CONFIG_L3_HEAP
 	return -EINVAL;
-#endif
+#else
 	struct tester_module_simple_dram_test_data *data =
 		rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_L3, sizeof(*data));
 
@@ -56,6 +62,7 @@ __cold static int simple_dram_test_case_init(struct processing_module *mod, void
 	data->do_copy_data = false;
 	*ctx = data;
 	return 0;
+#endif
 }
 
 __cold static int simple_dram_test_case_process(void *ctx, struct processing_module *mod,
