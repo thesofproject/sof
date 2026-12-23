@@ -21,7 +21,6 @@
 #include <sof/lib/mailbox.h>
 #include <rtos/spinlock.h>
 #include <rtos/string.h>
-#include <rtos/clk.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -463,14 +462,9 @@ int pipeline_complete(struct pipeline *p, struct comp_dev *source,
 		.comp_data = &data,
 	};
 
-#if !UNIT_TEST && !CONFIG_LIBRARY && CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
-	int __maybe_unused freq = clock_get_freq(cpu_get_id());
-#else
-	int __maybe_unused freq = 0;
-#endif
 	int ret;
 
-	pipe_dbg(p, "pipeline complete, clock freq %dHz", freq);
+	pipe_dbg(p, "pipeline complete");
 
 	/* check whether pipeline is already completed */
 	if (p->status != COMP_STATE_INIT) {
