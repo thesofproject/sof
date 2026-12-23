@@ -11,7 +11,6 @@
 #include <sof/common.h>
 #include <sof/debug/telemetry/performance_monitor.h>
 #include <sof/debug/telemetry/telemetry.h>
-#include <rtos/interrupt.h>
 #include <sof/ipc/topology.h>
 #include <sof/ipc/common.h>
 #include <sof/ipc/msg.h>
@@ -21,6 +20,7 @@
 #include <rtos/cache.h>
 #include <sof/lib/cpu.h>
 #include <sof/list.h>
+#include <sof/schedule/ll_schedule.h>
 #include <rtos/sof.h>
 #include <rtos/spinlock.h>
 #include <rtos/symbol.h>
@@ -299,9 +299,7 @@ __cold int ipc_comp_free(struct ipc *ipc, uint32_t comp_id)
 	struct comp_buffer *buffer;
 	struct comp_buffer *safe;
 	struct list_item *clist;
-#ifndef CONFIG_SOF_USERSPACE_LL
-	uint32_t flags;
-#endif
+	uint32_t key;
 
 	assert_can_be_cold();
 
@@ -342,15 +340,10 @@ __cold int ipc_comp_free(struct ipc *ipc, uint32_t comp_id)
 		return -EINVAL;
 	}
 
-	/* Lock buffer lists to prevent racing with the LL scheduler.
-	 * In user-space builds, use the LL scheduler's lock
-	 * (re-entrant, so safe if caller already holds it).
+	/* Lock buffer lists to prevent racing with the LL scheduler
+	 * (re-entrant with user-space LL, so safe if the caller holds it).
 	 */
-#ifdef CONFIG_SOF_USERSPACE_LL
-	user_ll_lock_sched(icd->core);
-#else
-	irq_local_disable(flags);
-#endif
+	key = ll_sch_lock(icd->core);
 	comp_dev_for_each_producer_safe(icd->cd, buffer, safe) {
 		comp_buffer_set_sink_component(buffer, NULL);
 		/* This breaks the list, but we anyway delete all buffers */
@@ -363,11 +356,7 @@ __cold int ipc_comp_free(struct ipc *ipc, uint32_t comp_id)
 		comp_buffer_reset_source_list(buffer);
 	}
 
-#ifdef CONFIG_SOF_USERSPACE_LL
-	user_ll_unlock_sched(icd->core);
-#else
-	irq_local_enable(flags);
-#endif
+	ll_sch_unlock(icd->core, key);
 
 	/*
 	 * A completed pipeline stores raw comp_dev pointers in its

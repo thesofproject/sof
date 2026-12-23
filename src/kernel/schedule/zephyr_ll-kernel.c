@@ -11,6 +11,7 @@
 #include <rtos/interrupt.h>
 #include <sof/lib/memory.h>
 #include <sof/schedule/dp_schedule.h>
+#include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/schedule/zephyr_ll.h>
 #include <sof/schedule/schedule.h>
@@ -473,3 +474,25 @@ __cold int zephyr_ll_scheduler_init(struct ll_schedule_domain *domain)
 
 	return 0;
 }
+
+#if !CONFIG_SOF_USERSPACE_LL
+/*
+ * The LL lock of the user-space code with kernel-space LL: the local
+ * interrupts, see ll_sch_lock() in sof/schedule/ll_schedule.h. The caller
+ * runs on the core of the LL tasks.
+ */
+uint32_t ll_sch_lock(int core)
+{
+	uint32_t flags;
+
+	ARG_UNUSED(core);
+	irq_local_disable(flags);
+	return flags;
+}
+
+void ll_sch_unlock(int core, uint32_t key)
+{
+	ARG_UNUSED(core);
+	irq_local_enable(key);
+}
+#endif

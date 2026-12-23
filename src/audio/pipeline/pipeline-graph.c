@@ -13,7 +13,6 @@
 #include <sof/schedule/ll_schedule.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/vregion.h>
-#include <rtos/interrupt.h>
 #include <rtos/symbol.h>
 #include <rtos/alloc.h>
 #include <sof/lib/uuid.h>
@@ -295,9 +294,9 @@ static void buffer_set_comp(struct comp_buffer *buffer, struct comp_dev *comp,
  * and prevent LL from running. No locking needed when iterating
  * the pipeline in the LL thread.
  */
-#define PPL_LOCK_DECLARE uint32_t flags
-#define PPL_LOCK(x) irq_local_disable(flags)
-#define PPL_UNLOCK() irq_local_enable(flags)
+#define PPL_LOCK_DECLARE uint32_t key; int ll_core
+#define PPL_LOCK(comp) do { ll_core = comp_ppl_core(comp); key = ll_sch_lock(ll_core); } while (0)
+#define PPL_UNLOCK() ll_sch_unlock(ll_core, key)
 #endif
 
 __cold int pipeline_connect(struct comp_dev *comp, struct comp_buffer *buffer,

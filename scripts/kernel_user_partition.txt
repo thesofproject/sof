@@ -76,7 +76,6 @@ include/zephyr/pm/device_runtime.h
 # It covers the CI build configurations and the user-space overlays.
 [leak-baseline]
 src/audio/component.c
-src/audio/copier/copier.c
 src/audio/dai-zephyr.c
 src/audio/kpb.c
 src/audio/pipeline/pipeline-graph.c
@@ -84,9 +83,7 @@ src/audio/pipeline/pipeline-schedule.c
 src/audio/pipeline/pipeline-stream.c
 src/audio/pipeline/pipeline-xrun.c
 src/debug/tester/tester_simple_dram_test.c
-src/ipc/ipc-helper.c
 src/ipc/ipc4/dai.c
-src/ipc/ipc4/helper.c
 src/lib/notifier.c
 src/schedule/zephyr_domain.c
 src/schedule/zephyr_dp_schedule.c

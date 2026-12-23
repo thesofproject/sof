@@ -12,11 +12,13 @@
 
 #include <zephyr/ztest.h>
 
+#include <rtos/interrupt.h>
 #include <rtos/timer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/pipeline.h>
 #include <sof/ipc/common.h>
 #include <sof/lib/dai.h>
+#include <sof/schedule/ll_schedule.h>
 #include <ipc4/notification.h>
 #include <copier/copier_gain.h>
 
@@ -88,4 +90,20 @@ bool send_copier_gateway_xrun_notif_msg(uint32_t pipeline_id, enum sof_ipc_strea
 {
 	zassert_unreachable();
 	return false;
+}
+
+/* the kernel-space LL lock, as in src/kernel/schedule/zephyr_ll-kernel.c */
+uint32_t ll_sch_lock(int core)
+{
+	uint32_t flags;
+
+	ARG_UNUSED(core);
+	irq_local_disable(flags);
+	return flags;
+}
+
+void ll_sch_unlock(int core, uint32_t key)
+{
+	ARG_UNUSED(core);
+	irq_local_enable(key);
 }

@@ -15,7 +15,6 @@
 #include <sof/common.h>
 #include <rtos/panic.h>
 #include <sof/ipc/msg.h>
-#include <rtos/interrupt.h>
 #include <rtos/timer.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
@@ -53,6 +52,7 @@
 #endif
 
 #include <sof/debug/telemetry/performance_monitor.h>
+#include <sof/schedule/ll_schedule.h>
 
 /* note: if this macro is not defined
  * then that means the HOST and the DSP
@@ -1639,9 +1639,7 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 int dai_common_trigger(struct dai_data *dd, struct comp_dev *dev, int cmd)
 {
 	struct dai_group *group = dd->group;
-#ifndef CONFIG_SOF_USERSPACE_LL
-	uint32_t irq_flags;
-#endif
+	uint32_t key;
 	int ret = 0;
 
 	/* DAI not in a group, use normal trigger */
@@ -1682,20 +1680,10 @@ int dai_common_trigger(struct dai_data *dd, struct comp_dev *dev, int cmd)
 	 * synchronously.
 	 */
 
-	/* In user-space builds irq_local_disable() is privileged, use the LL
-	 * scheduler lock instead (re-entrant, so safe if the caller holds it).
-	 */
-#ifdef CONFIG_SOF_USERSPACE_LL
-	user_ll_lock_sched(dev->ipc_config.core);
-#else
-	irq_local_disable(irq_flags);
-#endif
+	/* re-entrant with user-space LL, so safe if the caller holds the lock */
+	key = ll_sch_lock(dev->ipc_config.core);
 	ret = dai_group_trigger(group, cmd);
-#ifdef CONFIG_SOF_USERSPACE_LL
-	user_ll_unlock_sched(dev->ipc_config.core);
-#else
-	irq_local_enable(irq_flags);
-#endif
+	ll_sch_unlock(dev->ipc_config.core, key);
 
 	return ret;
 }

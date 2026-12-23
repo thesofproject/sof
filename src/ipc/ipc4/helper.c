@@ -15,7 +15,6 @@
 #include <sof/debug/telemetry/telemetry.h>
 #include <module/module/base.h>
 #include <sof/common.h>
-#include <rtos/interrupt.h>
 #include <sof/ipc/topology.h>
 #include <sof/ipc/common.h>
 #include <ipc/dai.h>
@@ -46,6 +45,7 @@
 
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/debug/telemetry/performance_monitor.h>
+#include <sof/schedule/ll_schedule.h>
 
 /* The IPC4 helpers that run in kernel mode are in src/kernel/ipc/ipc4/helper-kernel.c */
 
@@ -673,7 +673,7 @@ __cold static void ll_unlock_cores(uint32_t cores)
 		if ((src)->ipc_config.core != (dst)->ipc_config.core) \
 			domain_block(sof_get()->platform_timer_domain); \
 		else \
-			irq_local_disable(flags); \
+			(flags) = ll_sch_lock((src)->ipc_config.core); \
 	} while (0)
 
 #define ll_unblock(src, dst, flags) \
@@ -681,7 +681,7 @@ __cold static void ll_unlock_cores(uint32_t cores)
 		if ((src)->ipc_config.core != (dst)->ipc_config.core) \
 			domain_unblock(sof_get()->platform_timer_domain); \
 		else \
-			irq_local_enable(flags); \
+			ll_sch_unlock((src)->ipc_config.core, flags); \
 	} while (0)
 #endif /* CONFIG_SOF_USERSPACE_LL */
 
@@ -722,22 +722,9 @@ __cold static int ll_wait_finished_on_core(struct comp_dev *dev)
 
 #else /* CONFIG_CROSS_CORE_STREAM */
 
-#if CONFIG_SOF_USERSPACE_LL
 /* note: cross-core streams are disabled so src and dst are on the same core */
-#define ll_block(src, dst, flags) \
-	do {				      \
-		user_ll_lock_sched((src)->ipc_config.core); \
-		ARG_UNUSED(flags); \
-	} while(0)
-#define ll_unblock(src, dst, flags) \
-	do { \
-		user_ll_unlock_sched((src)->ipc_config.core); \
-		ARG_UNUSED(flags); \
-	} while(0)
-#else
-#define ll_block(src, dst, flags)	irq_local_disable(flags)
-#define ll_unblock(src, dst, flags)	irq_local_enable(flags)
-#endif
+#define ll_block(src, dst, flags)	((flags) = ll_sch_lock((src)->ipc_config.core))
+#define ll_unblock(src, dst, flags)	ll_sch_unlock((src)->ipc_config.core, flags)
 
 #endif /* CONFIG_CROSS_CORE_STREAM */
 
