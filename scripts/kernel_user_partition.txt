@@ -50,7 +50,6 @@ src/include/sof/lib/perf_cnt.h
 src/include/sof/lib/watchdog.h
 src/kernel/platform/*
 zephyr/include/rtos/clk.h
-zephyr/include/rtos/idc.h
 zephyr/include/rtos/interrupt.h
 zephyr/include/rtos/interrupt-legacy.h
 zephyr/include/rtos/timer.h

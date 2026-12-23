@@ -10,7 +10,7 @@
  * \brief IDC message format, for code that sends IDC messages
  *
  * User-space code can include this header. The IDC driver and its
- * kernel-only state are in rtos/idc.h.
+ * kernel-only state are in sof/kernel/rtos/idc.h.
  */
 
 #ifndef __ZEPHYR_RTOS_IDC_MSG_H__

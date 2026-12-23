@@ -23,7 +23,7 @@
 #include <zephyr/cache.h>
 
 #include <zephyr/sys/p4wq.h>
-#include <rtos/idc.h>
+#include <sof/kernel/rtos/idc.h>
 #include <sof/init.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
