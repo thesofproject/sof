@@ -14,7 +14,7 @@
 	clock-frequency = <19200000>;
 };
 
-/* Core clock in the integrated PLL slot */
+/* Core clock in the integrated PLL slot, measured */
 &ipllclk {
-	clock-frequency = <40105000>;
+	clock-frequency = <48125000>;
 };

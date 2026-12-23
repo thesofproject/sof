@@ -14,4 +14,7 @@
 	clock-frequency = <19200000>;
 };
 
-/* No core clock is given for this FPGA, ipllclk keeps the silicon value */
+/* Core clock in the integrated PLL slot, measured */
+&ipllclk {
+	clock-frequency = <48000000>;
+};
