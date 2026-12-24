@@ -11,7 +11,6 @@
 #include <sof/kernel/drivers/mu.h>
 #include <rtos/timer.h>
 #include <sof/fw-ready-metadata.h>
-#include <sof/lib/agent.h>
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dai.h>
@@ -153,8 +152,6 @@ int platform_init(struct sof *sof)
 	sof->platform_timer_domain =
 		timer_domain_init(sof->platform_timer, PLATFORM_DEFAULT_CLOCK);
 	scheduler_init_ll(sof->platform_timer_domain);
-
-	sa_init(sof, CONFIG_SYSTICK_PERIOD);
 
 	clock_set_freq(CLK_CPU(cpu_get_id()), CLK_MAX_CPU_HZ);
 

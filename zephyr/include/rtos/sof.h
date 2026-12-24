@@ -33,7 +33,6 @@ struct mn;
 #endif
 struct notify_data;
 struct pm_runtime_data;
-struct sa;
 struct pipeline_posn;
 struct probe_pdata;
 
@@ -53,11 +52,6 @@ struct sof {
 	/* ipc */
 	struct ipc *ipc;
 #endif
-
-	/* system agent */
-	struct sa *sa;
-
-
 
 	/* platform clock information */
 	struct clock_info *clocks;

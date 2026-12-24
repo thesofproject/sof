@@ -10,7 +10,6 @@
 #include <sof/audio/pipeline.h>
 #include <sof/debug/telemetry/telemetry.h>
 #include <rtos/alloc.h>
-#include <sof/lib/agent.h>
 #include <sof/list.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/dp_schedule.h>
@@ -58,11 +57,6 @@ SOF_DEFINE_REG_UUID(dp_task);
 static void pipeline_schedule_cancel(struct pipeline *p)
 {
 	schedule_task_cancel(p->pipe_task);
-
-	/* enable system agent panic, when there are no longer
-	 * DMA driven pipelines
-	 */
-	sa_set_panic_on_delay(true);
 }
 
 static enum task_state pipeline_task_cmd(struct pipeline *p,
@@ -635,10 +629,6 @@ void pipeline_comp_trigger_sched_comp(struct pipeline *p,
 /* notify pipeline that this component requires buffers emptied/filled */
 void pipeline_schedule_copy(struct pipeline *p, uint64_t start)
 {
-	/* disable system agent panic for DMA driven pipelines */
-	if (!pipeline_is_timer_driven(p))
-		sa_set_panic_on_delay(false);
-
 	/*
 	 * With connected pipelines some pipelines can be re-used for multiple
 	 * streams. E.g. if playback pipelines A and B are connected on a mixer,

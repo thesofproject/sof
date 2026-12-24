@@ -12,7 +12,6 @@
 #include <sof/ipc/common.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/msg.h>
-#include <sof/lib/agent.h>
 #include <sof/lib/cpu-clk-manager.h>
 #include <sof/lib/watchdog.h>
 #include <sof/lib/cpu-clk-manager.h>
@@ -127,9 +126,6 @@ __cold int platform_init(struct sof *sof)
 	if (ret < 0)
 		return ret;
 #endif
-
-	/* init the system agent */
-	sa_init(sof, CONFIG_SYSTICK_PERIOD);
 
 	/* init DMACs */
 	ret = dmac_init(sof);
