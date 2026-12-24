@@ -45,7 +45,6 @@ zephyr/include/*
 [kernel-headers]
 src/kernel/include/*
 src/include/sof/lib/cpu-clk-manager.h
-src/include/sof/lib/perf_cnt.h
 src/include/sof/lib/watchdog.h
 src/kernel/platform/*
 zephyr/include/rtos/clk.h
@@ -73,14 +72,12 @@ include/zephyr/pm/device_runtime.h
 # other user-space source is an error, so this list must only shrink.
 # It covers the CI build configurations and the user-space overlays.
 [leak-baseline]
-src/audio/component.c
 src/audio/dai-zephyr.c
 src/audio/kpb.c
 src/audio/pipeline/pipeline-stream.c
 src/lib/notifier.c
 src/schedule/zephyr_domain.c
 src/schedule/zephyr_dp_schedule.c
-src/schedule/zephyr_ll.c
 
 # References from kernel code to user-space code that are allowed, see
 # scripts/check_kernel_calls.py. Patterns are "<kernel file>:<symbol>".

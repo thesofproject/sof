@@ -14,7 +14,7 @@
 #ifndef __SOF_LIB_PERF_CNT_H__
 #define __SOF_LIB_PERF_CNT_H__
 
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <sof/lib/perf_cnt_data.h>
 
 #if CONFIG_PERFORMANCE_COUNTERS
@@ -29,21 +29,18 @@
 /** \brief Clears performance counters data. */
 #define perf_cnt_clear(pcd) memset((pcd), 0, sizeof(struct perf_cnt_data))
 
-/* NOTE: Zephyr's arch_timing_counter_get() might not be implemented
- * for a particular platform. In this case let's fallback to use
- * Zephyr's k_cycle_get_64(). This will result in both "platform" and
- * "cpu" timestamps to be equal.
+/* The "cpu" timestamps come from the Zephyr timing functions, such as the
+ * Xtensa CCOUNT. User threads can't read CCOUNT, and the component and LL
+ * task counters run in the LL thread, so with user-space LL, and without
+ * timing functions, they come from the hardware timer like the "platform"
+ * timestamps, and both are equal.
  */
-#ifdef __ZEPHYR__
-	#include <zephyr/timing/timing.h>
-	#ifdef CONFIG_TIMING_FUNCTIONS
-		#define perf_cnt_get_cpu_ts timing_counter_get
-	#else
-		#define perf_cnt_get_cpu_ts sof_cycle_get_64
-	#endif	/* CONFIG_TIMING_FUNCTIONS */
+#if CONFIG_TIMING_FUNCTIONS && !CONFIG_SOF_USERSPACE_LL
+#include <zephyr/timing/timing.h>
+#define perf_cnt_get_cpu_ts timing_counter_get
 #else
-	#define perf_cnt_get_cpu_ts() timer_get_system(cpu_timer_get())
-#endif	/* __ZEPHYR__ */
+#define perf_cnt_get_cpu_ts sof_cycle_get_64
+#endif
 
 /** \brief Initializes timestamps with current timer values. */
 #define perf_cnt_init(pcd) do {						\
