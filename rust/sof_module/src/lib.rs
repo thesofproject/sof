@@ -1115,14 +1115,16 @@ pub mod large_config {
         ///   * `Err(ENOMEM)` if the buffer could not be grown to
         ///     hold the announced blob size.
         ///   * `Err(EINVAL)` if fragments arrive out of order (e.g.
-        ///     `Middle` without a prior `First`).
+        ///     `Middle` without a prior `First`), or do not add up to
+        ///     the size announced by `First`. The partial blob is
+        ///     dropped.
         pub fn feed<'a>(
             &'a mut self,
             frag: &ConfigFragmentIn<'_>,
         ) -> Result<Option<(u32, &'a [u8])>, i32> {
             match frag.pos {
                 ModuleCfgFragmentPosition::Single => {
-                    self.buf.clear();
+                    self.reset();
                     self.buf.try_reserve(frag.fragment.len()).map_err(|_| err::ENOMEM)?;
                     self.buf.extend_from_slice(frag.fragment);
                     self.expected = frag.fragment.len();
@@ -1130,30 +1132,37 @@ pub mod large_config {
                     Ok(Some((self.config_id, self.buf.as_slice())))
                 }
                 ModuleCfgFragmentPosition::First => {
-                    self.buf.clear();
+                    self.reset();
                     let total = frag.data_offset_size as usize;
-                    self.expected = total;
-                    self.config_id = frag.config_id;
+                    if frag.fragment.len() > total {
+                        return Err(err::EINVAL);
+                    }
                     // Reserve the announced total size up-front so
                     // later Middle/Last fragments cannot fail with
                     // ENOMEM mid-blob.
                     self.buf.try_reserve_exact(total).map_err(|_| err::ENOMEM)?;
                     self.buf.extend_from_slice(frag.fragment);
+                    self.expected = total;
+                    self.config_id = frag.config_id;
                     Ok(None)
                 }
-                ModuleCfgFragmentPosition::Middle => {
-                    if self.expected == 0 {
+                ModuleCfgFragmentPosition::Middle | ModuleCfgFragmentPosition::Last => {
+                    let last = frag.pos == ModuleCfgFragmentPosition::Last;
+                    // Never negative: buf holds at most `expected` bytes.
+                    let room = self.expected - self.buf.len();
+                    if self.expected == 0
+                        || frag.fragment.len() > room
+                        || (last && frag.fragment.len() != room)
+                    {
+                        self.reset();
                         return Err(err::EINVAL);
                     }
                     self.buf.extend_from_slice(frag.fragment);
-                    Ok(None)
-                }
-                ModuleCfgFragmentPosition::Last => {
-                    if self.expected == 0 {
-                        return Err(err::EINVAL);
+                    if last {
+                        Ok(Some((self.config_id, self.buf.as_slice())))
+                    } else {
+                        Ok(None)
                     }
-                    self.buf.extend_from_slice(frag.fragment);
-                    Ok(Some((self.config_id, self.buf.as_slice())))
                 }
             }
         }
