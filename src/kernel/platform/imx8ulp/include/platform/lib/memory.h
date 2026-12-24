@@ -12,15 +12,12 @@
 
 #include <rtos/cache.h>
 
-/* physical DSP addresses */
+/* physical DSP addresses, SDRAM0_BASE and its host address are in host_addr.h */
+#include <platform/lib/host_addr.h>
 
-#define SDRAM0_BASE	0x1a000000
 #define SDRAM0_SIZE	0x800000
 
 #define SDRAM1_SIZE	0x800000
-
-/* physical address in Arm side */
-#define MEM_RESERVED    0x8e000000
 
 /* MU3: ASide (A35) BSide (HIFI4) */
 #define XSHAL_MU3_SIDEB_BYPASS_PADDR 0x2DA20000
@@ -105,9 +102,6 @@ struct sof;
 void platform_init_memmap(struct sof *sof);
 
 #endif
-
-#define host_to_local(addr) (SDRAM0_BASE + ((addr) - MEM_RESERVED))
-#define local_to_host(addr) (MEM_RESERVED + ((addr) - SDRAM0_BASE))
 
 #endif /* __PLATFORM_LIB_MEMORY_H__ */
 
