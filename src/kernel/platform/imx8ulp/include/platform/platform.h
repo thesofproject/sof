@@ -25,6 +25,8 @@ struct timer;
 /* IPC Interrupt */
 #define PLATFORM_IPC_INTERRUPT		15
 
+#define SOF_IPC_MU_NODE		DT_NODELABEL(mu3)
+
 /* Host page size */
 #define HOST_PAGE_SIZE		4096
 #define PLATFORM_PAGE_TABLE_SIZE	256

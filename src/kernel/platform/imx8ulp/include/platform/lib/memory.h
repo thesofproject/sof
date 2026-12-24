@@ -11,13 +11,14 @@
 #define __PLATFORM_LIB_MEMORY_H__
 
 #include <rtos/cache.h>
+#include <zephyr/devicetree.h>
 
 /* physical DSP addresses */
 
 #define SDRAM0_BASE	0x1a000000
 #define SDRAM0_SIZE	0x800000
 
-#define SDRAM1_SIZE	0x800000
+#define SDRAM1_SIZE	DT_REG_SIZE(DT_NODELABEL(sram1))
 
 /* physical address in Arm side */
 #define MEM_RESERVED    0x8e000000
@@ -49,10 +50,6 @@
  */
 
 #include <platform/lib/mailbox_layout.h>
-
-#define SOF_MAILBOX_SIZE	(SRAM_INBOX_SIZE + SRAM_OUTBOX_SIZE \
-				+ SRAM_DEBUG_SIZE + SRAM_EXCEPT_SIZE \
-				+ SRAM_STREAM_SIZE + SRAM_TRACE_SIZE)
 
 /* Heap section sizes for module pool */
 #define HEAP_RT_COUNT8		0
