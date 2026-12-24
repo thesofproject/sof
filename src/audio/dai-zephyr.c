@@ -22,7 +22,8 @@
 #include <sof/lib/dai.h>
 #include <sof/lib/uuid.h>
 #include <sof/lib/dma.h>
-#include <sof/lib/memory.h>
+#include <sof/lib/cold.h>
+#include <sof/lib/host_addr.h>
 #include <sof/list.h>
 #include <rtos/spinlock.h>
 #include <rtos/string.h>
@@ -53,14 +54,6 @@
 
 #include <sof/debug/telemetry/performance_monitor.h>
 #include <sof/schedule/ll_schedule.h>
-
-/* note: if this macro is not defined
- * then that means the HOST and the DSP
- * have the same view of the address space.
- */
-#ifndef local_to_host
-#define local_to_host(addr) (addr)
-#endif /* local_to_host */
 
 static const struct comp_driver comp_dai;
 

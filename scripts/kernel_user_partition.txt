@@ -71,7 +71,6 @@ include/zephyr/pm/device_runtime.h
 # other user-space source is an error, so this list must only shrink.
 # It covers the CI build configurations and the user-space overlays.
 [leak-baseline]
-src/audio/dai-zephyr.c
 src/audio/kpb.c
 src/audio/pipeline/pipeline-stream.c
 src/lib/notifier.c
