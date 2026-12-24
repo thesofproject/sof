@@ -75,7 +75,6 @@ src/audio/dai-zephyr.c
 src/audio/kpb.c
 src/audio/pipeline/pipeline-stream.c
 src/lib/notifier.c
-src/schedule/zephyr_dp_schedule.c
 
 # References from kernel code to user-space code that are allowed, see
 # scripts/check_kernel_calls.py. Patterns are "<kernel file>:<symbol>".

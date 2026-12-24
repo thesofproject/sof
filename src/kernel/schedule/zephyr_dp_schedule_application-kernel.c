@@ -436,6 +436,7 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 
 	/* normally already terminated by scheduler_dp_task_free(), no-op then */
 	k_thread_abort(kobj->thread);
+	user_stack_free(kobj->stack);
 	/*
 	 * While the domain still maps the copies, and before the owner is
 	 * cleared: the kernel then refuses to free a copy in the interim heap
@@ -488,9 +489,8 @@ int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module, struct
 	if (free_module)
 		scheduler_dp_thread_ipc(copy.mod, SOF_IPC4_MOD_DELETE_INSTANCE, NULL);
 
-	/* the task was never scheduled, stop the thread and free its stack */
+	/* the task was never scheduled, stop the thread */
 	k_thread_abort(copy.thread);
-	user_stack_free(copy.stack);
 	if (vreg)
 		*vreg = copy.vreg;
 
@@ -645,7 +645,6 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	pdata->thread = kobj->thread;
 
 	/* success, fill the structures */
-	pdata->p_stack = p_stack;
 	pdata->mod = mod;
 
 	/* initialize other task structures */
@@ -684,7 +683,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 #if CONFIG_SOF_USERSPACE_LL
 	struct k_thread *thread_ipc = ipc_thread_user(core);
 
-	k_thread_access_grant(thread_ipc, kobj->event, thread_id, p_stack, &dp_sync[core]);
+	k_thread_access_grant(thread_ipc, kobj->event, thread_id, &dp_sync[core]);
 	scheduler_dp_grant(thread_ipc, core);
 	/* the LL thread from the kernel-only table, the domain is user-writable */
 	scheduler_dp_grant(zephyr_domain_thread_tid_for_core(core), core);
