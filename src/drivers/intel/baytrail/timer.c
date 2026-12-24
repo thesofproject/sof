@@ -35,13 +35,13 @@ static void platform_timer_64_handler(void *arg)
 	if (timeout == 1) {
 		/* roll over the timer */
 		timer->hitime++;
-	} else {
+	} else if (timer->handler) {
 		/* no roll over, run the handler */
 		timer->handler(timer->data);
 	}
 
 	/* get next timeout value */
-	if (timer->hitimeout == timer->hitime) {
+	if (timer->handler && timer->hitimeout == timer->hitime) {
 		/* timeout is in this 32 bit period */
 		timeout = timer->lowtimeout;
 	} else {
@@ -57,15 +57,21 @@ static void platform_timer_64_handler(void *arg)
 
 void platform_timer_start(struct timer *timer)
 {
-	/* run timer */
+	/*
+	 * DMA pipelines also use the extended wall clock. Keep its rollover
+	 * interrupt alive even when there are no timer-domain tasks.
+	 */
+	arch_interrupt_register(timer->irq, platform_timer_64_handler, timer);
 	shim_write(SHIM_EXT_TIMER_CNTLH, SHIM_EXT_TIMER_RUN);
 	shim_write(SHIM_EXT_TIMER_CNTLL, 1);
+	interrupt_enable(timer->irq, timer);
 }
 
 /* this seems to stop rebooting with RTD3 ???? */
 void platform_timer_stop(struct timer *timer)
 {
-	/* run timer */
+	interrupt_disable(timer->irq, timer);
+	interrupt_unregister(timer->irq, timer);
 	shim_write(SHIM_EXT_TIMER_CNTLL, 0);
 	shim_write(SHIM_EXT_TIMER_CNTLH, SHIM_EXT_TIMER_CLEAR);
 }
@@ -73,13 +79,14 @@ void platform_timer_stop(struct timer *timer)
 int64_t platform_timer_set(struct timer *timer, uint64_t ticks)
 {
 	uint32_t time = 1;
-	uint32_t hitimeout = ticks >> 32;
+	uint32_t hitimeout;
 	uint32_t flags;
 
 	/* a tick value of 0 will not generate an IRQ */
 	/* value of 1 represents rollover */
 	if ((ticks & 0xffffffff) < 0x2)
 		ticks += 2;
+	hitimeout = ticks >> 32;
 
 	flags = arch_interrupt_global_disable();
 
@@ -91,9 +98,10 @@ int64_t platform_timer_set(struct timer *timer, uint64_t ticks)
 	}
 
 	/* set for checking at next timeout */
-	time = ticks;
 	timer->hitimeout = hitimeout;
 	timer->lowtimeout = ticks;
+	if (hitimeout == timer->hitime)
+		time = timer->lowtimeout;
 
 	/* set new value and run */
 	shim_write(SHIM_EXT_TIMER_CNTLH, SHIM_EXT_TIMER_RUN);
@@ -125,7 +133,8 @@ uint64_t platform_timer_get(struct timer *timer)
 	/* check and see whether 32bit IRQ is pending for timer */
 	if (arch_interrupt_get_status() & IRQ_MASK_EXT_TIMER &&
 	    shim_read(SHIM_EXT_TIMER_CNTLL) == 1) {
-		/* yes, overflow has occurred but handler has not run */
+		/* The counter may have wrapped after the first read. */
+		low = shim_read(SHIM_EXT_TIMER_STAT);
 		high = timer->hitime + 1;
 	} else {
 		/* no overflow */
@@ -182,26 +191,9 @@ void platform_dai_wallclock(struct comp_dev *dai, uint64_t *wallclock)
 }
 
 #ifndef __ZEPHYR__
-static int platform_timer_register(struct timer *timer,
-				   void (*handler)(void *arg), void *arg)
-{
-	uint32_t flags;
-	int ret;
-
-	flags = arch_interrupt_global_disable();
-	timer->handler = handler;
-	timer->data = arg;
-	timer->hitime = 0;
-	timer->hitimeout = 0;
-	ret = arch_interrupt_register(timer->irq,
-				      platform_timer_64_handler, timer);
-	arch_interrupt_global_enable(flags);
-
-	return ret;
-}
-
 int timer_register(struct timer *timer, void (*handler)(void *arg), void *arg)
 {
+	uint32_t flags;
 	int ret;
 
 	switch (timer->id) {
@@ -211,7 +203,11 @@ int timer_register(struct timer *timer, void (*handler)(void *arg), void *arg)
 		ret = arch_timer_register(timer, handler, arg);
 		break;
 	case TIMER3:
-		ret = platform_timer_register(timer, handler, arg);
+		flags = arch_interrupt_global_disable();
+		timer->handler = handler;
+		timer->data = arg;
+		arch_interrupt_global_enable(flags);
+		ret = 0;
 		break;
 	default:
 		ret = -EINVAL;
@@ -223,8 +219,23 @@ int timer_register(struct timer *timer, void (*handler)(void *arg), void *arg)
 
 void timer_unregister(struct timer *timer, void *arg)
 {
-	interrupt_unregister(timer->irq, arg);
+	uint32_t flags;
 
+	if (timer->id != TIMER3) {
+		interrupt_unregister(timer->irq, arg);
+		return;
+	}
+
+	flags = arch_interrupt_global_disable();
+	timer->handler = NULL;
+	timer->data = NULL;
+	/* Drop a cancelled deadline, preserving any pending rollover. */
+	if (shim_read(SHIM_EXT_TIMER_CNTLL) != 1) {
+		shim_write(SHIM_EXT_TIMER_CNTLL, 1);
+		platform_timer_clear(timer);
+	}
+	interrupt_enable(timer->irq, timer);
+	arch_interrupt_global_enable(flags);
 }
 
 void timer_enable(struct timer *timer, void *arg, int core)
