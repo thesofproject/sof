@@ -159,7 +159,10 @@ impl ProcessingModule for RustTemplate {
         // least one source and one sink wired up; missing wiring is
         // a topology bug, not a runtime data condition.
         let (mut src, mut snk) = ctx.primary_pair()?;
-        if SWAP_ENABLE.load(Ordering::Relaxed) {
+        // Only stereo can be swapped. The stereo helpers leave both
+        // buffers untouched for any other channel count, which would
+        // stall the stream, so copy those through instead.
+        if SWAP_ENABLE.load(Ordering::Relaxed) && src.channels() == 2 {
             // Dispatch on the source frame format: s16 uses a
             // 2-byte stride, s32 / s24-in-32 a 4-byte stride. Any
             // other format falls through to the passthrough below
@@ -304,10 +307,9 @@ fn swap_lr_s16_buf(src: &[i16], dst: &mut [i16]) {
 }
 
 /// Swap left and right channels for 16-bit interleaved stereo PCM
-/// pulled from `src` and pushed into `snk`. Stereo (`channels ==
-/// 2`) is the only supported path; any other channel count is
-/// treated as a no-op so the module stays a safe pass-through under
-/// unexpected topologies.
+/// pulled from `src` and pushed into `snk`. The caller must check
+/// that the stream is stereo: for any other channel count nothing is
+/// consumed or produced.
 ///
 /// All FFI — `source_get_data`, circular-buffer wrap, sink commit
 /// — lives in [`audio::process_stereo_s16`]; this function only
@@ -354,8 +356,7 @@ fn swap_lr_s32_buf(src: &[i32], dst: &mut [i32]) {
 /// Swap left and right channels for 32-bit interleaved stereo PCM
 /// pulled from `src` and pushed into `snk`. Handles both `S32_LE`
 /// and the 24-in-32 (`S24_4LE`) layout; the byte pattern is the
-/// same. Like [`swap_lr_s16`], only `channels == 2` is processed;
-/// any other channel count is a no-op pass-through.
+/// same. Like [`swap_lr_s16`], it must only be called for stereo.
 fn swap_lr_s32(src: &mut audio::Source<'_>, snk: &mut audio::Sink<'_>) -> Result<(), i32> {
     audio::process_stereo_s32(src, snk, |s_in, s_out| {
         s_out[0] = s_in[1];
