@@ -44,7 +44,6 @@ zephyr/include/*
 # headers in src/platform.
 [kernel-headers]
 src/kernel/include/*
-src/include/sof/lib/cpu-clk-manager.h
 src/kernel/platform/*
 zephyr/include/rtos/clk.h
 zephyr/include/rtos/interrupt.h
@@ -71,7 +70,6 @@ include/zephyr/pm/device_runtime.h
 # other user-space source is an error, so this list must only shrink.
 # It covers the CI build configurations and the user-space overlays.
 [leak-baseline]
-src/audio/pipeline/pipeline-stream.c
 src/lib/notifier.c
 
 # References from kernel code to user-space code that are allowed, see
