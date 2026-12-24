@@ -1324,6 +1324,24 @@ pub fn to_c_int(r: Result<(), i32>) -> i32 {
     }
 }
 
+/// Helper used by the macro: the C `(ptr, count)` pair as a slice, empty
+/// for a null pointer or a count that is not positive. A slice must not be
+/// built from a null pointer, not even an empty one.
+///
+/// # Safety
+/// A non-null `ptr` must point at `n` valid elements that nothing else
+/// accesses for the lifetime `'a`.
+#[doc(hidden)]
+#[inline]
+pub unsafe fn __slice_mut<'a, T>(ptr: *mut T, n: i32) -> &'a mut [T] {
+    if ptr.is_null() || n <= 0 {
+        &mut []
+    } else {
+        // SAFETY: non-null, and valid for `n` elements per the contract.
+        unsafe { core::slice::from_raw_parts_mut(ptr, n as usize) }
+    }
+}
+
 // -------------------------------------------------------------------------
 // Macro: emit C-ABI shims and the static `ModuleInterface`.
 // -------------------------------------------------------------------------
@@ -1371,8 +1389,8 @@ macro_rules! define_module {
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let ctx = StreamCtx {
-                    sources: core::slice::from_raw_parts_mut(sources, n_src.max(0) as usize),
-                    sinks:   core::slice::from_raw_parts_mut(sinks,   n_snk.max(0) as usize),
+                    sources: __slice_mut(sources, n_src),
+                    sinks:   __slice_mut(sinks, n_snk),
                 };
                 let __sof_ret = to_c_int(<$ty as ProcessingModule>::prepare(&__handle, ctx));
                 $crate::alloc::leave(__sof_prev);
@@ -1386,8 +1404,8 @@ macro_rules! define_module {
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let ctx = StreamCtx {
-                    sources: core::slice::from_raw_parts_mut(sources, n_src.max(0) as usize),
-                    sinks:   core::slice::from_raw_parts_mut(sinks,   n_snk.max(0) as usize),
+                    sources: __slice_mut(sources, n_src),
+                    sinks:   __slice_mut(sinks, n_snk),
                 };
                 let __sof_ret = <$ty as ProcessingModule>::is_ready_to_process(&__handle, ctx);
                 $crate::alloc::leave(__sof_prev);
@@ -1401,8 +1419,8 @@ macro_rules! define_module {
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let ctx = StreamCtx {
-                    sources: core::slice::from_raw_parts_mut(sources, n_src.max(0) as usize),
-                    sinks:   core::slice::from_raw_parts_mut(sinks,   n_snk.max(0) as usize),
+                    sources: __slice_mut(sources, n_src),
+                    sinks:   __slice_mut(sinks, n_snk),
                 };
                 let __sof_ret = to_c_int(<$ty as ProcessingModule>::process(&__handle, ctx));
                 $crate::alloc::leave(__sof_prev);

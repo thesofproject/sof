@@ -16,6 +16,8 @@
  * the test stay self-contained (no module-adapter setup required).
  */
 
+#include <errno.h>
+
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
 
@@ -60,15 +62,15 @@ ZTEST(sof_rust_template_suite, test_rust_template_init)
 	zassert_equal(rc, 0, "rust_template init() must return 0, got %d", rc);
 }
 
-ZTEST(sof_rust_template_suite, test_rust_template_process)
+ZTEST(sof_rust_template_suite, test_rust_template_process_no_streams)
 {
-	/* The Rust skeleton's process() is a pass-through that ignores
-	 * its source/sink arrays, so passing NULL/0 is safe.
+	/* process() needs one source and one sink. Without them it must
+	 * fail cleanly, also when the arrays are NULL.
 	 */
 	int rc = rust_template_interface.process(NULL, NULL, 0, NULL, 0);
 
-	zassert_equal(rc, 0,
-		      "rust_template process() must return 0, got %d", rc);
+	zassert_equal(rc, -EINVAL,
+		      "rust_template process() must return -EINVAL, got %d", rc);
 }
 
 ZTEST(sof_rust_template_suite, test_rust_template_reset)
