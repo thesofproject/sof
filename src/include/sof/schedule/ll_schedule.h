@@ -37,14 +37,6 @@ struct ll_schedule_domain;
 #define LL_TIMER_PERIOD_US	1000ULL
 #endif
 
-/**
- * @brief Default Low-Latency watchdog timeout in microseconds.
- *
- * Configured as two periods to provide a safe margin between watchdog start
- * and initial task feeding.
- */
-#define LL_WATCHDOG_TIMEOUT_US	(2 * LL_TIMER_PERIOD_US)
-
 #ifdef CONFIG_SOF_USERSPACE_LL
 /**
  * @brief Acquire per-core user Low-Latency scheduling lock.

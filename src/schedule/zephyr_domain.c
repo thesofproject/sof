@@ -7,7 +7,6 @@
 #include <rtos/alloc.h>
 #include <rtos/symbol.h>
 #include <sof/lib/cpu.h>
-#include <sof/lib/watchdog.h>
 #include <sof/math/numbers.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
@@ -108,9 +107,6 @@ void zephyr_domain_thread_fn(void *p1, void *p2, void *p3)
 			cycles_max = 0;
 		}
 #endif /* CONFIG_SCHEDULE_LL_STATS_LOG */
-
-		/* Feed the watchdog */
-		watchdog_feed(core);
 	}
 }
 

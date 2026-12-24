@@ -10,7 +10,6 @@
 #include <rtos/userspace_helper.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
-#include <sof/lib/watchdog.h>
 #include <sof/math/numbers.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/ll_schedule.h>
@@ -169,9 +168,6 @@ static int zephyr_domain_register(struct ll_schedule_domain *domain,
 		k_timer_user_data_set(zephyr_domain->timer, zephyr_domain);
 
 		k_timer_start(zephyr_domain->timer, start, K_USEC(LL_TIMER_PERIOD_US));
-
-		/* Enable the watchdog */
-		watchdog_enable(core);
 	}
 
 	k_spin_unlock(&domain->lock, key);
@@ -198,9 +194,6 @@ static int zephyr_domain_unregister(struct ll_schedule_domain *domain,
 	key = k_spin_lock(&domain->lock);
 
 	if (!atomic_get(&domain->total_num_tasks)) {
-		/* Disable the watchdog */
-		watchdog_disable(core);
-
 		k_timer_stop(zephyr_domain->timer);
 		k_timer_user_data_set(zephyr_domain->timer, NULL);
 	}
@@ -327,9 +320,6 @@ struct k_thread *zephyr_domain_thread_create(unsigned int core)
 		k_timer_user_data_set(zephyr_domain_ktimer, zephyr_domain);
 
 		k_timer_start(zephyr_domain_ktimer, start, K_USEC(LL_TIMER_PERIOD_US));
-
-		/* Enable the watchdog */
-		watchdog_enable(core);
 	}
 
 	k_mutex_unlock(zephyr_domain_klock);
@@ -367,9 +357,7 @@ void zephyr_domain_thread_destroy(unsigned int core, uint32_t num_tasks)
 	k_mutex_lock(zephyr_domain_klock, K_FOREVER);
 
 	if (!num_tasks && !atomic_get(&zephyr_domain_kll->total_num_tasks)) {
-		/* Last task globally: stop the timer and watchdog */
-		watchdog_disable(core);
-
+		/* Last task globally: stop the timer */
 		k_timer_stop(zephyr_domain_ktimer);
 		k_timer_user_data_set(zephyr_domain_ktimer, NULL);
 	}

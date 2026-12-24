@@ -13,7 +13,6 @@
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/msg.h>
 #include <sof/lib/cpu-clk-manager.h>
-#include <sof/lib/watchdog.h>
 #include <sof/lib/cpu-clk-manager.h>
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/dp_schedule.h>
@@ -140,8 +139,6 @@ __cold int platform_init(struct sof *sof)
 	/* initialize the host IPC mechanisms */
 	ipc_init(sof);
 	idc_init();
-
-	watchdog_init();
 
 #if CONFIG_INTEL_ADSP_MIC_PRIVACY
 	/* Init mic privacy manager */
