@@ -8,7 +8,6 @@
 #include <sof/audio/component.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <rtos/task.h>
-#include <rtos/userspace_helper.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
@@ -118,7 +117,6 @@ int scheduler_dp_task_stop(void *data, struct task *task)
 int scheduler_dp_task_free(void *data, struct task *task)
 {
 	struct task_dp_pdata *pdata = task->priv_data;
-	int ret;
 
 	scheduler_dp_task_stop(data, task);
 
@@ -130,13 +128,10 @@ int scheduler_dp_task_free(void *data, struct task *task)
 		pdata->thread_id = NULL;
 	}
 
-	/* free task stack */
-	ret = user_stack_free(pdata->p_stack);
-	pdata->p_stack = NULL;
-
+	/* the kernel frees the thread stack with the other thread objects */
 	scheduler_dp_internal_free(task);
 
-	return ret;
+	return 0;
 }
 
 int scheduler_dp_task_shedule(void *data, struct task *task, uint64_t start,

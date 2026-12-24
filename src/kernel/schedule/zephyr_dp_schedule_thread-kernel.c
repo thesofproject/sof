@@ -183,6 +183,10 @@ void z_impl_scheduler_dp_internal_free(struct task *task)
 {
 	struct task_dp_pdata *pdata = task->priv_data;
 
+	/* the thread is terminated, see scheduler_dp_task_free() */
+	if (user_stack_free(pdata->p_stack))
+		tr_err(&dp_tr, "user_stack_free failed!");
+
 #ifdef CONFIG_USERSPACE
 	if (pdata->event != &pdata->event_struct)
 		k_object_free(pdata->event);
