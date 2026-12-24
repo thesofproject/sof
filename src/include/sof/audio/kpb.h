@@ -289,6 +289,15 @@ __syscall int kpb_notifier_schedule(uint32_t id, uint32_t drain_req);
  * \return 0 on success, -ENOMSG if the queue is empty.
  */
 __syscall int kpb_cli_q_get(struct kpb_client *cli);
+
+/**
+ * \brief Keeps the DSP out of the runtime idle (D0ix) states.
+ *
+ * Called by the KPB when it starts draining. The host lets the DSP enter
+ * D0ix again with its D0ix IPC. Does nothing if D0ix is already prevented.
+ * Only the LL and IPC threads may call it.
+ */
+__syscall void kpb_d0ix_prevent(void);
 #include <zephyr/syscalls/kpb.h>
 #else
 int z_impl_kpb_cli_q_add(struct comp_dev *dev);
@@ -299,6 +308,8 @@ int z_impl_kpb_notifier_schedule(uint32_t id, uint32_t drain_req);
 #define kpb_notifier_schedule z_impl_kpb_notifier_schedule
 int z_impl_kpb_cli_q_get(struct kpb_client *cli);
 #define kpb_cli_q_get z_impl_kpb_cli_q_get
+void z_impl_kpb_d0ix_prevent(void);
+#define kpb_d0ix_prevent z_impl_kpb_d0ix_prevent
 #endif
 #else
 #include <errno.h>

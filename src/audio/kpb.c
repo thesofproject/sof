@@ -26,7 +26,6 @@
 #include <rtos/alloc.h>
 #include <rtos/init.h>
 #include <sof/lib/cold.h>
-#include <sof/lib/pm_runtime.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <sof/math/numbers.h>
@@ -1705,8 +1704,7 @@ static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli
 		/* Pause selector copy. */
 		comp_buffer_get_sink_component(kpb->sel_sink)->state = COMP_STATE_PAUSED;
 
-		if (!pm_runtime_is_active(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID))
-			pm_runtime_disable(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID);
+		kpb_d0ix_prevent();
 
 		comp_info(dev, "Scheduling draining task");
 

@@ -18,6 +18,8 @@
 #include <rtos/symbol.h>
 #include <sof/audio/component.h>
 #include <sof/audio/kpb.h>
+#include <sof/lib/cpu.h>
+#include <sof/lib/pm_runtime.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/atomic.h>
 #include <errno.h>
@@ -72,3 +74,11 @@ int z_impl_kpb_notifier_schedule(uint32_t id, uint32_t drain_req)
 	return k_msgq_put(&kpb_cli_msgq, &cli, K_NO_WAIT);
 }
 EXPORT_SYMBOL(z_impl_kpb_notifier_schedule);
+
+/* the KPB is draining: the DSP must stay out of D0ix until the host allows it */
+void z_impl_kpb_d0ix_prevent(void)
+{
+	if (!pm_runtime_is_active(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID))
+		pm_runtime_disable(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID);
+}
+EXPORT_SYMBOL(z_impl_kpb_d0ix_prevent);
