@@ -25,7 +25,6 @@
 #include <sof/ipc/msg.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/schedule.h>
-#include <sof/lib/agent.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <sof/lib/mailbox.h>
@@ -662,8 +661,6 @@ static int ipc_pm_context_save(uint32_t header)
 	//struct sof_ipc_pm_ctx *pm_ctx = _ipc->comp_data;
 
 	tr_info(&ipc_tr, "ipc: pm -> save");
-
-	sa_exit(sof_get());
 
 	/* do platform specific suspending */
 	platform_context_save(sof_get());

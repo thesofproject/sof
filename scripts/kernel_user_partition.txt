@@ -44,7 +44,6 @@ zephyr/include/*
 # headers in src/platform.
 [kernel-headers]
 src/kernel/include/*
-src/include/sof/lib/agent.h
 src/include/sof/lib/cpu-clk-manager.h
 src/include/sof/lib/perf_cnt.h
 src/include/sof/lib/watchdog.h
@@ -77,7 +76,6 @@ include/zephyr/pm/device_runtime.h
 src/audio/component.c
 src/audio/dai-zephyr.c
 src/audio/kpb.c
-src/audio/pipeline/pipeline-schedule.c
 src/audio/pipeline/pipeline-stream.c
 src/audio/pipeline/pipeline-xrun.c
 src/ipc/ipc4/dai.c

@@ -5,10 +5,6 @@ set(common_files dma-kernel.c dai-kernel.c)
 
 add_local_sources(sof ${common_files})
 
-if(CONFIG_HAVE_AGENT)
-  add_local_sources(sof agent.c)
-endif()
-
 if(CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL)
   add_local_sources(sof cpu-clk-manager.c)
 endif()

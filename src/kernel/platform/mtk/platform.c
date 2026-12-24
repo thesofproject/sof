@@ -8,7 +8,6 @@
 #include <sof/debug/debug.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/msg.h>
-#include <sof/lib/agent.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/uuid.h>
@@ -270,7 +269,6 @@ int platform_init(struct sof *sof)
 					   sof->dma_info->num_dmas,
 					   PLATFORM_DEFAULT_CLOCK, false);
 #endif
-	sa_init(sof, CONFIG_SYSTICK_PERIOD);
 	return 0;
 }
 

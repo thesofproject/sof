@@ -15,7 +15,6 @@
 #include <sof/ipc/common.h>
 #include <rtos/timer.h>
 #include <sof/fw-ready-metadata.h>
-#include <sof/lib/agent.h>
 #include <zephyr/cache.h>
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
@@ -121,9 +120,6 @@ int platform_init(struct sof *sof)
 	if (ret < 0)
 		return ret;
 #endif /* CONFIG_ZEPHYR_DP_SCHEDULER */
-
-	/* init the system agent */
-	sa_init(sof, CONFIG_SYSTICK_PERIOD);
 
 	/* init DMACs */
 	ret = dmac_init(sof);

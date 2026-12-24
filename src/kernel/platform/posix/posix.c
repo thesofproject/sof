@@ -8,7 +8,6 @@
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/schedule/ll_schedule.h>
-#include <sof/lib/agent.h>
 
 uint32_t posix_hostbox[MAILBOX_HOSTBOX_SIZE / sizeof(uint32_t)];
 uint32_t posix_dspbox[MAILBOX_DSPBOX_SIZE / sizeof(uint32_t)];
@@ -76,7 +75,6 @@ int platform_init(struct sof *sof)
 	scheduler_init_edf();
 	sof->platform_timer_domain = zephyr_domain_init(PLATFORM_DEFAULT_CLOCK);
 	scheduler_init_ll(sof->platform_timer_domain);
-	sa_init(sof, CONFIG_SYSTICK_PERIOD);
 	posix_dma_init(sof);
 	ipc_init(sof);
 

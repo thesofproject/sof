@@ -14,7 +14,6 @@
 #include <sof/kernel/ipc/driver.h>
 #include <rtos/timer.h>
 #include <sof/fw-ready-metadata.h>
-#include <sof/lib/agent.h>
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dai.h>
@@ -156,12 +155,9 @@ int platform_init(struct sof *sof)
 
 	scheduler_init_edf();
 	/* init low latency domains and schedulers */
-	/* CONFIG_SYSTICK_PERIOD set as PLATFORM_DEFAULT_CLOCK */
 	sof->platform_timer_domain = zephyr_domain_init(PLATFORM_DEFAULT_CLOCK);
 	zephyr_ll_scheduler_init(sof->platform_timer_domain);
 
-	/*CONFIG_SYSTICK_PERIOD hardcoded as 200000*/
-	sa_init(sof, 200000);
 
 	/*
 	 * Clear DMA linked-list IO stutter and PWA defaults before
