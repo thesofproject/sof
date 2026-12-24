@@ -14,7 +14,6 @@
 #include <sof/list.h>
 #include <rtos/spinlock.h>
 #include <rtos/string.h>
-#include <rtos/clk.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <ipc4/module.h>
@@ -356,11 +355,10 @@ static void pipeline_cps_rebalance(struct pipeline *p, bool starting)
 	struct ipc *ipc = ipc_get();
 	struct ipc_comp_dev *icd;
 	struct list_item *clist;
-	const unsigned int clk_max_khz = CLK_MAX_CPU_HZ / 1000;
+	const unsigned int clk_max_khz = core_kcps_max();
 
 	for (unsigned int i = 0; i < CONFIG_CORE_COUNT; i++)
-		core_kcps[i] = i == PLATFORM_PRIMARY_CORE_ID ? PRIMARY_CORE_BASE_CPS_USAGE :
-			SECONDARY_CORE_BASE_CPS_USAGE;
+		core_kcps[i] = core_kcps_base(i);
 
 	list_for_item(clist, &ipc->comp_list) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
@@ -435,7 +433,7 @@ int pipeline_trigger(struct pipeline *p, struct comp_dev *host, int cmd)
 	case COMP_TRIGGER_PRE_START:
 		/* Add all connected pipelines to the list and trigger them all */
 #if CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
-		flags = irq_lock();
+		flags = ll_sch_lock(cpu_get_id());
 		/* setup walking ctx for removing consumption */
 		if (!trigger_first)
 			pipeline_cps_rebalance(p, true);
@@ -443,14 +441,14 @@ int pipeline_trigger(struct pipeline *p, struct comp_dev *host, int cmd)
 		ret = pipeline_trigger_list(p, host, cmd);
 		if (ret < 0) {
 #if CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
-			irq_unlock(flags);
+			ll_sch_unlock(cpu_get_id(), flags);
 #endif
 			return ret;
 		}
 #if CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
 		if (trigger_first)
 			pipeline_cps_rebalance(p, false);
-		irq_unlock(flags);
+		ll_sch_unlock(cpu_get_id(), flags);
 #endif
 		/* IPC response will be sent from the task, unless it was paused */
 		return PPL_STATUS_SCHEDULED;

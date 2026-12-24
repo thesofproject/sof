@@ -13,7 +13,12 @@
 #include <errno.h>
 #include <zephyr/sys/util.h>
 
-static struct kcps_budget_data kcps_data;
+/* CPS budget data */
+static struct kcps_budget_data {
+	/* uncache only */
+	int kcps_consumption[CONFIG_CORE_COUNT];	/* Sum of declared consumptions on core */
+	struct k_spinlock lock;
+} kcps_data;
 
 static int request_freq_change(unsigned int core, int freq)
 {
@@ -54,12 +59,15 @@ static int max_core_consumption(void)
 	return result;
 }
 
-int core_kcps_adjust(int adjusted_core_id, int kcps_delta)
+int z_impl_core_kcps_adjust(int adjusted_core_id, int kcps_delta)
 {
 	k_spinlock_key_t key;
 	int freq;
 	unsigned int core_id;
 	int ret = 0;
+
+	if (adjusted_core_id < 0 || adjusted_core_id >= CONFIG_CORE_COUNT)
+		return -EINVAL;
 
 	key = k_spin_lock(&kcps_data.lock);
 	kcps_data.kcps_consumption[adjusted_core_id] += kcps_delta;
@@ -80,10 +88,13 @@ out:
 	return ret;
 }
 
-int core_kcps_get(int core)
+int z_impl_core_kcps_get(int core)
 {
 	k_spinlock_key_t key;
 	int ret;
+
+	if (core < 0 || core >= CONFIG_CORE_COUNT)
+		return -EINVAL;
 
 	key = k_spin_lock(&kcps_data.lock);
 	ret = kcps_data.kcps_consumption[core];
@@ -91,7 +102,53 @@ int core_kcps_get(int core)
 	return ret;
 }
 
-int kcps_budget_init(void)
+unsigned int z_impl_core_kcps_base(int core)
 {
-	return 0;
+	return core == PLATFORM_PRIMARY_CORE_ID ? PRIMARY_CORE_BASE_CPS_USAGE :
+		SECONDARY_CORE_BASE_CPS_USAGE;
 }
+
+unsigned int z_impl_core_kcps_max(void)
+{
+	return CLK_MAX_CPU_HZ / 1000;
+}
+
+#ifdef CONFIG_USERSPACE
+#include <zephyr/internal/syscall_handler.h>
+#include <sof/userspace/syscall_caller.h>
+
+/* only the IPC thread updates the budget, when pipelines start and stop */
+int z_vrfy_core_kcps_adjust(int core, int kcps_delta)
+{
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_IPC);
+	K_OOPS(core < 0 || core >= CONFIG_CORE_COUNT);
+
+	return z_impl_core_kcps_adjust(core, kcps_delta);
+}
+#include <zephyr/syscalls/core_kcps_adjust_mrsh.c>
+
+int z_vrfy_core_kcps_get(int core)
+{
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_IPC);
+	K_OOPS(core < 0 || core >= CONFIG_CORE_COUNT);
+
+	return z_impl_core_kcps_get(core);
+}
+#include <zephyr/syscalls/core_kcps_get_mrsh.c>
+
+unsigned int z_vrfy_core_kcps_base(int core)
+{
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_IPC);
+
+	return z_impl_core_kcps_base(core);
+}
+#include <zephyr/syscalls/core_kcps_base_mrsh.c>
+
+unsigned int z_vrfy_core_kcps_max(void)
+{
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_IPC);
+
+	return z_impl_core_kcps_max();
+}
+#include <zephyr/syscalls/core_kcps_max_mrsh.c>
+#endif /* CONFIG_USERSPACE */
