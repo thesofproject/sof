@@ -276,8 +276,8 @@ int parser_parse_data(struct dma_frame_parser *p, size_t d_len)
 	uint i = 0;
 
 	p->len = p->start + d_len;
-	/* processing all loaded bytes */
-	while (i < p->len) {
+	/* process all loaded bytes, and a packet that ends exactly with them */
+	while (i < p->len || (p->state != READY && p->total_data_to_copy == 0)) {
 		if (p->total_data_to_copy == 0) {
 			switch (p->state) {
 			case READY:
