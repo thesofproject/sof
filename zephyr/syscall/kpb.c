@@ -68,3 +68,15 @@ static inline void z_vrfy_kpb_cli_q_remove(struct comp_dev *dev)
 	z_impl_kpb_cli_q_remove(dev);
 }
 #include <zephyr/syscalls/kpb_cli_q_remove_mrsh.c>
+
+/**
+ * \brief Userspace verification wrapper for kpb_d0ix_prevent().
+ *
+ * Only the KPB starts draining, in its LL and IPC threads.
+ */
+static inline void z_vrfy_kpb_d0ix_prevent(void)
+{
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_INFRA);
+	z_impl_kpb_d0ix_prevent();
+}
+#include <zephyr/syscalls/kpb_d0ix_prevent_mrsh.c>
