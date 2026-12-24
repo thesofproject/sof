@@ -329,10 +329,6 @@ if (CONFIG_SOC_SERIES_INTEL_ADSP_ACE)
 		lib/regions_mm.c
 	)
 
-	zephyr_library_sources_ifdef(CONFIG_LL_WATCHDOG
-		${SOF_PLATFORM_PATH}/intel/ace/lib/watchdog.c
-	)
-
 	if (CONFIG_SOC_ACE15_MTPM)
 		set(PLATFORM "meteorlake")
 	elseif(CONFIG_SOC_ACE20_LNL)
