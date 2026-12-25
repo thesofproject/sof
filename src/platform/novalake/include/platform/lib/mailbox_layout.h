@@ -32,14 +32,9 @@
 #define SRAM_INBOX_BASE			((uint32_t)(WIN_BASE(1) + WIN1_OFFSET))
 #define SRAM_INBOX_SIZE			((uint32_t)WIN_SIZE(1))
 
-/* window 2 */
-#define SRAM_DEBUG_BASE			((uint32_t)(WIN_BASE(2) + WIN2_OFFSET))
-#define SRAM_DEBUG_SIZE			0x800
-
-#define SRAM_EXCEPT_BASE		(SRAM_DEBUG_BASE + SRAM_DEBUG_SIZE)
-#define SRAM_EXCEPT_SIZE		0x800
-
-#define SRAM_STREAM_BASE		(SRAM_EXCEPT_BASE + SRAM_EXCEPT_SIZE)
-#define SRAM_STREAM_SIZE		0x1000
+/*
+ * Window 2 is the Zephyr ADSP debug window (adsp_debug_window.h), used by
+ * the debug slots: there is no SOF mailbox region in it.
+ */
 
 #endif /* __PLATFORM_LIB_MAILBOX_LAYOUT_H__ */
