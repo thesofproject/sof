@@ -21,8 +21,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Maximum codec setup header (extradata) we accept, e.g. FLAC STREAMINFO. */
+/* Maximum codec setup header (extradata) we accept, e.g. FLAC STREAMINFO / Vorbis setup. */
+#if defined(FFMPEG_MOD_MAX_EXTRADATA)
+#define FFMPEG_DEC_MAX_EXTRADATA	FFMPEG_MOD_MAX_EXTRADATA
+#elif defined(CONFIG_FFMPEG_DEC_VORBIS) && !defined(FFMPEG_MOD_ROLE_DEC) && \
+	!defined(FFMPEG_MOD_ROLE_ENC) && !defined(FFMPEG_MOD_ROLE_AF)
+#define FFMPEG_DEC_MAX_EXTRADATA	16384
+#else
 #define FFMPEG_DEC_MAX_EXTRADATA	4096
+#endif
 
 /*
  * Compressed input is pulled from the circular source buffer into a linear,
@@ -56,6 +63,7 @@ enum ffmpeg_dec_codec {
 	FFMPEG_DEC_CODEC_G726,
 	FFMPEG_DEC_CODEC_ALAW,
 	FFMPEG_DEC_CODEC_MULAW,
+	FFMPEG_DEC_CODEC_VORBIS,
 };
 
 /* Default codec for a new instance, picked from the Kconfig selection until the
@@ -85,11 +93,14 @@ enum ffmpeg_dec_codec {
 #define FFMPEG_DEC_DEFAULT_CODEC	FFMPEG_DEC_CODEC_ALAW
 #elif defined(CONFIG_FFMPEG_DEC_MULAW)
 #define FFMPEG_DEC_DEFAULT_CODEC	FFMPEG_DEC_CODEC_MULAW
+#elif defined(CONFIG_FFMPEG_DEC_VORBIS)
+#define FFMPEG_DEC_DEFAULT_CODEC	FFMPEG_DEC_CODEC_VORBIS
 #else
 #define FFMPEG_DEC_DEFAULT_CODEC	FFMPEG_DEC_CODEC_NONE
 #endif
 
 struct ffmpeg_dec_comp_data;
+struct ffmpeg_dec_ogg_demux;
 struct ffmpeg_enc_data;
 struct ipc_msg;
 struct snd_codec;
@@ -217,6 +228,7 @@ extern const struct ffmpeg_enc_codec_ops ffmpeg_enc_aptx_hd_ops;
 extern const struct ffmpeg_enc_codec_ops ffmpeg_enc_g726_ops;
 extern const struct ffmpeg_enc_codec_ops ffmpeg_enc_alaw_ops;
 extern const struct ffmpeg_enc_codec_ops ffmpeg_enc_mulaw_ops;
+extern const struct ffmpeg_enc_codec_ops ffmpeg_enc_opus_ops;
 
 void ffmpeg_enc_pcm_to_s16_interleaved(const uint8_t *pcm_in, int16_t *dst,
 				       size_t total_samples, int src_fmt);
@@ -244,6 +256,11 @@ void ffmpeg_enc_stage_packet(struct processing_module *mod, struct ffmpeg_enc_da
  *                        returning the exact byte count consumed by the last decoded frame.
  * @limit_packet_size:    Optional hook for unparsed block/stream codecs (e.g. G.722, aptX)
  *                        returning the clamped/aligned input packet byte size per decode call.
+ * @extract_packet:       Optional packet extractor for framed containers (e.g. Ogg Vorbis /
+ *                        Ogg Opus); returns >0 on complete packet, 0 if more input needed,
+ *                        -EAGAIN to fall back to the normal parser/unparsed decode path.
+ * @reset:                Optional per-codec state reset hook called from prepare()/reset().
+ * @free:                 Optional per-codec state cleanup hook called from free().
  */
 struct ffmpeg_dec_codec_ops {
 	enum ffmpeg_dec_codec id;
@@ -259,6 +276,11 @@ struct ffmpeg_dec_codec_ops {
 	bool (*is_trailing_eof)(const uint8_t *pkt_data, size_t pkt_len);
 	size_t (*frame_bytes_consumed)(const void *priv_data);
 	size_t (*limit_packet_size)(const struct ffmpeg_dec_comp_data *cd, size_t pkt_len);
+	int (*extract_packet)(struct processing_module *mod,
+			      const uint8_t *in, size_t in_size, size_t *consumed,
+			      uint8_t *pkt_out, size_t pkt_cap, size_t *pkt_len);
+	void (*reset)(struct processing_module *mod);
+	void (*free)(struct processing_module *mod);
 };
 
 extern const struct ffmpeg_dec_codec_ops ffmpeg_dec_flac_ops;
@@ -273,6 +295,7 @@ extern const struct ffmpeg_dec_codec_ops ffmpeg_dec_aptx_hd_ops;
 extern const struct ffmpeg_dec_codec_ops ffmpeg_dec_g726_ops;
 extern const struct ffmpeg_dec_codec_ops ffmpeg_dec_alaw_ops;
 extern const struct ffmpeg_dec_codec_ops ffmpeg_dec_mulaw_ops;
+extern const struct ffmpeg_dec_codec_ops ffmpeg_dec_vorbis_ops;
 
 /**
  * struct ffmpeg_dec_backend - decode backend operations.
@@ -360,6 +383,7 @@ struct ffmpeg_dec_comp_data {
 	bool unparsed_skip_to_eof;
 	bool draining;
 	bool drained;
+	struct ffmpeg_dec_ogg_demux *ogg;
 #if CONFIG_IPC_MAJOR_4
 	/*
 	 * Compress end-of-stream (drain) support. On a DRAIN trigger the kernel

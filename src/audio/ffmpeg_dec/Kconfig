@@ -113,6 +113,14 @@ config FFMPEG_DEC_MULAW
 	  with no floating-point math dependency. Enables
 	  --enable-decoder=pcm_mulaw in the libavcodec build.
 
+config FFMPEG_DEC_VORBIS
+	bool "Ogg Vorbis decoder"
+	help
+	  Ogg Vorbis decoder. Pulls in the single-precision float math layer.
+	  Enables --enable-decoder=vorbis in the libavcodec build and Ogg
+	  page/packet extraction for compress playback streams requesting
+	  SND_AUDIOCODEC_VORBIS.
+
 comment "FFmpeg encoders to build (footprint scales with selection)"
 
 config FFMPEG_ENC_MP3
@@ -204,11 +212,20 @@ config FFMPEG_ENC_MULAW
 	  pcm_mulaw encoder. Pure integer lookup with no floating-point math
 	  dependency.
 
+config FFMPEG_ENC_OPUS
+	bool "Opus encoder (native libavcodec CELT/PVQ)"
+	help
+	  Opus encoder via native libavcodec opus encoder wrapped in Ogg Opus
+	  framing (OpusHead + OpusTags + Ogg audio pages). Supports 48 kHz mono
+	  and stereo streams. Pulls in the single-precision float math layer.
+	  Selected at runtime for compress capture streams requesting
+	  SND_AUDIOCODEC_OPUS_RAW.
+
 # Selected automatically when any encoder is enabled. Gates compilation of the
 # runtime encode path (ffmpeg-encode.c).
 config FFMPEG_ENC
 	bool
-	default y if FFMPEG_ENC_MP3 || FFMPEG_ENC_AAC || FFMPEG_ENC_FLAC || FFMPEG_ENC_ALAC || FFMPEG_ENC_SBC || FFMPEG_ENC_G722 || FFMPEG_ENC_APTX || FFMPEG_ENC_APTX_HD || FFMPEG_ENC_G726 || FFMPEG_ENC_ALAW || FFMPEG_ENC_MULAW
+	default y if FFMPEG_ENC_MP3 || FFMPEG_ENC_AAC || FFMPEG_ENC_FLAC || FFMPEG_ENC_ALAC || FFMPEG_ENC_SBC || FFMPEG_ENC_G722 || FFMPEG_ENC_APTX || FFMPEG_ENC_APTX_HD || FFMPEG_ENC_G726 || FFMPEG_ENC_ALAW || FFMPEG_ENC_MULAW || FFMPEG_ENC_OPUS
 
 comment "FFmpeg audio filters to build (libavfilter)"
 	depends on IPC_MAJOR_4
@@ -268,7 +285,7 @@ endchoice
 # built. Gates compilation of the fast single-precision libm (fastmathf.c).
 config FFMPEG_DEC_FLOAT_MATH
 	bool
-	default y if FFMPEG_DEC_AAC || FFMPEG_DEC_OPUS || FFMPEG_DEC_MP3 || FFMPEG_BUILD_AVFILTER
+	default y if FFMPEG_DEC_AAC || FFMPEG_DEC_OPUS || FFMPEG_DEC_MP3 || FFMPEG_DEC_VORBIS || FFMPEG_ENC_OPUS || FFMPEG_BUILD_AVFILTER
 
 config FFMPEG_DEC_COLD_SPLIT
 	bool "Place cold FFmpeg code (av_cold init/setup) in DRAM [EXPERIMENTAL]"
