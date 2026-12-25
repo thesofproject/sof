@@ -177,11 +177,6 @@ static void comp_buffer_free(struct sof_audio_buffer *audio_buffer)
 
 	buf_dbg(buffer, "entry");
 
-#if CONFIG_PROBE
-	if (buffer->probe_cb_free)
-		buffer->probe_cb_free(buffer->probe_cb_arg);
-#endif
-
 	struct mod_alloc_ctx *alloc = buffer->audio_buffer.alloc;
 
 	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
@@ -565,23 +560,25 @@ void comp_update_buffer_produce(struct comp_buffer *buffer, uint32_t bytes)
 		return;
 	}
 
-#if CONFIG_PROBE
 	void *produce_begin = audio_stream_get_wptr(&buffer->stream);
-#endif
 
 	audio_stream_produce(&buffer->stream, bytes);
 
-#if CONFIG_PROBE
-	if (buffer->probe_cb_produce) {
-		struct buffer_cb_transact cb_data = {
-			.buffer = buffer,
-			.transaction_amount = bytes,
-			.transaction_begin_address = produce_begin,
-		};
+	/*
+	 * Fire generic sink probe when a legacy producer calls
+	 * comp_update_buffer_produce() directly without going through
+	 * sink_get_buffer() / sink_commit_buffer().
+	 */
+	if (!buffer->audio_buffer._sink_api.requested_write_frag_size &&
+	    buffer->audio_buffer._sink_api.probe &&
+	    buffer->audio_buffer._sink_api.probe->on_commit) {
+		struct sof_sink *sink = &buffer->audio_buffer._sink_api;
 
-		buffer->probe_cb_produce(buffer->probe_cb_arg, &cb_data);
+		sink->probe->on_commit(sink, sink->probe->arg, produce_begin,
+				       audio_stream_get_addr(&buffer->stream),
+				       audio_stream_get_size(&buffer->stream),
+				       bytes);
 	}
-#endif
 
 #if CONFIG_SOF_LOG_DBG_BUFFER
 	buf_dbg(buffer, "((buffer->avail << 16) | buffer->free) = %08x, ((buffer->id << 16) | buffer->size) = %08x",

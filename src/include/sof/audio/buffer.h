@@ -42,7 +42,6 @@
  */
 
 struct comp_dev;
-struct buffer_cb_transact;
 
 /** \name Trace macros
  *  @{
@@ -168,15 +167,6 @@ struct comp_buffer {
 	/* lists */
 	struct list_item source_list;		/**< List node in source component's buffer list */
 	struct list_item sink_list;		/**< List node in sink component's buffer list */
-
-#if CONFIG_PROBE
-	/** probe produce callback, called on buffer produce */
-	void (*probe_cb_produce)(void *arg, struct buffer_cb_transact *cb_data);
-	/** probe free callback, called on buffer free */
-	void (*probe_cb_free)(void *arg);
-	/** opaque argument passed to probe callbacks */
-	void *probe_cb_arg;
-#endif
 };
 
 /**
@@ -238,15 +228,6 @@ static inline void comp_buffer_reset_sink_list(struct comp_buffer *buffer)
 {
 	list_init(&buffer->sink_list);
 }
-
-/**
- * \brief Transaction descriptor passed to buffer probe callbacks.
- */
-struct buffer_cb_transact {
-	struct comp_buffer *buffer;		/**< Buffer being transacted */
-	uint32_t transaction_amount;		/**< Number of bytes transacted */
-	void *transaction_begin_address;	/**< Starting address of transaction */
-};
 
 /**
  * \brief Retrieve enclosing comp_buffer from a list node depending on traversal direction.

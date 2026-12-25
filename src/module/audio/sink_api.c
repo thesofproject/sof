@@ -30,8 +30,14 @@ int sink_get_buffer(struct sof_sink *sink, size_t req_size,
 	ret = sink->ops->get_buffer(sink, req_size, data_ptr,
 						buffer_start, buffer_size);
 
-	if (!ret)
+	if (!ret) {
 		sink->requested_write_frag_size = req_size;
+		if (sink->probe) {
+			sink->probe->pending_data_ptr = *data_ptr;
+			sink->probe->pending_buffer_start = *buffer_start;
+			sink->probe->pending_buffer_size = *buffer_size;
+		}
+	}
 	return ret;
 }
 EXPORT_SYMBOL(sink_get_buffer);
@@ -79,6 +85,13 @@ int sink_commit_buffer(struct sof_sink *sink, size_t commit_size)
 	/* limit size of data to be committed to previously obtained size */
 	if (commit_size > sink->requested_write_frag_size)
 		commit_size = sink->requested_write_frag_size;
+
+	if (commit_size && sink->probe && sink->probe->on_commit)
+		sink->probe->on_commit(sink, sink->probe->arg,
+				       sink->probe->pending_data_ptr,
+				       sink->probe->pending_buffer_start,
+				       sink->probe->pending_buffer_size,
+				       commit_size);
 
 	ret = sink->ops->commit_buffer(sink, commit_size);
 
