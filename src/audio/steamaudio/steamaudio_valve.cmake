@@ -187,8 +187,10 @@ set(_sa_pffft_srcs
   "${_sa_pffft_dir}/fftpack.c"
 )
 
-# Hot DSP kernels compiled with Clang HW-FPU (add.s/madd.s/mul.s/divn.s)
-set(_sa_dsp_cxx_srcs
+# All Valve Steam Audio C++ core files compiled with Clang HW-FPU
+set(_sa_cxx_srcs
+  "${_sa_mod_dir}/steamaudio_wrapper.cpp"
+  "${_sa_mod_dir}/steamaudio_shims.cpp"
   "${_sa_core_dir}/air_absorption.cpp"
   "${_sa_core_dir}/ambisonics_binaural_effect.cpp"
   "${_sa_core_dir}/ambisonics_decode_effect.cpp"
@@ -207,40 +209,28 @@ set(_sa_dsp_cxx_srcs
   "${_sa_core_dir}/distance_attenuation.cpp"
   "${_sa_core_dir}/eq_effect.cpp"
   "${_sa_core_dir}/gain_effect.cpp"
-  "${_sa_core_dir}/iir.cpp"
-  "${_sa_core_dir}/math_functions.cpp"
-  "${_sa_core_dir}/overlap_add_convolution_effect.cpp"
-  "${_sa_core_dir}/panning_effect.cpp"
-  "${_sa_core_dir}/pffft_fft.cpp"
-  "${_sa_core_dir}/reverb_effect.cpp"
-  "${_sa_core_dir}/virtual_surround_effect.cpp"
-  "${_sa_core_dir}/window_function.cpp"
-)
-
-# Control/init/STL-heavy files compiled with Zephyr toolchain CXX
-set(_sa_ctrl_cxx_srcs
-  "${_sa_mod_dir}/steamaudio_wrapper.cpp"
-  "${_sa_mod_dir}/steamaudio_shims.cpp"
   "${CMAKE_CURRENT_BINARY_DIR}/steamaudio_hrtf_48k.cpp"
   "${_sa_core_dir}/hrtf_database.cpp"
   "${_sa_core_dir}/hrtf_map.cpp"
   "${_sa_core_dir}/hrtf_map_factory.cpp"
+  "${_sa_core_dir}/iir.cpp"
   "${_sa_core_dir}/log.cpp"
+  "${_sa_core_dir}/math_functions.cpp"
   "${_sa_core_dir}/memory_allocator.cpp"
+  "${_sa_core_dir}/overlap_add_convolution_effect.cpp"
+  "${_sa_core_dir}/panning_effect.cpp"
+  "${_sa_core_dir}/pffft_fft.cpp"
   "${_sa_core_dir}/profiler.cpp"
+  "${_sa_core_dir}/reverb_effect.cpp"
   "${_sa_core_dir}/sh.cpp"
   "${_sa_core_dir}/sh/spherical_harmonics.cc"
   "${_sa_core_dir}/speaker_layout.cpp"
+  "${_sa_core_dir}/virtual_surround_effect.cpp"
+  "${_sa_core_dir}/window_function.cpp"
 )
 
 string(JOIN " " _sa_pffft_srcs_str ${_sa_pffft_srcs})
-string(JOIN " " _sa_dsp_cxx_srcs_str ${_sa_dsp_cxx_srcs})
-string(JOIN " " _sa_ctrl_cxx_srcs_str ${_sa_ctrl_cxx_srcs})
-
-set(_sa_gcc_arch_flags "-fno-pic -fno-pie -mlongcalls -mtext-section-literals")
-if(CONFIG_LLEXT_BUILD_PIC)
-  set(_sa_gcc_arch_flags "-fPIC -mlongcalls -mtext-section-literals")
-endif()
+string(JOIN " " _sa_cxx_srcs_str ${_sa_cxx_srcs})
 
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/steamaudio-build.sh.tmp"
 "#!/bin/sh
@@ -254,11 +244,9 @@ mkdir -p \"\$OBJ\" \"\$INST/lib\" \"\$INST/include\"
 python3 \"${_sa_mod_dir}/gen_hrtf_48k.py\" \"${_sa_core_dir}/cipic_124.inl\" \"${CMAKE_CURRENT_BINARY_DIR}/steamaudio_hrtf_48k.cpp\"
 
 COMMON_FLAGS=\"-O2 ${_sa_arch_flags} ${_sa_clang_fp_flags} ${_sa_sysroot_inc} -DNDEBUG -D_GNU_SOURCE -DM_PI=3.14159265358979323846 -DPFFFT_SIMD_DISABLE -DIPL_DISABLE_SOFA -DIPL_EMBEDDED_DSP\"
-GCC_COMMON_FLAGS=\"-O2 ${_sa_gcc_arch_flags} -DNDEBUG -D_GNU_SOURCE -DM_PI=3.14159265358979323846 -DPFFFT_SIMD_DISABLE -DIPL_DISABLE_SOFA -DIPL_EMBEDDED_DSP\"
 INCS=\"-I${_sa_mod_dir} -I${_sa_core_dir} -I${_sa_pffft_dir}\"
 CFLAGS=\"\$COMMON_FLAGS \$INCS -Dmalloc=sa_shim_malloc -Dcalloc=sa_shim_calloc -Drealloc=sa_shim_realloc -Dfree=sa_shim_free -Wno-unused-function -Wno-double-promotion\"
-DSP_CXXFLAGS=\"-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -include ${_sa_mod_dir}/steamaudio_preinc.h \$COMMON_FLAGS ${_sa_cxx_sys_inc} \$INCS -Wno-unused-function -Wno-double-promotion -Wno-deprecated-declarations -Wno-sign-compare -Wno-unused-variable -Wno-reorder\"
-CTRL_CXXFLAGS=\"-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -include ${_sa_mod_dir}/steamaudio_preinc.h \$GCC_COMMON_FLAGS \$INCS -Wno-unused-function -Wno-double-promotion -Wno-deprecated-declarations -Wno-sign-compare -Wno-unused-variable -Wno-reorder\"
+CXXFLAGS=\"-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -include ${_sa_mod_dir}/steamaudio_preinc.h \$COMMON_FLAGS ${_sa_cxx_sys_inc} \$INCS -Wno-unused-function -Wno-double-promotion -Wno-deprecated-declarations -Wno-sign-compare -Wno-unused-variable -Wno-reorder\"
 
 idx=0
 for f in ${_sa_pffft_srcs_str}; do
@@ -267,16 +255,9 @@ for f in ${_sa_pffft_srcs_str}; do
   idx=\$((idx + 1))
 done
 
-for f in ${_sa_dsp_cxx_srcs_str}; do
+for f in ${_sa_cxx_srcs_str}; do
   bn=\$(basename \"\$f\")
-  ${_sa_cxx_compiler} \$DSP_CXXFLAGS -c \"\$f\" -o \"\$OBJ/\${idx}_\${bn}.o\"
-  ${_sa_objcopy} -R .init_array -R .rela.init_array -R .xt.prop --globalize-symbol=_ZTVN3ipl7HRTFMapE \"\$OBJ/\${idx}_\${bn}.o\" 2>/dev/null || true
-  idx=\$((idx + 1))
-done
-
-for f in ${_sa_ctrl_cxx_srcs_str}; do
-  bn=\$(basename \"\$f\")
-  ${CMAKE_CXX_COMPILER} \$CTRL_CXXFLAGS -c \"\$f\" -o \"\$OBJ/\${idx}_\${bn}.o\"
+  ${_sa_cxx_compiler} \$CXXFLAGS -c \"\$f\" -o \"\$OBJ/\${idx}_\${bn}.o\"
   ${_sa_objcopy} -R .init_array -R .rela.init_array -R .xt.prop --globalize-symbol=_ZTVN3ipl7HRTFMapE \"\$OBJ/\${idx}_\${bn}.o\" 2>/dev/null || true
   idx=\$((idx + 1))
 done
