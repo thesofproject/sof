@@ -14,6 +14,7 @@
  */
 
 #include <sof/audio/component.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/selector.h>
 #include <sof/audio/sink_source_utils.h>
@@ -822,7 +823,7 @@ static int selector_verify_params(struct processing_module *mod,
 
 	/* set component period frames */
 	buffer = comp_dev_get_first_data_consumer(dev);
-	component_set_nearest_period_frames(dev, audio_stream_get_rate(&buffer->stream));
+	module_set_period_frames(mod, audio_stream_get_rate(&buffer->stream));
 
 	return 0;
 }
@@ -1114,6 +1115,7 @@ static int selector_prepare(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	struct comp_buffer *sinkb, *sourceb;
 	size_t sink_size;
+	uint32_t frames;
 	int ret;
 
 	LOG_DBG_COMP(dev, "entry");
@@ -1130,6 +1132,8 @@ static int selector_prepare(struct processing_module *mod,
 	if (ret == COMP_STATUS_STATE_ALREADY_SET)
 		return PPL_STATUS_PATH_STOP;
 
+	frames = module_get_period_frames(mod);
+
 	/* selector component will have 1 source and 1 sink buffer */
 	sourceb = comp_dev_get_first_data_producer(dev);
 	sinkb = comp_dev_get_first_data_consumer(dev);
@@ -1138,12 +1142,12 @@ static int selector_prepare(struct processing_module *mod,
 
 	/* get source data format and period bytes */
 	cd->source_format = audio_stream_get_frm_fmt(&sourceb->stream);
-	cd->source_period_bytes = audio_stream_period_bytes(&sourceb->stream, dev->frames);
+	cd->source_period_bytes = audio_stream_period_bytes(&sourceb->stream, frames);
 
 	/* get sink data format and period bytes */
 	cd->sink_format = audio_stream_get_frm_fmt(&sinkb->stream);
 	cd->sink_valid_format = audio_stream_get_valid_fmt(&sinkb->stream);
-	cd->sink_period_bytes = audio_stream_period_bytes(&sinkb->stream, dev->frames);
+	cd->sink_period_bytes = audio_stream_period_bytes(&sinkb->stream, frames);
 	sink_size = audio_stream_get_size(&sinkb->stream);
 	if (!sink_size && num_of_sinks && sinks && sinks[0])
 		sink_size = MAX(sink_get_free_size(sinks[0]),
@@ -1159,14 +1163,12 @@ static int selector_prepare(struct processing_module *mod,
 
 	/* validate */
 	if (cd->sink_period_bytes == 0) {
-		LOG_ERR_COMP(dev, "cd->sink_period_bytes = 0, dev->frames = %u",
-			 dev->frames);
+		LOG_ERR_COMP(dev, "cd->sink_period_bytes = 0, frames = %u", frames);
 		return -EINVAL;
 	}
 
 	if (cd->source_period_bytes == 0) {
-		LOG_ERR_COMP(dev, "cd->source_period_bytes = 0, dev->frames = %u",
-			 dev->frames);
+		LOG_ERR_COMP(dev, "cd->source_period_bytes = 0, frames = %u", frames);
 		return -EINVAL;
 	}
 
