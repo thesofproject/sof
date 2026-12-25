@@ -10,6 +10,8 @@
 #include <zephyr/ztest.h>
 
 #include <sof/audio/buffer.h>
+#include <sof/audio/shared_buffer.h>
+#include <sof/audio/linear_ring_buffer.h>
 #include <sof/audio/component.h>
 #include <rtos/string.h>
 
@@ -367,6 +369,176 @@ ZTEST(audio_buffer_suite, test_sink_generic_probe_hook)
 	zassert_equal(sink_attach_probe(sink, &probe), 0);
 	buffer_free(buf);
 	zassert_equal(ctx.free_calls, 1);
+}
+
+/**
+ * @brief Test Pipeline 2.0 shared_buffer ping-pong chain (D$-hot alternating slots)
+ */
+ZTEST(audio_buffer_suite, test_shared_buffer_ping_pong_chain)
+{
+	struct shared_buffer_pool *pool;
+	struct shared_buffer *edges[4];
+	const size_t chunk = 64;
+	uint8_t in[64], out[64];
+	void *wptr, *wstart;
+	const void *rptr, *rstart;
+	size_t wsize, rsize;
+
+	pool = shared_buffer_pool_create(NULL, chunk);
+	zassert_not_null(pool);
+	/* Verify cache-line alignment of both slots */
+	zassert_equal((uintptr_t)pool->slots[0] % 64, 0);
+	zassert_equal((uintptr_t)pool->slots[1] % 64, 0);
+	zassert_true(pool->slots[1] >= pool->slots[0] + chunk);
+
+	for (int e = 0; e < 4; e++) {
+		edges[e] = shared_buffer_create(NULL, pool, e & 1, chunk, chunk, 0, e);
+		zassert_not_null(edges[e]);
+		zassert_equal(edges[e]->audio_buffer.buffer_type, BUFFER_TYPE_SHARED_BUFFER);
+	}
+
+	/* Run 10 LL cycles through 4 chained stages (incrementing each byte by +1 per stage) */
+	for (int cycle = 0; cycle < 10; cycle++) {
+		for (size_t i = 0; i < chunk; i++)
+			in[i] = (uint8_t)(cycle * 13 + i);
+
+		/* Stage 0 writes into edge[0] (Slot 0) */
+		struct sof_sink *s0 = audio_buffer_get_sink(&edges[0]->audio_buffer);
+
+		zassert_equal(sink_get_buffer(s0, chunk, &wptr, &wstart, &wsize), 0);
+		zassert_equal_ptr(wptr, pool->slots[0]);
+		zassert_equal_ptr(wstart, pool->slots[0]);
+		memcpy(wptr, in, chunk);
+		zassert_equal(sink_commit_buffer(s0, chunk), 0);
+
+		/* Stages 1..3 read edge[e-1] and write edge[e] (alternating Slot 0 / Slot 1) */
+		for (int e = 1; e < 4; e++) {
+			struct sof_source *src = audio_buffer_get_source(&edges[e - 1]->audio_buffer);
+			struct sof_sink *snk = audio_buffer_get_sink(&edges[e]->audio_buffer);
+
+			zassert_equal(source_get_data(src, chunk, &rptr, &rstart, &rsize), 0);
+			zassert_equal_ptr(rptr, pool->slots[(e - 1) & 1]);
+			zassert_equal(sink_get_buffer(snk, chunk, &wptr, &wstart, &wsize), 0);
+			zassert_equal_ptr(wptr, pool->slots[e & 1]);
+
+			for (size_t i = 0; i < chunk; i++)
+				((uint8_t *)wptr)[i] = ((const uint8_t *)rptr)[i] + 1;
+
+			zassert_equal(source_release_data(src, chunk), 0);
+			zassert_equal(sink_commit_buffer(snk, chunk), 0);
+		}
+
+		/* Final stage drains edge[3] (Slot 1) and verifies exact +3 transform */
+		struct sof_source *src3 = audio_buffer_get_source(&edges[3]->audio_buffer);
+
+		zassert_equal(source_get_data(src3, chunk, &rptr, &rstart, &rsize), 0);
+		memcpy(out, rptr, chunk);
+		zassert_equal(source_release_data(src3, chunk), 0);
+
+		for (size_t i = 0; i < chunk; i++)
+			zassert_equal(out[i], (uint8_t)(in[i] + 3));
+	}
+
+	for (int e = 0; e < 4; e++)
+		audio_buffer_free(&edges[e]->audio_buffer);
+	shared_buffer_pool_free(pool);
+}
+
+/**
+ * @brief Test shared_buffer_retention tail clipboard across LL cycles while slot is overwritten
+ */
+ZTEST(audio_buffer_suite, test_shared_buffer_retention_clipboard)
+{
+	struct shared_buffer_pool *pool;
+	struct shared_buffer *sb;
+	struct sof_sink *sink;
+	struct sof_source *source;
+	void *wptr, *wstart;
+	const void *rptr, *rstart;
+	size_t wsize, rsize;
+
+	pool = shared_buffer_pool_create(NULL, 64);
+	zassert_not_null(pool);
+
+	sb = shared_buffer_create(NULL, pool, 0, 16, 16, 8, 1);
+	zassert_not_null(sb);
+	zassert_equal(sb->audio_buffer.buffer_type, BUFFER_TYPE_SHARED_BUFFER_RETENTION);
+
+	sink = audio_buffer_get_sink(&sb->audio_buffer);
+	source = audio_buffer_get_source(&sb->audio_buffer);
+
+	/* Cycle 1: producer writes 20 bytes [0..19], consumer consumes 16, retains 4 ([16..19]) */
+	zassert_equal(sink_get_buffer(sink, 20, &wptr, &wstart, &wsize), 0);
+	for (int i = 0; i < 20; i++)
+		((uint8_t *)wptr)[i] = (uint8_t)i;
+	zassert_equal(sink_commit_buffer(sink, 20), 0);
+
+	zassert_equal(source_get_data(source, 20, &rptr, &rstart, &rsize), 0);
+	zassert_equal(source_release_data(source, 16), 0);
+	zassert_equal(source_get_data_available(source), 4);
+
+	/* Clobber shared Slot 0 (simulating downstream LL stage reusing Slot 0) */
+	memset(pool->slots[0], 0xEE, 64);
+
+	/* Cycle 2: producer writes 16 more bytes [20..35]; consumer must see contiguous [16..35] */
+	zassert_equal(sink_get_buffer(sink, 16, &wptr, &wstart, &wsize), 0);
+	for (int i = 0; i < 16; i++)
+		((uint8_t *)wptr)[i] = (uint8_t)(20 + i);
+	zassert_equal(sink_commit_buffer(sink, 16), 0);
+
+	zassert_equal(source_get_data_available(source), 20);
+	zassert_equal(source_get_data(source, 20, &rptr, &rstart, &rsize), 0);
+	for (int i = 0; i < 20; i++)
+		zassert_equal(((const uint8_t *)rptr)[i], (uint8_t)(16 + i));
+	zassert_equal(source_release_data(source, 20), 0);
+	zassert_equal(source_get_data_available(source), 0);
+
+	audio_buffer_free(&sb->audio_buffer);
+	shared_buffer_pool_free(pool);
+}
+
+/**
+ * @brief Test linear_ring_buffer wrap-around linearization on both producer and consumer
+ */
+ZTEST(audio_buffer_suite, test_linear_ring_buffer_wraparound)
+{
+	struct comp_buffer *backing;
+	struct linear_ring_buffer *lrb;
+	struct sof_sink *sink;
+	struct sof_source *source;
+	void *wptr, *wstart;
+	const void *rptr, *rstart;
+	size_t wsize, rsize;
+	uint8_t tx_seq = 0, rx_seq = 0;
+
+	/* Small 64-byte ring with prime 23-byte chunks forces wrap-around every ~3 iterations */
+	backing = test_buffer_new(64);
+	lrb = linear_ring_buffer_create(NULL, &backing->audio_buffer, true, true, 32, 32);
+	zassert_not_null(lrb);
+	zassert_equal(lrb->audio_buffer.buffer_type, BUFFER_TYPE_LINEAR_RING_BUFFER);
+
+	sink = audio_buffer_get_sink(&lrb->audio_buffer);
+	source = audio_buffer_get_source(&lrb->audio_buffer);
+
+	for (int iter = 0; iter < 50; iter++) {
+		const size_t n = 23;
+
+		zassert_equal(sink_get_buffer(sink, n, &wptr, &wstart, &wsize), 0);
+		/* Span MUST be contiguous (no wrap) */
+		zassert_true((uint8_t *)wptr + n <= (uint8_t *)wstart + wsize);
+		for (size_t i = 0; i < n; i++)
+			((uint8_t *)wptr)[i] = tx_seq++;
+		zassert_equal(sink_commit_buffer(sink, n), 0);
+
+		zassert_equal(source_get_data(source, n, &rptr, &rstart, &rsize), 0);
+		/* Span MUST be contiguous (no wrap) */
+		zassert_true((const uint8_t *)rptr + n <= (const uint8_t *)rstart + rsize);
+		for (size_t i = 0; i < n; i++)
+			zassert_equal(((const uint8_t *)rptr)[i], rx_seq++);
+		zassert_equal(source_release_data(source, n), 0);
+	}
+
+	audio_buffer_free(&lrb->audio_buffer);
 }
 
 /**

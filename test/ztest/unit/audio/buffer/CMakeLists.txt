@@ -40,6 +40,8 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/zephyr/lib/alloc.c
 	${SOF_ROOT}/src/audio/buffers/comp_buffer.c
 	${SOF_ROOT}/src/audio/buffers/audio_buffer.c
+	${SOF_ROOT}/src/audio/buffers/shared_buffer.c
+	${SOF_ROOT}/src/audio/buffers/linear_ring_buffer.c
 	${SOF_ROOT}/src/audio/source_api_helper.c
 	${SOF_ROOT}/src/audio/sink_api_helper.c
 	${SOF_ROOT}/src/audio/sink_source_utils.c
