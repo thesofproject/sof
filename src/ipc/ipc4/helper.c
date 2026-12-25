@@ -89,12 +89,12 @@ __cold int ipc4_comp_new_config(struct comp_ipc_config *ipc_config,
 	assert_can_be_cold();
 
 	if (ipc4_get_comp_dev(comp_id)) {
-		tr_err(&ipc_tr, "comp 0x%x exists", comp_id);
+		LOG_ERR("comp 0x%x exists", comp_id);
 		return -EEXIST;
 	}
 
 	if (module_init->extension.r.core_id >= CONFIG_CORE_COUNT) {
-		tr_err(&ipc_tr, "ipc: comp->core = %u", (uint32_t)module_init->extension.r.core_id);
+		LOG_ERR("ipc: comp->core = %u", (uint32_t)module_init->extension.r.core_id);
 		return -EINVAL;
 	}
 
@@ -106,7 +106,7 @@ __cold int ipc4_comp_new_config(struct comp_ipc_config *ipc_config,
 	ipc_config->ipc_config_size = module_init->extension.r.param_block_size * sizeof(uint32_t);
 	ipc_config->ipc_extended_init = module_init->extension.r.extended_init;
 	if (ipc_config->ipc_config_size > MAILBOX_HOSTBOX_SIZE) {
-		tr_err(&ipc_tr, "IPC payload size %u too big for the message window",
+		LOG_ERR("IPC payload size %u too big for the message window",
 		       ipc_config->ipc_config_size);
 		return -ENOSPC;
 	}
@@ -116,7 +116,7 @@ __cold int ipc4_comp_new_config(struct comp_ipc_config *ipc_config,
 	} else if (IS_ENABLED(CONFIG_ZEPHYR_DP_SCHEDULER)) {
 		ipc_config->proc_domain = COMP_PROCESSING_DOMAIN_DP;
 	} else {
-		tr_err(&ipc_tr, "ipc: DP scheduling is disabled, cannot create comp 0x%x", comp_id);
+		LOG_ERR("ipc: DP scheduling is disabled, cannot create comp 0x%x", comp_id);
 		return -EINVAL;
 	}
 
@@ -132,7 +132,7 @@ __cold int ipc4_comp_new_config(struct comp_ipc_config *ipc_config,
 								  IPC_COMP_ALL);
 
 		if (!ppl) {
-			tr_err(&ipc_tr, "comp 0x%x: parent pipeline %u does not exist", comp_id,
+			LOG_ERR("comp 0x%x: parent pipeline %u does not exist", comp_id,
 			       (uint32_t)ipc_config->pipeline_id);
 			return -EINVAL;
 		}
@@ -147,7 +147,7 @@ __cold int ipc4_comp_new_config(struct comp_ipc_config *ipc_config,
 		    (!IS_ENABLED(CONFIG_CROSS_CORE_STREAM) ||
 		     (IS_ENABLED(CONFIG_SOF_USERSPACE_LL) &&
 		      ipc_config->proc_domain != COMP_PROCESSING_DOMAIN_DP))) {
-			tr_err(&ipc_tr,
+			LOG_ERR(
 			       "comp 0x%x: core %u != pipeline %u core %u, not supported",
 			       comp_id, (uint32_t)ipc_config->core,
 			       (uint32_t)ipc_config->pipeline_id, (uint32_t)ppl->core);
@@ -275,16 +275,16 @@ __cold static int ipc4_create_pipeline_payload_decode(char *data,
 	last_object = !hdr->data_obj_array;
 
 	if (size < sizeof(*hdr)) {
-		tr_err(&ipc_tr, "Payload size too small: %u : %#x", hdr->payload_words,
+		LOG_ERR("Payload size too small: %u : %#x", hdr->payload_words,
 		       *((uint32_t *)hdr));
 		return -EINVAL;
 	}
 	if (size > MAILBOX_HOSTBOX_SIZE) {
-		tr_err(&ipc_tr, "Payload size too large: %u : %#x", hdr->payload_words,
+		LOG_ERR("Payload size too large: %u : %#x", hdr->payload_words,
 		       *((uint32_t *)hdr));
 		return -EINVAL;
 	}
-	tr_info(&ipc_tr, "payload size %u array %u: %#x", hdr->payload_words, hdr->data_obj_array,
+	LOG_INF("payload size %u array %u: %#x", hdr->payload_words, hdr->data_obj_array,
 		*((uint32_t *)hdr));
 
 #ifdef CONFIG_DCACHE_LINE_SIZE
@@ -300,7 +300,7 @@ __cold static int ipc4_create_pipeline_payload_decode(char *data,
 
 		/* Check if there is space for the object header */
 		if ((char *)(obj + 1) - data > size) {
-			tr_err(&ipc_tr, "obj header overflow, %u > %zu",
+			LOG_ERR("obj header overflow, %u > %zu",
 			       (char *)(obj + 1) - data, size);
 			return -EINVAL;
 		}
@@ -309,7 +309,7 @@ __cold static int ipc4_create_pipeline_payload_decode(char *data,
 		next_obj = (const struct ipc4_pipeline_ext_object *)
 			(((const uint32_t *)(obj + 1)) + obj->object_words);
 		if ((char *)next_obj - data > size) {
-			tr_err(&ipc_tr, "object size overflow, %u > %zu",
+			LOG_ERR("object size overflow, %u > %zu",
 			       (char *)next_obj - data, size);
 			return -EINVAL;
 		}
@@ -322,19 +322,19 @@ __cold static int ipc4_create_pipeline_payload_decode(char *data,
 				(const struct ipc4_pipeline_ext_obj_mem_data *)(obj + 1);
 
 			if (obj->object_words * sizeof(uint32_t) < sizeof(*mem_data)) {
-				tr_err(&ipc_tr, "mem_data object does not fit %zu < %zu",
+				LOG_ERR("mem_data object does not fit %zu < %zu",
 				       obj->object_words * sizeof(uint32_t), sizeof(*mem_data));
 				break;
 			}
 			pparams->mem_data = mem_data;
-			tr_info(&ipc_tr,
+			LOG_INF(
 				"init_ext_obj_mem_data domain %u stack %u heap %u",
 				mem_data->domain_id, mem_data->stack_bytes,
 				mem_data->heap_bytes);
 			break;
 		}
 		default:
-			tr_warn(&ipc_tr, "Unknown ext init object id %u of %u words",
+			LOG_WRN("Unknown ext init object id %u of %u words",
 				obj->object_id, obj->object_words);
 		}
 		/* Read the last object flag from obj header */
@@ -359,7 +359,7 @@ __cold static int ipc4_create_pipeline(struct ipc4_pipeline_create *pipe_desc,
 	/* check whether pipeline id is already taken or in use */
 	ipc_pipe = ipc_get_pipeline_by_id(ipc, pipe_desc->primary.r.instance_id);
 	if (ipc_pipe) {
-		tr_err(&ipc_tr, "ipc: comp id is already taken, pipe_desc->instance_id = %u",
+		LOG_ERR("ipc: comp id is already taken, pipe_desc->instance_id = %u",
 		       (uint32_t)pipe_desc->primary.r.instance_id);
 		return IPC4_INVALID_RESOURCE_ID;
 	}
@@ -368,7 +368,7 @@ __cold static int ipc4_create_pipeline(struct ipc4_pipeline_create *pipe_desc,
 	pipe = pipeline_new(heap, pipe_desc->primary.r.instance_id,
 			    pipe_desc->primary.r.ppl_priority, 0, pparams);
 	if (!pipe) {
-		tr_err(&ipc_tr, "ipc: pipeline_new() failed");
+		LOG_ERR("ipc: pipeline_new() failed");
 		return IPC4_OUT_OF_MEMORY;
 	}
 
@@ -427,10 +427,10 @@ __cold int ipc_pipeline_new(struct ipc *ipc, ipc_pipe_new *_pipe_desc)
 	bool valid_pparams = false;
 	assert_can_be_cold();
 
-	tr_dbg(&ipc_tr, "ipc: pipeline id = %u", (uint32_t)pipe_desc->primary.r.instance_id);
+	LOG_DBG("ipc: pipeline id = %u", (uint32_t)pipe_desc->primary.r.instance_id);
 
 	if (pipe_desc->extension.r.core_id >= CONFIG_CORE_COUNT) {
-		tr_err(&ipc_tr, "invalid pipeline core ID: %u",
+		LOG_ERR("invalid pipeline core ID: %u",
 		       (uint32_t)pipe_desc->extension.r.core_id);
 		return IPC4_INVALID_CORE_ID;
 	}
@@ -539,7 +539,7 @@ __cold int ipc_pipeline_free(struct ipc *ipc, uint32_t comp_id)
 
 	ret = ipc_pipeline_module_free(ipc_pipe->pipeline->pipeline_id, ipc_pipe->core);
 	if (ret != IPC4_SUCCESS) {
-		tr_err(&ipc_tr, "module free () failed");
+		LOG_ERR("module free () failed");
 		return ret;
 	}
 
@@ -554,7 +554,7 @@ __cold int ipc_pipeline_free(struct ipc *ipc, uint32_t comp_id)
 	/* free buffer, delete all tasks and free pipeline */
 	ret = pipeline_free(pipe);
 	if (ret < 0) {
-		tr_err(&ipc_tr, "pipeline_free() failed");
+		LOG_ERR("pipeline_free() failed");
 		sof_heap_free(sof_sys_user_heap_get(), ipc_pipe);
 		return IPC4_INVALID_RESOURCE_STATE;
 	}
@@ -711,7 +711,7 @@ __cold static int ll_wait_finished_on_core(struct comp_dev *dev)
 	/* Any blocking IDC that does not change component state could be utilized */
 	ret = comp_ipc4_get_attribute_remote(dev, COMP_ATTR_BASE_CONFIG, &dummy);
 	if (ret < 0) {
-		tr_err(&ipc_tr, "comp_ipc4_get_attribute_remote() failed for module %#x",
+		LOG_ERR("comp_ipc4_get_attribute_remote() failed for module %#x",
 		       dev_comp_id(dev));
 		return ret;
 	}
@@ -752,7 +752,7 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 	sink = ipc4_get_comp_dev(sink_id);
 
 	if (!source || !sink) {
-		tr_err(&ipc_tr, "failed to find src %x, or dst %x", src_id, sink_id);
+		LOG_ERR("failed to find src %x, or dst %x", src_id, sink_id);
 		return IPC4_INVALID_RESOURCE_ID;
 	}
 
@@ -761,7 +761,7 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 #if CONFIG_ZEPHYR_DP_SCHEDULER
 	if (source->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP &&
 	    sink->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
-		tr_err(&ipc_tr, "DP to DP binding is not supported: can't bind %x to %x",
+		LOG_ERR("DP to DP binding is not supported: can't bind %x to %x",
 		       src_id, sink_id);
 		return IPC4_INVALID_REQUEST;
 	}
@@ -786,7 +786,7 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 	 * cached state but the flag in the coherent module memory.
 	 */
 	if (dp && dp->mod && dp->mod->priv.resources.interim) {
-		tr_err(&ipc_tr, "can't bind %x to %x: DP module pipeline %u already complete",
+		LOG_ERR("can't bind %x to %x: DP module pipeline %u already complete",
 		       src_id, sink_id, dp->ipc_config.pipeline_id);
 		return IPC4_INVALID_REQUEST;
 	}
@@ -813,7 +813,7 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 #if !CONFIG_CROSS_CORE_STREAM
 	/* reject early: the remote attribute/bind calls below are privileged */
 	if (cross_core_bind) {
-		tr_err(&ipc_tr, "Cross-core binding is disabled: can't bind %x to %x",
+		LOG_ERR("Cross-core binding is disabled: can't bind %x to %x",
 		       src_id, sink_id);
 		return IPC4_INVALID_REQUEST;
 	}
@@ -840,7 +840,7 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 		ret = comp_get_attribute(source, COMP_ATTR_BASE_CONFIG, &source_src_cfg);
 
 		if (ret < 0) {
-			tr_err(&ipc_tr, "failed to get base config for src module %#x",
+			LOG_ERR("failed to get base config for src module %#x",
 			       dev_comp_id(source));
 			return IPC4_FAILURE;
 		}
@@ -859,7 +859,7 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 	if (!ibs) {
 		ret = comp_get_attribute(sink, COMP_ATTR_BASE_CONFIG, &sink_src_cfg);
 		if (ret < 0) {
-			tr_err(&ipc_tr, "failed to get base config for sink module %#x",
+			LOG_ERR("failed to get base config for sink module %#x",
 			       dev_comp_id(sink));
 			return IPC4_FAILURE;
 		}
@@ -887,7 +887,7 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 	buffer = ipc4_create_buffer(source, cross_core_bind, shared_buffer, buf_size,
 				    bu->extension.r.src_queue, bu->extension.r.dst_queue, alloc);
 	if (!buffer) {
-		tr_err(&ipc_tr, "failed to allocate buffer to bind %#x to %#x", src_id, sink_id);
+		LOG_ERR("failed to allocate buffer to bind %#x to %#x", src_id, sink_id);
 		return IPC4_OUT_OF_MEMORY;
 	}
 
@@ -964,14 +964,14 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 	ret = comp_buffer_connect(source, source->ipc_config.core, buffer,
 				  PPL_CONN_DIR_COMP_TO_BUFFER);
 	if (ret < 0) {
-		tr_err(&ipc_tr, "failed to connect src %#x to internal buffer", src_id);
+		LOG_ERR("failed to connect src %#x to internal buffer", src_id);
 		goto free;
 	}
 
 	ret = comp_buffer_connect(sink, sink->ipc_config.core, buffer,
 				  PPL_CONN_DIR_BUFFER_TO_COMP);
 	if (ret < 0) {
-		tr_err(&ipc_tr, "failed to connect internal buffer to sink %#x", sink_id);
+		LOG_ERR("failed to connect internal buffer to sink %#x", sink_id);
 		goto e_sink_connect;
 	}
 
@@ -1051,7 +1051,7 @@ __cold int ipc4_comp_disconnect(struct ipc *ipc, const struct ipc4_module_bind_u
 	src = ipc4_get_comp_dev(src_id);
 	sink = ipc4_get_comp_dev(sink_id);
 	if (!src || !sink) {
-		tr_err(&ipc_tr, "failed to find src %x, or dst %x", src_id, sink_id);
+		LOG_ERR("failed to find src %x, or dst %x", src_id, sink_id);
 		return IPC4_INVALID_RESOURCE_ID;
 	}
 
@@ -1083,7 +1083,7 @@ __cold int ipc4_comp_disconnect(struct ipc *ipc, const struct ipc4_module_bind_u
 	 * to free, while unbinding an unrelated component instead.
 	 */
 	if (comp_buffer_get_sink_component(buffer) != sink) {
-		tr_err(&ipc_tr, "buffer %#x is not connected to sink %#x", buffer_id, sink_id);
+		LOG_ERR("buffer %#x is not connected to sink %#x", buffer_id, sink_id);
 		return IPC4_INVALID_RESOURCE_ID;
 	}
 
@@ -1109,7 +1109,7 @@ __cold int ipc4_comp_disconnect(struct ipc *ipc, const struct ipc4_module_bind_u
 				return IPC4_FAILURE;
 			}
 #else
-		tr_err(&ipc_tr, "Cross-core binding is disabled");
+		LOG_ERR("Cross-core binding is disabled");
 		ll_unblock(src, sink, flags);
 		return IPC4_FAILURE;
 #endif /* CONFIG_CROSS_CORE_STREAM */
@@ -1226,7 +1226,7 @@ __cold int ipc4_add_comp_dev_as(struct comp_dev *dev, uint32_t id, uint32_t core
 	/* check id for duplicates */
 	icd = ipc_get_comp_by_id(ipc, id);
 	if (icd) {
-		tr_err(&ipc_tr, "ipc: duplicate component ID");
+		LOG_ERR("ipc: duplicate component ID");
 		return IPC4_INVALID_RESOURCE_ID;
 	}
 
@@ -1234,7 +1234,7 @@ __cold int ipc4_add_comp_dev_as(struct comp_dev *dev, uint32_t id, uint32_t core
 	icd = sof_heap_alloc(sof_sys_user_heap_get(), SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
 			     sizeof(struct ipc_comp_dev), 0);
 	if (!icd) {
-		tr_err(&ipc_tr, "alloc failed");
+		LOG_ERR("alloc failed");
 		return IPC4_OUT_OF_MEMORY;
 	}
 	memset(icd, 0, sizeof(*icd));
@@ -1244,7 +1244,7 @@ __cold int ipc4_add_comp_dev_as(struct comp_dev *dev, uint32_t id, uint32_t core
 	icd->core = core;
 	icd->id = id;
 
-	tr_dbg(&ipc_tr, "add comp 0x%x", icd->id);
+	LOG_DBG("add comp 0x%x", icd->id);
 	/* add new component to the list */
 	list_item_append(&icd->list, &ipc->comp_list);
 	telemetry_notify_pipeline_change();
@@ -1367,7 +1367,7 @@ __cold int ipc4_find_all_dma_configs_tlvs_only(struct ipc_config_dai *dai,
 		 * TLV header fits, so end_addr - tlvs->value does not underflow.
 		 */
 		if (tlvs->length > end_addr - (uintptr_t)tlvs->value) {
-			tr_err(&ipc_tr, "Unexpected TLV length %u: exceeds buffer size", tlvs->length);
+			LOG_ERR("Unexpected TLV length %u: exceeds buffer size", tlvs->length);
 			return IPC4_INVALID_REQUEST;
 		}
 
@@ -1376,7 +1376,7 @@ __cold int ipc4_find_all_dma_configs_tlvs_only(struct ipc_config_dai *dai,
 			continue;
 
 		if (count >= GTW_DMA_DEVICE_MAX_COUNT) {
-			tr_err(&ipc_tr, "Unexpected DMA config count %d, max %d",
+			LOG_ERR("Unexpected DMA config count %d, max %d",
 			       count, GTW_DMA_DEVICE_MAX_COUNT);
 			return IPC4_INVALID_REQUEST;
 		}
@@ -1385,7 +1385,7 @@ __cold int ipc4_find_all_dma_configs_tlvs_only(struct ipc_config_dai *dai,
 	}
 
 	if (count == 0) {
-		tr_err(&ipc_tr, "No DMA config found");
+		LOG_ERR("No DMA config found");
 		return IPC4_INVALID_REQUEST;
 	}
 
@@ -1416,7 +1416,7 @@ __cold int ipc4_find_dma_config_multiple(struct ipc_config_dai *dai, uint8_t *da
 		uint32_t device_count = dma_cfg->channel_map.device_count;
 
 		if (device_count > GTW_DMA_DEVICE_MAX_COUNT) {
-			tr_err(&ipc_tr, "device_count %u exceeds max %u",
+			LOG_ERR("device_count %u exceeds max %u",
 			       device_count, GTW_DMA_DEVICE_MAX_COUNT);
 			return IPC4_INVALID_REQUEST;
 		}

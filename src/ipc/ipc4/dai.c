@@ -149,7 +149,7 @@ int dai_config_dma_channel(struct dai_data *dd, struct comp_dev *dev, const void
 #endif
 	default:
 		/* other types of DAIs not handled for now */
-		comp_err(dev, "Unknown dai type %d", dai->type);
+		LOG_ERR_COMP(dev, "Unknown dai type %d", dai->type);
 		channel = SOF_DMA_CHAN_INVALID;
 		break;
 	}
@@ -164,16 +164,16 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 	struct dai *dai_p = dd->dai;
 
 	if (!dai) {
-		comp_err(dev, "no dai!\n");
+		LOG_ERR_COMP(dev, "no dai!\n");
 		return -EINVAL;
 	}
 
-	comp_dbg(dev, "dai_data_config() dai type = %d index = %d dd %p",
+	LOG_DBG_COMP(dev, "dai_data_config() dai type = %d index = %d dd %p",
 		 dai->type, dai->dai_index, dd);
 
 	/* cannot configure DAI while active */
 	if (dev->state == COMP_STATE_ACTIVE) {
-		comp_info(dev, "Component is in active state.");
+		LOG_INF_COMP(dev, "Component is in active state.");
 		return 0;
 	}
 
@@ -185,7 +185,7 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 	case SOF_DAI_INTEL_DMIC:
 		/* Depth is passed by DMIC driver that retrieves it from blob */
 		dd->config.burst_elems = dai_get_fifo_depth(dd->dai, dai->direction);
-		comp_dbg(dev, "dai_data_config() burst_elems = %d", dd->config.burst_elems);
+		LOG_DBG_COMP(dev, "dai_data_config() burst_elems = %d", dd->config.burst_elems);
 		break;
 	case SOF_DAI_INTEL_HDA:
 		break;
@@ -198,7 +198,7 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 
 		dd->config.burst_elems = dai_get_fifo_depth(dd->dai, dai->direction);
 
-		comp_dbg(dev, "dai_data_config() SOF_DAI_INTEL_ALH dev->ipc_config.frame_fmt: %d, stream_id: %d",
+		LOG_DBG_COMP(dev, "dai_data_config() SOF_DAI_INTEL_ALH dev->ipc_config.frame_fmt: %d, stream_id: %d",
 			 dev->ipc_config.frame_fmt, dd->stream_id);
 
 		break;
@@ -208,7 +208,7 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 						 &dd->uaol.stream_id);
 
 		if (ret < 0) {
-			comp_err(dev, "Failed to get UAOL stream id: %d", ret);
+			LOG_ERR_COMP(dev, "Failed to get UAOL stream id: %d", ret);
 			return ret;
 		}
 		break;
@@ -216,7 +216,7 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 #endif
 	default:
 		/* other types of DAIs not handled for now */
-		comp_warn(dev, "Unknown dai type %d", dai->type);
+		LOG_WRN_COMP(dev, "Unknown dai type %d", dai->type);
 		return -EINVAL;
 	}
 
@@ -239,7 +239,7 @@ void dai_dma_release(struct dai_data *dd, struct comp_dev *dev)
 
 	/* cannot configure DAI while active */
 	if (dev->state == COMP_STATE_ACTIVE) {
-		comp_info(dev, "Component is in active state. Ignore resetting");
+		LOG_INF_COMP(dev, "Component is in active state. Ignore resetting");
 		return;
 	}
 
@@ -333,7 +333,7 @@ static int dai_get_unused_llp_slot(struct comp_dev *dev,
 	}
 
 	if (i >= max_slot) {
-		comp_err(dev, "can't find free slot");
+		LOG_ERR_COMP(dev, "can't find free slot");
 		ret = sys_mutex_unlock(&llp_reading_slots_lock);
 		assert(!ret);
 		return -EINVAL;
@@ -364,7 +364,7 @@ static int dai_init_llp_info(struct dai_data *dd, struct comp_dev *dev)
 
 	/* don't support more gateway like EVAD */
 	if (node.f.dma_type >= ipc4_max_connector_node_id_type) {
-		comp_err(dev, "unsupported gateway %d", (int)node.f.dma_type);
+		LOG_ERR_COMP(dev, "unsupported gateway %d", (int)node.f.dma_type);
 		return -EINVAL;
 	}
 
@@ -392,17 +392,17 @@ __cold int dai_config(struct dai_data *dd, struct comp_dev *dev,
 	    dd->ipc_config.type != common_config->type)
 		return 0;
 
-	comp_info(dev, "dai type = %d index = %d dd %p",
+	LOG_INF_COMP(dev, "dai type = %d index = %d dd %p",
 		  common_config->type, common_config->dai_index, dd);
 
 	/* cannot configure DAI while active */
 	if (dev->state == COMP_STATE_ACTIVE) {
-		comp_info(dev, "Component is in active state. Ignore config");
+		LOG_INF_COMP(dev, "Component is in active state. Ignore config");
 		return 0;
 	}
 
 	if (dd->chan_index >= 0) {
-		comp_info(dev, "Configured. dma channel index %d, ignore...",
+		LOG_INF_COMP(dev, "Configured. dma channel index %d, ignore...",
 			  dd->chan_index);
 		return 0;
 	}
@@ -426,7 +426,7 @@ __cold int dai_config(struct dai_data *dd, struct comp_dev *dev,
 		size = sizeof(*copier_cfg);
 		dd->dai_spec_config = sof_heap_alloc(dd->alloc_ctx.heap, SOF_MEM_FLAG_USER, size, 0);
 		if (!dd->dai_spec_config) {
-			comp_err(dev, "No memory for size %d", size);
+			LOG_ERR_COMP(dev, "No memory for size %d", size);
 			return -ENOMEM;
 		}
 
