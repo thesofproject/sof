@@ -20,7 +20,6 @@
 
 #include <sof/trace/trace.h>
 
-extern struct tr_ctx zephyr_tr;
 
 static inline int interrupt_register(uint32_t irq, void(*handler)(void *arg), void *arg)
 {
@@ -29,7 +28,7 @@ static inline int interrupt_register(uint32_t irq, void(*handler)(void *arg), vo
 					arg, 0);
 #else
 	LOG_MODULE_DECLARE(zephyr, CONFIG_SOF_LOG_LEVEL);
-	tr_err(&zephyr_tr, "Cannot register handler for IRQ %u: dynamic IRQs are disabled",
+	LOG_ERR("Cannot register handler for IRQ %u: dynamic IRQs are disabled",
 		irq);
 	return -EOPNOTSUPP;
 #endif

@@ -58,7 +58,6 @@ struct vmh_heap *virtual_buffers_heap;
 
 LOG_MODULE_REGISTER(mem_allocator, CONFIG_SOF_LOG_LEVEL);
 
-extern struct tr_ctx zephyr_tr;
 
 /*
  * Memory - Create Zephyr HEAP for SOF.
@@ -292,7 +291,7 @@ static void *l3_heap_alloc_aligned(struct k_heap *h, size_t min_align, size_t by
 	struct sys_memory_stats stats;
 #endif
 	if (!cpu_is_primary(arch_proc_id())) {
-		tr_err(&zephyr_tr, "L3_HEAP available only for primary core!");
+		LOG_ERR("L3_HEAP available only for primary core!");
 		telemetry_notify_mem_alloc_fail(SOF_TEL_HEAP_L3_IMR);
 		return NULL;
 	}
@@ -312,7 +311,7 @@ static void *l3_heap_alloc_aligned(struct k_heap *h, size_t min_align, size_t by
 
 #if CONFIG_SYS_HEAP_RUNTIME_STATS && CONFIG_IPC_MAJOR_4
 	sys_heap_runtime_stats_get(&h->heap, &stats);
-	tr_dbg(&zephyr_tr, "heap allocated: %u free: %u max allocated: %u",
+	LOG_DBG("heap allocated: %u free: %u max allocated: %u",
 		stats.allocated_bytes, stats.free_bytes, stats.max_allocated_bytes);
 #endif
 
@@ -322,7 +321,7 @@ static void *l3_heap_alloc_aligned(struct k_heap *h, size_t min_align, size_t by
 static void l3_heap_free(struct k_heap *h, void *mem)
 {
 	if (!cpu_is_primary(arch_proc_id())) {
-		tr_err(&zephyr_tr, "L3_HEAP available only for primary core!");
+		LOG_ERR("L3_HEAP available only for primary core!");
 		return;
 	}
 
@@ -386,7 +385,7 @@ static void virtual_heap_free(void *ptr)
 
 	ret = vmh_free(virtual_buffers_heap, ptr);
 	if (ret) {
-		tr_err(&zephyr_tr, "Unable to free %p! %d", ptr, ret);
+		LOG_ERR("Unable to free %p! %d", ptr, ret);
 		k_panic();
 	}
 }
@@ -424,7 +423,7 @@ static int virtual_heap_init(void)
 
 	virtual_buffers_heap = vmh_init_heap(&static_hp_buffers, false);
 	if (!virtual_buffers_heap) {
-		tr_err(&zephyr_tr, "Unable to init virtual heap");
+		LOG_ERR("Unable to init virtual heap");
 		return -ENOMEM;
 	}
 
@@ -453,7 +452,7 @@ static void *vpage_heap_alloc(uint32_t flags, size_t bytes, uint32_t align)
 	if (!mem)
 		return NULL;
 
-	tr_warn(&zephyr_tr, "system heap allocation of %zu bytes backed by vpages", bytes);
+	LOG_WRN("system heap allocation of %zu bytes backed by vpages", bytes);
 
 	if (flags & SOF_MEM_FLAG_COHERENT)
 		mem = sys_cache_uncached_ptr_get((__sparse_force void __sparse_cache *)mem);
@@ -530,7 +529,7 @@ static void *heap_alloc_aligned(struct k_heap *h, size_t min_align, size_t bytes
 
 #if CONFIG_SYS_HEAP_RUNTIME_STATS && CONFIG_IPC_MAJOR_4
 	sys_heap_runtime_stats_get(&h->heap, &stats);
-	tr_dbg(&zephyr_tr, "heap allocated: %u free: %u max allocated: %u",
+	LOG_DBG("heap allocated: %u free: %u max allocated: %u",
 		stats.allocated_bytes, stats.free_bytes, stats.max_allocated_bytes);
 #endif
 
@@ -584,7 +583,7 @@ void *rmalloc_align(uint32_t flags, size_t bytes, uint32_t alignment)
 	void *raw;
 
 	if (bytes > 16 * 1024 * 1024) {
-		tr_err(&zephyr_tr, "rmalloc_align: requested %zu bytes exceeds 16MB limit", bytes);
+		LOG_ERR("rmalloc_align: requested %zu bytes exceeds 16MB limit", bytes);
 		return NULL;
 	}
 
@@ -708,7 +707,7 @@ void *rmalloc_align(uint32_t flags, size_t bytes, uint32_t alignment)
 		heap = &l3_heap;
 		/* Uncached L3_HEAP should not be used */
 		if (flags & SOF_MEM_FLAG_COHERENT) {
-			tr_err(&zephyr_tr, "L3_HEAP available for cached addresses only!");
+			LOG_ERR("L3_HEAP available for cached addresses only!");
 			return NULL;
 		}
 		ptr = (__sparse_force void *)l3_heap_alloc_aligned(heap, alignment, bytes);
@@ -733,7 +732,7 @@ void *rmalloc_align(uint32_t flags, size_t bytes, uint32_t alignment)
 
 #if CONFIG_VIRTUAL_HEAP
 	if (!ptr && heap == &sof_heap && virtual_buffers_heap) {
-		tr_warn(&zephyr_tr, "system heap allocation of %zu failed, trying VMH", bytes);
+		LOG_WRN("system heap allocation of %zu failed, trying VMH", bytes);
 		ptr = virtual_heap_alloc(virtual_buffers_heap, flags, bytes, alignment);
 	}
 #endif
@@ -764,7 +763,7 @@ void *rbrealloc_align(void *ptr, uint32_t flags, size_t bytes,
 	/* Original version returns NULL without freeing this memory */
 	if (!bytes) {
 		/* TODO: Should we call rfree(ptr); */
-		tr_err(&zephyr_tr, "realloc failed for 0 bytes");
+		LOG_ERR("realloc failed for 0 bytes");
 		return NULL;
 	}
 
@@ -777,7 +776,7 @@ void *rbrealloc_align(void *ptr, uint32_t flags, size_t bytes,
 
 	rfree(ptr);
 
-	tr_dbg(&zephyr_tr, "rbealloc: new ptr %p", new_ptr);
+	LOG_DBG("rbealloc: new ptr %p", new_ptr);
 
 	return new_ptr;
 }
@@ -814,7 +813,7 @@ void *rballoc_align(uint32_t flags, size_t bytes, uint32_t align)
 		heap = &l3_heap;
 		return (__sparse_force void *)l3_heap_alloc_aligned(heap, align, bytes);
 #else
-		tr_err(&zephyr_tr, "L3_HEAP not available.");
+		LOG_ERR("L3_HEAP not available.");
 		return NULL;
 #endif
 #if CONFIG_SOF_USERSPACE_USE_SHARED_HEAP
@@ -900,7 +899,7 @@ static void ll_heap_kernel_refuse(const char *op, const void *ptr, size_t bytes,
 {
 	struct k_thread *thread = k_current_get();
 
-	tr_err(&zephyr_tr, "LL user heap %s in kernel mode refused, thread %s: %p %zu bytes, caller %p",
+	LOG_ERR("LL user heap %s in kernel mode refused, thread %s: %p %zu bytes, caller %p",
 	       op, k_thread_name_get(thread) ? k_thread_name_get(thread) : "?", ptr, bytes,
 	       caller);
 }
@@ -946,7 +945,7 @@ void *z_impl_sof_heap_alloc(struct k_heap *heap, uint32_t flags, size_t bytes,
 
 #if CONFIG_VIRTUAL_HEAP
 	if (!ptr && heap == &sof_heap && virtual_buffers_heap) {
-		tr_warn(&zephyr_tr, "system heap allocation of %zu failed, trying VMH", bytes);
+		LOG_WRN("system heap allocation of %zu failed, trying VMH", bytes);
 		ptr = virtual_heap_alloc(virtual_buffers_heap, flags, bytes, alignment);
 	}
 #endif
@@ -968,7 +967,7 @@ void z_impl_sof_heap_free(struct k_heap *heap, void *addr)
 	 */
 	if (addr && (zephyr_ll_karea_contains(ZEPHYR_LL_KAREA_RW, addr, 1) ||
 		     zephyr_ll_karea_contains(ZEPHYR_LL_KAREA_RO, addr, 1))) {
-		tr_err(&zephyr_tr, "%p is in a kernel LL area, not freed", addr);
+		LOG_ERR("%p is in a kernel LL area, not freed", addr);
 		return;
 	}
 

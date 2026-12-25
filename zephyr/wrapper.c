@@ -47,7 +47,6 @@ extern K_KERNEL_STACK_ARRAY_DEFINE(z_interrupt_stacks, CONFIG_MP_MAX_NUM_CPUS,
 
 SOF_DEFINE_REG_UUID(zephyr);
 
-DECLARE_TR_CTX(zephyr_tr, SOF_UUID(zephyr_uuid), LOG_LEVEL_INFO);
 
 /*
  * Interrupts.
@@ -61,7 +60,7 @@ int interrupt_register(uint32_t irq, void(*handler)(void *arg), void *arg)
 	return arch_irq_connect_dynamic(irq, 0, (void (*)(const void *))handler,
 					arg, 0);
 #else
-	tr_err(&zephyr_tr, "Cannot register handler for IRQ %u: dynamic IRQs are disabled",
+	LOG_ERR("Cannot register handler for IRQ %u: dynamic IRQs are disabled",
 		irq);
 	return -EOPNOTSUPP;
 #endif
