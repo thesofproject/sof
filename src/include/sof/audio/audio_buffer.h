@@ -25,8 +25,11 @@
 /** \name Buffer type identifiers
  *  @{
  */
-#define BUFFER_TYPE_LEGACY_BUFFER 1	/**< Legacy comp_buffer type (pipeline 1.0) */
-#define BUFFER_TYPE_RING_BUFFER 2	/**< Lockless async circular ring buffer type (cross-core) */
+#define BUFFER_TYPE_LEGACY_BUFFER 1		/**< Legacy comp_buffer type (pipeline 1.0) */
+#define BUFFER_TYPE_RING_BUFFER 2		/**< Lockless async circular ring buffer type (cross-core) */
+#define BUFFER_TYPE_SHARED_BUFFER 3		/**< Pipeline-shared D$-hot ping-pong linear buffer (LL) */
+#define BUFFER_TYPE_SHARED_BUFFER_RETENTION 4	/**< Shared linear buffer with tail retention clipboard */
+#define BUFFER_TYPE_LINEAR_RING_BUFFER 5	/**< Lockless cross-core ring buffer with linear spans */
 /** @}*/
 
 /* forward def */
