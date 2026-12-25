@@ -431,4 +431,34 @@ size_t ffmpeg_dec_heap_lastfail(void); /*DBG*/
 #endif
 #endif
 
+/*
+ * ALSA PCM format codes placed into snd_codec.format by tinycompress
+ * crecord -F when capturing compressed streams (not present in Zephyr
+ * IPC headers, which only carry SND_AUDIOSTREAMFORMAT_* stream formats).
+ */
+#define FFMPEG_ENC_ALSA_PCM_FORMAT_S16_LE	2U
+#define FFMPEG_ENC_ALSA_PCM_FORMAT_S32_LE	10U
+
+#ifdef SND_AUDIOSTREAMFORMAT_RAW
+/**
+ * ffmpeg_enc_normalize_stream_format() - Translate crecord PCM format codes.
+ * @format: Raw value from snd_codec.format.
+ *
+ * tinycompress crecord -F places ALSA SNDRV_PCM_FORMAT_S16_LE (2) or
+ * SNDRV_PCM_FORMAT_S32_LE (10) in codec.format; translate those to
+ * SND_AUDIOSTREAMFORMAT_RAW at the validation boundary so downstream code
+ * only sees stream formats.
+ *
+ * Return: Normalized SND_AUDIOSTREAMFORMAT_* value.
+ */
+static inline uint32_t ffmpeg_enc_normalize_stream_format(uint32_t format)
+{
+	if (format == FFMPEG_ENC_ALSA_PCM_FORMAT_S16_LE ||
+	    format == FFMPEG_ENC_ALSA_PCM_FORMAT_S32_LE)
+		return SND_AUDIOSTREAMFORMAT_RAW;
+
+	return format;
+}
+#endif
+
 #endif /* __SOF_AUDIO_FFMPEG_DEC_H__ */
