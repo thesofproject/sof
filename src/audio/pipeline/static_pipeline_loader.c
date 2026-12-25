@@ -1079,7 +1079,7 @@ static bool sof_static_comp_has_sink_source(const struct sof_static_topology *to
 		if (r->sink_comp_id == comp_id) {
 			struct sof_sink *sink = audio_buffer_get_sink(&buf->audio_buffer);
 
-			if (sink && sink_get_state(sink) != COMP_STATE_NOT_EXIST)
+			if (sink && sink_get_comp_state(sink) != COMP_STATE_NOT_EXIST)
 				return true;
 		}
 	}

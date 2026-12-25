@@ -266,7 +266,7 @@ static int demux_process(struct processing_module *mod,
 	 */
 	frames = source_get_data_frames_available(source);
 	for (i = 0; i < num_of_sinks; i++) {
-		if (sink_get_state(sinks[i]) != dev->state) {
+		if (sink_get_comp_state(sinks[i]) != dev->state) {
 			comp_warn(dev, "the sink %d has diffrent state, culd not process", i);
 			continue;
 		}
@@ -295,7 +295,7 @@ static int demux_process(struct processing_module *mod,
 		struct mux_look_up *look_up;
 
 		/* skip sinks that are not in the same state as the component */
-		if (sink_get_state(sink) != dev->state) {
+		if (sink_get_comp_state(sink) != dev->state) {
 			continue;
 		}
 
@@ -442,7 +442,6 @@ static int mux_process(struct processing_module *mod,
 
 static int mux_reset(struct processing_module *mod)
 {
-	struct comp_buffer *source;
 	struct comp_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 	int dir = dev->pipeline->source_comp->direction;
@@ -450,8 +449,8 @@ static int mux_reset(struct processing_module *mod)
 	comp_dbg(dev, "entry");
 
 	if (dir == SOF_IPC_STREAM_PLAYBACK) {
-		comp_dev_for_each_producer(dev, source) {
-			int state = comp_buffer_get_source_state(source);
+		for (int i = 0; i < mod->num_of_sources; i++) {
+			int state = source_get_comp_state(mod->sources[i]);
 
 			/* only mux the sources with the same state with mux */
 			if (state > COMP_STATE_READY)

@@ -13,6 +13,7 @@ void sink_init(struct sof_sink *sink, const struct sink_ops *ops,
 {
 	sink->ops = ops;
 	sink->audio_stream_params = audio_stream_params;
+	sink->probe = NULL;
 }
 
 size_t sink_get_num_of_processed_bytes(struct sof_sink *sink)

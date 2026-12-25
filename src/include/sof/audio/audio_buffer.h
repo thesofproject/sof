@@ -438,6 +438,20 @@ int audio_buffer_sink_set_alignment_constants(struct sof_sink *sink,
  */
 uint32_t audio_buffer_sink_get_lft(struct sof_sink *sink);
 
+/**
+ * \brief Get state of the component consuming from this buffer's source interface.
+ * \param[in] sink Pointer to sink interface.
+ * \return Component state (COMP_STATE_*), or COMP_STATE_NOT_EXIST if unbound.
+ */
+int audio_buffer_sink_get_state(struct sof_sink *sink);
+
+/**
+ * \brief Get state of the component producing to this buffer's sink interface.
+ * \param[in] source Pointer to source interface.
+ * \return Component state (COMP_STATE_*), or COMP_STATE_NOT_EXIST if unbound.
+ */
+int audio_buffer_source_get_state(struct sof_source *source);
+
 /** @}*/
 
 #endif /* __SOF_AUDIO_BUFFER__ */
