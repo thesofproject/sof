@@ -78,6 +78,17 @@ static inline void sa_write_sample_f32(uint8_t *ptr, enum sof_ipc_frame fmt, flo
 	}
 }
 
+static inline uint32_t sa_read_ccount(void)
+{
+#if defined(__XTENSA__)
+	uint32_t c;
+	__asm__ volatile("rsr.ccount %0" : "=a"(c));
+	return c;
+#else
+	return 0;
+#endif
+}
+
 static inline size_t sa_sample_bytes(enum sof_ipc_frame fmt)
 {
 	return (fmt == SOF_IPC_FRAME_S16_LE) ? 2U : 4U;
@@ -142,23 +153,28 @@ static int sa_mod_prepare(struct processing_module *mod,
 	cd->in_fill = 0;
 	cd->out_read = 0;
 	cd->out_avail = 0;
+	cd->prof_cycles_sum = 0;
+	cd->prof_cycles_max = 0;
+	cd->prof_blocks = 0;
 	memset(cd->in_accum, 0, sizeof(cd->in_accum));
 	memset(cd->out_accum, 0, sizeof(cd->out_accum));
 
 	comp_info(mod->dev, "steamaudio: prepare start rate=%d in_ch=%d out_ch=%d",
 		  cd->sample_rate, cd->in_channels, cd->out_channels);
 
+	uint32_t t0 = sa_read_ccount();
 	ret = steamaudio_backend.configure(mod, cd->sample_rate,
 					   STEAMAUDIO_BLOCK_FRAMES,
 					   cd->in_channels);
+	uint32_t prep_cycles = sa_read_ccount() - t0;
 	if (ret < 0) {
 		comp_err(mod->dev, "steamaudio: backend configure failed (%d)", ret);
 		return ret;
 	}
 
-	comp_info(mod->dev, "steamaudio: prepared rate=%d in_ch=%d out_ch=%d fmt=%d/%d",
+	comp_info(mod->dev, "steamaudio: prepared rate=%d in_ch=%d out_ch=%d fmt=%d/%d prep_cycles=%u",
 		  cd->sample_rate, cd->in_channels, cd->out_channels,
-		  cd->in_fmt, cd->out_fmt);
+		  cd->in_fmt, cd->out_fmt, prep_cycles);
 	return 0;
 }
 
@@ -220,8 +236,29 @@ static int sa_mod_process(struct processing_module *mod,
 
 		/* Run Valve Steam Audio block when 128 frames are ready */
 		if (cd->in_fill >= STEAMAUDIO_BLOCK_FRAMES) {
+			uint32_t c0 = sa_read_ccount();
 			steamaudio_backend.process(mod, cd->in_accum, cd->in_channels,
 						   cd->out_accum, STEAMAUDIO_BLOCK_FRAMES);
+			uint32_t cyc = sa_read_ccount() - c0;
+
+			cd->prof_cycles_sum += cyc;
+			if (cyc > cd->prof_cycles_max)
+				cd->prof_cycles_max = cyc;
+			cd->prof_blocks++;
+
+			/* Log MCPS summary every 375 blocks (~1.0s at 48kHz / 128-frame) */
+			if (cd->prof_blocks >= 375) {
+				uint32_t avg = (uint32_t)(cd->prof_cycles_sum / cd->prof_blocks);
+				uint32_t mcps_x100 = (uint32_t)(((uint64_t)avg * 375ULL) / 10000ULL);
+				comp_info(mod->dev,
+					  "steamaudio: perf avg_cyc=%u max_cyc=%u mcps=%u.%02u (375 blks)",
+					  avg, cd->prof_cycles_max,
+					  mcps_x100 / 100U, mcps_x100 % 100U);
+				cd->prof_cycles_sum = 0;
+				cd->prof_cycles_max = 0;
+				cd->prof_blocks = 0;
+			}
+
 			cd->in_fill = 0;
 			cd->out_read = 0;
 			cd->out_avail = STEAMAUDIO_BLOCK_FRAMES;

@@ -49,6 +49,11 @@ struct steamaudio_comp_data {
 	int in_fill;
 	int out_read;
 	int out_avail;
+
+	/* CCOUNT cycle profiling */
+	uint64_t prof_cycles_sum;
+	uint32_t prof_cycles_max;
+	uint32_t prof_blocks;
 };
 
 #endif /* __SOF_AUDIO_STEAMAUDIO_H__ */

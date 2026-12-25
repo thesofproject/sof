@@ -53,6 +53,30 @@ set(_sa_mod_dir "${CMAKE_CURRENT_LIST_DIR}")
 set(_sa_core_dir "${SOF_STEAMAUDIO_SRC_DIR}/core/src/core")
 set(_sa_pffft_dir "${SOF_PFFFT_SRC_DIR}")
 
+# Auto-detect SOF LLVM/Clang Xtensa compiler for hardware FPU / HiFi codegen
+# on ACE 1.5 (HiFi 4) / ACE 3.0 (HiFi 5) even when Zephyr base firmware uses GCC.
+set(_sa_use_clang FALSE)
+set(_sa_c_compiler "${CMAKE_C_COMPILER}")
+set(_sa_cxx_compiler "${CMAKE_CXX_COMPILER}")
+if(NOT _sa_cxx_compiler)
+  set(_sa_cxx_compiler "${CMAKE_C_COMPILER}")
+endif()
+
+if("${ARCH}" STREQUAL "xtensa")
+  if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+    set(_sa_use_clang TRUE)
+  elseif(NOT DEFINED STEAMAUDIO_DISABLE_CLANG_FPU OR NOT STEAMAUDIO_DISABLE_CLANG_FPU)
+    foreach(_cand_dir "/home/lrg/work/llvm-project/build/bin" "/opt/sof-llvm/bin")
+      if(EXISTS "${_cand_dir}/clang++" AND EXISTS "${_cand_dir}/clang")
+        set(_sa_c_compiler "${_cand_dir}/clang")
+        set(_sa_cxx_compiler "${_cand_dir}/clang++")
+        set(_sa_use_clang TRUE)
+        break()
+      endif()
+    endforeach()
+  endif()
+endif()
+
 if("${ARCH}" STREQUAL "xtensa")
   if(CONFIG_LLEXT_BUILD_PIC)
     set(_sa_arch_flags "-fPIC -mlongcalls -mtext-section-literals")
@@ -64,8 +88,8 @@ else()
 endif()
 
 set(_sa_clang_fp_flags "")
-if("${ARCH}" STREQUAL "xtensa" AND CMAKE_C_COMPILER_ID MATCHES "Clang")
-  if(CMAKE_C_COMPILER_TARGET)
+if("${ARCH}" STREQUAL "xtensa" AND _sa_use_clang)
+  if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND CMAKE_C_COMPILER_TARGET)
     set(_sa_target_flag "--target=${CMAKE_C_COMPILER_TARGET}")
   else()
     set(_sa_target_flag "--target=xtensa")
@@ -83,7 +107,7 @@ if("${ARCH}" STREQUAL "xtensa" AND CMAKE_C_COMPILER_ID MATCHES "Clang")
     if("${CONFIG_SOC_TOOLCHAIN_NAME}" STREQUAL "intel_ace30_ptl")
       set(_sa_mcpu "intel_ace30_adsp")
     elseif("${CONFIG_SOC_TOOLCHAIN_NAME}" STREQUAL "intel_ace15_mtpm")
-      set(_sa_mcpu "intel_ace15_adsp")
+      set(_sa_mcpu "intel_ace15_mtpm")
     elseif("${CONFIG_SOC_TOOLCHAIN_NAME}" STREQUAL "intel_ace40")
       set(_sa_mcpu "intel_ace40_adsp")
     else()
@@ -94,9 +118,7 @@ if("${ARCH}" STREQUAL "xtensa" AND CMAKE_C_COMPILER_ID MATCHES "Clang")
   if(_sa_mcpu)
     set(_sa_arch_flags "${_sa_arch_flags} -mcpu=${_sa_mcpu}")
   endif()
-  if(NOT CONFIG_FPU)
-    set(_sa_clang_fp_flags "-Xclang -target-feature -Xclang -fp")
-  endif()
+  message(STATUS "steamaudio: building Valve DSP core with Clang (${_sa_cxx_compiler}, mcpu=${_sa_mcpu}, HW FPU)")
 endif()
 
 # Locate C++ stdlib headers when building on Xtensa without linking libstdc++.
@@ -151,7 +173,7 @@ endif()
 set(_sa_sysroot_inc "")
 if(CMAKE_SYSROOT)
   set(_sa_sysroot_inc "--sysroot=${CMAKE_SYSROOT}")
-elseif(CMAKE_C_COMPILER_ID MATCHES "Clang" AND _sdk_cxx_dir AND EXISTS "${_sdk_cxx_dir}/include")
+elseif(_sa_use_clang AND _sdk_cxx_dir AND EXISTS "${_sdk_cxx_dir}/include")
   set(_sa_sysroot_inc "--sysroot=${_sdk_cxx_dir}")
 endif()
 
@@ -165,12 +187,8 @@ set(_sa_pffft_srcs
   "${_sa_pffft_dir}/fftpack.c"
 )
 
-# Phase 1 Core Spatial DSP Set from unmodified Valve Steam Audio v4.8.1:
-# Direct + Binaural (built-in KEMAR) + Parametric Reverb + Ambisonics +
-# Panning + Virtual Surround + PFFFT
-set(_sa_cxx_srcs
-  "${_sa_mod_dir}/steamaudio_wrapper.cpp"
-  "${_sa_mod_dir}/steamaudio_shims.cpp"
+# Hot DSP kernels compiled with Clang HW-FPU (add.s/madd.s/mul.s/divn.s)
+set(_sa_dsp_cxx_srcs
   "${_sa_core_dir}/air_absorption.cpp"
   "${_sa_core_dir}/ambisonics_binaural_effect.cpp"
   "${_sa_core_dir}/ambisonics_decode_effect.cpp"
@@ -189,32 +207,39 @@ set(_sa_cxx_srcs
   "${_sa_core_dir}/distance_attenuation.cpp"
   "${_sa_core_dir}/eq_effect.cpp"
   "${_sa_core_dir}/gain_effect.cpp"
-  "${CMAKE_CURRENT_BINARY_DIR}/steamaudio_hrtf_48k.cpp"
-  "${_sa_core_dir}/hrtf_database.cpp"
-  "${_sa_core_dir}/hrtf_map.cpp"
-  "${_sa_core_dir}/hrtf_map_factory.cpp"
   "${_sa_core_dir}/iir.cpp"
-  "${_sa_core_dir}/log.cpp"
   "${_sa_core_dir}/math_functions.cpp"
-  "${_sa_core_dir}/memory_allocator.cpp"
   "${_sa_core_dir}/overlap_add_convolution_effect.cpp"
   "${_sa_core_dir}/panning_effect.cpp"
   "${_sa_core_dir}/pffft_fft.cpp"
-  "${_sa_core_dir}/profiler.cpp"
   "${_sa_core_dir}/reverb_effect.cpp"
-  "${_sa_core_dir}/sh.cpp"
-  "${_sa_core_dir}/sh/spherical_harmonics.cc"
-  "${_sa_core_dir}/speaker_layout.cpp"
   "${_sa_core_dir}/virtual_surround_effect.cpp"
   "${_sa_core_dir}/window_function.cpp"
 )
 
-string(JOIN " " _sa_pffft_srcs_str ${_sa_pffft_srcs})
-string(JOIN " " _sa_cxx_srcs_str ${_sa_cxx_srcs})
+# Control/init/STL-heavy files compiled with Zephyr toolchain CXX
+set(_sa_ctrl_cxx_srcs
+  "${_sa_mod_dir}/steamaudio_wrapper.cpp"
+  "${_sa_mod_dir}/steamaudio_shims.cpp"
+  "${CMAKE_CURRENT_BINARY_DIR}/steamaudio_hrtf_48k.cpp"
+  "${_sa_core_dir}/hrtf_database.cpp"
+  "${_sa_core_dir}/hrtf_map.cpp"
+  "${_sa_core_dir}/hrtf_map_factory.cpp"
+  "${_sa_core_dir}/log.cpp"
+  "${_sa_core_dir}/memory_allocator.cpp"
+  "${_sa_core_dir}/profiler.cpp"
+  "${_sa_core_dir}/sh.cpp"
+  "${_sa_core_dir}/sh/spherical_harmonics.cc"
+  "${_sa_core_dir}/speaker_layout.cpp"
+)
 
-set(_sa_cxx_compiler "${CMAKE_CXX_COMPILER}")
-if(NOT _sa_cxx_compiler)
-  set(_sa_cxx_compiler "${CMAKE_C_COMPILER}")
+string(JOIN " " _sa_pffft_srcs_str ${_sa_pffft_srcs})
+string(JOIN " " _sa_dsp_cxx_srcs_str ${_sa_dsp_cxx_srcs})
+string(JOIN " " _sa_ctrl_cxx_srcs_str ${_sa_ctrl_cxx_srcs})
+
+set(_sa_gcc_arch_flags "-fno-pic -fno-pie -mlongcalls -mtext-section-literals")
+if(CONFIG_LLEXT_BUILD_PIC)
+  set(_sa_gcc_arch_flags "-fPIC -mlongcalls -mtext-section-literals")
 endif()
 
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/steamaudio-build.sh.tmp"
@@ -228,21 +253,30 @@ mkdir -p \"\$OBJ\" \"\$INST/lib\" \"\$INST/include\"
 
 python3 \"${_sa_mod_dir}/gen_hrtf_48k.py\" \"${_sa_core_dir}/cipic_124.inl\" \"${CMAKE_CURRENT_BINARY_DIR}/steamaudio_hrtf_48k.cpp\"
 
-COMMON_FLAGS=\"-O3 ${_sa_arch_flags} ${_sa_clang_fp_flags} ${_sa_sysroot_inc} -DNDEBUG -D_GNU_SOURCE -DM_PI=3.14159265358979323846 -DPFFFT_SIMD_DISABLE -DIPL_DISABLE_SOFA\"
-INCS=\"-I${_sa_mod_dir}/shim_inc -I${_sa_mod_dir} -I${_sa_core_dir} -I${_sa_pffft_dir}\"
+COMMON_FLAGS=\"-O2 ${_sa_arch_flags} ${_sa_clang_fp_flags} ${_sa_sysroot_inc} -DNDEBUG -D_GNU_SOURCE -DM_PI=3.14159265358979323846 -DPFFFT_SIMD_DISABLE -DIPL_DISABLE_SOFA -DIPL_EMBEDDED_DSP\"
+GCC_COMMON_FLAGS=\"-O2 ${_sa_gcc_arch_flags} -DNDEBUG -D_GNU_SOURCE -DM_PI=3.14159265358979323846 -DPFFFT_SIMD_DISABLE -DIPL_DISABLE_SOFA -DIPL_EMBEDDED_DSP\"
+INCS=\"-I${_sa_mod_dir} -I${_sa_core_dir} -I${_sa_pffft_dir}\"
 CFLAGS=\"\$COMMON_FLAGS \$INCS -Dmalloc=sa_shim_malloc -Dcalloc=sa_shim_calloc -Drealloc=sa_shim_realloc -Dfree=sa_shim_free -Wno-unused-function -Wno-double-promotion\"
-CXXFLAGS=\"-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -include ${_sa_mod_dir}/steamaudio_preinc.h \$COMMON_FLAGS ${_sa_cxx_sys_inc} \$INCS -Wno-unused-function -Wno-double-promotion -Wno-deprecated-declarations -Wno-sign-compare -Wno-unused-variable -Wno-reorder\"
+DSP_CXXFLAGS=\"-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -include ${_sa_mod_dir}/steamaudio_preinc.h \$COMMON_FLAGS ${_sa_cxx_sys_inc} \$INCS -Wno-unused-function -Wno-double-promotion -Wno-deprecated-declarations -Wno-sign-compare -Wno-unused-variable -Wno-reorder\"
+CTRL_CXXFLAGS=\"-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -include ${_sa_mod_dir}/steamaudio_preinc.h \$GCC_COMMON_FLAGS \$INCS -Wno-unused-function -Wno-double-promotion -Wno-deprecated-declarations -Wno-sign-compare -Wno-unused-variable -Wno-reorder\"
 
 idx=0
 for f in ${_sa_pffft_srcs_str}; do
   bn=\$(basename \"\$f\" .c)
-  ${CMAKE_C_COMPILER} \$CFLAGS -c \"\$f\" -o \"\$OBJ/\${idx}_\${bn}.o\"
+  ${_sa_c_compiler} \$CFLAGS -c \"\$f\" -o \"\$OBJ/\${idx}_\${bn}.o\"
   idx=\$((idx + 1))
 done
 
-for f in ${_sa_cxx_srcs_str}; do
+for f in ${_sa_dsp_cxx_srcs_str}; do
   bn=\$(basename \"\$f\")
-  ${_sa_cxx_compiler} \$CXXFLAGS -c \"\$f\" -o \"\$OBJ/\${idx}_\${bn}.o\"
+  ${_sa_cxx_compiler} \$DSP_CXXFLAGS -c \"\$f\" -o \"\$OBJ/\${idx}_\${bn}.o\"
+  ${_sa_objcopy} -R .init_array -R .rela.init_array -R .xt.prop --globalize-symbol=_ZTVN3ipl7HRTFMapE \"\$OBJ/\${idx}_\${bn}.o\" 2>/dev/null || true
+  idx=\$((idx + 1))
+done
+
+for f in ${_sa_ctrl_cxx_srcs_str}; do
+  bn=\$(basename \"\$f\")
+  ${CMAKE_CXX_COMPILER} \$CTRL_CXXFLAGS -c \"\$f\" -o \"\$OBJ/\${idx}_\${bn}.o\"
   ${_sa_objcopy} -R .init_array -R .rela.init_array -R .xt.prop --globalize-symbol=_ZTVN3ipl7HRTFMapE \"\$OBJ/\${idx}_\${bn}.o\" 2>/dev/null || true
   idx=\$((idx + 1))
 done
@@ -267,7 +301,7 @@ add_custom_command(
   COMMAND sh "${CMAKE_CURRENT_BINARY_DIR}/steamaudio-build.sh"
   DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/steamaudio-build.sh"
           "${_sa_mod_dir}/steamaudio_preinc.h"
-          "${_sa_mod_dir}/shim_inc/arm_neon.h"
+          "${_sa_core_dir}/hifi_float4.h"
           "${_sa_mod_dir}/steamaudio_wrapper.h"
           "${_sa_mod_dir}/steamaudio_wrapper.cpp"
           "${_sa_mod_dir}/steamaudio_shims.cpp"
