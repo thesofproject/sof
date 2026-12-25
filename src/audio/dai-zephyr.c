@@ -1570,7 +1570,7 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 		dd->xrun = 1;
 		telemetry_update_dai_hot(dd, dev);
 
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case COMP_TRIGGER_STOP:
 		comp_dbg(dev, "STOP");
 /*

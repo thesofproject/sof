@@ -178,7 +178,7 @@ static inline struct dma_block_config *deep_copy_dma_blk_cfg_list(struct dma_con
 			if (K_SYSCALL_MEMORY_WRITE((void *)kern_next->dest_address,
 						   kern_next->block_size))
 				goto err;
-			COMPILER_FALLTHROUGH;
+			__fallthrough;
 		case MEMORY_TO_PERIPHERAL:
 		case MEMORY_TO_HOST:
 			if (K_SYSCALL_MEMORY_READ((void *)kern_next->source_address,

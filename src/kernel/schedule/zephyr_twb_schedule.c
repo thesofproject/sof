@@ -116,7 +116,7 @@ static enum task_state scheduler_twb_ll_tick(void *data)
 		case SOF_TASK_STATE_QUEUED:
 			curr_task->state = SOF_TASK_STATE_RUNNING;
 			k_sem_give(&pdata->sem);
-			COMPILER_FALLTHROUGH;
+			__fallthrough;
 		case SOF_TASK_STATE_RUNNING:
 			if (pdata->cycles_granted) {
 				/* Reset thread's priority and time slice based on task's budget */

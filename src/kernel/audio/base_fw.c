@@ -893,7 +893,7 @@ __cold static int basefw_get_large_config(struct comp_dev *dev, uint32_t param_i
 	case IPC4_PIPELINE_PROPS_GET:
 	case IPC4_GATEWAYS_INFO_GET:
 	case IPC4_PERF_MEASUREMENTS_STATE:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	default:
 		break;
 	}

@@ -353,7 +353,7 @@ void copier_update_params(struct copier_data *cd, struct comp_dev *dev,
 	case SOF_COMP_HOST:
 		if (cd->ipc_gtw || params->direction == SOF_IPC_STREAM_PLAYBACK)
 			break;
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case SOF_COMP_DAI:
 		if (dev->ipc_config.type == SOF_COMP_DAI &&
 		    (cd->endpoint_num > 1 || params->direction == SOF_IPC_STREAM_CAPTURE))

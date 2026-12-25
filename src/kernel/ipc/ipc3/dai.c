@@ -49,7 +49,7 @@ int dai_config_dma_channel(struct dai_data *dd, struct comp_dev *dev, const void
 
 	switch (config->type) {
 	case SOF_DAI_INTEL_SSP:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case SOF_DAI_INTEL_DMIC:
 		channel = 0;
 		break;
@@ -63,7 +63,7 @@ int dai_config_dma_channel(struct dai_data *dd, struct comp_dev *dev, const void
 		channel = config->alh.stream_id;
 		break;
 	case SOF_DAI_IMX_SAI:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case SOF_DAI_IMX_ESAI:
 		handshake = dai_get_handshake(dd->dai, dai->direction,
 					      dd->stream_id);
