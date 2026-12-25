@@ -87,8 +87,7 @@ static int set_mux_params(struct processing_module *mod, struct mux_data *cfg)
 	struct sof_ipc_stream_params *params = mod->stream_params;
 	struct comp_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
-	struct comp_buffer *sink, *source;
-	int j;
+	int i, j;
 
 	params->direction = dev->direction;
 	params->channels =  cfg->base_cfg.audio_fmt.channels_count;
@@ -106,34 +105,36 @@ static int set_mux_params(struct processing_module *mod, struct mux_data *cfg)
 	 */
 
 	/* update sink format */
-	if (!list_is_empty(&dev->bsink_list)) {
-		sink = comp_dev_get_first_data_consumer(dev);
+	if (mod->num_of_sinks > 0) {
+		struct sof_sink *sink = mod->sinks[0];
 
-		if (!audio_buffer_hw_params_configured(&sink->audio_buffer)) {
-			ipc4_update_buffer_format(sink, &cfg->output_format);
-			params->frame_fmt = audio_stream_get_frm_fmt(&sink->stream);
+		if (sink_get_state(sink) == AUDIOBUF_STATE_INITIAL) {
+			ipc4_update_sink_format(sink, &cfg->output_format);
+			params->frame_fmt = sink_get_frm_fmt(sink);
 		}
 	}
 
 	/* update each source format */
-	if (!list_is_empty(&dev->bsource_list)) {
+	if (mod->num_of_sources > 0) {
 		struct ipc4_audio_format *audio_fmt;
 
-		comp_dev_for_each_producer(dev, source) {
-			j = IPC4_SINK_QUEUE_ID(buf_get_id(source));
+		for (i = 0; i < mod->num_of_sources; i++) {
+			struct sof_source *source = mod->sources[i];
+
+			j = IPC4_SINK_QUEUE_ID(source_get_id(source));
 			/* host-supplied queue ID indexes streams[] */
 			if (j >= MUX_MAX_STREAMS) {
 				comp_err(dev, "invalid source queue ID %d (valid range 0..%d)",
 					 j, MUX_MAX_STREAMS - 1);
 				return -EINVAL;
 			}
-			cd->config.streams[j].pipeline_id = buffer_pipeline_id(source);
+			cd->config.streams[j].pipeline_id = source_get_pipeline_id(source);
 			if (j == BASE_CFG_QUEUED_ID)
 				audio_fmt = &cfg->base_cfg.audio_fmt;
 			else
 				audio_fmt = &cfg->reference_format;
 
-			ipc4_update_buffer_format(source, audio_fmt);
+			ipc4_update_source_format(source, audio_fmt);
 		}
 	}
 

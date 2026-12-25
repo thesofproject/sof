@@ -1337,20 +1337,19 @@ __cold static int copier_bind(struct processing_module *mod, const struct bind_i
 	if (dev->ipc_config.id != src_id)
 		return 0; /* Another component is a data producer */
 
-	/* update sink format */
-	struct comp_buffer *buffer;
-
-	comp_dev_for_each_consumer(dev, buffer) {
-		uint32_t id = IPC4_SRC_QUEUE_ID(buf_get_id(buffer));
-
-		if (src_queue_id == id) {
-			ipc4_update_buffer_format(buffer, &cd->out_fmt[id]);
-			return 0;
-		}
+	if (bind_data->bind_type != COMP_BIND_TYPE_SINK || !bind_data->sink) {
+		comp_err(dev, "No sink bound for src_queue = %u", src_queue_id);
+		return -ENODEV;
 	}
 
-	comp_err(dev, "No sink buffer found for src_queue = %u", src_queue_id);
-	return -ENODEV;
+	if (src_queue_id >= IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT) {
+		comp_err(dev, "Invalid src_queue = %u", src_queue_id);
+		return -EINVAL;
+	}
+
+	/* update sink format */
+	ipc4_update_sink_format(bind_data->sink, &cd->out_fmt[src_queue_id]);
+	return 0;
 }
 
 __cold static int copier_unbind(struct processing_module *mod, const struct bind_info *unbind_data)

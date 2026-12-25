@@ -452,33 +452,22 @@ __cold static int module_update_source_buffer_params(struct processing_module *m
 {
 	struct module_config *dst = &mod->priv.cfg;
 	struct sof_ipc_stream_params params;
-	struct comp_buffer *buffer;
 	int dst_queue_id = bind_data->ipc4_data->extension.r.dst_queue;
 
 	assert_can_be_cold();
 
 	/* only update buffer params for sink components */
-	if (bind_data->bind_type != COMP_BIND_TYPE_SOURCE)
+	if (bind_data->bind_type != COMP_BIND_TYPE_SOURCE || !bind_data->source)
 		return 0;
 
-	comp_dev_for_each_producer(mod->dev, buffer) {
-		if (IPC4_SINK_QUEUE_ID(buffer->stream.runtime_stream_params.id) != dst_queue_id)
-			continue;
+	/* use base_cfg params for pin 0 or if base config extn is missing */
+	if (!dst_queue_id || dst_queue_id >= dst->nb_input_pins)
+		return source_set_params(bind_data->source, mod->stream_params,
+					 BUFFER_UPDATE_FORCE);
 
-		/* use base_cfg params for pin 0 or if base config extn is missing */
-		if (!dst_queue_id || dst_queue_id >= dst->nb_input_pins) {
-			buffer_set_params(buffer, mod->stream_params, BUFFER_UPDATE_FORCE);
-			return 0;
-		}
-
-		/* otherwise use the respective input pin audio format */
-		ipc4_audio_format_to_stream_params(&dst->input_pins[dst_queue_id].audio_fmt,
-						   &params);
-		buffer_set_params(buffer, &params, BUFFER_UPDATE_FORCE);
-		return 0;
-	}
-
-	return 0;
+	/* otherwise use the respective input pin audio format */
+	ipc4_audio_format_to_stream_params(&dst->input_pins[dst_queue_id].audio_fmt, &params);
+	return source_set_params(bind_data->source, &params, BUFFER_UPDATE_FORCE);
 }
 
 __cold int module_adapter_bind(struct comp_dev *dev, const struct bind_info *bind_data)

@@ -7,7 +7,7 @@
 #include <ipc4/base-config.h>
 #include <sof/audio/component.h>
 #include <sof/lib/cold.h>
-#include <module/module/base.h>
+#include <sof/audio/module_adapter/module/generic.h>
 #include <sof/common.h>
 #include <ipc/dai.h>
 #include "copier.h"
@@ -317,7 +317,8 @@ bool copier_is_unity_gain(struct copier_gain_params *gain_params)
 void copier_update_params(struct copier_data *cd, struct comp_dev *dev,
 			  struct sof_ipc_stream_params *params)
 {
-	struct comp_buffer *sink;
+	struct processing_module *mod = comp_mod(dev);
+	int i;
 
 	memset(params, 0, sizeof(*params));
 	params->direction = cd->direction;
@@ -335,9 +336,9 @@ void copier_update_params(struct copier_data *cd, struct comp_dev *dev,
 	params->no_stream_position = 1;
 
 	/* update each sink format */
-	comp_dev_for_each_consumer(dev, sink) {
-		int j;
-		j = IPC4_SRC_QUEUE_ID(buf_get_id(sink));
+	for (i = 0; i < mod->num_of_sinks; i++) {
+		struct sof_sink *sink = mod->sinks[i];
+		int j = IPC4_SRC_QUEUE_ID(sink_get_id(sink));
 
 		/* src_queue id is host-controlled; bound it before indexing out_fmt[] */
 		if (j >= IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT) {
@@ -345,7 +346,7 @@ void copier_update_params(struct copier_data *cd, struct comp_dev *dev,
 			continue;
 		}
 
-		ipc4_update_buffer_format(sink, &cd->out_fmt[j]);
+		ipc4_update_sink_format(sink, &cd->out_fmt[j]);
 	}
 
 	/* update params for the DMA buffer */
