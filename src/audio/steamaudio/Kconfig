@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config COMP_STEAMAUDIO
+	tristate "Valve Steam Audio spatializer (LLEXT C++ core)"
+	help
+	  Select to include the Valve Steam Audio spatial audio module.
+	  Builds Valve's upstream Steam Audio C++ DSP core (Direct, Binaural
+	  KEMAR HRTF, Parametric Reverb, Ambisonics, Panning, Virtual Surround)
+	  with PFFFT into a built-in or loadable LLEXT module.
+
+	  Source is fetched via west (modules/audio/steam-audio + pffft).
+	  For CI builds without external sources, select COMP_STEAMAUDIO_STUB.
+
+if COMP_STEAMAUDIO
+
+config COMP_STEAMAUDIO_STUB
+	bool "Steam Audio stub backend (dependency-free passthrough)"
+	default y if COMP_STUBS
+	help
+	  Build the steamaudio module with a dependency-free stub backend
+	  for CI validation of the SOF module adapter, LLEXT packaging, and
+	  topology wiring without Valve C++ sources.
+
+endif # COMP_STEAMAUDIO

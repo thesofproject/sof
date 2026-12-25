@@ -1,0 +1,333 @@
+/* SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Valve Steam Audio SOF Processing Module Adapter (IPC4 / LLEXT).
+ */
+
+#include <errno.h>
+#include <string.h>
+#include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/sink_source_utils.h>
+#include <sof/audio/sink_api.h>
+#include <sof/audio/source_api.h>
+#include <sof/audio/format.h>
+#include <rtos/init.h>
+#include "steamaudio.h"
+
+SOF_DEFINE_REG_UUID(steamaudio);
+
+LOG_MODULE_REGISTER(steamaudio, CONFIG_SOF_LOG_LEVEL);
+
+static inline float sa_read_sample_f32(const uint8_t *ptr, enum sof_ipc_frame fmt)
+{
+	switch (fmt) {
+	case SOF_IPC_FRAME_S16_LE: {
+		int16_t s;
+		memcpy(&s, ptr, sizeof(s));
+		return (float)s * (1.0f / 32768.0f);
+	}
+	case SOF_IPC_FRAME_S24_4LE: {
+		int32_t s;
+		memcpy(&s, ptr, sizeof(s));
+		s = sign_extend_s24(s);
+		return (float)s * (1.0f / 8388608.0f);
+	}
+	case SOF_IPC_FRAME_S32_LE: {
+		int32_t s;
+		memcpy(&s, ptr, sizeof(s));
+		return (float)s * (1.0f / 2147483648.0f);
+	}
+	case SOF_IPC_FRAME_FLOAT: {
+		float f;
+		memcpy(&f, ptr, sizeof(f));
+		return f;
+	}
+	default:
+		return 0.0f;
+	}
+}
+
+static inline void sa_write_sample_f32(uint8_t *ptr, enum sof_ipc_frame fmt, float v)
+{
+	if (v > 1.0f)
+		v = 1.0f;
+	else if (v < -1.0f)
+		v = -1.0f;
+
+	switch (fmt) {
+	case SOF_IPC_FRAME_S16_LE: {
+		int32_t s = (int32_t)(v * 32767.0f);
+		int16_t s16 = (int16_t)s;
+		memcpy(ptr, &s16, sizeof(s16));
+		break;
+	}
+	case SOF_IPC_FRAME_S24_4LE: {
+		int32_t s = (int32_t)(v * 8388607.0f);
+		memcpy(ptr, &s, sizeof(s));
+		break;
+	}
+	case SOF_IPC_FRAME_S32_LE: {
+		int32_t s = (int32_t)(v * 2147483647.0f);
+		memcpy(ptr, &s, sizeof(s));
+		break;
+	}
+	case SOF_IPC_FRAME_FLOAT:
+		memcpy(ptr, &v, sizeof(v));
+		break;
+	default:
+		break;
+	}
+}
+
+static inline size_t sa_sample_bytes(enum sof_ipc_frame fmt)
+{
+	return (fmt == SOF_IPC_FRAME_S16_LE) ? 2U : 4U;
+}
+
+__cold static int sa_mod_init(struct processing_module *mod)
+{
+	struct module_data *md = &mod->priv;
+	struct steamaudio_comp_data *cd;
+
+	comp_info(mod->dev, "steamaudio: init (Valve C++ LLEXT)");
+
+	cd = mod_zalloc(mod, sizeof(*cd));
+	if (!cd)
+		return -ENOMEM;
+
+	cd->enable = true;
+	cd->params.feature_mask = SA_FEAT_DIRECT | SA_FEAT_BINAURAL;
+	cd->params.direction[0] = 0.7071f;
+	cd->params.direction[1] = 0.0f;
+	cd->params.direction[2] = -0.7071f;
+	cd->params.spatial_blend = 1.0f;
+	cd->params.distance_atten = 1.0f;
+	cd->params.occlusion = 1.0f;
+	cd->params.air_absorption[0] = 1.0f;
+	cd->params.air_absorption[1] = 0.95f;
+	cd->params.air_absorption[2] = 0.88f;
+	cd->params.transmission[0] = 1.0f;
+	cd->params.transmission[1] = 1.0f;
+	cd->params.transmission[2] = 1.0f;
+	cd->params.reverb_t60[0] = 1.2f;
+	cd->params.reverb_t60[1] = 1.0f;
+	cd->params.reverb_t60[2] = 0.8f;
+	cd->params.reverb_wet = 0.25f;
+	cd->params.master_volume = 1.0f;
+
+	md->private = cd;
+	return steamaudio_backend.init(mod);
+}
+
+static int sa_mod_prepare(struct processing_module *mod,
+			      struct sof_source **sources, int num_of_sources,
+			      struct sof_sink **sinks, int num_of_sinks)
+{
+	struct steamaudio_comp_data *cd = module_get_private_data(mod);
+	int ret;
+
+	if (num_of_sources < 1 || num_of_sinks < 1)
+		return -EINVAL;
+
+	cd->sample_rate = (int)source_get_rate(sources[0]);
+	cd->in_channels = (int)source_get_channels(sources[0]);
+	cd->out_channels = (int)sink_get_channels(sinks[0]);
+	cd->in_fmt = source_get_frm_fmt(sources[0]);
+	cd->out_fmt = sink_get_frm_fmt(sinks[0]);
+
+	if (cd->in_channels < 1 || cd->in_channels > STEAMAUDIO_MAX_IN_CH)
+		return -EINVAL;
+	if (cd->out_channels < 1 || cd->out_channels > STEAMAUDIO_OUT_CH)
+		return -EINVAL;
+
+	cd->in_fill = 0;
+	cd->out_read = 0;
+	cd->out_avail = 0;
+	memset(cd->in_accum, 0, sizeof(cd->in_accum));
+	memset(cd->out_accum, 0, sizeof(cd->out_accum));
+
+	comp_info(mod->dev, "steamaudio: prepare start rate=%d in_ch=%d out_ch=%d",
+		  cd->sample_rate, cd->in_channels, cd->out_channels);
+
+	ret = steamaudio_backend.configure(mod, cd->sample_rate,
+					   STEAMAUDIO_BLOCK_FRAMES,
+					   cd->in_channels);
+	if (ret < 0) {
+		comp_err(mod->dev, "steamaudio: backend configure failed (%d)", ret);
+		return ret;
+	}
+
+	comp_info(mod->dev, "steamaudio: prepared rate=%d in_ch=%d out_ch=%d fmt=%d/%d",
+		  cd->sample_rate, cd->in_channels, cd->out_channels,
+		  cd->in_fmt, cd->out_fmt);
+	return 0;
+}
+
+static int sa_mod_process(struct processing_module *mod,
+			      struct sof_source **sources, int num_of_sources,
+			      struct sof_sink **sinks, int num_of_sinks)
+{
+	struct steamaudio_comp_data *cd = module_get_private_data(mod);
+	struct sof_source *src = sources[0];
+	struct sof_sink *snk = sinks[0];
+	size_t in_sb = sa_sample_bytes(cd->in_fmt);
+	size_t out_sb = sa_sample_bytes(cd->out_fmt);
+	size_t in_fb = in_sb * (size_t)cd->in_channels;
+	size_t out_fb = out_sb * (size_t)cd->out_channels;
+	int frames;
+	uint8_t const *src_ptr, *src_start;
+	uint8_t *dst_ptr, *dst_start;
+	size_t src_buf_sz, dst_buf_sz;
+	int ret;
+
+	(void)num_of_sources;
+	(void)num_of_sinks;
+
+	frames = MIN((int)source_get_data_frames_available(src),
+		     (int)sink_get_free_frames(snk));
+	if (frames <= 0)
+		return 0;
+
+	if (!cd->enable)
+		return source_to_sink_copy(src, snk, true, (size_t)frames * in_fb);
+
+	ret = source_get_data(src, (size_t)frames * in_fb,
+			      (void const **)&src_ptr,
+			      (void const **)&src_start, &src_buf_sz);
+	if (ret < 0)
+		return ret;
+
+	ret = sink_get_buffer(snk, (size_t)frames * out_fb,
+			      (void **)&dst_ptr,
+			      (void **)&dst_start, &dst_buf_sz);
+	if (ret < 0) {
+		source_release_data(src, 0);
+		return ret;
+	}
+
+	const uint8_t *src_end = src_start + src_buf_sz;
+	uint8_t *dst_end = dst_start + dst_buf_sz;
+
+	for (int f = 0; f < frames; ++f) {
+		/* Read one input frame into accumulation buffer */
+		for (int c = 0; c < cd->in_channels; ++c) {
+			cd->in_accum[cd->in_fill * cd->in_channels + c] =
+				sa_read_sample_f32(src_ptr, cd->in_fmt);
+			src_ptr += in_sb;
+			if (src_ptr >= src_end)
+				src_ptr = src_start;
+		}
+		cd->in_fill++;
+
+		/* Run Valve Steam Audio block when 128 frames are ready */
+		if (cd->in_fill >= STEAMAUDIO_BLOCK_FRAMES) {
+			steamaudio_backend.process(mod, cd->in_accum, cd->in_channels,
+						   cd->out_accum, STEAMAUDIO_BLOCK_FRAMES);
+			cd->in_fill = 0;
+			cd->out_read = 0;
+			cd->out_avail = STEAMAUDIO_BLOCK_FRAMES;
+		}
+
+		/* Write one output frame (zeros during initial 1-block prime) */
+		float out_l = 0.0f;
+		float out_r = 0.0f;
+
+		if (cd->out_avail > 0) {
+			out_l = cd->out_accum[cd->out_read * 2];
+			out_r = cd->out_accum[cd->out_read * 2 + 1];
+			cd->out_read++;
+			cd->out_avail--;
+		}
+
+		sa_write_sample_f32(dst_ptr, cd->out_fmt, out_l);
+		dst_ptr += out_sb;
+		if (dst_ptr >= dst_end)
+			dst_ptr = dst_start;
+
+		if (cd->out_channels > 1) {
+			sa_write_sample_f32(dst_ptr, cd->out_fmt, out_r);
+			dst_ptr += out_sb;
+			if (dst_ptr >= dst_end)
+				dst_ptr = dst_start;
+		}
+	}
+
+	source_release_data(src, (size_t)frames * in_fb);
+	sink_commit_buffer(snk, (size_t)frames * out_fb);
+	return 0;
+}
+
+static int sa_mod_reset(struct processing_module *mod)
+{
+	struct steamaudio_comp_data *cd = module_get_private_data(mod);
+
+	if (cd) {
+		cd->in_fill = 0;
+		cd->out_read = 0;
+		cd->out_avail = 0;
+		steamaudio_backend.reset(mod);
+	}
+	return 0;
+}
+
+__cold static int sa_mod_free(struct processing_module *mod)
+{
+	struct steamaudio_comp_data *cd = module_get_private_data(mod);
+
+	steamaudio_backend.free(mod);
+	if (cd)
+		mod_free(mod, cd);
+	return 0;
+}
+
+static int sa_mod_set_configuration(struct processing_module *mod,
+					uint32_t config_id,
+					enum module_cfg_fragment_position pos,
+					uint32_t data_offset_size,
+					const uint8_t *fragment,
+					size_t fragment_size,
+					uint8_t *response,
+					size_t response_size)
+{
+	struct steamaudio_comp_data *cd = module_get_private_data(mod);
+
+	(void)config_id;
+	(void)pos;
+	(void)data_offset_size;
+	(void)response;
+	(void)response_size;
+
+	if (fragment && fragment_size >= sizeof(struct steamaudio_params)) {
+		memcpy(&cd->params, fragment, sizeof(struct steamaudio_params));
+		steamaudio_backend.update_params(mod);
+	}
+	return 0;
+}
+
+static const struct module_interface steamaudio_interface = {
+	.init = sa_mod_init,
+	.prepare = sa_mod_prepare,
+	.process = sa_mod_process,
+	.set_configuration = sa_mod_set_configuration,
+	.reset = sa_mod_reset,
+	.free = sa_mod_free,
+};
+
+#if CONFIG_COMP_STEAMAUDIO_MODULE
+
+#include <module/module/api_ver.h>
+#include <module/module/llext.h>
+#include <rimage/sof/user/manifest.h>
+
+static const struct sof_man_module_manifest mod_manifest __section(".module") __used =
+	SOF_LLEXT_MODULE_MANIFEST("STEAMAUD", &steamaudio_interface, 1,
+				  SOF_REG_UUID(steamaudio), 40);
+
+SOF_LLEXT_BUILDINFO;
+
+#else
+
+DECLARE_TR_CTX(steamaudio_tr, SOF_UUID(steamaudio_uuid), LOG_LEVEL_INFO);
+DECLARE_MODULE_ADAPTER(steamaudio_interface, steamaudio_uuid, steamaudio_tr);
+SOF_MODULE_INIT(steamaudio, sys_comp_module_steamaudio_interface_init);
+
+#endif
