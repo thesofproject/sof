@@ -659,10 +659,8 @@ static int eq_fir_prepare(struct processing_module *mod,
 	sink = sinks[0];
 
 	ret = eq_fir_params(mod);
-	if (ret < 0) {
-		comp_set_state(dev, COMP_TRIGGER_RESET);
+	if (ret < 0)
 		return ret;
-	}
 
 	ret = eq_fir_set_alignment(source);
 	if (ret < 0)
@@ -691,9 +689,6 @@ static int eq_fir_prepare(struct processing_module *mod,
 		else
 			comp_dbg(dev, "pass-through");
 	}
-
-	if (ret < 0)
-		comp_set_state(dev, COMP_TRIGGER_RESET);
 
 	/* Ensure concurrent changes don't mess with the playback */
 	comp_data_blob_set_validator(cd->model_handler, eq_fir_validator);

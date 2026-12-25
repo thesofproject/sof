@@ -98,6 +98,9 @@ static int ipc_thread_flatten(unsigned int cmd, const union scheduler_dp_thread_
 		break;
 	case SOF_IPC4_MOD_CONFIG_GET:
 		break;
+	case SCHEDULER_DP_THREAD_TRIGGER:
+		flat->pipeline_state.trigger_cmd = param->pipeline_state.trigger_cmd;
+		break;
 	}
 
 	return 0;
@@ -188,6 +191,9 @@ static void ipc_thread_unflatten_run(struct processing_module *pmod, struct ipc4
 	case SOF_IPC4_MOD_CONFIG_GET:
 		flat->ret = ops->get_config_param ?
 			ops->get_config_param(pmod, &flat->config_param) : -ENOEXEC;
+		break;
+	case SCHEDULER_DP_THREAD_TRIGGER:
+		flat->ret = ops->trigger ? ops->trigger(pmod, flat->pipeline_state.trigger_cmd) : 0;
 		break;
 	}
 }

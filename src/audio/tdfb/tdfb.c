@@ -1000,7 +1000,6 @@ static int tdfb_prepare(struct processing_module *mod,
 	return 0;
 
 out:
-	comp_set_state(dev, COMP_TRIGGER_RESET);
 	return ret;
 }
 

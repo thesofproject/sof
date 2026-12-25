@@ -862,17 +862,35 @@ int module_adapter_trigger(struct comp_dev *dev, int cmd)
 #endif
 
 	if (interface->trigger) {
+		uint16_t state = dev->state;
+		int ret;
+
 #if CONFIG_SOF_USERSPACE_APPLICATION
 		if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
-			/* Process DP module's trigger */
+			/* run the DP module's trigger in its thread */
 			union scheduler_dp_thread_ipc_param param = {
 				.pipeline_state.trigger_cmd = cmd,
 			};
-			return scheduler_dp_thread_ipc(mod, SOF_IPC4_GLB_SET_PIPELINE_STATE,
-						       &param);
+
+			ret = scheduler_dp_thread_ipc(mod, SCHEDULER_DP_THREAD_TRIGGER, &param);
+		} else {
+			ret = interface->trigger(mod, cmd);
 		}
+#else
+		ret = interface->trigger(mod, cmd);
 #endif
-		return interface->trigger(mod, cmd);
+		if (ret)
+			return ret;
+
+		/*
+		 * The module adapter sets the component state, not the module,
+		 * whose code may run in another domain. A module that still sets
+		 * it itself keeps its result.
+		 */
+		if (dev->state != state)
+			return 0;
+
+		return comp_set_state(dev, cmd);
 	}
 
 	return module_adapter_set_state(mod, dev, cmd);
