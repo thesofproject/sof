@@ -223,20 +223,23 @@ uint32_t audio_buffer_sink_get_lft(struct sof_sink *sink)
 	/* round up for frequencies like 44100 */
 	if (bytes_per_ms * 1000 != bytes_per_sec)
 		bytes_per_ms++;
+	if (!bytes_per_ms)
+		return UINT32_MAX;
 	uint32_t us_in_buffer =
 			1000 * source_get_data_available(&buffer->_source_api) / bytes_per_ms;
 
 	return us_in_buffer;
 
 	/*
-	 * NOTE: DP-to-DP connections are now supported via a single shared ring_buffer
-	 * attached as secondary buffer on both sides of a comp_buffer.
+	 * NOTE: DP-to-DP connections are supported via a single shared ring_buffer
+	 * attached as secondary buffer on both sides of a comp_buffer (interim bridge
+	 * ahead of Pipeline 2.0 Phase 3, see issue #7261).
 	 *
-	 * Future improvements:
+	 * Remaining Pipeline 2.0 improvements:
 	 * 1) module data should be in non-cached memory alias for reliable
-	 *    cross-core access to params like period and deadlines
-	 * 2) comp_buffer should be replaced with generic audio_buffer
-	 *    throughout pipeline code (Pipeline 2.0)
+	 *    cross-core access to params like period and downstream deadlines
+	 * 2) comp_buffer should be replaced with generic audio_buffer via a buffer
+	 *    factory so ring_buffer is used directly as the primary buffer
 	 */
 }
 
