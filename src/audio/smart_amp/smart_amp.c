@@ -484,12 +484,10 @@ static int smart_amp_trigger(struct processing_module *mod, int cmd)
 {
 	struct smart_amp_data *sad = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
-	int ret = 0;
 
 	comp_dbg(dev, "command = %u", cmd);
 
-	ret = comp_set_state(dev, cmd);
-
+	/* the module adapter sets the component state */
 	switch (cmd) {
 	case COMP_TRIGGER_START:
 	case COMP_TRIGGER_RELEASE:
@@ -504,7 +502,7 @@ static int smart_amp_trigger(struct processing_module *mod, int cmd)
 		break;
 	}
 
-	return ret;
+	return 0;
 }
 
 static int smart_amp_ff_process(struct processing_module *mod,

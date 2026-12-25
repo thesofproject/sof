@@ -750,14 +750,14 @@ static int trigger_handler(struct processing_module *mod, int cmd)
 		return PPL_STATUS_PATH_STOP;
 #endif
 
-	/* Note: not module_adapter_set_state().  With IPC4 those are
-	 * identical, but IPC3 has some odd-looking logic that
-	 * validates that no sources are active when receiving a
-	 * PRE_START command, which obviously breaks for our reference
-	 * stream if playback was already running when our pipeline
-	 * started
+	/* The module adapter sets the component state, with comp_set_state()
+	 * and not module_adapter_set_state(). With IPC4 those are identical,
+	 * but IPC3 has some odd-looking logic that validates that no sources
+	 * are active when receiving a PRE_START command, which obviously breaks
+	 * for our reference stream if playback was already running when our
+	 * pipeline started
 	 */
-	return comp_set_state(mod->dev, cmd);
+	return 0;
 }
 
 static int google_rtc_audio_processing_reset(struct processing_module *mod)

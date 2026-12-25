@@ -466,7 +466,8 @@ static int asrc_trigger(struct processing_module *mod, int cmd)
 		}
 	}
 
-	return comp_set_state(dev, cmd);
+	/* the module adapter sets the component state */
+	return 0;
 }
 
 static int asrc_prepare(struct processing_module *mod,
@@ -637,7 +638,6 @@ err_free_buf:
 	cd->buf = NULL;
 
 err:
-	comp_set_state(dev, COMP_TRIGGER_RESET);
 	return ret;
 }
 

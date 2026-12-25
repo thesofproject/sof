@@ -148,13 +148,6 @@ void eq_iir_set_passthrough_func(struct comp_data *cd,
 
 int eq_iir_prepare_sub(struct processing_module *mod)
 {
-	struct comp_dev *dev = mod->dev;
-	int ret = 0;
-
-	ret = eq_iir_params(mod);
-	if (ret < 0)
-		comp_set_state(dev, COMP_TRIGGER_RESET);
-
-	return ret;
+	return eq_iir_params(mod);
 }
 

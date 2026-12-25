@@ -314,6 +314,14 @@ enum {
 struct bind_info;
 struct sof_source;
 struct sof_sink;
+
+/*
+ * scheduler_dp_thread_ipc() command for the module trigger operation. It isn't
+ * an IPC4 message type: SOF_IPC4_GLB_SET_PIPELINE_STATE with COMP_TRIGGER_STOP
+ * and COMP_TRIGGER_PREPARE runs the module reset and prepare operations.
+ */
+#define SCHEDULER_DP_THREAD_TRIGGER	0x100
+
 /*
  * Keeps the scheduler_dp_thread_ipc() flow simple - just one call that does all
  * the IPC-message specific parameter packing internally. This is slightly

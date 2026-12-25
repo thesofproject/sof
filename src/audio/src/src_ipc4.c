@@ -188,9 +188,6 @@ int src_prepare_general(struct processing_module *mod,
 	}
 
 out:
-	if (ret < 0)
-		comp_set_state(dev, COMP_TRIGGER_RESET);
-
 	return ret;
 }
 
