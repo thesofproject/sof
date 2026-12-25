@@ -126,14 +126,16 @@ static void comp_update_params(uint32_t flag,
 		params->rate = audio_stream_get_rate(&buffer->stream);
 }
 
-int comp_verify_params(struct comp_dev *dev, uint32_t flag,
-		       struct sof_ipc_stream_params *params)
+int comp_verify_buffer_params(struct comp_dev *dev, uint32_t flag,
+			      struct sof_ipc_stream_params *params,
+			      struct comp_buffer **frames_buf)
 {
 	struct list_item *source_list;
 	struct list_item *sink_list;
-	struct comp_buffer *sinkb;
 	struct comp_buffer *buf;
 	int dir = dev->direction;
+
+	*frames_buf = NULL;
 
 	if (!params) {
 		LOG_ERR_COMP(dev, "!params");
@@ -162,8 +164,8 @@ int comp_verify_params(struct comp_dev *dev, uint32_t flag,
 		 */
 		buffer_set_params(buf, params, BUFFER_UPDATE_FORCE);
 
-		/* set component period frames */
-		component_set_nearest_period_frames(dev, audio_stream_get_rate(&buf->stream));
+		/* the buffer for the component period frames */
+		*frames_buf = buf;
 	} else if (list_is_empty(source_list)) {
 		/*
 		 * both lists are empty, e.g. if it's the single component in a
@@ -188,9 +190,26 @@ int comp_verify_params(struct comp_dev *dev, uint32_t flag,
 		}
 
 		/* fetch sink buffer in order to calculate period frames */
-		sinkb = comp_dev_get_first_data_consumer(dev);
-		component_set_nearest_period_frames(dev, audio_stream_get_rate(&sinkb->stream));
+		*frames_buf = comp_dev_get_first_data_consumer(dev);
 	}
+
+	return 0;
+}
+EXPORT_SYMBOL(comp_verify_buffer_params);
+
+int comp_verify_params(struct comp_dev *dev, uint32_t flag,
+		       struct sof_ipc_stream_params *params)
+{
+	struct comp_buffer *buf;
+	int ret;
+
+	ret = comp_verify_buffer_params(dev, flag, params, &buf);
+	if (ret)
+		return ret;
+
+	/* set component period frames */
+	if (buf)
+		component_set_nearest_period_frames(dev, audio_stream_get_rate(&buf->stream));
 
 	return 0;
 }

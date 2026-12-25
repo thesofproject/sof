@@ -184,6 +184,18 @@ struct processing_module {
 	size_t cfg_staging_size;
 	/* allocated size of priv.cfg.data, see module_load_config() */
 	size_t cfg_data_size;
+
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	/* component period and period frames set by the prepare operation of
+	 * a DP module, which the module adapter applies, see
+	 * sof/audio/module_adapter/module/period.h
+	 */
+	uint32_t dp_period;
+	uint32_t dp_frames;
+	uint32_t dp_frames_rate;
+	bool dp_period_set;
+	bool dp_frames_set;
+#endif
 #endif /* SOF_MODULE_PRIVATE */
 };
 
