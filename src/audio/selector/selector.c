@@ -749,7 +749,6 @@ static void set_selector_params(struct processing_module *mod,
 	struct comp_data *cd = module_get_private_data(mod);
 	const struct sof_selector_ipc4_config *sel_cfg = &cd->sel_ipc4_cfg;
 	const struct ipc4_audio_format *out_fmt = NULL;
-	struct comp_buffer *src_buf;
 	int i;
 
 	if (cd->sel_ipc4_cfg.init_payload_fmt == IPC4_SEL_INIT_PAYLOAD_BASE_WITH_EXT)
@@ -769,12 +768,12 @@ static void set_selector_params(struct processing_module *mod,
 		params->chmap[i] = (out_fmt->ch_map >> i * 4) & 0xf;
 
 	/* update each sink format */
-	struct comp_buffer *sink_buf;
+	for (i = 0; i < mod->num_of_sinks; i++) {
+		struct sof_sink *sink = mod->sinks[i];
 
-	comp_dev_for_each_consumer(dev, sink_buf) {
-		ipc4_update_buffer_format(sink_buf, out_fmt);
-		audio_stream_set_channels(&sink_buf->stream, cd->config.out_channels_count);
-		audio_stream_set_rate(&sink_buf->stream, params->rate);
+		ipc4_update_sink_format(sink, out_fmt);
+		sink_set_channels(sink, cd->config.out_channels_count);
+		sink_set_rate(sink, params->rate);
 	}
 
 	/* update the source format
@@ -783,10 +782,9 @@ static void set_selector_params(struct processing_module *mod,
 	 * for a short time when the second pipeline already started
 	 * and the first one is not ready yet along with sink buffers params
 	 */
-	src_buf = comp_dev_get_first_data_producer(dev);
-
-	if (!audio_buffer_hw_params_configured(&src_buf->audio_buffer))
-		ipc4_update_buffer_format(src_buf, &mod->priv.cfg.base_cfg.audio_fmt);
+	if (mod->num_of_sources > 0 &&
+	    source_get_state(mod->sources[0]) == AUDIOBUF_STATE_INITIAL)
+		ipc4_update_source_format(mod->sources[0], &mod->priv.cfg.base_cfg.audio_fmt);
 }
 
 static int selector_verify_params(struct processing_module *mod,
