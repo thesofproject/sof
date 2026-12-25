@@ -36,6 +36,7 @@
 SOF_DEFINE_REG_UUID(acp_dmic_dma);
 /* unused with Zephyr, generates no output */
 DECLARE_TR_CTX(acp_dmic_dma_rmb_tr, SOF_UUID(acp_dmic_dma_uuid), LOG_LEVEL_INFO);
+LOG_MODULE_REGISTER(acp_rmb_dmic_dma, CONFIG_SOF_LOG_LEVEL);
 
 uint32_t dmic_rngbuff_size;
 extern struct acp_dmic_silence acp_initsilence;

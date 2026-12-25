@@ -618,9 +618,6 @@ DECLARE_TR_CTX(selector_tr, SOF_UUID(selector_uuid), LOG_LEVEL_INFO);
 static const struct comp_driver comp_selector = {
 	.type	= SOF_COMP_SELECTOR,
 	.uid	= SOF_RT_UUID(selector_uuid),
-#if !CONFIG_ZEPHYR_LOG
-	.tctx	= &selector_tr,
-#endif
 	.ops	= {
 		.create		= selector_new,
 		.free		= selector_free,

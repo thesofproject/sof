@@ -101,9 +101,6 @@ static int afe_dai_drv_get_fifo(struct dai *dai, int direction, int stream_id)
 const struct dai_driver afe_dai_driver = {
 	.type = SOF_DAI_MEDIATEK_AFE,
 	.uid = SOF_UUID(afe_dai_uuid),
-#if !CONFIG_ZEPHYR_LOG
-	.tctx = &afe_dai_tr,
-#endif
 	.dma_dev = SOF_DMA_DEV_AFE_MEMIF,
 	.ops = {
 		.trigger		= afe_dai_drv_trigger,

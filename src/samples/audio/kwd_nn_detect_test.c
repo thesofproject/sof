@@ -13,6 +13,9 @@
 #include <sof/audio/component.h>
 #include <rtos/wait.h>
 #include <stdint.h>
+#include <zephyr/logging/log.h>
+
+LOG_MODULE_DECLARE(kd_test, CONFIG_SOF_LOG_LEVEL);
 
 static __aligned(64) uint8_t preprocessed_data[KWD_NN_CONFIG_PREPROCESSED_SIZE];
 static __aligned(8) uint8_t confidences[KWD_NN_CONFIDENCES_SIZE];

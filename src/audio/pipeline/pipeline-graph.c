@@ -220,21 +220,6 @@ __cold struct pipeline *pipeline_new(struct k_heap *heap, uint32_t pipeline_id, 
 	p->status = COMP_STATE_INIT;
 	p->trigger.cmd = COMP_TRIGGER_NO_ACTION;
 
-#if !CONFIG_SOF_USERSPACE_LL && !CONFIG_ZEPHYR_LOG
-	/*
-	 * pipe_tr lives in the .trace_ctx section, which is not mapped into
-	 * the sysuser partition, so it cannot be read from a user-mode thread.
-	 * The copy is also unnecessary in that configuration: with Zephyr
-	 * logging the pipe_*() macros use the global pipe_tr, not p->tctx.
-	 */
-	ret = memcpy_s(&p->tctx, sizeof(struct tr_ctx), &pipe_tr,
-		       sizeof(struct tr_ctx));
-	if (ret < 0) {
-		pipe_err(p, "failed to copy trace settings");
-		goto free;
-	}
-#endif
-
 	ret = pipeline_posn_offset_get(&p->posn_offset);
 	if (ret < 0) {
 		pipe_err(p, "pipeline_posn_offset_get failed %d",

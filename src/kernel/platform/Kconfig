@@ -166,7 +166,6 @@ config IMX8ULP
 config IMX93_A55
 	bool "Build for NXP i.MX93 arm64 architecture (Zephyr-only)"
 	select BUILD_OUTPUT_BIN
-	select ZEPHYR_LOG
 	select HOST_PTABLE
 	select IMX
 	help
@@ -174,7 +173,6 @@ config IMX93_A55
 
 config IMX95
 	bool "Build for NXP i.MX95"
-	select ZEPHYR_LOG
 	select BUILD_OUTPUT_BIN
 	select HOST_PTABLE
 	select IMX

@@ -36,6 +36,7 @@
 SOF_DEFINE_REG_UUID(acp_sp_common);
 /* unused with Zephyr, generates no output */
 DECLARE_TR_CTX(acp_sp_tr, SOF_UUID(acp_sp_common_uuid), LOG_LEVEL_INFO);
+LOG_MODULE_REGISTER(acp_sp_dma, CONFIG_SOF_LOG_LEVEL);
 
 /* allocate next free DMA channel */
 static struct dma_chan_data *acp_dai_sp_dma_channel_get(struct dma *dma,

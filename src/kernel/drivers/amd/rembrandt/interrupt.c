@@ -27,6 +27,7 @@ SOF_DEFINE_REG_UUID(irq_acp);
 
 /* unused with Zephyr, generates no output */
 DECLARE_TR_CTX(acp_irq_tr, SOF_UUID(irq_acp_uuid), LOG_LEVEL_INFO);
+LOG_MODULE_REGISTER(acp_rmb_irq, CONFIG_SOF_LOG_LEVEL);
 
 #define IRQ_INT_MASK(irq)	(1 << (irq))
 #define RESERVED_IRQS_NUM	0

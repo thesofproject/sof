@@ -21,58 +21,17 @@
 #include <stdint.h>
 #include <string.h>
 
-#ifdef __ZEPHYR__
 #include <zephyr/kernel.h>
-#endif
 #include <zephyr/logging/log.h>
 
 #include <sof/common.h>
-
-#if CONFIG_ZEPHYR_LOG || CONFIG_LIBRARY || CONFIG_ARCH_POSIX_LIBFUZZER
 #include <sof/lib/uuid.h>
-#endif
-#include <sof/trace/preproc.h>
 
-/* Silences compiler warnings about unused variables */
-#define trace_unused(class, ctx, id_1, id_2, format, ...) \
-	SOF_TRACE_UNUSED(ctx, id_1, id_2, ##__VA_ARGS__)
-
-#if defined(__ZEPHYR__) && defined(CONFIG_ZEPHYR_LOG)
-
+/* Legacy transition aliases (to be removed once all callers migrate to LOG_*) */
 #define tr_err(ctx, fmt, ...) LOG_ERR(fmt, ##__VA_ARGS__)
 #define tr_warn(ctx, fmt, ...) LOG_WRN(fmt, ##__VA_ARGS__)
 #define tr_info(ctx, fmt, ...) LOG_INF(fmt, ##__VA_ARGS__)
 #define tr_dbg(ctx, fmt, ...) LOG_DBG(fmt, ##__VA_ARGS__)
-
-#elif CONFIG_LIBRARY && !defined(__ZEPHYR__)
-
-#include "trace-host.h"
-
-#else
-
-#define tr_err(ctx, fmt, ...) \
-	trace_unused(_TRACE_INV_CLASS, ctx, _TRACE_INV_ID, _TRACE_INV_ID, fmt, ##__VA_ARGS__)
-#define tr_warn(ctx, fmt, ...) \
-	trace_unused(_TRACE_INV_CLASS, ctx, _TRACE_INV_ID, _TRACE_INV_ID, fmt, ##__VA_ARGS__)
-#define tr_info(ctx, fmt, ...) \
-	trace_unused(_TRACE_INV_CLASS, ctx, _TRACE_INV_ID, _TRACE_INV_ID, fmt, ##__VA_ARGS__)
-#define tr_dbg(ctx, fmt, ...) \
-	trace_unused(_TRACE_INV_CLASS, ctx, _TRACE_INV_ID, _TRACE_INV_ID, fmt, ##__VA_ARGS__)
-
-#define trace_dev_err(get_ctx_m, get_id_m, get_subid_m, dev, fmt, ...)	\
-	trace_unused(_TRACE_INV_CLASS, get_ctx_m(dev), get_id_m(dev),	\
-		     get_subid_m(dev), fmt, ##__VA_ARGS__)
-#define trace_dev_warn(get_ctx_m, get_id_m, get_subid_m, dev, fmt, ...)	\
-	trace_unused(_TRACE_INV_CLASS, get_ctx_m(dev), get_id_m(dev),	\
-		     get_subid_m(dev), fmt, ##__VA_ARGS__)
-#define trace_dev_info(get_ctx_m, get_id_m, get_subid_m, dev, fmt, ...)	\
-	trace_unused(_TRACE_INV_CLASS, get_ctx_m(dev), get_id_m(dev),	\
-		     get_subid_m(dev), fmt, ##__VA_ARGS__)
-#define trace_dev_dbg(get_ctx_m, get_id_m, get_subid_m, dev, fmt, ...)	\
-	trace_unused(_TRACE_INV_CLASS, get_ctx_m(dev), get_id_m(dev),	\
-		     get_subid_m(dev), fmt, ##__VA_ARGS__)
-
-#endif
 
 /** Default value when there is no specific pipeline, dev, dai, etc. */
 #define _TRACE_INV_ID		-1

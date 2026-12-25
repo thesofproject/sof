@@ -129,29 +129,13 @@ enum {
  *  @{
  */
 
-/** \brief Retrieves id (-1 = undefined) from the component driver */
-#define trace_comp_drv_get_id(drv_p) (-1)
-
-/** \brief Retrieves subid (-1 = undefined) from the component driver */
-#define trace_comp_drv_get_subid(drv_p) (-1)
-
 /** \brief Retrieves id (pipe id) from the component device */
 #define trace_comp_get_id(comp_p) ((comp_p)->ipc_config.pipeline_id)
 
 /** \brief Retrieves subid (comp id) from the component device */
 #define trace_comp_get_subid(comp_p) ((comp_p)->ipc_config.id)
 
-#if defined(__ZEPHYR__) && defined(CONFIG_ZEPHYR_LOG)
-/* class (driver) level (no device object) tracing */
-#define comp_cl_err(drv_p, __e, ...) LOG_ERR(__e, ##__VA_ARGS__)
-
-#define comp_cl_warn(drv_p, __e, ...) LOG_WRN(__e, ##__VA_ARGS__)
-
-#define comp_cl_info(drv_p, __e, ...) LOG_INF(__e, ##__VA_ARGS__)
-
-#define comp_cl_dbg(drv_p, __e, ...) LOG_DBG(__e, ##__VA_ARGS__)
-
-/* device level tracing */
+/* component device level logging */
 
 #if CONFIG_IPC_MAJOR_4
 #define __COMP_FMT "comp:%u %#x "
@@ -159,82 +143,32 @@ enum {
 #define __COMP_FMT "comp:%u.%u "
 #endif
 
-#define comp_err(comp_p, __e, ...) LOG_ERR(__COMP_FMT __e, trace_comp_get_id(comp_p), \
-					   trace_comp_get_subid(comp_p), ##__VA_ARGS__)
+#define LOG_ERR_COMP(comp_p, fmt, ...) \
+	LOG_ERR(__COMP_FMT fmt, trace_comp_get_id(comp_p), \
+		trace_comp_get_subid(comp_p), ##__VA_ARGS__)
 
-#define comp_warn(comp_p, __e, ...) LOG_WRN(__COMP_FMT __e, trace_comp_get_id(comp_p), \
-					    trace_comp_get_subid(comp_p), ##__VA_ARGS__)
+#define LOG_WRN_COMP(comp_p, fmt, ...) \
+	LOG_WRN(__COMP_FMT fmt, trace_comp_get_id(comp_p), \
+		trace_comp_get_subid(comp_p), ##__VA_ARGS__)
 
-#define comp_info(comp_p, __e, ...) LOG_INF(__COMP_FMT __e, trace_comp_get_id(comp_p), \
-					    trace_comp_get_subid(comp_p), ##__VA_ARGS__)
+#define LOG_INF_COMP(comp_p, fmt, ...) \
+	LOG_INF(__COMP_FMT fmt, trace_comp_get_id(comp_p), \
+		trace_comp_get_subid(comp_p), ##__VA_ARGS__)
 
-#define comp_dbg(comp_p, __e, ...) LOG_DBG(__COMP_FMT __e, trace_comp_get_id(comp_p), \
-					   trace_comp_get_subid(comp_p), ##__VA_ARGS__)
+#define LOG_DBG_COMP(comp_p, fmt, ...) \
+	LOG_DBG(__COMP_FMT fmt, trace_comp_get_id(comp_p), \
+		trace_comp_get_subid(comp_p), ##__VA_ARGS__)
 
-#else
-/** \brief Retrieves trace context from the component driver */
-#define trace_comp_drv_get_tr_ctx(drv_p) ((drv_p)->tctx)
+/* Legacy transition aliases (to be removed once all callers migrate to LOG_* / LOG_*_COMP) */
+#define comp_cl_err(drv_p, __e, ...) LOG_ERR(__e, ##__VA_ARGS__)
+#define comp_cl_warn(drv_p, __e, ...) LOG_WRN(__e, ##__VA_ARGS__)
+#define comp_cl_info(drv_p, __e, ...) LOG_INF(__e, ##__VA_ARGS__)
+#define comp_cl_dbg(drv_p, __e, ...) LOG_DBG(__e, ##__VA_ARGS__)
 
-/** \brief Retrieves trace context from the component device */
-#define trace_comp_get_tr_ctx(comp_p) (&(comp_p)->tctx)
-
-/* class (driver) level (no device object) tracing */
-
-/** \brief Trace error message from component driver (no comp instance) */
-#define comp_cl_err(drv_p, __e, ...)			\
-	trace_dev_err(trace_comp_drv_get_tr_ctx,	\
-		      trace_comp_drv_get_id,		\
-		      trace_comp_drv_get_subid,		\
-		      drv_p,				\
-		      __e, ##__VA_ARGS__)
-
-/** \brief Trace warning message from component driver (no comp instance) */
-#define comp_cl_warn(drv_p, __e, ...)			\
-	trace_dev_warn(trace_comp_drv_get_tr_ctx,	\
-		       trace_comp_drv_get_id,		\
-		       trace_comp_drv_get_subid,	\
-		       drv_p,				\
-		       __e, ##__VA_ARGS__)
-
-/** \brief Trace info message from component driver (no comp instance) */
-#define comp_cl_info(drv_p, __e, ...)			\
-	trace_dev_info(trace_comp_drv_get_tr_ctx,	\
-		       trace_comp_drv_get_id,		\
-		       trace_comp_drv_get_subid,	\
-		       drv_p,				\
-		       __e, ##__VA_ARGS__)
-
-/** \brief Trace debug message from component driver (no comp instance) */
-#define comp_cl_dbg(drv_p, __e, ...)			\
-	trace_dev_dbg(trace_comp_drv_get_tr_ctx,	\
-		      trace_comp_drv_get_id,		\
-		      trace_comp_drv_get_subid,		\
-		      drv_p,				\
-		      __e, ##__VA_ARGS__)
-
-/* device tracing */
-
-/** \brief Trace error message from component device */
-#define comp_err(comp_p, __e, ...)					\
-	trace_dev_err(trace_comp_get_tr_ctx, trace_comp_get_id,		\
-		      trace_comp_get_subid, comp_p, __e, ##__VA_ARGS__)
-
-/** \brief Trace warning message from component device */
-#define comp_warn(comp_p, __e, ...)					\
-	trace_dev_warn(trace_comp_get_tr_ctx, trace_comp_get_id,	\
-		       trace_comp_get_subid, comp_p, __e, ##__VA_ARGS__)
-
-/** \brief Trace info message from component device */
-#define comp_info(comp_p, __e, ...)					\
-	trace_dev_info(trace_comp_get_tr_ctx, trace_comp_get_id,	\
-		       trace_comp_get_subid, comp_p, __e, ##__VA_ARGS__)
-
-/** \brief Trace debug message from component device */
-#define comp_dbg(comp_p, __e, ...)					\
-	trace_dev_dbg(trace_comp_get_tr_ctx, trace_comp_get_id,		\
-		      trace_comp_get_subid, comp_p, __e, ##__VA_ARGS__)
-
-#endif /* #if defined(__ZEPHYR__) && defined(CONFIG_ZEPHYR_LOG) */
+#define comp_err(comp_p, __e, ...) LOG_ERR_COMP(comp_p, __e, ##__VA_ARGS__)
+#define comp_warn(comp_p, __e, ...) LOG_WRN_COMP(comp_p, __e, ##__VA_ARGS__)
+#define comp_info(comp_p, __e, ...) LOG_INF_COMP(comp_p, __e, ##__VA_ARGS__)
+#define comp_dbg(comp_p, __e, ...) LOG_DBG_COMP(comp_p, __e, ##__VA_ARGS__)
 
 #define comp_perf_info(pcd, comp_p)					\
 	comp_info(comp_p, "perf comp_copy peak plat %u cpu %u",		\
@@ -516,11 +450,7 @@ struct comp_ops {
 	uint64_t (*get_total_data_processed)(struct comp_dev *dev, uint32_t stream_no, bool input);
 };
 
-#if CONFIG_ZEPHYR_LOG
 #define SOF_DRV_UID_NAME(drv) (drv)->uid
-#else
-#define SOF_DRV_UID_NAME(drv) (drv)->tctx->uuid_p
-#endif
 
 /**
  * Audio component base driver "class"
@@ -529,9 +459,6 @@ struct comp_ops {
 struct comp_driver {
 	uint32_t type;					/**< SOF_COMP_ for driver */
 	const struct sof_uuid *uid;			/**< Address to UUID value */
-#if !CONFIG_ZEPHYR_LOG
-	struct tr_ctx *tctx;				/**< Pointer to trace context */
-#endif
 	struct comp_ops ops;				/**< component operations */
 	const struct module_interface *adapter_ops;	/**< module specific operations.
 							  * Intended to replace the ops field.
@@ -599,9 +526,6 @@ struct comp_dev {
 	uint32_t priority;	/**< Component processing priority */
 	bool is_shared;		/**< True if component is shared across cores */
 	struct comp_ipc_config ipc_config;	/**< Component IPC configuration */
-#if !CONFIG_ZEPHYR_LOG
-	struct tr_ctx tctx;	/**< Trace settings */
-#endif
 
 	/* common runtime configuration for downstream/upstream */
 	uint32_t direction;	/**< Stream direction (enum sof_ipc_stream_direction) */
@@ -809,10 +733,6 @@ static inline void comp_init(const struct comp_driver *drv,
 	dev->state = COMP_STATE_INIT;
 	list_init(&dev->bsink_list);
 	list_init(&dev->bsource_list);
-#if !CONFIG_ZEPHYR_LOG
-	memcpy_s(&dev->tctx, sizeof(dev->tctx),
-		 trace_comp_drv_get_tr_ctx(dev->drv), sizeof(struct tr_ctx));
-#endif
 }
 
 /**

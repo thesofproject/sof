@@ -2,14 +2,6 @@
 
 menu "Logging"
 
-config ZEPHYR_LOG
-	bool "Enable Logging via Zephyr"
-	default n
-	help
-	  Select for Zephyr logging support, and logging
-	  via SOF will be disabled. If not selected, SOF
-	  logging will be used.
-
 choice "SOF_LOG_LEVEL_CHOICE"
 	prompt "Max compiled-in log level for SOF"
 	default SOF_LOG_LEVEL_INF

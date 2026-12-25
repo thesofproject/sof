@@ -23,6 +23,7 @@
 SOF_DEFINE_REG_UUID(hsdai);
 /* unused with Zephyr, generates no output */
 DECLARE_TR_CTX(hsdai_tr, SOF_UUID(hsdai_uuid), LOG_LEVEL_INFO);
+LOG_MODULE_REGISTER(acp_rmb_hs_dai, CONFIG_SOF_LOG_LEVEL);
 
 #define interrupt_get_irq mux_interrupt_get_irq
 
@@ -193,9 +194,6 @@ static int hsdai_get_hw_params(struct dai *dai,
 const struct dai_driver acp_hsdai_driver = {
 	.type = SOF_DAI_AMD_HS,
 	.uid = SOF_UUID(hsdai_uuid),
-#if !CONFIG_ZEPHYR_LOG
-	.tctx = &hsdai_tr,
-#endif
 	.dma_dev = SOF_DMA_DEV_SP,
 	.dma_caps = SOF_DMA_CAP_SP,
 	.ops = {

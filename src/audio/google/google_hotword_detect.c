@@ -444,9 +444,6 @@ DECLARE_TR_CTX(ghd_tr, SOF_UUID(ghd_uuid), LOG_LEVEL_INFO);
 static const struct comp_driver ghd_driver = {
 	.type	= SOF_COMP_KEYWORD_DETECT,
 	.uid	= SOF_RT_UUID(ghd_uuid),
-#if !CONFIG_ZEPHYR_LOG
-	.tctx	= &ghd_tr,
-#endif
 	.ops	= {
 		.create		= ghd_create,
 		.free		= ghd_free,

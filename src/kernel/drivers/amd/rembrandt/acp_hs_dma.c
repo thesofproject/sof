@@ -35,6 +35,7 @@
 SOF_DEFINE_REG_UUID(acp_hs);
 /* unused with Zephyr, generates no output */
 DECLARE_TR_CTX(acp_hs_tr, SOF_UUID(acp_hs_uuid), LOG_LEVEL_INFO);
+LOG_MODULE_REGISTER(acp_rmb_hs_dma, CONFIG_SOF_LOG_LEVEL);
 
 #define HS_FIFO_SIZE		512
 #define HS_TX_FIFO_ADDR		0x0

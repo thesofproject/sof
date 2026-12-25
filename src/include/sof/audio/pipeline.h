@@ -87,7 +87,6 @@ struct pipeline {
 	/* runtime status */
 	int32_t xrun_bytes;		/**< Last xrun length in bytes */
 	uint32_t status;		/**< Pipeline status flags */
-	struct tr_ctx tctx;		/**< Trace settings */
 
 	/* scheduling */
 #ifdef CONFIG_IPC_MAJOR_4

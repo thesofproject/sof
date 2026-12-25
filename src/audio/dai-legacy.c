@@ -1107,7 +1107,6 @@ DECLARE_TR_CTX(dai_comp_tr, SOF_UUID(dai_uuid), LOG_LEVEL_INFO);
 static const struct comp_driver comp_dai = {
 	.type	= SOF_COMP_DAI,
 	.uid	= SOF_RT_UUID(dai_uuid),
-	.tctx	= &dai_comp_tr,
 	.ops	= {
 		.create				= dai_new,
 		.free				= dai_free,

@@ -55,11 +55,11 @@ __cold struct comp_buffer *buffer_new(struct mod_alloc_ctx *alloc,
 
 	assert_can_be_cold();
 
-	tr_info(&buffer_tr, "buffer new size 0x%x id %d.%d flags 0x%x",
+	LOG_INF("buffer new size 0x%x id %d.%d flags 0x%x",
 		desc->size, desc->comp.pipeline_id, desc->comp.id, desc->flags);
 
 	if (!valid_ipc_buffer_desc(desc)) {
-		tr_err(&buffer_tr, "Invalid buffer desc! New size 0x%x id %d.%d caps 0x%x",
+		LOG_ERR("Invalid buffer desc! New size 0x%x id %d.%d caps 0x%x",
 		       desc->size, desc->comp.pipeline_id, desc->comp.id, desc->caps);
 		return NULL;
 	}
@@ -73,7 +73,7 @@ __cold struct comp_buffer *buffer_new(struct mod_alloc_ctx *alloc,
 	if (desc->caps & SOF_MEM_CAPS_L3)
 		flags |= SOF_MEM_FLAG_L3;
 	if (desc->caps)
-		tr_warn(&buffer_tr, "Deprecated buffer caps 0x%x used, convert to flags 0x%x",
+		LOG_WRN("Deprecated buffer caps 0x%x used, convert to flags 0x%x",
 			desc->caps, flags);
 #endif
 
@@ -83,12 +83,6 @@ __cold struct comp_buffer *buffer_new(struct mod_alloc_ctx *alloc,
 		buffer->stream.runtime_stream_params.id = desc->comp.id;
 		buffer->stream.runtime_stream_params.pipeline_id = desc->comp.pipeline_id;
 		buffer->core = desc->comp.core;
-
-/* Zephyr's tr_*() macros ignore the trace context, no need to copy it */
-#if !CONFIG_ZEPHYR_LOG
-		memcpy_s(&buffer->tctx, sizeof(struct tr_ctx),
-			 &buffer_tr, sizeof(struct tr_ctx));
-#endif
 	}
 
 	return buffer;
@@ -105,7 +99,7 @@ int32_t ipc_comp_pipe_id(const struct ipc_comp_dev *icd)
 	case COMP_TYPE_PIPELINE:
 		return icd->pipeline->pipeline_id;
 	default:
-		tr_err(&ipc_tr, "Unknown ipc component type %u", icd->type);
+		LOG_ERR("Unknown ipc component type %u", icd->type);
 		return -EINVAL;
 	};
 
@@ -142,7 +136,7 @@ int comp_verify_params(struct comp_dev *dev, uint32_t flag,
 	int dir = dev->direction;
 
 	if (!params) {
-		comp_err(dev, "!params");
+		LOG_ERR_COMP(dev, "!params");
 		return -EINVAL;
 	}
 
@@ -176,7 +170,7 @@ int comp_verify_params(struct comp_dev *dev, uint32_t flag,
 		 * pipeline and no other pipelines are currently connected, then
 		 * there's just nothing to update
 		 */
-		comp_dbg(dev, "no connected buffers");
+		LOG_DBG_COMP(dev, "no connected buffers");
 	} else {
 		/* for other components we iterate over all downstream buffers
 		 * (for playback) or upstream buffers (for capture).
@@ -244,7 +238,7 @@ int ipc_pipeline_complete(struct ipc *ipc, uint32_t comp_id)
 	/* check whether pipeline exists */
 	ipc_pipe = ipc_get_pipeline_by_id(ipc, comp_id);
 	if (!ipc_pipe) {
-		tr_err(&ipc_tr, "ipc: looking for pipe component id 0x%x failed",
+		LOG_ERR("ipc: looking for pipe component id 0x%x failed",
 		       comp_id);
 		return -EINVAL;
 	}
@@ -258,28 +252,28 @@ int ipc_pipeline_complete(struct ipc *ipc, uint32_t comp_id)
 	/* get pipeline source component */
 	ipc_ppl_source = ipc_get_ppl_src_comp(ipc, p->pipeline_id);
 	if (!ipc_ppl_source) {
-		tr_err(&ipc_tr, "ipc: looking for pipeline source failed");
+		LOG_ERR("ipc: looking for pipeline source failed");
 		return -EINVAL;
 	}
 
 	/* get pipeline sink component */
 	ipc_ppl_sink = ipc_get_ppl_sink_comp(ipc, p->pipeline_id);
 	if (!ipc_ppl_sink) {
-		tr_err(&ipc_tr, "ipc: looking for pipeline sink failed");
+		LOG_ERR("ipc: looking for pipeline sink failed");
 		return -EINVAL;
 	}
 
 	/* find the scheduling component */
 	icd = ipc_get_comp_by_id(ipc, p->sched_id);
 	if (!icd) {
-		tr_warn(&ipc_tr, "no scheduling component specified, use comp 0x%x",
+		LOG_WRN("no scheduling component specified, use comp 0x%x",
 			ipc_ppl_sink->id);
 
 		icd = ipc_ppl_sink;
 	}
 
 	if (icd->core != ipc_pipe->core) {
-		tr_err(&ipc_tr, "icd->core (%d) != ipc_pipe->core (%d) for pipeline scheduling component icd->id 0x%x",
+		LOG_ERR("icd->core (%d) != ipc_pipe->core (%d) for pipeline scheduling component icd->id 0x%x",
 		       icd->core, ipc_pipe->core, icd->id);
 		return -EINVAL;
 	}
@@ -288,7 +282,7 @@ int ipc_pipeline_complete(struct ipc *ipc, uint32_t comp_id)
 
 	pipeline_id = ipc_pipe->pipeline->pipeline_id;
 
-	tr_dbg(&ipc_tr, "ipc: pipe %d -> complete on comp 0x%x", pipeline_id, comp_id);
+	LOG_DBG("ipc: pipe %d -> complete on comp 0x%x", pipeline_id, comp_id);
 
 	return pipeline_complete(ipc_pipe->pipeline, ipc_ppl_source->cd, ipc_ppl_sink->cd);
 }
@@ -306,7 +300,7 @@ __cold int ipc_comp_free(struct ipc *ipc, uint32_t comp_id)
 	/* check whether component exists */
 	icd = ipc_get_comp_by_id(ipc, comp_id);
 	if (!icd) {
-		tr_err(&ipc_tr, "comp id: 0x%x is not found", comp_id);
+		LOG_ERR("comp id: 0x%x is not found", comp_id);
 		return -ENODEV;
 	}
 
@@ -316,7 +310,7 @@ __cold int ipc_comp_free(struct ipc *ipc, uint32_t comp_id)
 
 	/* check state */
 	if (icd->cd->state != COMP_STATE_READY) {
-		tr_err(&ipc_tr, "comp id: 0x%x state is %d cannot be freed",
+		LOG_ERR("comp id: 0x%x state is %d cannot be freed",
 		       comp_id, icd->cd->state);
 		return -EINVAL;
 	}
@@ -336,7 +330,7 @@ __cold int ipc_comp_free(struct ipc *ipc, uint32_t comp_id)
 		 * leak on error.  Bug-free host drivers won't do
 		 * this, this was found via fuzzing.
 		 */
-		tr_err(&ipc_tr, "uninitialized buffer lists on comp 0x%x\n", icd->id);
+		LOG_ERR("uninitialized buffer lists on comp 0x%x\n", icd->id);
 		return -EINVAL;
 	}
 

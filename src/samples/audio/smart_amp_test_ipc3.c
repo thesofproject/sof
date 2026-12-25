@@ -547,9 +547,6 @@ static int smart_amp_prepare(struct comp_dev *dev)
 static const struct comp_driver comp_smart_amp = {
 	.type = SOF_COMP_SMART_AMP,
 	.uid = SOF_RT_UUID(smart_amp_test_uuid),
-#if !CONFIG_ZEPHYR_LOG
-	.tctx = &smart_amp_test_comp_tr,
-#endif
 	.ops = {
 		.create			= smart_amp_new,
 		.free			= smart_amp_free,
