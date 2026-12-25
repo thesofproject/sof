@@ -232,6 +232,7 @@ struct tplg_context {
 
 #define tplg_get_object_priv(ctx, obj, priv_size)				\
 	({void *ptr;								\
+	tplg_check_bounds(ctx, sizeof(*(obj)));					\
 	tplg_check_bounds(ctx, sizeof(*(obj)) + (priv_size));			\
 	ptr = (ctx)->tplg_base + (ctx)->tplg_offset;			\
 	(ctx)->tplg_offset += sizeof(*(obj)) + (priv_size); ptr; })
