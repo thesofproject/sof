@@ -393,6 +393,17 @@ int module_adapter_get_attribute(struct comp_dev *dev, uint32_t type, void *valu
 			 &mod->priv.cfg.base_cfg, sizeof(mod->priv.cfg.base_cfg));
 		break;
 	case COMP_ATTR_IPC4_CONFIG:
+#if CONFIG_SOF_USERSPACE_APPLICATION
+		/* run the module code in the DP thread, it checks the operation exists */
+		if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+			union scheduler_dp_thread_ipc_param param = { 0 };
+			int ret = scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_CONFIG_GET, &param);
+
+			if (!ret)
+				*(uint32_t *)value = param.config_param;
+			return ret;
+		}
+#endif
 		if (interface->get_config_param)
 			return interface->get_config_param(mod, (uint32_t *)value);
 		return -ENOEXEC;
@@ -410,6 +421,16 @@ int module_adapter_set_attribute(struct comp_dev *dev, uint32_t type, void *valu
 
 	switch (type) {
 	case COMP_ATTR_IPC4_CONFIG:
+#if CONFIG_SOF_USERSPACE_APPLICATION
+		/* run the module code in the DP thread, it checks the operation exists */
+		if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+			union scheduler_dp_thread_ipc_param param = {
+				.config_param = *(uint32_t *)value,
+			};
+
+			return scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_CONFIG_SET, &param);
+		}
+#endif
 		if (interface->set_config_param)
 			return interface->set_config_param(mod, *(uint32_t *)value);
 		return -ENOEXEC;

@@ -120,6 +120,7 @@ struct ipc4_flat {
 			size_t fragment_size;
 			char *data;
 		} get_config;
+		uint32_t config_param;
 	};
 };
 
