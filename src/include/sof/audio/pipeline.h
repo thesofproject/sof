@@ -435,6 +435,7 @@ int pipeline_comp_dp_task_init(const struct scheduler_dp_module *dpm,
  * \param[in] start Pipeline start time in microseconds.
  */
 void pipeline_schedule_copy(struct pipeline *p, uint64_t start);
+void pipeline_schedule_cancel(struct pipeline *p);
 
 /**
  * \brief Triggers pipeline's scheduling component.
