@@ -799,7 +799,7 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 		comp_info(dev, "XRUN");
 		dd->xrun = 1;
 
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case COMP_TRIGGER_STOP:
 		comp_dbg(dev, "STOP");
 /*

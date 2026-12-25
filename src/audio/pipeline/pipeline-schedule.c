@@ -94,7 +94,7 @@ static enum task_state pipeline_task_cmd(struct pipeline *p,
 				break;
 			}
 			p->status = COMP_STATE_ACTIVE;
-			COMPILER_FALLTHROUGH;
+			__fallthrough;
 		default:
 			ret = SOF_TASK_STATE_RESCHEDULE;
 			break;

@@ -413,7 +413,7 @@ int pipeline_trigger(struct pipeline *p, struct comp_dev *host, int cmd)
 	case COMP_TRIGGER_PAUSE:
 #if CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
 		trigger_first = true;
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 #endif
 	case COMP_TRIGGER_STOP:
 		if (p->status == COMP_STATE_PAUSED || p->xrun_bytes) {
@@ -425,12 +425,12 @@ int pipeline_trigger(struct pipeline *p, struct comp_dev *host, int cmd)
 			return 0;
 		}
 
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case COMP_TRIGGER_XRUN:
 		if (cmd == COMP_TRIGGER_XRUN)
 			pipeline_trigger_xrun(p, &host);
 
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case COMP_TRIGGER_PRE_RELEASE:
 	case COMP_TRIGGER_PRE_START:
 		/* Add all connected pipelines to the list and trigger them all */
@@ -535,7 +535,7 @@ static int pipeline_comp_trigger(struct comp_dev *current,
 		break;
 	case PPL_STATUS_PATH_STOP:
 		current->pipeline->trigger.aborted = true;
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case PPL_STATUS_PATH_TERMINATE:
 		return PPL_STATUS_PATH_STOP;
 	default:

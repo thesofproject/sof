@@ -104,7 +104,7 @@ int dai_config_dma_channel(struct dai_data *dd, struct comp_dev *dev, const void
 
 	switch (dai->type) {
 	case SOF_DAI_INTEL_SSP:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case SOF_DAI_INTEL_DMIC:
 		channel = 0;
 #if CONFIG_ACE_VERSION_2_0_OR_LATER
