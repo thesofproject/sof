@@ -258,6 +258,117 @@ ZTEST(audio_buffer_suite, test_audio_buffer_copy_fit_no_space_constraint)
 	buffer_free(snk);
 }
 
+struct test_probe_ctx {
+	unsigned int commit_calls;
+	unsigned int free_calls;
+	size_t last_commit_size;
+	uint8_t captured[32];
+};
+
+static void test_probe_on_commit(struct sof_sink *sink, void *arg,
+				 void *data_ptr, void *buffer_start,
+				 size_t buffer_size, size_t commit_size)
+{
+	struct test_probe_ctx *ctx = arg;
+	size_t copy_len = MIN(commit_size, sizeof(ctx->captured));
+
+	ARG_UNUSED(sink);
+	ARG_UNUSED(buffer_start);
+	ARG_UNUSED(buffer_size);
+
+	ctx->commit_calls++;
+	ctx->last_commit_size = commit_size;
+	memcpy(ctx->captured, data_ptr, copy_len);
+}
+
+static void test_probe_on_free(void *arg)
+{
+	struct test_probe_ctx *ctx = arg;
+
+	ctx->free_calls++;
+}
+
+/**
+ * @brief Test unified sink/source buffer state and component state APIs
+ */
+ZTEST(audio_buffer_suite, test_sink_source_state_api)
+{
+	struct comp_buffer *buf;
+	struct sof_sink *sink;
+	struct sof_source *source;
+
+	buf = test_buffer_new(64);
+	zassert_not_null(buf);
+
+	sink = audio_buffer_get_sink(&buf->audio_buffer);
+	source = audio_buffer_get_source(&buf->audio_buffer);
+
+	zassert_equal(sink_get_state(sink), AUDIOBUF_STATE_INITIAL);
+	zassert_equal(source_get_state(source), AUDIOBUF_STATE_INITIAL);
+	zassert_equal(sink_get_comp_state(sink), COMP_STATE_NOT_EXIST);
+	zassert_equal(source_get_comp_state(source), COMP_STATE_NOT_EXIST);
+
+	audio_buffer_set_hw_params_configured(&buf->audio_buffer);
+	zassert_equal(sink_get_state(sink), AUDIOBUF_STATE_READY);
+	zassert_equal(source_get_state(source), AUDIOBUF_STATE_READY);
+
+	buffer_free(buf);
+}
+
+/**
+ * @brief Test generic sof_sink probe attach, commit callback, detach, and free callback
+ */
+ZTEST(audio_buffer_suite, test_sink_generic_probe_hook)
+{
+	struct comp_buffer *buf;
+	struct sof_sink *sink;
+	struct test_probe_ctx ctx = { 0 };
+	struct sof_sink_probe probe = {
+		.on_commit = test_probe_on_commit,
+		.on_free = test_probe_on_free,
+		.arg = &ctx,
+	};
+	void *data_ptr, *buf_start;
+	size_t buf_size;
+	uint8_t pattern[16];
+	int ret;
+
+	for (size_t i = 0; i < sizeof(pattern); i++)
+		pattern[i] = (uint8_t)(0xA0 + i);
+
+	buf = test_buffer_new(64);
+	zassert_not_null(buf);
+	sink = audio_buffer_get_sink(&buf->audio_buffer);
+
+	/* Attach probe and verify duplicate attach is rejected */
+	zassert_equal(sink_attach_probe(sink, &probe), 0);
+	zassert_equal(sink_attach_probe(sink, &probe), -EBUSY);
+
+	/* Write via sink API: on_commit must fire exactly once with exact bytes */
+	ret = sink_get_buffer(sink, sizeof(pattern), &data_ptr, &buf_start, &buf_size);
+	zassert_equal(ret, 0);
+	memcpy(data_ptr, pattern, sizeof(pattern));
+	ret = sink_commit_buffer(sink, sizeof(pattern));
+	zassert_equal(ret, 0);
+
+	zassert_equal(ctx.commit_calls, 1);
+	zassert_equal(ctx.last_commit_size, sizeof(pattern));
+	zassert_mem_equal(ctx.captured, pattern, sizeof(pattern));
+
+	/* Detach stops callbacks */
+	sink_detach_probe(sink);
+	ret = sink_get_buffer(sink, 8, &data_ptr, &buf_start, &buf_size);
+	zassert_equal(ret, 0);
+	ret = sink_commit_buffer(sink, 8);
+	zassert_equal(ret, 0);
+	zassert_equal(ctx.commit_calls, 1);
+
+	/* Re-attach and verify on_free fires on buffer_free() */
+	zassert_equal(sink_attach_probe(sink, &probe), 0);
+	buffer_free(buf);
+	zassert_equal(ctx.free_calls, 1);
+}
+
 /**
  * @brief Define and initialize the audio buffer test suite
  */
