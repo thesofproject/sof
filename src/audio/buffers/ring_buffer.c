@@ -263,6 +263,28 @@ static int ring_buffer_release_data(struct sof_source *source, size_t free_size)
 	return 0;
 }
 
+static int ring_buffer_source_get_state(struct sof_source *source)
+{
+	struct ring_buffer *ring_buffer = ring_buffer_from_source(source);
+	struct processing_module *producer;
+
+	CORE_CHECK_STRUCT(&ring_buffer->audio_buffer);
+
+	producer = sink_get_bound_module(&ring_buffer->audio_buffer._sink_api);
+	return producer ? comp_get_state(producer->dev) : COMP_STATE_NOT_EXIST;
+}
+
+static int ring_buffer_sink_get_state(struct sof_sink *sink)
+{
+	struct ring_buffer *ring_buffer = ring_buffer_from_sink(sink);
+	struct processing_module *consumer;
+
+	CORE_CHECK_STRUCT(&ring_buffer->audio_buffer);
+
+	consumer = source_get_bound_module(&ring_buffer->audio_buffer._source_api);
+	return consumer ? comp_get_state(consumer->dev) : COMP_STATE_NOT_EXIST;
+}
+
 __cold int ring_buffer_module_unbind(struct sof_sink *sink)
 {
 	struct ring_buffer *ring_buffer = ring_buffer_from_sink(sink);
@@ -280,10 +302,29 @@ __cold int ring_buffer_module_unbind(struct sof_sink *sink)
 	return 0;
 }
 
+__cold static int ring_buffer_source_unbind(struct sof_source *source)
+{
+	struct ring_buffer *ring_buffer = ring_buffer_from_source(source);
+
+	assert_can_be_cold();
+
+	CORE_CHECK_STRUCT(&ring_buffer->audio_buffer);
+
+	/* In case of disconnection, invalidate all cache on the consumer core.
+	 * This method is guaranteed to be called on the core that used the source API.
+	 */
+	ring_buffer_invalidate_shared(ring_buffer, ring_buffer->_data_buffer,
+				      ring_buffer->data_buffer_size);
+
+	return 0;
+}
+
 static const struct source_ops ring_buffer_source_ops = {
 	.get_data_available = ring_buffer_get_data_available,
 	.get_data = ring_buffer_get_data,
 	.release_data = ring_buffer_release_data,
+	.get_state = ring_buffer_source_get_state,
+	.on_unbind = ring_buffer_source_unbind,
 	.audio_set_ipc_params = audio_buffer_source_set_ipc_params,
 	.on_audio_format_set = audio_buffer_source_on_audio_format_set,
 	.set_alignment_constants = audio_buffer_source_set_alignment_constants,
@@ -294,6 +335,7 @@ static const struct sink_ops ring_buffer_sink_ops = {
 	.get_free_size = ring_buffer_get_free_size,
 	.get_buffer = ring_buffer_get_buffer,
 	.commit_buffer = ring_buffer_commit_buffer,
+	.get_state = ring_buffer_sink_get_state,
 	.on_unbind = ring_buffer_module_unbind,
 	.audio_set_ipc_params = audio_buffer_sink_set_ipc_params,
 	.on_audio_format_set = audio_buffer_sink_on_audio_format_set,
