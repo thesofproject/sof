@@ -36,6 +36,7 @@
 SOF_DEFINE_REG_UUID(acp_sp);
 /* unused with Zephyr, generates no output */
 DECLARE_TR_CTX(acp_sp_rmb_tr, SOF_UUID(acp_sp_uuid), LOG_LEVEL_INFO);
+LOG_MODULE_REGISTER(acp_rmb_sp_dma, CONFIG_SOF_LOG_LEVEL);
 
 #define SP_TX_FIFO_ADDR		(SP_FIFO_SIZE * 2)
 #define SP_RX_FIFO_ADDR		(SP_TX_FIFO_ADDR+SP_FIFO_SIZE)

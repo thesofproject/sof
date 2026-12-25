@@ -790,9 +790,6 @@ __cold static void chain_task_free(struct comp_dev *dev)
 
 static const struct comp_driver comp_chain_dma = {
 	.uid = SOF_RT_UUID(chain_dma_uuid),
-#if !CONFIG_ZEPHYR_LOG
-	.tctx = &chain_dma_tr,
-#endif
 	.ops = {
 		.create = chain_task_create,
 		.trigger = chain_task_trigger,

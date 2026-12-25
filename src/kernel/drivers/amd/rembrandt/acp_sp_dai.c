@@ -22,6 +22,7 @@
 SOF_DEFINE_REG_UUID(spdai);
 /* unused with Zephyr, generates no output */
 DECLARE_TR_CTX(spdai_tr, SOF_UUID(spdai_uuid), LOG_LEVEL_INFO);
+LOG_MODULE_REGISTER(acp_rmb_sp_dai, CONFIG_SOF_LOG_LEVEL);
 
 static inline int spdai_set_config(struct dai *dai, struct ipc_config_dai *common_config,
 				   const void *spec_config)
@@ -80,9 +81,6 @@ static int spdai_get_hw_params(struct dai *dai,
 const struct dai_driver acp_spdai_driver = {
 	.type = SOF_DAI_AMD_SP,
 	.uid = SOF_UUID(spdai_uuid),
-#if !CONFIG_ZEPHYR_LOG
-	.tctx = &spdai_tr,
-#endif
 	.dma_dev = SOF_DMA_DEV_SP,
 	.dma_caps = SOF_DMA_CAP_SP,
 	.ops = {

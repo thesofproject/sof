@@ -38,7 +38,7 @@
 #include <ipc4/fw_reg.h>
 #include <sof/lib/mailbox.h>
 #endif
-#ifdef CONFIG_ZEPHYR_LOG
+#ifdef CONFIG_LOG
 #include <zephyr/logging/log_ctrl.h>
 #include <user/abi_dbg.h>
 #include <sof_versions.h>
@@ -181,7 +181,7 @@ __cold static void print_version_banner(void)
 	 * The value printed to log will be different from
 	 * SOF_SRC_HASH in case of mismatch.
 	 */
-#ifdef CONFIG_ZEPHYR_LOG
+#ifdef CONFIG_LOG
 	LOG_INF("FW ABI 0x%x DBG ABI 0x%x tags SOF:" SOF_GIT_TAG " zephyr:" \
 		STRINGIFY(BUILD_VERSION) " src hash 0x%08x (ref hash " \
 		STRINGIFY(SOF_SRC_HASH) ")",
@@ -189,7 +189,7 @@ __cold static void print_version_banner(void)
 #endif
 }
 
-#ifdef CONFIG_ZEPHYR_LOG
+#ifdef CONFIG_LOG
 static log_timestamp_t default_get_timestamp(void)
 {
 	return IS_ENABLED(CONFIG_LOG_TIMESTAMP_64BIT) ?
@@ -205,7 +205,7 @@ __cold static int primary_core_init(int argc, char *argv[], struct sof *sof)
 	sof->argc = argc;
 	sof->argv = argv;
 
-#if defined(CONFIG_ZEPHYR_LOG) && !defined(CONFIG_LOG_MODE_MINIMAL)
+#if defined(CONFIG_LOG) && !defined(CONFIG_LOG_MODE_MINIMAL)
 	log_set_timestamp_func(default_get_timestamp,
 			       sys_clock_hw_cycles_per_sec());
 #endif

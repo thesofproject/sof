@@ -391,9 +391,6 @@ DECLARE_TR_CTX(tone_tr, SOF_UUID(tone_uuid), LOG_LEVEL_INFO);
 static const struct comp_driver comp_tone = {
 	.type = SOF_COMP_TONE,
 	.uid = SOF_RT_UUID(tone_uuid),
-#if !CONFIG_ZEPHYR_LOG
-	.tctx = &tone_tr,
-#endif
 	.ops = {
 		.create = tone_new,
 		.free = tone_free,

@@ -54,63 +54,33 @@ extern struct tr_ctx buffer_tr;
 /** \brief Retrieves subid (comp id) from the buffer */
 #define buf_get_id(buf_ptr) ((buf_ptr)->stream.runtime_stream_params.id)
 
-#if defined(__ZEPHYR__) && defined(CONFIG_ZEPHYR_LOG)
-
 #if CONFIG_IPC_MAJOR_4
 #define __BUF_FMT "buf:%u %#x "
 #else
 #define __BUF_FMT "buf:%u.%u "
 #endif
 
-#define buf_err(buf_ptr, __e, ...) LOG_ERR(__BUF_FMT __e, buffer_pipeline_id(buf_ptr), \
-					   buf_get_id(buf_ptr), ##__VA_ARGS__)
+#define LOG_ERR_BUF(buf_ptr, fmt, ...) \
+	LOG_ERR(__BUF_FMT fmt, buffer_pipeline_id(buf_ptr), \
+		buf_get_id(buf_ptr), ##__VA_ARGS__)
 
-#define buf_warn(buf_ptr, __e, ...) LOG_WRN(__BUF_FMT __e, buffer_pipeline_id(buf_ptr), \
-					    buf_get_id(buf_ptr), ##__VA_ARGS__)
+#define LOG_WRN_BUF(buf_ptr, fmt, ...) \
+	LOG_WRN(__BUF_FMT fmt, buffer_pipeline_id(buf_ptr), \
+		buf_get_id(buf_ptr), ##__VA_ARGS__)
 
-#define buf_info(buf_ptr, __e, ...) LOG_INF(__BUF_FMT __e, buffer_pipeline_id(buf_ptr), \
-					    buf_get_id(buf_ptr), ##__VA_ARGS__)
+#define LOG_INF_BUF(buf_ptr, fmt, ...) \
+	LOG_INF(__BUF_FMT fmt, buffer_pipeline_id(buf_ptr), \
+		buf_get_id(buf_ptr), ##__VA_ARGS__)
 
-#define buf_dbg(buf_ptr, __e, ...) LOG_DBG(__BUF_FMT __e, buffer_pipeline_id(buf_ptr), \
-					   buf_get_id(buf_ptr), ##__VA_ARGS__)
+#define LOG_DBG_BUF(buf_ptr, fmt, ...) \
+	LOG_DBG(__BUF_FMT fmt, buffer_pipeline_id(buf_ptr), \
+		buf_get_id(buf_ptr), ##__VA_ARGS__)
 
-#else
-/** \brief Retrieves trace context from the buffer */
-#define trace_buf_get_tr_ctx(buf_ptr) (&(buf_ptr)->tctx)
-
-/** \brief Trace error message from buffer */
-#define buf_err(buf_ptr, __e, ...)						\
-	trace_dev_err(trace_buf_get_tr_ctx, buffer_pipeline_id,			\
-		      buf_get_id,					\
-		      (__sparse_force const struct comp_buffer *)buf_ptr,	\
-		      __e, ##__VA_ARGS__)
-
-/** \brief Trace warning message from buffer */
-#define buf_warn(buf_ptr, __e, ...)						\
-	trace_dev_warn(trace_buf_get_tr_ctx, buffer_pipeline_id,			\
-		       buf_get_id,					\
-		       (__sparse_force const struct comp_buffer *)buf_ptr,	\
-		        __e, ##__VA_ARGS__)
-
-/** \brief Trace info message from buffer */
-#define buf_info(buf_ptr, __e, ...)						\
-	trace_dev_info(trace_buf_get_tr_ctx, buffer_pipeline_id,			\
-		       buf_get_id,					\
-		       (__sparse_force const struct comp_buffer *)buf_ptr,	\
-		       __e, ##__VA_ARGS__)
-
-/** \brief Trace debug message from buffer */
-#if defined(CONFIG_LIBRARY)
-#define buf_dbg(buf_ptr, __e, ...)
-#else
-#define buf_dbg(buf_ptr, __e, ...)						\
-	trace_dev_dbg(trace_buf_get_tr_ctx, buffer_pipeline_id,			\
-		      buf_get_id,					\
-		      (__sparse_force const struct comp_buffer *)buf_ptr,	\
-		      __e, ##__VA_ARGS__)
-#endif
-
-#endif /* #if defined(__ZEPHYR__) && defined(CONFIG_ZEPHYR_LOG) */
+/* Legacy transition aliases (to be removed once all callers migrate to LOG_*_BUF) */
+#define buf_err(buf_ptr, __e, ...) LOG_ERR_BUF(buf_ptr, __e, ##__VA_ARGS__)
+#define buf_warn(buf_ptr, __e, ...) LOG_WRN_BUF(buf_ptr, __e, ##__VA_ARGS__)
+#define buf_info(buf_ptr, __e, ...) LOG_INF_BUF(buf_ptr, __e, ##__VA_ARGS__)
+#define buf_dbg(buf_ptr, __e, ...) LOG_DBG_BUF(buf_ptr, __e, ##__VA_ARGS__)
 
 /** @}*/
 
@@ -156,10 +126,6 @@ struct comp_buffer {
 	/* configuration */
 	uint32_t flags;				/**< Buffer flags */
 	uint32_t core;				/**< DSP core ID managing this buffer */
-
-#if !CONFIG_ZEPHYR_LOG
-	struct tr_ctx tctx;			/**< Trace context */
-#endif
 
 	/* connected components */
 	struct comp_dev *source;		/**< Source component feeding this buffer */

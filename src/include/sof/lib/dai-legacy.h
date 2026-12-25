@@ -121,7 +121,6 @@ struct timestamp_ops {
 struct dai_driver {
 	uint32_t type;	/**< type, one of SOF_DAI_... */
 	const struct sof_uuid_entry *uid;
-	struct tr_ctx *tctx;
 	uint32_t dma_caps;
 	uint32_t dma_dev;
 	struct dai_ops ops;
@@ -236,84 +235,36 @@ struct dai_type_info {
 	size_t num_dais;	/**< Number of elements in dai_array */
 };
 
-/* dai tracing */
-#define trace_dai_drv_get_tr_ctx(drv_p) ((drv_p)->tctx)
-#define trace_dai_drv_get_id(drv_p) (-1)
-#define trace_dai_drv_get_subid(drv_p) (-1)
-
-#define trace_dai_get_tr_ctx(dai_p) ((dai_p)->drv->tctx)
+/* dai logging */
 #define trace_dai_get_id(dai_p) ((dai_p)->drv->type)
 #define trace_dai_get_subid(dai_p) ((dai_p)->index)
 
-#if defined(__ZEPHYR__) && defined(CONFIG_ZEPHYR_LOG)
-/* driver level tracing */
+#define LOG_ERR_DAI(dai_p, fmt, ...) \
+	LOG_ERR("dai:%u.%u " fmt, trace_dai_get_id(dai_p), \
+		trace_dai_get_subid(dai_p), ##__VA_ARGS__)
+
+#define LOG_WRN_DAI(dai_p, fmt, ...) \
+	LOG_WRN("dai:%u.%u " fmt, trace_dai_get_id(dai_p), \
+		trace_dai_get_subid(dai_p), ##__VA_ARGS__)
+
+#define LOG_INF_DAI(dai_p, fmt, ...) \
+	LOG_INF("dai:%u.%u " fmt, trace_dai_get_id(dai_p), \
+		trace_dai_get_subid(dai_p), ##__VA_ARGS__)
+
+#define LOG_DBG_DAI(dai_p, fmt, ...) \
+	LOG_DBG("dai:%u.%u " fmt, trace_dai_get_id(dai_p), \
+		trace_dai_get_subid(dai_p), ##__VA_ARGS__)
+
+/* Legacy transition aliases (to be removed once all callers migrate to LOG_* / LOG_*_DAI) */
 #define dai_cl_err(drv_p, __e, ...) LOG_ERR(__e, ##__VA_ARGS__)
-
 #define dai_cl_warn(drv_p, __e, ...) LOG_WRN(__e, ##__VA_ARGS__)
-
 #define dai_cl_info(drv_p, __e, ...) LOG_INF(__e, ##__VA_ARGS__)
-
 #define dai_cl_dbg(drv_p, __e, ...) LOG_DBG(__e, ##__VA_ARGS__)
 
-/* device level tracing */
-#define dai_err(dai_p, __e, ...) LOG_ERR(__e, ##__VA_ARGS__)
-
-#define dai_warn(dai_p, __e, ...) LOG_WRN(__e, ##__VA_ARGS__)
-
-#define dai_info(dai_p, __e, ...) LOG_INF(__e, ##__VA_ARGS__)
-
-#define dai_dbg(dai_p, __e, ...) LOG_DBG(__e, ##__VA_ARGS__)
-
-#else
-/* class (driver) level (no device object) tracing */
-
-#define dai_cl_err(drv_p, __e, ...)		\
-	trace_dev_err(trace_dai_drv_get_tr_ctx,	\
-		      trace_dai_drv_get_id,	\
-		      trace_dai_drv_get_subid,	\
-		      drv_p, __e, ##__VA_ARGS__)
-
-#define dai_cl_warn(drv_p, __e, ...)		\
-	trace_dev_warn(trace_dai_drv_get_tr_ctx,\
-		       trace_dai_drv_get_id,	\
-		       trace_dai_drv_get_subid,	\
-		       drv_p, __e, ##__VA_ARGS__)
-
-#define dai_cl_info(drv_p, __e, ...)		\
-	trace_dev_info(trace_dai_drv_get_tr_ctx,\
-		       trace_dai_drv_get_id,	\
-		       trace_dai_drv_get_subid,	\
-		       drv_p, __e, ##__VA_ARGS__)
-
-#define dai_cl_dbg(drv_p, __e, ...)		\
-	trace_dev_dbg(trace_dai_drv_get_tr_ctx,	\
-		      trace_dai_drv_get_id,	\
-		      trace_dai_drv_get_subid,	\
-		      drv_p, __e, ##__VA_ARGS__)
-
-/* device tracing */
-
-#define dai_err(dai_p, __e, ...)					\
-	trace_dev_err(trace_dai_get_tr_ctx,				\
-		      trace_dai_get_id,					\
-		      trace_dai_get_subid, dai_p, __e, ##__VA_ARGS__)
-
-#define dai_warn(dai_p, __e, ...)					\
-	trace_dev_warn(trace_dai_get_tr_ctx,				\
-		       trace_dai_get_id,				\
-		       trace_dai_get_subid, dai_p, __e, ##__VA_ARGS__)
-
-#define dai_info(dai_p, __e, ...)					\
-	trace_dev_info(trace_dai_get_tr_ctx,				\
-		       trace_dai_get_id,				\
-		       trace_dai_get_subid, dai_p, __e, ##__VA_ARGS__)
-
-#define dai_dbg(dai_p, __e, ...)					\
-	trace_dev_dbg(trace_dai_get_tr_ctx,				\
-		      trace_dai_get_id,					\
-		      trace_dai_get_subid, dai_p, __e, ##__VA_ARGS__)
-
-#endif /* #if defined(__ZEPHYR__) && defined(CONFIG_ZEPHYR_LOG) */
+#define dai_err(dai_p, __e, ...) LOG_ERR_DAI(dai_p, __e, ##__VA_ARGS__)
+#define dai_warn(dai_p, __e, ...) LOG_WRN_DAI(dai_p, __e, ##__VA_ARGS__)
+#define dai_info(dai_p, __e, ...) LOG_INF_DAI(dai_p, __e, ##__VA_ARGS__)
+#define dai_dbg(dai_p, __e, ...) LOG_DBG_DAI(dai_p, __e, ##__VA_ARGS__)
 
 /**
  * \brief API to request DAI group

@@ -1042,9 +1042,6 @@ void test_keyword_set_drain_req(struct comp_dev *dev, uint32_t drain_req)
 static const struct comp_driver comp_keyword = {
 	.type	= SOF_COMP_KEYWORD_DETECT,
 	.uid	= SOF_RT_UUID(keyword_uuid),
-#if !CONFIG_ZEPHYR_LOG
-	.tctx	= &keyword_tr,
-#endif
 	.ops	= {
 		.create			= test_keyword_new,
 		.free			= test_keyword_free,

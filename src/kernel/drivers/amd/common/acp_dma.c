@@ -27,6 +27,7 @@
 SOF_DEFINE_REG_UUID(acpdma);
 /* unused with Zephyr, generates no output */
 DECLARE_TR_CTX(acpdma_tr, SOF_UUID(acpdma_uuid), LOG_LEVEL_INFO);
+LOG_MODULE_REGISTER(acp_dma, CONFIG_SOF_LOG_LEVEL);
 #define PROBE_UPDATE_POS_MASK	0x80000000
 #define PROBE_BUFFER_WATERMARK	(16 * 1024)
 static uint32_t probe_pos_update, probe_pos;

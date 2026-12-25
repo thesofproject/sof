@@ -39,6 +39,7 @@ struct acp_dmic_silence acp_initsilence;
 SOF_DEFINE_REG_UUID(acp_dmic_dma_common);
 /* unused with Zephyr, generates no output */
 DECLARE_TR_CTX(acp_dmic_dma_tr, SOF_UUID(acp_dmic_dma_common_uuid), LOG_LEVEL_INFO);
+LOG_MODULE_REGISTER(acp_dmic_dma, CONFIG_SOF_LOG_LEVEL);
 
 /* allocate next free DMA channel */
 static struct dma_chan_data *acp_dmic_dma_channel_get(struct dma *dma,

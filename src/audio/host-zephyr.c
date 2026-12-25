@@ -1413,9 +1413,6 @@ DECLARE_TR_CTX(host_tr, SOF_UUID(host_uuid), LOG_LEVEL_INFO);
 static const struct comp_driver comp_host = {
 	.type	= SOF_COMP_HOST,
 	.uid	= SOF_RT_UUID(host_uuid),
-#if !CONFIG_ZEPHYR_LOG
-	.tctx	= &host_tr,
-#endif
 	.ops	= {
 		.create				= host_new,
 		.free				= host_free,
