@@ -175,7 +175,7 @@ the cached alias (`ace-link-mirrored.ld:466-471`).
 | `L3_MEM_BASE_ADDR`, `IMR_BOOT_LDR_MANIFEST_BASE` (IMR + 0x42000), `IMR_BOOT_LDR_TEXT_ENTRY_BASE` (+0x6000), `IMR_BOOT_LDR_DATA/BSS_*` | `adsp_memory.h:37-73` | IMR layout; `imr` linker region starts at `IMR_BOOT_LDR_TEXT_ENTRY_BASE` = `0xa1048000` |
 | `HP_SRAM_WINn_BASE`, `WIN_SIZE(n)`, `WINn_OFFSET` | `zephyr/soc/intel/intel_adsp/common/include/mem_window.h:13-35` | Host windows inside `CONFIG_HP_SRAM_RESERVE` |
 | `ADSP_DW_*` | `zephyr/soc/intel/intel_adsp/common/include/adsp_debug_window.h:62-66` | Slot layout of the debug window (window 2) |
-| `SRAM_SW_REG_BASE`, `SRAM_OUTBOX_BASE`, `SRAM_INBOX_BASE`, `SRAM_DEBUG_BASE`, `SRAM_EXCEPT_BASE`, `SRAM_STREAM_BASE` | `sof/src/platform/{meteorlake,lunarlake,ace30,novalake}/include/platform/lib/mailbox_layout.h:22-43` (identical apart from the copyright line); TGL `sof/src/platform/tigerlake/include/platform/lib/mailbox_layout.h:21-46` | SOF mailbox layout in windows 0-2; `MAILBOX_*` aliases in `sof/src/platform/intel/ace/include/ace/lib/mailbox.h:21-38` |
+| `SRAM_SW_REG_BASE`, `SRAM_OUTBOX_BASE`, `SRAM_INBOX_BASE` | `sof/src/platform/{meteorlake,lunarlake,ace30,novalake}/include/platform/lib/mailbox_layout.h` (identical apart from the copyright line); TGL `sof/src/platform/tigerlake/include/platform/lib/mailbox_layout.h:21-46` | SOF mailbox layout in windows 0-1, window 2 is the debug window; `MAILBOX_*` aliases in `sof/src/platform/intel/ace/include/ace/lib/mailbox.h` |
 | `HEAPMEM_SIZE` | ACE: `sof/src/kernel/platform/meteorlake/include/platform/lib/memory.h:37` (= `CONFIG_SOF_ZEPHYR_HEAP_SIZE`), same in `lunarlake` `:37`, `ace30` `:35`, `novalake` `:35`; i.MX/AMD: sum of `HEAP_*_SIZE` in the platform `memory.h`; generic: `alloc.c:157` | System heap size |
 | `heapmem`, `shared_heapmem`, `SHARED_BUFFER_HEAP_MEM_SIZE` | `sof/zephyr/lib/alloc.c:80-159` | Heap backing store per family: `.heap_mem` array (i.MX Xtensa, AMD, ACE), `.bss` array (Arm), host array (POSIX), from a linker end symbol to the end of SRAM (MediaTek, generic) |
 | `heap_init()` | `sof/zephyr/lib/alloc.c:1047` (`SYS_INIT` at `:1192`) | `sys_heap_init(&sof_heap.heap, heapmem, HEAPMEM_SIZE - SHARED_BUFFER_HEAP_MEM_SIZE)`, then the shared buffer heap and the L3 heap |
@@ -223,9 +223,7 @@ SOF mailbox in the windows (computed from `mailbox_layout.h`, `WIN_BASE(n)` =
 | `SRAM_SW_REG_BASE` | `0xa0024000` | 4 K | 0 |
 | `SRAM_OUTBOX_BASE` (DSP box) | `0xa0025000` | 4 K | 0 |
 | `SRAM_INBOX_BASE` (host box) | `0xa0026000` | 8 K (`WIN_SIZE(1)`) | 1 |
-| `SRAM_DEBUG_BASE` | `0xa0028000` | 2 K | 2 (debug window, slot layout in `adsp_debug_window.h`) |
-| `SRAM_EXCEPT_BASE` | `0xa0028800` | 2 K | 2 |
-| `SRAM_STREAM_BASE` | `0xa0029000` | 4 K | 2 |
+| debug window | `0xa0028000` | 12 K (`WIN_SIZE(2)`) | 2 (slot layout in `adsp_debug_window.h`) |
 | window 3 | `0xa002b000` | 8 K | 3 |
 
 `0xa0020000`-`0xa0023fff` and `0xa002d000`-`0xa002ffff` are part of the

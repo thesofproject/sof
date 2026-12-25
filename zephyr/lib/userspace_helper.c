@@ -150,7 +150,7 @@ int user_access_to_mailbox(struct k_mem_domain *domain, k_tid_t thread_id)
 	 * so different mapping this time.
 	 */
 	mem_partition.start =
-		(uintptr_t)sys_cache_cached_ptr_get((void *)SRAM_STREAM_BASE);
+		(uintptr_t)sys_cache_cached_ptr_get((void *)MAILBOX_STREAM_BASE);
 	BUILD_ASSERT(MAILBOX_STREAM_SIZE == CONFIG_MMU_PAGE_SIZE);
 	/* size and attr the same as for mailbox_swregs */
 

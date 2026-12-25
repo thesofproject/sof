@@ -20,8 +20,12 @@
 
 #define MAILBOX_HOSTBOX_BASE	SRAM_INBOX_BASE
 
-#define MAILBOX_STREAM_SIZE	SRAM_STREAM_SIZE
-#define MAILBOX_STREAM_BASE	SRAM_STREAM_BASE
+/*
+ * IPC4 has no stream position mailbox, see mailbox_stream_write(): the
+ * size only sets how many pipeline position offsets pipeline_new() hands
+ * out.
+ */
+#define MAILBOX_STREAM_SIZE	0x1000
 
  /* window 1 inbox/downlink and FW registers */
 #define MAILBOX_HOSTBOX_SIZE	SRAM_INBOX_SIZE
