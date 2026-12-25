@@ -313,6 +313,34 @@ void ipc4_update_notification_mask(uint32_t ntfy_mask, uint32_t enabled_mask);
  */
 __syscall bool send_resource_notif(uint32_t resource_id, uint32_t event_type,
 				   uint32_t resource_type, void *data, uint32_t data_size);
+
+/**
+ * \brief Send generic IPC4 module notification message to host.
+ * \ingroup ipc4_notification_api
+ * \param module_id Originator module ID.
+ * \param instance_id Originator module instance ID.
+ * \param event_id Module-specific event identifier (including magic prefix).
+ * \param data Pointer to event payload bytes.
+ * \param data_size Size of event payload in bytes.
+ * \return True if dispatched, false if pool exhausted or payload too large.
+ */
+__syscall bool send_module_notif_msg(uint16_t module_id, uint16_t instance_id,
+				     uint32_t event_id, const void *data, uint32_t data_size);
+
+/**
+ * \brief Update shared in-DSP ultrasonic presence state for TX duty-cycle boosting.
+ * \ingroup ipc4_notification_api
+ * \param present True when user/hand presence is active, false when lost.
+ */
+__syscall void ultrasound_set_presence(bool present);
+
+/**
+ * \brief Query shared in-DSP ultrasonic presence state.
+ * \ingroup ipc4_notification_api
+ * \return True if ultrasonic RX currently reports presence active.
+ */
+__syscall bool ultrasound_get_presence(void);
+
 #include <zephyr/syscalls/notification.h>
 
 #else
@@ -330,6 +358,36 @@ __syscall bool send_resource_notif(uint32_t resource_id, uint32_t event_type,
 bool z_impl_send_resource_notif(uint32_t resource_id, uint32_t event_type,
 				uint32_t resource_type, void *data, uint32_t data_size);
 #define send_resource_notif z_impl_send_resource_notif
+
+/**
+ * \brief Implementation of send_module_notif_msg for non-Zephyr builds.
+ * \ingroup ipc4_notification_api
+ * \param module_id Originator module ID.
+ * \param instance_id Originator module instance ID.
+ * \param event_id Module-specific event identifier (including magic prefix).
+ * \param data Pointer to event payload bytes.
+ * \param data_size Size of event payload in bytes.
+ * \return True if dispatched, false if pool exhausted or payload too large.
+ */
+bool z_impl_send_module_notif_msg(uint16_t module_id, uint16_t instance_id,
+				  uint32_t event_id, const void *data, uint32_t data_size);
+#define send_module_notif_msg z_impl_send_module_notif_msg
+
+/**
+ * \brief Implementation of ultrasound_set_presence for non-Zephyr builds.
+ * \ingroup ipc4_notification_api
+ * \param present True when user/hand presence is active, false when lost.
+ */
+void z_impl_ultrasound_set_presence(bool present);
+#define ultrasound_set_presence z_impl_ultrasound_set_presence
+
+/**
+ * \brief Implementation of ultrasound_get_presence for non-Zephyr builds.
+ * \ingroup ipc4_notification_api
+ * \return True if ultrasonic RX currently reports presence active.
+ */
+bool z_impl_ultrasound_get_presence(void);
+#define ultrasound_get_presence z_impl_ultrasound_get_presence
 
 #endif
 

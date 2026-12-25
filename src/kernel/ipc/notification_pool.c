@@ -12,7 +12,7 @@
 
 #include <rtos/symbol.h>
 
-#define NOTIFICATION_POOL_MAX_PAYLOAD_SIZE	40	/* IPC4 Resource Event needs 10dw */
+#define NOTIFICATION_POOL_MAX_PAYLOAD_SIZE	80	/* Covers IPC4 resource & module events */
 #define NOTIFICATION_POOL_MAX_DEPTH		8	/* Maximum number of notifications
 							 * in the pool
 							 */

@@ -208,6 +208,8 @@ struct ipc4_message_reply {
 #define SOF_IPC4_NOTIFY_MODULE_EVENTID_ALSA_MAGIC_VAL ((uint32_t)0xA15A << 16)
 /** Magic event ID prefix for compressed audio stream notifications (0xC0C00000). */
 #define SOF_IPC4_NOTIFY_MODULE_EVENTID_COMPR_MAGIC_VAL ((uint32_t)0xC0C0 << 16)
+/** Magic event ID prefix for ultrasonic gesture/presence notifications (0x6E570000). */
+#define SOF_IPC4_NOTIFY_MODULE_EVENTID_GESTURE_MAGIC_VAL ((uint32_t)0x6E57U << 16)
 
 /**
  * \brief Generic per-channel control value mapping.
