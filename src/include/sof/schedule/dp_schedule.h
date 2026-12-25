@@ -351,6 +351,8 @@ union scheduler_dp_thread_ipc_param {
 		size_t fragment_size;
 		char *data;
 	} get_config;
+	/* SOF_IPC4_MOD_CONFIG_SET: the value to set; SOF_IPC4_MOD_CONFIG_GET: the value read */
+	uint32_t config_param;
 };
 
 /**
