@@ -59,12 +59,42 @@ static int comp_buffer_get_data(struct sof_source *source, size_t req_size,
 	return 0;
 }
 
+#if CONFIG_PIPELINE_2_0
+static inline void comp_buffer_release_shared_slot(struct comp_buffer *buffer)
+{
+	if (buffer->uses_shared_pool && buffer->shared_pool) {
+		struct shared_buffer_pool *pool = buffer->shared_pool;
+		uint8_t idx = buffer->shared_slot_idx & 1U;
+
+		if (pool->slot_owner[idx] == buffer)
+			pool->slot_owner[idx] = NULL;
+	}
+}
+
+static inline void comp_buffer_on_consume(struct comp_buffer *buffer)
+{
+	/*
+	 * Reset D$-friendly LL buffers to offset 0 once drained so every LL
+	 * cycle accesses contiguous memory from the start of the buffer/slot,
+	 * and release shared ping-pong slot ownership.
+	 */
+	if (buffer->reset_on_drain && !audio_stream_get_avail_bytes(&buffer->stream)) {
+		audio_stream_reset(&buffer->stream);
+		comp_buffer_release_shared_slot(buffer);
+	}
+}
+#endif
+
 static int comp_buffer_release_data(struct sof_source *source, size_t free_size)
 {
 	struct comp_buffer *buffer = comp_buffer_get_from_source(source);
 
-	if (free_size)
+	if (free_size) {
 		audio_stream_consume(&buffer->stream, free_size);
+#if CONFIG_PIPELINE_2_0
+		comp_buffer_on_consume(buffer);
+#endif
+	}
 
 	return 0;
 }
@@ -83,6 +113,24 @@ static int comp_buffer_get_buffer(struct sof_sink *sink, size_t req_size,
 
 	if (req_size >  audio_stream_get_free_bytes(&buffer->stream))
 		return -ENODATA;
+
+#if CONFIG_PIPELINE_2_0
+	if (buffer->uses_shared_pool && buffer->shared_pool) {
+		struct shared_buffer_pool *pool = buffer->shared_pool;
+		uint8_t idx = buffer->shared_slot_idx & 1U;
+		struct comp_buffer *owner = pool->slot_owner[idx];
+
+		if (owner && owner != buffer &&
+		    audio_stream_get_avail_bytes(&owner->stream) > 0) {
+			pool->slot_conflict_count++;
+			buf_warn(buffer, "shared_pool slot %u busy (owner %u has %u avail)",
+				 idx, buf_get_id(owner),
+				 audio_stream_get_avail_bytes(&owner->stream));
+			return -EBUSY;
+		}
+		pool->slot_owner[idx] = buffer;
+	}
+#endif
 
 	/* get circular buffer parameters */
 	*data_ptr = buffer->stream.w_ptr;
@@ -164,6 +212,9 @@ static void comp_buffer_reset(struct sof_audio_buffer *audio_buffer)
 
 	/* reset rw pointers and avail/free bytes counters */
 	audio_stream_reset(&buffer->stream);
+#if CONFIG_PIPELINE_2_0
+	comp_buffer_release_shared_slot(buffer);
+#endif
 	/* clear buffer contents */
 	buffer_zero(buffer);
 }
@@ -185,6 +236,7 @@ static void comp_buffer_free(struct sof_audio_buffer *audio_buffer)
 	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
 
 #if CONFIG_PIPELINE_2_0
+	comp_buffer_release_shared_slot(buffer);
 	if (buffer->stream.addr && !buffer->uses_shared_pool) {
 #else
 	if (buffer->stream.addr) {
@@ -437,6 +489,7 @@ int buffer_set_size(struct comp_buffer *buffer, uint32_t size, uint32_t alignmen
 	/* use bigger chunk, else just use the old chunk but set smaller */
 	if (new_ptr) {
 #if CONFIG_PIPELINE_2_0
+		comp_buffer_release_shared_slot(buffer);
 		if (audio_stream_get_addr(&buffer->stream) && !buffer->uses_shared_pool) {
 #else
 		if (audio_stream_get_addr(&buffer->stream)) {
@@ -449,6 +502,7 @@ int buffer_set_size(struct comp_buffer *buffer, uint32_t size, uint32_t alignmen
 		}
 #if CONFIG_PIPELINE_2_0
 		buffer->uses_shared_pool = false;
+		buffer->shared_pool = NULL;
 #endif
 
 		audio_stream_set_addr(&buffer->stream, new_ptr);
@@ -508,6 +562,7 @@ int buffer_set_size_range(struct comp_buffer *buffer, size_t preferred_size, siz
 	/* use bigger chunk, else just use the old chunk but set smaller */
 	if (new_ptr) {
 #if CONFIG_PIPELINE_2_0
+		comp_buffer_release_shared_slot(buffer);
 		if (audio_stream_get_addr(&buffer->stream) && !buffer->uses_shared_pool) {
 #else
 		if (audio_stream_get_addr(&buffer->stream)) {
@@ -520,6 +575,7 @@ int buffer_set_size_range(struct comp_buffer *buffer, size_t preferred_size, siz
 		}
 #if CONFIG_PIPELINE_2_0
 		buffer->uses_shared_pool = false;
+		buffer->shared_pool = NULL;
 #endif
 
 		audio_stream_set_addr(&buffer->stream, new_ptr);
@@ -602,6 +658,15 @@ void comp_update_buffer_produce(struct comp_buffer *buffer, uint32_t bytes)
 
 	void *produce_begin = audio_stream_get_wptr(&buffer->stream);
 
+#if CONFIG_PIPELINE_2_0
+	if (buffer->uses_shared_pool && buffer->shared_pool) {
+		struct shared_buffer_pool *pool = buffer->shared_pool;
+		uint8_t idx = buffer->shared_slot_idx & 1U;
+
+		pool->slot_owner[idx] = buffer;
+	}
+#endif
+
 	audio_stream_produce(&buffer->stream, bytes);
 
 	/*
@@ -655,12 +720,7 @@ void comp_update_buffer_consume(struct comp_buffer *buffer, uint32_t bytes)
 	audio_stream_consume(&buffer->stream, bytes);
 
 #if CONFIG_PIPELINE_2_0
-	/*
-	 * Reset ping-pong shared buffers to offset 0 once drained so every LL
-	 * cycle accesses contiguous memory from the start of its D$-hot slot.
-	 */
-	if (buffer->uses_shared_pool && !audio_stream_get_avail_bytes(&buffer->stream))
-		audio_stream_reset(&buffer->stream);
+	comp_buffer_on_consume(buffer);
 #endif
 
 #if CONFIG_SOF_LOG_DBG_BUFFER
@@ -745,7 +805,9 @@ __cold void comp_buffer_attach_shared_pool(struct comp_buffer *buffer,
 
 	audio_stream_set_addr(&buffer->stream, shared_buffer_pool_slot(pool, slot_idx));
 	buffer_init_stream(buffer, pool->slot_size);
+	buffer->shared_pool = pool;
 	buffer->uses_shared_pool = true;
+	buffer->reset_on_drain = true;
 	buffer->shared_slot_idx = slot_idx & 1U;
 }
 #endif /* CONFIG_PIPELINE_2_0 */

@@ -136,7 +136,9 @@ struct comp_buffer {
 	struct list_item sink_list;		/**< List node in sink component's buffer list */
 
 #if CONFIG_PIPELINE_2_0
+	struct shared_buffer_pool *shared_pool;	/**< Owning ping-pong pool (NULL if private) */
 	bool uses_shared_pool;			/**< Stream backing owned by pipeline shared pool */
+	bool reset_on_drain;			/**< Reset r_ptr/w_ptr to offset 0 on full drain */
 	uint8_t shared_slot_idx;		/**< Assigned ping-pong slot index (0 or 1) */
 #endif
 };

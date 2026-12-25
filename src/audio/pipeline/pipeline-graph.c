@@ -452,7 +452,18 @@ static bool pipeline_comp_allows_shared_buffer(const struct comp_dev *dev)
 	if (!dev || dev->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_LL)
 		return false;
 
+	/*
+	 * Exclude all endpoint/copier modules (including generic non-gateway
+	 * IPC4 copiers, which perform partial-period MIN(avail, free) copies
+	 * against DMA-paced neighbors and may leave unread bytes across ticks).
+	 */
+	if (dev->drv && dev->drv->type == SOF_COMP_MODULE_ADAPTER &&
+	    dev->drv->adapter_ops && dev->drv->adapter_ops->endpoint_ops)
+		return false;
+
 	switch (dev->ipc_config.type) {
+	case SOF_COMP_HOST:
+	case SOF_COMP_DAI:
 	case SOF_COMP_ASRC:
 	case SOF_COMP_SRC:
 	case SOF_COMP_KPB:
@@ -492,13 +503,32 @@ static void pipeline_setup_shared_buffer_pool(struct pipeline *p, struct comp_de
 		if (curr->ipc_config.core == p->core &&
 		    next->ipc_config.core == p->core &&
 		    list_has_single_item(&next->bsource_list) &&
+		    audio_stream_get_addr(&buf->stream) &&
 		    !buf->audio_buffer.is_shared &&
 		    !buf->audio_buffer.secondary_buffer_sink &&
 		    !buf->audio_buffer.secondary_buffer_source &&
 		    pipeline_comp_allows_shared_buffer(curr) &&
 		    pipeline_comp_allows_shared_buffer(next)) {
-			edges[num_edges++] = buf;
-			max_slot_size = MAX(max_slot_size, audio_stream_get_size(&buf->stream));
+			size_t obs = sink_get_min_free_space(audio_buffer_get_sink(&buf->audio_buffer));
+			size_t ibs = source_get_min_available(audio_buffer_get_source(&buf->audio_buffer));
+			size_t buf_sz = audio_stream_get_size(&buf->stream);
+
+			/*
+			 * Always enable offset-0 reset on full drain for eligible LL edges
+			 * (including 1-edge pipelines) to keep active data in the first few
+			 * L1 D$ lines.
+			 */
+			buf->reset_on_drain = true;
+
+			/*
+			 * Only share ping-pong slots across edges with matched full-drain
+			 * OBS/IBS cadence and standard (non-deep-buffered) inter-module sizing.
+			 */
+			if ((!obs || !ibs || obs == ibs) &&
+			    (!obs || !ibs || buf_sz <= 2 * MAX(obs, ibs))) {
+				edges[num_edges++] = buf;
+				max_slot_size = MAX(max_slot_size, buf_sz);
+			}
 		}
 
 		curr = next;

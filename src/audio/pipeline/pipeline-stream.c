@@ -6,6 +6,9 @@
 //         Keyon Jie <yang.jie@linux.intel.com>
 
 #include <sof/audio/buffer.h>
+#if CONFIG_PIPELINE_2_0
+#include <sof/audio/shared_buffer.h>
+#endif
 #include <sof/audio/component_ext.h>
 #include <sof/audio/pipeline.h>
 #include <sof/debug/telemetry/telemetry.h>
@@ -99,6 +102,47 @@ void pipeline_comp_copy_error_notify(const struct comp_dev *component, int err)
 #endif
 }
 
+#if CONFIG_PIPELINE_2_0
+/*
+ * If a pooled input buffer still holds unread bytes from the previous tick
+ * (e.g. downstream back-pressure), drain this component before recursing
+ * upstream so an earlier edge sharing the same ping-pong slot cannot collide.
+ */
+static inline bool pipeline_comp_has_pending_shared_input(struct comp_dev *current)
+{
+	struct comp_buffer *buf;
+
+	comp_dev_for_each_producer(current, buf) {
+		if (buf->uses_shared_pool &&
+		    audio_stream_get_avail_bytes(&buf->stream) > 0)
+			return true;
+	}
+
+	return false;
+}
+
+/*
+ * For downstream (capture) walks, skip producing into a shared ping-pong slot
+ * that is still occupied by unread data so downstream consumers can drain it.
+ */
+static inline bool pipeline_comp_has_busy_shared_output(struct comp_dev *current)
+{
+	struct comp_buffer *buf;
+
+	comp_dev_for_each_consumer(current, buf) {
+		if (buf->uses_shared_pool && buf->shared_pool) {
+			uint8_t idx = buf->shared_slot_idx & 1U;
+			struct comp_buffer *owner = buf->shared_pool->slot_owner[idx];
+
+			if (owner && audio_stream_get_avail_bytes(&owner->stream) > 0)
+				return true;
+		}
+	}
+
+	return false;
+}
+#endif
+
 static int pipeline_comp_copy(struct comp_dev *current,
 			      struct comp_buffer *calling_buf,
 			      struct pipeline_walk_context *ctx, int dir)
@@ -123,18 +167,30 @@ static int pipeline_comp_copy(struct comp_dev *current,
 
 	/* copy to downstream immediately */
 	if (dir == PPL_DIR_DOWNSTREAM) {
-		err = comp_copy(current);
-		if (err < 0) {
-			pipeline_comp_copy_error_notify(current, err);
-			return err;
+#if CONFIG_PIPELINE_2_0
+		if (!pipeline_comp_has_busy_shared_output(current)) {
+#endif
+			err = comp_copy(current);
+			if (err < 0) {
+				pipeline_comp_copy_error_notify(current, err);
+				return err;
+			}
+			if (err == PPL_STATUS_PATH_STOP)
+				return err;
+#if CONFIG_PIPELINE_2_0
 		}
-		if (err == PPL_STATUS_PATH_STOP)
-			return err;
+#endif
 	}
 
-	err = pipeline_for_each_comp(current, ctx, dir);
-	if (err < 0 || err == PPL_STATUS_PATH_STOP)
-		return err;
+#if CONFIG_PIPELINE_2_0
+	if (dir != PPL_DIR_UPSTREAM || !pipeline_comp_has_pending_shared_input(current)) {
+#endif
+		err = pipeline_for_each_comp(current, ctx, dir);
+		if (err < 0 || err == PPL_STATUS_PATH_STOP)
+			return err;
+#if CONFIG_PIPELINE_2_0
+	}
+#endif
 
 	if (dir == PPL_DIR_UPSTREAM) {
 		err = comp_copy(current);
