@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# Cross-build Valve Steam Audio v4.8.1 C++ DSP core + PFFFT as-is into
+# Cross-build Valve Steam Audio v4.8.1 C++ DSP core (with native HiFi FFT) into
 # ${STEAMAUDIO_INSTALL_DIR}/lib/libsteamaudio_dsp.a for both built-in (=y)
 # and modular LLEXT (=m) SOF targets.
 
@@ -10,22 +10,10 @@ if(NOT DEFINED SOF_STEAMAUDIO_SRC_DIR)
 endif()
 cmake_path(NORMAL_PATH SOF_STEAMAUDIO_SRC_DIR)
 
-if(NOT DEFINED SOF_PFFFT_SRC_DIR)
-  set(SOF_PFFFT_SRC_DIR "${sof_top_dir}/../modules/audio/pffft"
-      CACHE PATH "PFFFT source directory")
-endif()
-cmake_path(NORMAL_PATH SOF_PFFFT_SRC_DIR)
-
 if(NOT EXISTS "${SOF_STEAMAUDIO_SRC_DIR}/core/src/core/binaural_effect.cpp")
   message(FATAL_ERROR
     "steamaudio: Valve source not found at '${SOF_STEAMAUDIO_SRC_DIR}'.\n"
     "Pass -DSOF_STEAMAUDIO_SRC_DIR=<path>.")
-endif()
-
-if(NOT EXISTS "${SOF_PFFFT_SRC_DIR}/pffft.c")
-  message(FATAL_ERROR
-    "steamaudio: PFFFT not found at '${SOF_PFFFT_SRC_DIR}'.\n"
-    "Pass -DSOF_PFFFT_SRC_DIR=<path>.")
 endif()
 
 if(NOT DEFINED CMAKE_AR)
@@ -51,7 +39,6 @@ set(STEAMAUDIO_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/steamaudio-install"
 
 set(_sa_mod_dir "${CMAKE_CURRENT_LIST_DIR}")
 set(_sa_core_dir "${SOF_STEAMAUDIO_SRC_DIR}/core/src/core")
-set(_sa_pffft_dir "${SOF_PFFFT_SRC_DIR}")
 
 # Auto-detect SOF LLVM/Clang Xtensa compiler for hardware FPU / HiFi codegen
 # on ACE 1.5 (HiFi 4) / ACE 3.0 (HiFi 5) even when Zephyr base firmware uses GCC.
@@ -182,9 +169,8 @@ if(_sdk_cxx_dir AND EXISTS "${_sdk_cxx_dir}/lib/libstdc++.a")
   set(_sa_sdk_libstdcxx "${_sdk_cxx_dir}/lib/libstdc++.a")
 endif()
 
-set(_sa_pffft_srcs
-  "${_sa_pffft_dir}/pffft.c"
-  "${_sa_pffft_dir}/fftpack.c"
+set(_sa_c_srcs
+  "${_sa_mod_dir}/steamaudio_math.c"
 )
 
 # All Valve Steam Audio C++ core files compiled with Clang HW-FPU
@@ -219,7 +205,7 @@ set(_sa_cxx_srcs
   "${_sa_core_dir}/memory_allocator.cpp"
   "${_sa_core_dir}/overlap_add_convolution_effect.cpp"
   "${_sa_core_dir}/panning_effect.cpp"
-  "${_sa_core_dir}/pffft_fft.cpp"
+  "${_sa_core_dir}/hifi_fft.cpp"
   "${_sa_core_dir}/profiler.cpp"
   "${_sa_core_dir}/reverb_effect.cpp"
   "${_sa_core_dir}/sh.cpp"
@@ -229,7 +215,7 @@ set(_sa_cxx_srcs
   "${_sa_core_dir}/window_function.cpp"
 )
 
-string(JOIN " " _sa_pffft_srcs_str ${_sa_pffft_srcs})
+string(JOIN " " _sa_c_srcs_str ${_sa_c_srcs})
 string(JOIN " " _sa_cxx_srcs_str ${_sa_cxx_srcs})
 
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/steamaudio-build.sh.tmp"
@@ -243,13 +229,13 @@ mkdir -p \"\$OBJ\" \"\$INST/lib\" \"\$INST/include\"
 
 python3 \"${_sa_mod_dir}/gen_hrtf_48k.py\" \"${_sa_core_dir}/cipic_124.inl\" \"${CMAKE_CURRENT_BINARY_DIR}/steamaudio_hrtf_48k.cpp\"
 
-COMMON_FLAGS=\"-O2 ${_sa_arch_flags} ${_sa_clang_fp_flags} ${_sa_sysroot_inc} -DNDEBUG -D_GNU_SOURCE -DM_PI=3.14159265358979323846 -DPFFFT_SIMD_DISABLE -DIPL_DISABLE_SOFA -DIPL_EMBEDDED_DSP\"
-INCS=\"-I${_sa_mod_dir} -I${_sa_core_dir} -I${_sa_pffft_dir}\"
-CFLAGS=\"\$COMMON_FLAGS \$INCS -Dmalloc=sa_shim_malloc -Dcalloc=sa_shim_calloc -Drealloc=sa_shim_realloc -Dfree=sa_shim_free -Wno-unused-function -Wno-double-promotion\"
+COMMON_FLAGS=\"-O2 ${_sa_arch_flags} ${_sa_clang_fp_flags} ${_sa_sysroot_inc} -DNDEBUG -D_GNU_SOURCE -DM_PI=3.14159265358979323846 -DIPL_DISABLE_SOFA -DIPL_EMBEDDED_DSP -DIPL_ENABLE_HIFI_FFT\"
+INCS=\"-I${_sa_mod_dir} -I${_sa_core_dir}\"
+CFLAGS=\"\$COMMON_FLAGS \$INCS -Wno-unused-function -Wno-double-promotion\"
 CXXFLAGS=\"-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -include ${_sa_mod_dir}/steamaudio_preinc.h \$COMMON_FLAGS ${_sa_cxx_sys_inc} \$INCS -Wno-unused-function -Wno-double-promotion -Wno-deprecated-declarations -Wno-sign-compare -Wno-unused-variable -Wno-reorder\"
 
 idx=0
-for f in ${_sa_pffft_srcs_str}; do
+for f in ${_sa_c_srcs_str}; do
   bn=\$(basename \"\$f\" .c)
   ${_sa_c_compiler} \$CFLAGS -c \"\$f\" -o \"\$OBJ/\${idx}_\${bn}.o\"
   idx=\$((idx + 1))
@@ -288,7 +274,8 @@ add_custom_command(
           "${_sa_mod_dir}/steamaudio_shims.cpp"
           "${_sa_mod_dir}/gen_hrtf_48k.py"
           "${_sa_core_dir}/cipic_124.inl"
-          ${_sa_pffft_srcs}
+          "${_sa_core_dir}/hifi_fft.cpp"
+          ${_sa_c_srcs}
   VERBATIM)
 
 add_custom_target(steamaudio_ext

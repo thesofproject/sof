@@ -333,9 +333,25 @@ static int sa_mod_set_configuration(struct processing_module *mod,
 	(void)response;
 	(void)response_size;
 
-	if (fragment && fragment_size >= sizeof(struct steamaudio_params)) {
-		memcpy(&cd->params, fragment, sizeof(struct steamaudio_params));
+	const uint8_t *payload = fragment;
+	size_t payload_sz = fragment_size;
+
+	/* Strip 32-byte SOF ABI header if present ("SOF\0" = 0x00464F53) */
+	if (payload && payload_sz >= 32U + sizeof(struct steamaudio_params)) {
+		uint32_t magic;
+		memcpy(&magic, payload, sizeof(magic));
+		if (magic == 0x00464F53U) {
+			payload += 32U;
+			payload_sz -= 32U;
+		}
+	}
+
+	if (payload && payload_sz >= sizeof(struct steamaudio_params)) {
+		memcpy(&cd->params, payload, sizeof(struct steamaudio_params));
+		cd->enable = (cd->params.feature_mask != 0U);
 		steamaudio_backend.update_params(mod);
+		comp_info(mod->dev, "steamaudio: params updated mask=0x%x enable=%d",
+			  cd->params.feature_mask, (int)cd->enable);
 	}
 	return 0;
 }
