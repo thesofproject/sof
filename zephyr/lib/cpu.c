@@ -52,7 +52,6 @@ static void secondary_init(void *arg)
 
 LOG_MODULE_DECLARE(zephyr, CONFIG_SOF_LOG_LEVEL);
 
-extern struct tr_ctx zephyr_tr;
 
 /* address where zephyr PM will save memory during D3 transition */
 #ifdef CONFIG_ADSP_IMR_CONTEXT_SAVE
@@ -95,7 +94,7 @@ static void suspend_dais(void)
 #endif
 		dd = cd->dd[0];
 		if (dai_remove(dd->dai->dev) < 0) {
-			tr_err(&zephyr_tr, "DAI suspend failed, type %d index %d",
+			LOG_ERR("DAI suspend failed, type %d index %d",
 			       dd->dai->type, dd->dai->index);
 		}
 	}
@@ -126,11 +125,11 @@ static void resume_dais(void)
 		/* gtw_cfg.config_length is in words */
 		gtw_cfg_size = cd->config.gtw_cfg.config_length << 2;
 		if (dai_probe(dd->dai->dev) < 0) {
-			tr_err(&zephyr_tr, "DAI resume failed on probe, type %d index %d",
+			LOG_ERR("DAI resume failed on probe, type %d index %d",
 			       dd->dai->type, dd->dai->index);
 		} else if (dai_set_config(dd->dai, &dd->ipc_config, cd->config.gtw_cfg.config_data,
 					  gtw_cfg_size) < 0) {
-			tr_err(&zephyr_tr, "DAI resume failed on config, type %d index %d",
+			LOG_ERR("DAI resume failed on config, type %d index %d",
 			       dd->dai->type, dd->dai->index);
 		}
 
@@ -139,7 +138,7 @@ static void resume_dais(void)
 			uint32_t current_mic_status = mic_privacy_get_mic_disable_status();
 
 			if (mic_disable_status != current_mic_status) {
-				tr_dbg(&zephyr_tr, "MIC privacy settings cheange after D3");
+				LOG_DBG("MIC privacy settings cheange after D3");
 				struct mic_privacy_settings settings;
 
 				/* Update privacy settings based on new state */
@@ -189,7 +188,7 @@ void cpu_notify_state_entry(enum pm_state state)
 
 		/* If no IMR buffer we can not recover */
 		if (!global_imr_ram_storage) {
-			tr_err(&zephyr_tr, "failed to allocate global_imr_ram_storage");
+			LOG_ERR("failed to allocate global_imr_ram_storage");
 			k_panic();
 		}
 
@@ -224,7 +223,7 @@ void cpu_notify_state_exit(enum pm_state state)
 		int ret = platform_boot_complete(0);
 
 		if (ret) {
-			tr_err(&zephyr_tr, "platform_boot_complete failed: %d", ret);
+			LOG_ERR("platform_boot_complete failed: %d", ret);
 			k_panic();
 		}
 #endif
@@ -267,13 +266,13 @@ void cpu_disable_core(int id)
 	__ASSERT_NO_MSG(cpu_is_primary(arch_proc_id()));
 
 	if (!arch_cpu_active(id)) {
-		tr_warn(&zephyr_tr, "core %d is already disabled", id);
+		LOG_WRN("core %d is already disabled", id);
 		return;
 	}
 #if defined(CONFIG_PM)
 	/* TODO: before requesting core shut down check if it's not actively used */
 	if (!pm_state_force(id, &(struct pm_state_info){PM_STATE_SOFT_OFF, 0, 0})) {
-		tr_err(&zephyr_tr, "failed to set PM_STATE_SOFT_OFF on core %d", id);
+		LOG_ERR("failed to set PM_STATE_SOFT_OFF on core %d", id);
 		return;
 	}
 
@@ -292,12 +291,12 @@ void cpu_disable_core(int id)
 		k_busy_wait(1);
 
 	if (arch_cpu_active(id)) {
-		tr_err(&zephyr_tr, "core %d did not enter idle state", id);
+		LOG_ERR("core %d did not enter idle state", id);
 		return;
 	}
 
 	if (soc_adsp_halt_cpu(id) != 0)
-		tr_err(&zephyr_tr, "failed to disable core %d", id);
+		LOG_ERR("failed to disable core %d", id);
 #endif /* CONFIG_PM */
 }
 

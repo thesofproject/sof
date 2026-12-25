@@ -20,7 +20,6 @@ LOG_MODULE_REGISTER(power, CONFIG_SOF_LOG_LEVEL);
 
 SOF_DEFINE_REG_UUID(power);
 
-DECLARE_TR_CTX(power_tr, SOF_UUID(power_uuid), LOG_LEVEL_INFO);
 
 #if defined(CONFIG_PM_POLICY_CUSTOM)
 const struct pm_state_info *pm_policy_next_state(uint8_t cpu, int32_t ticks)
@@ -58,7 +57,7 @@ const struct pm_state_info *pm_policy_next_state(uint8_t cpu, int32_t ticks)
 
 		if (ticks == K_TICKS_FOREVER ||
 		    (ticks >= (min_residency + exit_latency))) {
-			tr_dbg(&power_tr, "transition to state %x (min_residency = %u, exit_latency = %u)",
+			LOG_DBG("transition to state %x (min_residency = %u, exit_latency = %u)",
 			       state->state, min_residency, exit_latency);
 			return state;
 		}
@@ -76,7 +75,7 @@ void pm_runtime_enable(enum pm_runtime_context context, uint32_t index)
 #if defined(CONFIG_PM)
 		telemetry_notify_d0ix_enabled();
 #endif
-		tr_dbg(&power_tr, "removing prevent on d0i3 (lock is active=%d)",
+		LOG_DBG("removing prevent on d0i3 (lock is active=%d)",
 		       pm_policy_state_lock_is_active(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES));
 		break;
 	default:
@@ -89,7 +88,7 @@ void pm_runtime_disable(enum pm_runtime_context context, uint32_t index)
 {
 	switch (context) {
 	case PM_RUNTIME_DSP:
-		tr_dbg(&power_tr, "putting prevent on d0i3");
+		LOG_DBG("putting prevent on d0i3");
 		pm_policy_state_lock_get(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
 #if defined(CONFIG_PM)
 		telemetry_notify_d0ix_disabled();
