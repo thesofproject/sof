@@ -25,6 +25,8 @@
 
 #define SHARED_BUFFER_NUM_SLOTS 2
 
+struct comp_buffer;
+
 /**
  * \brief Pipeline-owned ping-pong memory pool shared across same-core LL→LL edges.
  *
@@ -36,9 +38,11 @@ struct shared_buffer_pool {
 	struct mod_alloc_ctx *alloc;		/**< Allocation context (or NULL for sys heap) */
 	uint8_t *base;				/**< Contiguous backing allocation */
 	uint8_t *slots[SHARED_BUFFER_NUM_SLOTS];/**< Cache-line-aligned Slot 0 and Slot 1 */
+	struct comp_buffer *slot_owner[SHARED_BUFFER_NUM_SLOTS]; /**< Live buffer owning slot */
 	size_t slot_size;			/**< Usable capacity per slot in bytes */
 	size_t slot_stride;			/**< DCACHE-aligned stride between slots */
 	uint32_t next_slot_idx;			/**< Alternating slot cursor (0/1) for chain bind */
+	uint32_t slot_conflict_count;		/**< Count of prevented partial-drain slot clashes */
 };
 
 /**

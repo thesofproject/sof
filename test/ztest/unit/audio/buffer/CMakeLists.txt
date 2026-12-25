@@ -27,6 +27,7 @@ target_include_directories(app PRIVATE
 target_compile_definitions(app PRIVATE
 	-DCONFIG_ZEPHYR_POSIX=1
 	-DCONFIG_LIBRARY=1
+	-DCONFIG_PIPELINE_2_0=1
 	-DUNIT_TEST=1
 )
 

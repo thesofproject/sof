@@ -542,6 +542,74 @@ ZTEST(audio_buffer_suite, test_linear_ring_buffer_wraparound)
 }
 
 /**
+ * @brief Test single-edge reset_on_drain D$ offset-0 reset and shared_pool slot_owner guard
+ */
+ZTEST(audio_buffer_suite, test_comp_buffer_reset_on_drain_and_slot_guard)
+{
+#if CONFIG_PIPELINE_2_0
+	struct shared_buffer_pool *pool;
+	struct comp_buffer *single, *edge0, *edge2;
+	struct sof_sink *s_single, *s0, *s2;
+	struct sof_source *r_single, *r0;
+	void *wptr, *wstart;
+	const void *rptr, *rstart;
+	size_t wsize, rsize;
+
+	/* 1. Single-edge reset_on_drain keeps every LL cycle at offset 0 */
+	single = test_buffer_new(128);
+	single->reset_on_drain = true;
+	s_single = audio_buffer_get_sink(&single->audio_buffer);
+	r_single = audio_buffer_get_source(&single->audio_buffer);
+
+	for (int iter = 0; iter < 5; iter++) {
+		zassert_equal(sink_get_buffer(s_single, 32, &wptr, &wstart, &wsize), 0);
+		zassert_equal_ptr(wptr, wstart);
+		zassert_equal(sink_commit_buffer(s_single, 32), 0);
+		zassert_equal(source_get_data(r_single, 32, &rptr, &rstart, &rsize), 0);
+		zassert_equal_ptr(rptr, rstart);
+		zassert_equal(source_release_data(r_single, 32), 0);
+	}
+	buffer_free(single);
+
+	/* 2. Runtime slot_owner guard blocks overwrite if upstream edge was only partially drained */
+	pool = shared_buffer_pool_create(NULL, 128);
+	zassert_not_null(pool);
+	edge0 = test_buffer_new(128);
+	edge2 = test_buffer_new(128);
+	comp_buffer_attach_shared_pool(edge0, pool, 0);
+	comp_buffer_attach_shared_pool(edge2, pool, 0);
+
+	s0 = audio_buffer_get_sink(&edge0->audio_buffer);
+	r0 = audio_buffer_get_source(&edge0->audio_buffer);
+	s2 = audio_buffer_get_sink(&edge2->audio_buffer);
+
+	/* Producer writes 32 B into edge0 (claims Slot 0), consumer only drains 16 B */
+	zassert_equal(sink_get_buffer(s0, 32, &wptr, &wstart, &wsize), 0);
+	zassert_equal(sink_commit_buffer(s0, 32), 0);
+	zassert_equal(source_get_data(r0, 32, &rptr, &rstart, &rsize), 0);
+	zassert_equal(source_release_data(r0, 16), 0);
+
+	/* edge2 sharing Slot 0 MUST be rejected with -EBUSY while edge0 still has 16 B live */
+	zassert_equal(sink_get_buffer(s2, 32, &wptr, &wstart, &wsize), -EBUSY);
+	zassert_equal(pool->slot_conflict_count, 1);
+
+	/* Once edge0 finishes draining, Slot 0 is released and resets to offset 0 */
+	zassert_equal(source_get_data(r0, 16, &rptr, &rstart, &rsize), 0);
+	zassert_equal(source_release_data(r0, 16), 0);
+	zassert_is_null(pool->slot_owner[0]);
+
+	/* Now edge2 acquires Slot 0 cleanly at offset 0 */
+	zassert_equal(sink_get_buffer(s2, 32, &wptr, &wstart, &wsize), 0);
+	zassert_equal_ptr(wptr, pool->slots[0]);
+	zassert_equal(sink_commit_buffer(s2, 32), 0);
+
+	buffer_free(edge0);
+	buffer_free(edge2);
+	shared_buffer_pool_free(pool);
+#endif
+}
+
+/**
  * @brief Define and initialize the audio buffer test suite
  */
 ZTEST_SUITE(audio_buffer_suite, NULL, NULL, NULL, NULL, NULL);
