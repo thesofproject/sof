@@ -186,10 +186,12 @@ static void comp_buffer_free(struct sof_audio_buffer *audio_buffer)
 
 	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
 
-	if (alloc)
-		sof_ctx_free(alloc, buffer->stream.addr);
-	else
-		sof_heap_free(sof_sys_user_heap_get(), buffer->stream.addr);
+	if (buffer->stream.addr) {
+		if (alloc)
+			sof_ctx_free(alloc, buffer->stream.addr);
+		else
+			sof_heap_free(sof_sys_user_heap_get(), buffer->stream.addr);
+	}
 
 	if (alloc && alloc->vreg) {
 		struct vregion *vreg = alloc->vreg;
@@ -276,6 +278,14 @@ static struct comp_buffer *buffer_alloc_struct(struct mod_alloc_ctx *alloc,
 	comp_buffer_reset_sink_list(buffer);
 
 	return buffer;
+}
+
+struct comp_buffer *buffer_alloc_empty(struct mod_alloc_ctx *alloc, uint32_t flags,
+				       bool is_shared)
+{
+	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
+
+	return buffer_alloc_struct(alloc, NULL, 0, flags, is_shared);
 }
 
 struct comp_buffer *buffer_alloc(struct mod_alloc_ctx *alloc, size_t size, uint32_t flags,
@@ -380,6 +390,9 @@ void buffer_zero(struct comp_buffer *buffer)
 	buf_dbg(buffer, "entry");
 	CORE_CHECK_STRUCT(&buffer->audio_buffer);
 
+	if (!audio_stream_get_addr(&buffer->stream) || !audio_stream_get_size(&buffer->stream))
+		return;
+
 	bzero(audio_stream_get_addr(&buffer->stream), audio_stream_get_size(&buffer->stream));
 	if (buffer->flags & SOF_MEM_FLAG_DMA)
 		sys_cache_data_flush_range((void *)
@@ -421,10 +434,13 @@ int buffer_set_size(struct comp_buffer *buffer, uint32_t size, uint32_t alignmen
 
 	/* use bigger chunk, else just use the old chunk but set smaller */
 	if (new_ptr) {
-		if (alloc)
-			sof_ctx_free(alloc, audio_stream_get_addr(&buffer->stream));
-		else
-			sof_heap_free(sof_sys_user_heap_get(), audio_stream_get_addr(&buffer->stream));
+		if (audio_stream_get_addr(&buffer->stream)) {
+			if (alloc)
+				sof_ctx_free(alloc, audio_stream_get_addr(&buffer->stream));
+			else
+				sof_heap_free(sof_sys_user_heap_get(),
+					      audio_stream_get_addr(&buffer->stream));
+		}
 
 		audio_stream_set_addr(&buffer->stream, new_ptr);
 	}
@@ -482,10 +498,13 @@ int buffer_set_size_range(struct comp_buffer *buffer, size_t preferred_size, siz
 
 	/* use bigger chunk, else just use the old chunk but set smaller */
 	if (new_ptr) {
-		if (alloc)
-			sof_ctx_free(alloc, audio_stream_get_addr(&buffer->stream));
-		else
-			sof_heap_free(sof_sys_user_heap_get(), audio_stream_get_addr(&buffer->stream));
+		if (audio_stream_get_addr(&buffer->stream)) {
+			if (alloc)
+				sof_ctx_free(alloc, audio_stream_get_addr(&buffer->stream));
+			else
+				sof_heap_free(sof_sys_user_heap_get(),
+					      audio_stream_get_addr(&buffer->stream));
+		}
 
 		audio_stream_set_addr(&buffer->stream, new_ptr);
 	}

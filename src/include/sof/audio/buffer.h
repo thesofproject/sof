@@ -242,6 +242,20 @@ struct buffer_cb_transact {
 struct mod_alloc_ctx;
 
 /**
+ * \brief Allocate a metadata-only comp_buffer without a primary stream data payload.
+ *
+ * Used for DP-to-DP connections where audio data flows directly through a shared
+ * secondary ring_buffer while the comp_buffer provides pipeline graph linkage.
+ *
+ * \param[in,out] alloc Allocation context (heap and optional vregion).
+ * \param[in] flags Memory allocation flags (SOF_MEM_FLAG_...).
+ * \param[in] is_shared True if the buffer metadata is shared across cores.
+ * \return Pointer to allocated comp_buffer, or NULL on failure.
+ */
+struct comp_buffer *buffer_alloc_empty(struct mod_alloc_ctx *alloc, uint32_t flags,
+				       bool is_shared);
+
+/**
  * \brief Allocate a pipeline component audio buffer with explicit size and alignment.
  * \param[in,out] alloc Allocation context (heap and optional vregion).
  * \param[in] size Required buffer capacity in bytes.

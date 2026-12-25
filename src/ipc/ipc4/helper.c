@@ -587,6 +587,19 @@ __cold static struct comp_buffer *ipc4_create_buffer(struct comp_dev *src, bool 
 	ipc_buf.comp.core = cross_core ? PLATFORM_PRIMARY_CORE_ID : src->ipc_config.core;
 	assert(IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || ipc_buf.comp.core == cpu_get_id());
 
+#ifdef CONFIG_DP_TO_DP_BIND
+	if (!buf_size) {
+		struct comp_buffer *buffer = buffer_alloc_empty(alloc, 0, is_shared);
+
+		if (buffer) {
+			buffer->stream.runtime_stream_params.id = ipc_buf.comp.id;
+			buffer->stream.runtime_stream_params.pipeline_id = ipc_buf.comp.pipeline_id;
+			buffer->core = ipc_buf.comp.core;
+		}
+		return buffer;
+	}
+#endif
+
 	return buffer_new(alloc, &ipc_buf, is_shared);
 }
 
@@ -880,9 +893,17 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 	 *
 	 *	size = 2*max(obs of source module, ibs of destination module)
 	 *	(obs and ibs is single buffer size)
-	 * in case of DP -> LL or DP -> DP
-	 *	size = 2*ibs of destination module. DP queue will handle obs of DP module
+	 * in case of DP -> LL
+	 *	size = 2*ibs of destination (LL) module. DP queue will handle obs of DP module
+	 * in case of DP -> DP
+	 *	data flows directly through the shared ring_buffer, so no primary stream
+	 *	payload is allocated (buf_size = 0)
 	 */
+#ifdef CONFIG_DP_TO_DP_BIND
+	if (dp_to_dp)
+		buf_size = 0;
+	else
+#endif
 	if (source->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_LL)
 		buf_size = MAX(ibs, obs) * 2;
 	else
