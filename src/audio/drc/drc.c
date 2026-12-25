@@ -5,6 +5,7 @@
 // Author: Pin-chih Lin <johnylin@google.com>
 
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/data_blob.h>
@@ -368,7 +369,7 @@ static void drc_params(struct processing_module *mod, struct sof_source *source,
 	comp_dbg(dev, "entry");
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
-	component_set_nearest_period_frames(dev, params->rate);
+	module_set_period_frames(mod, params->rate);
 
 	/* The caller has verified, that sink and source buffers are connected */
 	ipc4_update_sink_format(sink, &mod->priv.cfg.base_cfg.audio_fmt);

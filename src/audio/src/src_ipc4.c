@@ -13,6 +13,7 @@
 #include <sof/audio/audio_stream.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
 #include <sof/audio/sink_source_utils.h>
@@ -108,16 +109,18 @@ int src_set_params(struct processing_module *mod, struct sof_sink *sink)
 		 *
 		 * calculate period using 64bit integer to avoid overflows
 		 */
-		dev->period = 1000000ULL * sink_get_min_free_space(sink) /
-			      (sink_get_frame_bytes(sink) * sink_get_rate(sink));
-		/* align down period to LL cycle time */
-		dev->period /= LL_TIMER_PERIOD_US;
-		dev->period *= LL_TIMER_PERIOD_US;
+		uint32_t period = 1000000ULL * sink_get_min_free_space(sink) /
+				  (sink_get_frame_bytes(sink) * sink_get_rate(sink));
 
-		comp_info(dev, "SRC DP period calculated as: %u us", dev->period);
+		/* align down period to LL cycle time */
+		period /= LL_TIMER_PERIOD_US;
+		period *= LL_TIMER_PERIOD_US;
+		module_set_period(mod, period);
+
+		comp_info(dev, "SRC DP period calculated as: %u us", period);
 	}
 
-	component_set_nearest_period_frames(dev, src_params.rate);
+	module_set_period_frames(mod, src_params.rate);
 	/* Update module stream_params */
 	params->rate = cd->ipc_config.sink_rate;
 	return ret;

@@ -535,6 +535,34 @@ err:
 }
 
 #if CONFIG_ZEPHYR_DP_SCHEDULER
+#if CONFIG_SOF_USERSPACE_APPLICATION
+/*
+ * Set the period and period frames that the prepare operation of a DP module
+ * set, see sof/audio/module_adapter/module/period.h. The module domain can
+ * write them, so take each value once and check it.
+ */
+static int module_adapter_dp_set_period(struct comp_dev *dev, struct processing_module *mod)
+{
+	if (mod->dp_period_set)
+		dev->period = mod->dp_period;
+
+	if (mod->dp_frames_set) {
+		uint32_t rate = mod->dp_frames_rate;
+		uint64_t frames = comp_nearest_period_frames(rate, dev->period);
+
+		if (frames > UINT32_MAX) {
+			comp_err(dev, "invalid period frames, rate %u period %u us",
+				 rate, dev->period);
+			return -EINVAL;
+		}
+
+		dev->frames = frames;
+	}
+
+	return 0;
+}
+#endif
+
 static void module_adapter_calculate_dp_period(struct comp_dev *dev)
 {
 	struct processing_module *mod = comp_mod(dev);
@@ -601,6 +629,10 @@ int module_adapter_prepare(struct comp_dev *dev)
 		}
 	}
 #endif
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	mod->dp_period_set = false;
+	mod->dp_frames_set = false;
+#endif
 	/* Prepare module */
 	ret = module_adapter_sink_src_prepare(dev);
 	if (ret) {
@@ -608,6 +640,12 @@ int module_adapter_prepare(struct comp_dev *dev)
 			comp_err(dev, "error %d: module prepare failed", ret);
 		return ret;
 	}
+
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	ret = module_adapter_dp_set_period(dev, mod);
+	if (ret)
+		return ret;
+#endif
 
 #if CONFIG_ZEPHYR_DP_SCHEDULER
 	/* set the period for the DP module unless it has already been calculated by the

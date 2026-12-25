@@ -7,6 +7,7 @@
 //         Keyon Jie <yang.jie@linux.intel.com>
 
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <ipc/stream.h>
 #include <sof/audio/component.h>
 #include <sof/audio/buffer.h>
@@ -64,7 +65,7 @@ int eq_fir_params(struct processing_module *mod)
 	comp_dbg(dev, "entry");
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
-	component_set_nearest_period_frames(dev, params->rate);
+	module_set_period_frames(mod, params->rate);
 
 	/* The caller has verified, that sink and source buffers are connected */
 

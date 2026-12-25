@@ -9,6 +9,7 @@
 #include "eq_iir.h"
 #include <sof/audio/component.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/data_blob.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/format.h>
@@ -263,9 +264,10 @@ static eq_iir_func eq_iir_find_func(enum sof_ipc_frame source_format,
 	return NULL;
 }
 
-static int eq_iir_verify_params(struct comp_dev *dev,
+static int eq_iir_verify_params(struct processing_module *mod,
 				struct sof_ipc_stream_params *params)
 {
+	struct comp_dev *dev = mod->dev;
 	struct comp_buffer *sourceb, *sinkb;
 	uint32_t buffer_flag;
 	int ret;
@@ -289,9 +291,9 @@ static int eq_iir_verify_params(struct comp_dev *dev,
 				       ARRAY_SIZE(fm_configured)) ?
 				       BUFF_PARAMS_FRAME_FMT : 0;
 
-	ret = comp_verify_params(dev, buffer_flag, params);
+	ret = module_verify_params(mod, buffer_flag, params);
 	if (ret < 0) {
-		comp_err(dev, "comp_verify_params() failed.");
+		comp_err(dev, "module_verify_params() failed.");
 		return ret;
 	}
 
@@ -348,5 +350,5 @@ void eq_iir_set_passthrough_func(struct comp_data *cd,
 
 int eq_iir_prepare_sub(struct processing_module *mod)
 {
-	return eq_iir_verify_params(mod->dev, mod->stream_params);
+	return eq_iir_verify_params(mod, mod->stream_params);
 }

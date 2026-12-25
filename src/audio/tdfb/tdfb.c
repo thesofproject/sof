@@ -14,6 +14,7 @@
 #include <sof/audio/data_blob.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
@@ -907,6 +908,7 @@ static int tdfb_prepare(struct processing_module *mod,
 	enum sof_ipc_frame frame_fmt;
 	unsigned int source_channels;
 	unsigned int sink_channels;
+	uint32_t frames;
 	int rate;
 	int ret;
 
@@ -984,8 +986,9 @@ static int tdfb_prepare(struct processing_module *mod,
 	/* The max. amount of processing need to be limited for sound direction
 	 * processing. Max frames is used in tdfb_direction_init() and copy().
 	 */
-	cd->max_frames = Q_MULTSR_16X16((int32_t)dev->frames, TDFB_MAX_FRAMES_MULT_Q14, 0, 14, 0);
-	comp_dbg(dev, "dev_frames = %d, max_frames = %d", dev->frames, cd->max_frames);
+	frames = module_get_period_frames(mod);
+	cd->max_frames = Q_MULTSR_16X16((int32_t)frames, TDFB_MAX_FRAMES_MULT_Q14, 0, 14, 0);
+	comp_dbg(dev, "frames = %u, max_frames = %d", frames, cd->max_frames);
 
 	/* Initialize tracking */
 	ret = tdfb_direction_init(mod, rate, source_channels);

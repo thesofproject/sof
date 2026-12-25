@@ -4,6 +4,7 @@
 
 #include "asrc_farrow.h"
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>
@@ -337,9 +338,9 @@ static int asrc_params(struct processing_module *mod,
 	if (err < 0)
 		return -EINVAL;
 
-	err = comp_verify_params(dev, BUFF_PARAMS_RATE, pcm_params);
+	err = module_verify_params(mod, BUFF_PARAMS_RATE, pcm_params);
 	if (err < 0) {
-		comp_err(dev, "comp_verify_params() failed.");
+		comp_err(dev, "module_verify_params() failed.");
 		return -EINVAL;
 	}
 
@@ -360,9 +361,8 @@ static int asrc_params(struct processing_module *mod,
 		return -EINVAL;
 	}
 
-	component_set_nearest_period_frames(dev, cd->sink_rate);
-	cd->sink_frames = dev->frames;
-	cd->source_frames = ceil_divide(dev->frames * cd->source_rate,
+	cd->sink_frames = module_set_period_frames(mod, cd->sink_rate);
+	cd->source_frames = ceil_divide(cd->sink_frames * cd->source_rate,
 					cd->sink_rate);
 
 	/* Use empirical add +10 for target frames number to avoid xruns and

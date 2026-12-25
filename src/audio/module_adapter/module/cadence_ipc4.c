@@ -5,6 +5,7 @@
 
 #include <sof/audio/codec_info.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/module_adapter/module/cadence.h>
 #include <sof/audio/module_adapter/module/compress_ctrl.h>
 #include <sof/audio/cadence/mp3_dec/xa_mp3_dec_api.h>
@@ -584,6 +585,7 @@ static int cadence_codec_prepare(struct processing_module *mod,
 	int ret = 0;
 	struct comp_dev *dev = mod->dev;
 	struct module_data *codec = &mod->priv;
+	uint32_t period;
 
 	comp_dbg(dev, "cadence_codec_prepare() start");
 
@@ -614,13 +616,14 @@ static int cadence_codec_prepare(struct processing_module *mod,
 #endif
 
 	/* set the period based on the minimum required input data size */
-	dev->period = 1000000ULL * codec->mpd.in_buff_size /
-			      (source_get_frame_bytes(sources[0]) * source_get_rate(sources[0]));
-	comp_dbg(dev, "period set to %u usec", dev->period);
+	period = 1000000ULL * codec->mpd.in_buff_size /
+		 (source_get_frame_bytes(sources[0]) * source_get_rate(sources[0]));
+	comp_dbg(dev, "period set to %u usec", period);
 
 	/* align down period to LL cycle time */
-	dev->period /= LL_TIMER_PERIOD_US;
-	dev->period *= LL_TIMER_PERIOD_US;
+	period /= LL_TIMER_PERIOD_US;
+	period *= LL_TIMER_PERIOD_US;
+	module_set_period(mod, period);
 
 	comp_dbg(dev, "cadence_codec_prepare() done");
 	return 0;

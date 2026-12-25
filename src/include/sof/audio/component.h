@@ -1000,15 +1000,13 @@ const struct comp_driver *comp_driver_find(const struct sof_uuid *uuid, uint32_t
 int comp_set_state(struct comp_dev *dev, int cmd);
 
 /**
- * \brief Set component period frames based on sample rate and period.
- * \param[in,out] current Target component device.
+ * \brief Period frame count for a sample rate and a period.
  * \param[in] rate Sample rate in Hz.
+ * \param[in] period Period in microseconds.
+ * \return Frame count, rounded up.
  */
-static inline void component_set_nearest_period_frames(struct comp_dev *current,
-						       uint32_t rate)
+static inline uint64_t comp_nearest_period_frames(uint32_t rate, uint32_t period)
 {
-	uint64_t frames;
-
 	/* Sample rate is in Hz and period in microseconds.
 	 * As we don't have floats use scale divider 1000000.
 	 * Also integer round up the result.
@@ -1031,7 +1029,18 @@ static inline void component_set_nearest_period_frames(struct comp_dev *current,
 		break;
 	}
 
-	frames = SOF_DIV_ROUND_UP((uint64_t)rate * current->period, 1000000);
+	return SOF_DIV_ROUND_UP((uint64_t)rate * period, 1000000);
+}
+
+/**
+ * \brief Set component period frames based on sample rate and period.
+ * \param[in,out] current Target component device.
+ * \param[in] rate Sample rate in Hz.
+ */
+static inline void component_set_nearest_period_frames(struct comp_dev *current,
+						       uint32_t rate)
+{
+	uint64_t frames = comp_nearest_period_frames(rate, current->period);
 
 	assert(frames <= UINT_MAX);
 	current->frames = (uint32_t)frames;
@@ -1159,6 +1168,23 @@ static inline int comp_buffer_get_sink_state(const struct comp_buffer *buffer)
  */
 int comp_verify_params(struct comp_dev *dev, uint32_t flag,
 		       struct sof_ipc_stream_params *params);
+
+/**
+ * \brief Verify and set the buffer audio parameters of a component.
+ *
+ * comp_verify_params() without setting the component period frames: returns
+ * the buffer whose sample rate they are calculated from instead.
+ *
+ * \param[in,out] dev Component device.
+ * \param[in] flag Specifies which parameter should not be updated.
+ * \param[in,out] params PCM stream parameters.
+ * \param[out] frames_buf Buffer for the period frames, NULL if the component
+ *			 has no buffer connected.
+ * \return 0 on success, negative error code on failure.
+ */
+int comp_verify_buffer_params(struct comp_dev *dev, uint32_t flag,
+			      struct sof_ipc_stream_params *params,
+			      struct comp_buffer **frames_buf);
 
 /**
  * \brief Update IBS, OBS, CPC, LL chunk size for component.
