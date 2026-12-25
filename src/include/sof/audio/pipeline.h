@@ -92,6 +92,9 @@ struct pipeline {
 #ifdef CONFIG_IPC_MAJOR_4
 	struct task *trigger_task;	/**< IPC4 pipeline trigger task */
 #endif
+#if CONFIG_PIPELINE_2_0
+	struct shared_buffer_pool *shared_pool;	/**< D$-hot ping-pong pool for LL->LL chain */
+#endif
 	struct task *pipe_task;		/**< IPC3 pipeline processing task or IPC4 pipeline copy task */
 	struct pipeline *sched_next;	/**< Pipeline scheduled after this */
 	struct pipeline *sched_prev;	/**< Pipeline scheduled before this */

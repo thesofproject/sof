@@ -10,6 +10,9 @@
 #include <sof/audio/audio_buffer.h>
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
+#if CONFIG_PIPELINE_2_0
+#include <sof/audio/shared_buffer.h>
+#endif
 #include <sof/audio/sink_source_utils.h>
 #include <sof/common.h>
 #include <rtos/alloc.h>
@@ -181,7 +184,11 @@ static void comp_buffer_free(struct sof_audio_buffer *audio_buffer)
 
 	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
 
+#if CONFIG_PIPELINE_2_0
+	if (buffer->stream.addr && !buffer->uses_shared_pool) {
+#else
 	if (buffer->stream.addr) {
+#endif
 		if (alloc)
 			sof_ctx_free(alloc, buffer->stream.addr);
 		else
@@ -429,13 +436,20 @@ int buffer_set_size(struct comp_buffer *buffer, uint32_t size, uint32_t alignmen
 
 	/* use bigger chunk, else just use the old chunk but set smaller */
 	if (new_ptr) {
+#if CONFIG_PIPELINE_2_0
+		if (audio_stream_get_addr(&buffer->stream) && !buffer->uses_shared_pool) {
+#else
 		if (audio_stream_get_addr(&buffer->stream)) {
+#endif
 			if (alloc)
 				sof_ctx_free(alloc, audio_stream_get_addr(&buffer->stream));
 			else
 				sof_heap_free(sof_sys_user_heap_get(),
 					      audio_stream_get_addr(&buffer->stream));
 		}
+#if CONFIG_PIPELINE_2_0
+		buffer->uses_shared_pool = false;
+#endif
 
 		audio_stream_set_addr(&buffer->stream, new_ptr);
 	}
@@ -493,13 +507,20 @@ int buffer_set_size_range(struct comp_buffer *buffer, size_t preferred_size, siz
 
 	/* use bigger chunk, else just use the old chunk but set smaller */
 	if (new_ptr) {
+#if CONFIG_PIPELINE_2_0
+		if (audio_stream_get_addr(&buffer->stream) && !buffer->uses_shared_pool) {
+#else
 		if (audio_stream_get_addr(&buffer->stream)) {
+#endif
 			if (alloc)
 				sof_ctx_free(alloc, audio_stream_get_addr(&buffer->stream));
 			else
 				sof_heap_free(sof_sys_user_heap_get(),
 					      audio_stream_get_addr(&buffer->stream));
 		}
+#if CONFIG_PIPELINE_2_0
+		buffer->uses_shared_pool = false;
+#endif
 
 		audio_stream_set_addr(&buffer->stream, new_ptr);
 	}
@@ -633,6 +654,15 @@ void comp_update_buffer_consume(struct comp_buffer *buffer, uint32_t bytes)
 
 	audio_stream_consume(&buffer->stream, bytes);
 
+#if CONFIG_PIPELINE_2_0
+	/*
+	 * Reset ping-pong shared buffers to offset 0 once drained so every LL
+	 * cycle accesses contiguous memory from the start of its D$-hot slot.
+	 */
+	if (buffer->uses_shared_pool && !audio_stream_get_avail_bytes(&buffer->stream))
+		audio_stream_reset(&buffer->stream);
+#endif
+
 #if CONFIG_SOF_LOG_DBG_BUFFER
 	buf_dbg(buffer, "(buffer->avail << 16) | buffer->free = %08x, (buffer->id << 16) | buffer->size = %08x, (buffer->r_ptr - buffer->addr) << 16 | (buffer->w_ptr - buffer->addr)) = %08x",
 		(audio_stream_get_avail_bytes(&buffer->stream) << 16) |
@@ -691,3 +721,31 @@ __cold void buffer_detach(struct comp_buffer *buffer, struct list_item *head, in
 	CORE_CHECK_STRUCT(&buffer->audio_buffer);
 	list_item_del(buf_list);
 }
+
+#if CONFIG_PIPELINE_2_0
+__cold void comp_buffer_attach_shared_pool(struct comp_buffer *buffer,
+					   struct shared_buffer_pool *pool,
+					   uint8_t slot_idx)
+{
+	struct mod_alloc_ctx *alloc = buffer->audio_buffer.alloc;
+
+	assert_can_be_cold();
+	CORE_CHECK_STRUCT(&buffer->audio_buffer);
+
+	if (!buffer->uses_shared_pool) {
+		void *old_addr = audio_stream_get_addr(&buffer->stream);
+
+		if (old_addr) {
+			if (alloc)
+				sof_ctx_free(alloc, old_addr);
+			else
+				sof_heap_free(sof_sys_user_heap_get(), old_addr);
+		}
+	}
+
+	audio_stream_set_addr(&buffer->stream, shared_buffer_pool_slot(pool, slot_idx));
+	buffer_init_stream(buffer, pool->slot_size);
+	buffer->uses_shared_pool = true;
+	buffer->shared_slot_idx = slot_idx & 1U;
+}
+#endif /* CONFIG_PIPELINE_2_0 */

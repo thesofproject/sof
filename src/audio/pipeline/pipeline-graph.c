@@ -6,6 +6,9 @@
 //         Keyon Jie <yang.jie@linux.intel.com>
 
 #include <sof/audio/buffer.h>
+#if CONFIG_PIPELINE_2_0
+#include <sof/audio/shared_buffer.h>
+#endif
 #include <sof/audio/component_ext.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/pipeline.h>
@@ -349,6 +352,11 @@ __cold int pipeline_free(struct pipeline *p)
 	/* remove from any scheduling */
 	pipeline_comp_ll_task_free(p);
 
+#if CONFIG_PIPELINE_2_0
+	shared_buffer_pool_free(p->shared_pool);
+	p->shared_pool = NULL;
+#endif
+
 	ipc_msg_free(p->msg);
 
 	pipeline_posn_offset_put(p->posn_offset);
@@ -438,6 +446,79 @@ static int pipeline_comp_complete(struct comp_dev *current,
 	return pipeline_for_each_comp(current, ctx, dir);
 }
 
+#if CONFIG_PIPELINE_2_0
+static bool pipeline_comp_allows_shared_buffer(const struct comp_dev *dev)
+{
+	if (!dev || dev->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_LL)
+		return false;
+
+	switch (dev->ipc_config.type) {
+	case SOF_COMP_ASRC:
+	case SOF_COMP_SRC:
+	case SOF_COMP_KPB:
+	case SOF_COMP_MUX:
+	case SOF_COMP_DEMUX:
+	case SOF_COMP_MIXER:
+	case SOF_COMP_SMART_AMP:
+		return false;
+	default:
+		return true;
+	}
+}
+
+static inline bool list_has_single_item(const struct list_item *head)
+{
+	return !list_is_empty(head) && head->next == head->prev;
+}
+
+static void pipeline_setup_shared_buffer_pool(struct pipeline *p, struct comp_dev *source)
+{
+	struct comp_buffer *edges[16];
+	struct comp_dev *curr = source;
+	unsigned int num_edges = 0;
+	size_t max_slot_size = 0;
+	unsigned int i;
+
+	while (curr && num_edges < ARRAY_SIZE(edges)) {
+		if (!list_has_single_item(&curr->bsink_list))
+			break;
+
+		struct comp_buffer *buf = comp_dev_get_first_data_consumer(curr);
+		struct comp_dev *next = comp_buffer_get_sink_component(buf);
+
+		if (!next || next->pipeline != p || curr->pipeline != p)
+			break;
+
+		if (curr->ipc_config.core == p->core &&
+		    next->ipc_config.core == p->core &&
+		    list_has_single_item(&next->bsource_list) &&
+		    !buf->audio_buffer.is_shared &&
+		    !buf->audio_buffer.secondary_buffer_sink &&
+		    !buf->audio_buffer.secondary_buffer_source &&
+		    pipeline_comp_allows_shared_buffer(curr) &&
+		    pipeline_comp_allows_shared_buffer(next)) {
+			edges[num_edges++] = buf;
+			max_slot_size = MAX(max_slot_size, audio_stream_get_size(&buf->stream));
+		}
+
+		curr = next;
+	}
+
+	if (num_edges < 2 || !max_slot_size)
+		return;
+
+	p->shared_pool = shared_buffer_pool_create(p->alloc, max_slot_size);
+	if (!p->shared_pool)
+		return;
+
+	for (i = 0; i < num_edges; i++)
+		comp_buffer_attach_shared_pool(edges[i], p->shared_pool, i & 1U);
+
+	pipe_info(p, "shared_buffer_pool: %u LL edges sharing 2x%zu B D$-aligned slots",
+		  num_edges, p->shared_pool->slot_stride);
+}
+#endif /* CONFIG_PIPELINE_2_0 */
+
 int pipeline_complete(struct pipeline *p, struct comp_dev *source,
 		      struct comp_dev *sink)
 {
@@ -467,6 +548,11 @@ int pipeline_complete(struct pipeline *p, struct comp_dev *source,
 
 	p->source_comp = source;
 	p->sink_comp = sink;
+
+#if CONFIG_PIPELINE_2_0
+	if (!ret)
+		pipeline_setup_shared_buffer_pool(p, source);
+#endif
 
 	if (p->alloc->vreg) {
 		int heap_ret;

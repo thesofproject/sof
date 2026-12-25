@@ -42,6 +42,7 @@
  */
 
 struct comp_dev;
+struct shared_buffer_pool;
 
 /** \name Trace macros
  *  @{
@@ -133,6 +134,11 @@ struct comp_buffer {
 	/* lists */
 	struct list_item source_list;		/**< List node in source component's buffer list */
 	struct list_item sink_list;		/**< List node in sink component's buffer list */
+
+#if CONFIG_PIPELINE_2_0
+	bool uses_shared_pool;			/**< Stream backing owned by pipeline shared pool */
+	uint8_t shared_slot_idx;		/**< Assigned ping-pong slot index (0 or 1) */
+#endif
 };
 
 /**
@@ -357,6 +363,12 @@ void comp_update_buffer_produce(struct comp_buffer *buffer, uint32_t bytes);
  * \param[in] bytes Number of bytes consumed.
  */
 void comp_update_buffer_consume(struct comp_buffer *buffer, uint32_t bytes);
+
+#if CONFIG_PIPELINE_2_0
+void comp_buffer_attach_shared_pool(struct comp_buffer *buffer,
+				    struct shared_buffer_pool *pool,
+				    uint8_t slot_idx);
+#endif
 
 /**
  * \brief Set audio stream parameters on a component buffer.
