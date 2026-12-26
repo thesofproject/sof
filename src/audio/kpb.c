@@ -221,17 +221,17 @@ __cold static int kpb_set_verify_ipc_params(struct comp_dev *dev,
 	kpb->host_sink = NULL;
 
 	if (!kpb_is_sample_width_supported(kpb->config.sampling_width)) {
-		comp_err(dev, "requested sampling width not supported");
+		LOG_ERR_COMP(dev, "requested sampling width not supported");
 		return -EINVAL;
 	}
 
 	if (kpb->config.channels > KPB_MAX_SUPPORTED_CHANNELS) {
-		comp_err(dev, "no of channels exceeded the limit");
+		LOG_ERR_COMP(dev, "no of channels exceeded the limit");
 		return -EINVAL;
 	}
 
 	if (kpb->config.sampling_freq != KPB_SAMPLNG_FREQUENCY) {
-		comp_err(dev, "requested sampling frequency not supported");
+		LOG_ERR_COMP(dev, "requested sampling frequency not supported");
 		return -EINVAL;
 	}
 
@@ -250,7 +250,7 @@ static void kpb_set_params(struct comp_dev *dev,
 	struct comp_data *kpb = comp_get_drvdata(dev);
 	enum sof_ipc_frame frame_fmt, valid_fmt;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	memset_s(params, sizeof(*params), 0, sizeof(*params));
 	params->channels = kpb->ipc4_cfg.base_cfg.audio_fmt.channels_count;
@@ -312,7 +312,7 @@ __cold static int kpb_bind(struct comp_dev *dev, const struct bind_info *bind_da
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	bu = bind_data->ipc4_data;
 	buf_id = IPC4_COMP_ID(bu->extension.r.src_queue, bu->extension.r.dst_queue);
@@ -360,7 +360,7 @@ __cold static int kpb_unbind(struct comp_dev *dev, const struct bind_info *unbin
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	bu = unbind_data->ipc4_data;
 	buf_id = IPC4_COMP_ID(bu->extension.r.src_queue, bu->extension.r.dst_queue);
@@ -394,7 +394,7 @@ __cold static int kpb_set_verify_ipc_params(struct comp_dev *dev,
 		       ipc_config->size);
 
 	if (ret) {
-		comp_err(dev, "cannot memcpy_s %d bytes into sof_kpb_config (%zu)\n",
+		LOG_ERR_COMP(dev, "cannot memcpy_s %d bytes into sof_kpb_config (%zu)\n",
 			 ipc_config->size, sizeof(kpb->config));
 		return -EINVAL;
 	}
@@ -404,17 +404,17 @@ __cold static int kpb_set_verify_ipc_params(struct comp_dev *dev,
 	kpb->host_sink = NULL;
 
 	if (!kpb_is_sample_width_supported(kpb->config.sampling_width)) {
-		comp_err(dev, "requested sampling width not supported");
+		LOG_ERR_COMP(dev, "requested sampling width not supported");
 		return -EINVAL;
 	}
 
 	if (kpb->config.channels > KPB_MAX_SUPPORTED_CHANNELS) {
-		comp_err(dev, "no of channels exceeded the limit");
+		LOG_ERR_COMP(dev, "no of channels exceeded the limit");
 		return -EINVAL;
 	}
 
 	if (kpb->config.sampling_freq != KPB_SAMPLNG_FREQUENCY) {
-		comp_err(dev, "requested sampling frequency not supported");
+		LOG_ERR_COMP(dev, "requested sampling frequency not supported");
 		return -EINVAL;
 	}
 
@@ -458,11 +458,11 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
 
 	assert_can_be_cold();
 
-	comp_cl_info(&comp_kpb, "entry");
+	LOG_INF("entry");
 
 	/* make sure data size is not bigger than config space */
 	if (ipc_config_size > kpb_config_size) {
-		comp_cl_err(&comp_kpb, "ipc config size %zu too big",
+		LOG_ERR("ipc config size %zu too big",
 			    ipc_config_size);
 		return NULL;
 	}
@@ -525,7 +525,7 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
 	/* take draining requests from the client queue */
 	ret = kpb_cli_q_add(dev);
 	if (ret < 0) {
-		comp_cl_err(&comp_kpb, "only one KPB is supported");
+		LOG_ERR("only one KPB is supported");
 		schedule_task_free(&kpb->draining_task);
 		rfree(kpb);
 		comp_free_device(dev);
@@ -557,7 +557,7 @@ static size_t kpb_allocate_history_buffer(struct comp_data *kpb,
 	int i = 0;
 	size_t allocated_size = 0;
 
-	comp_cl_info(&comp_kpb, "entry");
+	LOG_INF("entry");
 
 	/* Initialize history buffer */
 	kpb->hd.c_hb = rzalloc(SOF_MEM_FLAG_USER,
@@ -583,7 +583,7 @@ static size_t kpb_allocate_history_buffer(struct comp_data *kpb,
 			/* We managed to allocate a block of ca_size.
 			 * Now we initialize it.
 			 */
-			comp_cl_info(&comp_kpb, "kpb new memory block: %zu",
+			LOG_INF("kpb new memory block: %zu",
 				     ca_size);
 			allocated_size += ca_size;
 			hb->start_addr = new_mem_block;
@@ -631,7 +631,7 @@ static size_t kpb_allocate_history_buffer(struct comp_data *kpb,
 		}
 	}
 
-	comp_cl_info(&comp_kpb, "allocated %zu bytes for history buffer",
+	LOG_INF("allocated %zu bytes for history buffer",
 		     allocated_size);
 
 	return allocated_size;
@@ -648,7 +648,7 @@ static void kpb_free_history_buffer(struct history_buffer *buff)
 	struct history_buffer *_buff;
 	struct history_buffer *first_buff = buff;
 
-	comp_cl_info(&comp_kpb, "entry");
+	LOG_INF("entry");
 
 	if (!buff)
 		return;
@@ -677,7 +677,7 @@ __cold static void kpb_free(struct comp_dev *dev)
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	kpb_cli_q_remove(dev);
 
@@ -705,7 +705,7 @@ __cold static void kpb_free(struct comp_dev *dev)
  */
 static int kpb_trigger(struct comp_dev *dev, int cmd)
 {
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	return comp_set_state(dev, cmd);
 }
@@ -715,11 +715,11 @@ static int kpb_verify_params(struct comp_dev *dev,
 {
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = comp_verify_params(dev, 0, params);
 	if (ret < 0) {
-		comp_err(dev, "comp_verify_params() failed");
+		LOG_ERR_COMP(dev, "comp_verify_params() failed");
 		return ret;
 	}
 
@@ -739,7 +739,7 @@ static int kpb_params(struct comp_dev *dev,
 	int err;
 
 	if (dev->state == COMP_STATE_PREPARE) {
-		comp_err(dev, "kpb has been already configured.");
+		LOG_ERR_COMP(dev, "kpb has been already configured.");
 		return PPL_STATUS_PATH_STOP;
 	}
 
@@ -747,7 +747,7 @@ static int kpb_params(struct comp_dev *dev,
 
 	err = kpb_verify_params(dev, params);
 	if (err < 0) {
-		comp_err(dev, "pcm params verification failed");
+		LOG_ERR_COMP(dev, "pcm params verification failed");
 		return -EINVAL;
 	}
 
@@ -775,20 +775,20 @@ static int kpb_prepare(struct comp_dev *dev)
 	int i;
 	size_t hb_size_req = KPB_MAX_BUFFER_SIZE(kpb->config.sampling_width, kpb->config.channels);
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* retrieve the params from the base_cfg and update the source/sink buffer params */
 	kpb_set_params(dev, &params);
 
 	ret = kpb_verify_params(dev, &params);
 	if (ret < 0) {
-		comp_err(dev, "pcm params verification failed");
+		LOG_ERR_COMP(dev, "pcm params verification failed");
 		return -EINVAL;
 	}
 
 	if (kpb->state == KPB_STATE_RESETTING ||
 	    kpb->state == KPB_STATE_RESET_FINISHING) {
-		comp_cl_err(&comp_kpb, "can not prepare KPB due to ongoing reset, state log %x",
+		LOG_ERR("can not prepare KPB due to ongoing reset, state log %x",
 			    kpb->state_log);
 		return -EBUSY;
 	}
@@ -823,7 +823,7 @@ static int kpb_prepare(struct comp_dev *dev)
 
 		/* Have we allocated what we requested? */
 		if (kpb->hd.buffer_size < hb_size_req) {
-			comp_cl_err(&comp_kpb, "failed to allocate space for KPB buffer");
+			LOG_ERR("failed to allocate space for KPB buffer");
 			kpb_free_history_buffer(kpb->hd.c_hb);
 			kpb->hd.c_hb = NULL;
 			kpb->hd.buffer_size = 0;
@@ -892,7 +892,7 @@ static int kpb_prepare(struct comp_dev *dev)
 #endif /* CONFIG_IPC_MAJOR_4 */
 
 	if (!kpb->sel_sink) {
-		comp_err(dev, "could not find sink: sel_sink %p",
+		LOG_ERR_COMP(dev, "could not find sink: sel_sink %p",
 			 kpb->sel_sink);
 		ret = -EIO;
 	}
@@ -929,7 +929,7 @@ static int kpb_reset(struct comp_dev *dev)
 	struct comp_data *kpb = comp_get_drvdata(dev);
 	int ret = 0;
 
-	comp_cl_info(&comp_kpb, "resetting from state %d, state log %x",
+	LOG_INF("resetting from state %d, state log %x",
 		     kpb->state, kpb->state_log);
 
 	switch (kpb->state) {
@@ -1194,7 +1194,7 @@ static void kpb_micselect_copy(struct comp_dev *dev, struct comp_buffer *sink_c,
 		break;
 #endif /* CONFIG_FORMAT_S24LE || CONFIG_FORMAT_S32LE */
 	default:
-		comp_cl_err(&comp_kpb, "KPB: An attempt to copy not supported format!");
+		LOG_ERR("KPB: An attempt to copy not supported format!");
 		return;
 	}
 }
@@ -1222,7 +1222,7 @@ static int kpb_copy(struct comp_dev *dev)
 	struct kpb_client cli;
 	int i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/*
 	 * Take the draining requests that came since the last copy, at most
@@ -1234,7 +1234,7 @@ static int kpb_copy(struct comp_dev *dev)
 		kpb_init_draining(dev, &cli);
 
 	if (list_is_empty(&dev->bsource_list)) {
-		comp_err(dev, "no source.");
+		LOG_ERR_COMP(dev, "no source.");
 		return -EINVAL;
 	}
 
@@ -1243,7 +1243,7 @@ static int kpb_copy(struct comp_dev *dev)
 
 	/* Validate source */
 	if (!audio_stream_get_rptr(&source->stream)) {
-		comp_err(dev, "invalid source pointers.");
+		LOG_ERR_COMP(dev, "invalid source pointers.");
 		ret = -EINVAL;
 		return ret;
 	}
@@ -1254,7 +1254,7 @@ static int kpb_copy(struct comp_dev *dev)
 		sink = kpb->sel_sink;
 
 		if (!sink) {
-			comp_err(dev, "no sink.");
+			LOG_ERR_COMP(dev, "no sink.");
 			ret = -EINVAL;
 			break;
 		}
@@ -1263,21 +1263,21 @@ static int kpb_copy(struct comp_dev *dev)
 		if (comp_buffer_get_sink_component(sink)->state != COMP_STATE_ACTIVE) {
 			copy_bytes = audio_stream_get_avail_bytes(&source->stream);
 			comp_update_buffer_consume(source, copy_bytes);
-			comp_dbg(dev, "KD not active, dropping %zu bytes...", copy_bytes);
+			LOG_DBG_COMP(dev, "KD not active, dropping %zu bytes...", copy_bytes);
 			ret = PPL_STATUS_PATH_STOP;
 			break;
 		}
 
 		/* Validate sink */
 		if (!audio_stream_get_wptr(&sink->stream)) {
-			comp_err(dev, "invalid selector sink pointers.");
+			LOG_ERR_COMP(dev, "invalid selector sink pointers.");
 			ret = -EINVAL;
 			break;
 		}
 
 		copy_bytes = audio_stream_get_copy_bytes(&source->stream, &sink->stream);
 		if (!copy_bytes) {
-			comp_err(dev, "nothing to copy sink->free %u source->avail %u",
+			LOG_ERR_COMP(dev, "nothing to copy sink->free %u source->avail %u",
 				 audio_stream_get_free_bytes(&sink->stream),
 				 audio_stream_get_avail_bytes(&source->stream));
 			if (!audio_stream_get_avail_bytes(&sink->stream))
@@ -1299,7 +1299,7 @@ static int kpb_copy(struct comp_dev *dev)
 			produced_bytes = copy_bytes * kpb->num_of_sel_mic / channels;
 			produced_bytes = ROUND_DOWN(produced_bytes, total_bytes_per_sample);
 			if (!copy_bytes) {
-				comp_err(dev, "nothing to copy sink->free %u source->avail %u",
+				LOG_ERR_COMP(dev, "nothing to copy sink->free %u source->avail %u",
 					 free,
 					 avail);
 				if (!audio_stream_get_avail_bytes(&sink->stream))
@@ -1315,7 +1315,7 @@ static int kpb_copy(struct comp_dev *dev)
 			ret = kpb_buffer_data(dev, source, copy_bytes);
 
 			if (ret) {
-				comp_err(dev, "internal buffering failed.");
+				LOG_ERR_COMP(dev, "internal buffering failed.");
 				break;
 			}
 
@@ -1326,7 +1326,7 @@ static int kpb_copy(struct comp_dev *dev)
 						kpb->hd.buffered,
 						copy_bytes);
 		} else {
-			comp_err(dev, "too much data to buffer.");
+			LOG_ERR_COMP(dev, "too much data to buffer.");
 		}
 
 		if (kpb->num_of_sel_mic == 0)
@@ -1342,21 +1342,21 @@ static int kpb_copy(struct comp_dev *dev)
 		sink = kpb->host_sink;
 
 		if (!sink) {
-			comp_err(dev, "no sink.");
+			LOG_ERR_COMP(dev, "no sink.");
 			ret = -EINVAL;
 			break;
 		}
 
 		/* Validate sink */
 		if (!audio_stream_get_wptr(&sink->stream)) {
-			comp_err(dev, "invalid host sink pointers.");
+			LOG_ERR_COMP(dev, "invalid host sink pointers.");
 			ret = -EINVAL;
 			break;
 		}
 
 		copy_bytes = audio_stream_get_copy_bytes(&source->stream, &sink->stream);
 		if (!copy_bytes) {
-			comp_err(dev, "nothing to copy sink->free %u source->avail %u",
+			LOG_ERR_COMP(dev, "nothing to copy sink->free %u source->avail %u",
 				 audio_stream_get_free_bytes(&sink->stream),
 				 audio_stream_get_avail_bytes(&source->stream));
 			/* NOTE! We should stop further pipeline copy due to
@@ -1388,20 +1388,20 @@ static int kpb_copy(struct comp_dev *dev)
 			kpb->hd.free -= copy_bytes;
 
 			if (ret) {
-				comp_err(dev, "internal buffering failed.");
+				LOG_ERR_COMP(dev, "internal buffering failed.");
 				break;
 			}
 
 			comp_update_buffer_consume(source, copy_bytes);
 		} else {
-			comp_warn(dev, "buffering skipped (no data to copy, avail %u, free %zu",
+			LOG_WRN_COMP(dev, "buffering skipped (no data to copy, avail %u, free %zu",
 				  audio_stream_get_avail_bytes(&source->stream),
 				  kpb->hd.free);
 		}
 
 		break;
 	default:
-		comp_cl_err(&comp_kpb, "wrong state (state %d, state log %x)",
+		LOG_ERR("wrong state (state %d, state log %x)",
 			    kpb->state, kpb->state_log);
 		ret = -EIO;
 		break;
@@ -1432,7 +1432,7 @@ static int kpb_buffer_data(struct comp_dev *dev,
 	enum kpb_state state_preserved = kpb->state;
 	size_t sample_width = kpb->config.sampling_width;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* We are allowed to buffer data in internal history buffer
 	 * only in KPB_STATE_RUN, KPB_STATE_DRAINING or KPB_STATE_INIT_DRAINING
@@ -1441,7 +1441,7 @@ static int kpb_buffer_data(struct comp_dev *dev,
 	if (kpb->state != KPB_STATE_RUN &&
 	    kpb->state != KPB_STATE_DRAINING &&
 	    kpb->state != KPB_STATE_INIT_DRAINING) {
-		comp_err(dev, "wrong state! (current state %d, state log %x)",
+		LOG_ERR_COMP(dev, "wrong state! (current state %d, state log %x)",
 			 kpb->state, kpb->state_log);
 		return PPL_STATUS_PATH_STOP;
 	}
@@ -1465,12 +1465,12 @@ static int kpb_buffer_data(struct comp_dev *dev,
 		if (timeout < current_time) {
 			timeout = k_cyc_to_ms_near64(current_time - timeout);
 			if (timeout <= UINT_MAX)
-				comp_err(dev,
+				LOG_ERR_COMP(dev,
 					 "timeout of %u [ms] (current state %d, state log %x)",
 					 (unsigned int)(timeout), kpb->state,
 					 kpb->state_log);
 			else
-				comp_err(dev,
+				LOG_ERR_COMP(dev,
 					 "timeout > %u [ms] (current state %d, state log %x)",
 					 UINT_MAX, kpb->state,
 					 kpb->state_log);
@@ -1561,12 +1561,12 @@ static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli
 			      kpb->config.channels;
 	size_t period_bytes_limit;
 
-	comp_info(dev, "requested draining of %d [ms] from history buffer",
+	LOG_INF_COMP(dev, "requested draining of %d [ms] from history buffer",
 		  cli->drain_req);
 
 	/* The drain pin stays unbound when a client only signals detections. */
 	if (!kpb->host_sink) {
-		comp_dbg(dev, "no draining sink, ignoring request");
+		LOG_DBG_COMP(dev, "no draining sink, ignoring request");
 		return;
 	}
 
@@ -1574,19 +1574,19 @@ static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli
 	    kpb->state == KPB_STATE_DRAINING ||
 	    kpb->state == KPB_STATE_HOST_COPY) {
 		/* the first request wins, e.g. of detectors in the same period */
-		comp_info(dev, "already draining, request of client %u ignored",
+		LOG_INF_COMP(dev, "already draining, request of client %u ignored",
 			  cli->id);
 	} else if (kpb->state != KPB_STATE_RUN) {
-		comp_err(dev, "wrong KPB state");
+		LOG_ERR_COMP(dev, "wrong KPB state");
 	} else if (cli->id > KPB_MAX_NO_OF_CLIENTS) {
-		comp_err(dev, "wrong client id");
+		LOG_ERR_COMP(dev, "wrong client id");
 	/* sel_sink is NULL before bind and after reset/unbind */
 	} else if (!kpb->sel_sink ||
 		   comp_buffer_get_sink_state(kpb->host_sink) != COMP_STATE_ACTIVE) {
-		comp_err(dev, "sink not ready for draining");
+		LOG_ERR_COMP(dev, "sink not ready for draining");
 	} else if (kpb->hd.buffered < drain_req ||
 		   cli->drain_req > KPB_MAX_DRAINING_REQ) {
-		comp_cl_err(&comp_kpb, "not enough data in history buffer");
+		LOG_ERR("not enough data in history buffer");
 	} else {
 		/* Draining accepted, find proper buffer to start reading
 		 * At this point we are guaranteed that there is enough data
@@ -1617,7 +1617,7 @@ static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli
 						 (uintptr_t)buff->start_addr;
 				buffered += local_buffered;
 			} else {
-				comp_err(dev, "incorrect buffer label");
+				LOG_ERR_COMP(dev, "incorrect buffer label");
 			}
 			/* Check if this is already sufficient to start draining
 			 * if not, go to previous buffer and continue
@@ -1665,16 +1665,16 @@ static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli
 			drain_interval = k_ms_to_cyc_ceil64(host_period_size / bytes_per_ms) /
 					 KPB_DRAIN_NUM_OF_PPL_PERIODS_AT_ONCE;
 			period_bytes_limit = host_period_size;
-			comp_info(dev, "sync_draining_mode selected with interval %u [uS].",
+			LOG_INF_COMP(dev, "sync_draining_mode selected with interval %u [uS].",
 				  (unsigned int)k_cyc_to_us_near64(drain_interval));
 		} else {
 			/* Unlimited draining */
 			drain_interval = 0;
 			period_bytes_limit = 0;
-			comp_info(dev, "unlimited draining speed selected.");
+			LOG_INF_COMP(dev, "unlimited draining speed selected.");
 		}
 
-		comp_info(dev, "schedule draining task");
+		LOG_INF_COMP(dev, "schedule draining task");
 
 		/* Add one-time draining task into the scheduler. */
 		kpb->draining_task_data.sink = kpb->host_sink;
@@ -1706,7 +1706,7 @@ static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli
 
 		kpb_d0ix_prevent();
 
-		comp_info(dev, "Scheduling draining task");
+		LOG_INF_COMP(dev, "Scheduling draining task");
 
 		/* Change KPB internal state to DRAINING */
 		kpb_change_state(kpb, KPB_STATE_DRAINING);
@@ -1798,7 +1798,7 @@ static enum task_state kpb_draining_task(void *arg)
 	k_sched_lock();
 #endif
 
-	comp_cl_dbg(&comp_kpb, "entry");
+	LOG_DBG("entry");
 
 	/* Have we received reset request? */
 	if (kpb->state == KPB_STATE_RESETTING) {
@@ -1875,7 +1875,7 @@ static enum task_state kpb_draining_task(void *arg)
 	 * while we were draining real time stream could provided
 	 * new data which needs to be copy to host.
 	 */
-		comp_cl_info(&comp_kpb, "kpb: update drain_req by %zu",
+		LOG_INF("kpb: update drain_req by %zu",
 			     *rt_stream_update);
 		kpb_lock(kpb);
 		draining_data->drain_req += *rt_stream_update;
@@ -1914,15 +1914,15 @@ out:
 				   COMP_ATTR_COPY_TYPE,
 				   &kpb->draining_task_data.copy_type);
 	else
-		comp_cl_err(&comp_kpb, "Failed to restore host copy mode!");
+		LOG_ERR("Failed to restore host copy mode!");
 
 	draining_time_ms = k_cyc_to_ms_near64(draining_time_end -
 			draining_data->draining_time_start);
 	if (draining_time_ms <= UINT_MAX)
-		comp_cl_info(&comp_kpb, "KPB: done. %zu drained in %u ms",
+		LOG_INF("KPB: done. %zu drained in %u ms",
 			     draining_data->drained, (unsigned int)draining_time_ms);
 	else
-		comp_cl_info(&comp_kpb, "KPB: done. %zu drained in > %u ms",
+		LOG_INF("KPB: done. %zu drained in > %u ms",
 			     draining_data->drained, UINT_MAX);
 
 	/* Restore original EDF thread priority */
@@ -2038,7 +2038,7 @@ static void kpb_drain_samples(void *source, struct audio_stream *sink,
 		break;
 #endif /* CONFIG_FORMAT_S24LE || CONFIG_FORMAT_S32LE */
 	default:
-		comp_cl_err(&comp_kpb, "KPB: An attempt to copy not supported format!");
+		LOG_ERR("KPB: An attempt to copy not supported format!");
 		return;
 	}
 }
@@ -2146,7 +2146,7 @@ static void kpb_buffer_samples(const struct audio_stream *source,
 		break;
 #endif
 	default:
-		comp_cl_err(&comp_kpb, "KPB: An attempt to copy not supported format!");
+		LOG_ERR("KPB: An attempt to copy not supported format!");
 		return;
 	}
 }
@@ -2163,7 +2163,7 @@ static void kpb_clear_history_buffer(struct history_buffer *buff)
 	void *start_addr;
 	size_t size;
 
-	comp_cl_info(&comp_kpb, "entry");
+	LOG_INF("entry");
 
 	do {
 		start_addr = buff->start_addr;
@@ -2297,7 +2297,7 @@ static void kpb_copy_samples(struct comp_buffer *sink,
 		break;
 #endif
 	default:
-		comp_cl_err(&comp_kpb, "KPB: An attempt to copy not supported format!");
+		LOG_ERR("KPB: An attempt to copy not supported format!");
 		return;
 	}
 
@@ -2314,7 +2314,7 @@ static void kpb_reset_history_buffer(struct history_buffer *buff)
 {
 	struct history_buffer *first_buff = buff;
 
-	comp_cl_info(&comp_kpb, "entry");
+	LOG_INF("entry");
 
 	if (!buff)
 		return;
@@ -2355,7 +2355,7 @@ static inline bool validate_host_params(struct comp_dev *dev,
 
 	if (!host_period_size || !host_buffer_size) {
 		/* Wrong host params */
-		comp_err(dev, "kpb: host_period_size (%zu) cannot be 0 and host_buffer_size (%zu) cannot be 0",
+		LOG_ERR_COMP(dev, "kpb: host_period_size (%zu) cannot be 0 and host_buffer_size (%zu) cannot be 0",
 			 host_period_size, host_buffer_size);
 		return false;
 	} else if (HOST_BUFFER_MIN_SIZE(hb_size_req, kpb->config.channels) >
@@ -2363,7 +2363,7 @@ static inline bool validate_host_params(struct comp_dev *dev,
 		/* Host buffer size is too small - history data
 		 * may get overwritten.
 		 */
-		comp_warn(dev, "kpb: host_buffer_size (%zu) must be at least %zu",
+		LOG_WRN_COMP(dev, "kpb: host_buffer_size (%zu) must be at least %zu",
 			  host_buffer_size,
 			  HOST_BUFFER_MIN_SIZE(hb_size_req, kpb->config.channels));
 	} else if (kpb->sync_draining_mode) {
@@ -2378,7 +2378,7 @@ static inline bool validate_host_params(struct comp_dev *dev,
 		 */
 		if ((host_period_size / KPB_DRAIN_NUM_OF_PPL_PERIODS_AT_ONCE) <
 		    pipeline_period_size) {
-			comp_err(dev, "kpb: host_period_size (%zu) must be at least %d * %zu",
+			LOG_ERR_COMP(dev, "kpb: host_period_size (%zu) must be at least %d * %zu",
 				 host_period_size,
 				 KPB_DRAIN_NUM_OF_PPL_PERIODS_AT_ONCE,
 				 pipeline_period_size);
@@ -2399,7 +2399,7 @@ static inline bool validate_host_params(struct comp_dev *dev,
 static inline void kpb_change_state(struct comp_data *kpb,
 				    enum kpb_state state)
 {
-	comp_cl_dbg(&comp_kpb, "change state from %d to %d",
+	LOG_DBG("change state from %d to %d",
 		    kpb->state, state);
 	kpb->state = state;
 	kpb->state_log = (kpb->state_log << 4) | state;
@@ -2417,14 +2417,14 @@ __cold static int kpb_set_micselect(struct comp_dev *dev, const void *data,
 	assert_can_be_cold();
 
 	if (max_data_size < (int)sizeof(*mic_sel)) {
-		comp_err(dev, "micselector payload too small: got %d, need %d",
+		LOG_ERR_COMP(dev, "micselector payload too small: got %d, need %d",
 			 max_data_size, (int)sizeof(*mic_sel));
 		return -EINVAL;
 	}
 
 	if (kpb->config.channels < KPB_REFERENCE_SUPPORT_CHANNELS ||
 	    kpb->config.channels > KPB_MAX_SUPPORTED_CHANNELS) {
-		comp_err(dev, "unsupported channel count %u", kpb->config.channels);
+		LOG_ERR_COMP(dev, "unsupported channel count %u", kpb->config.channels);
 		return -EINVAL;
 	}
 
@@ -2432,7 +2432,7 @@ __cold static int kpb_set_micselect(struct comp_dev *dev, const void *data,
 	valid_mask = KPB_COUNT_TO_BITMASK(mic_cnt);
 
 	if ((valid_mask & mic_sel->mask) == 0) {
-		comp_err(dev, "invalid micselector bit mask");
+		LOG_ERR_COMP(dev, "invalid micselector bit mask");
 		return -EINVAL;
 	}
 	 /* selected mics counter */
@@ -2441,7 +2441,7 @@ __cold static int kpb_set_micselect(struct comp_dev *dev, const void *data,
 	for (i = 0; i < mic_cnt; i++) {
 		if (KPB_IS_BIT_SET(mic_sel->mask, i)) {
 			if (num_of_sel_mic >= ARRAY_SIZE(kpb->offsets)) {
-				comp_err(dev, "too many selected mics");
+				LOG_ERR_COMP(dev, "too many selected mics");
 				return -EINVAL;
 			}
 			kpb->offsets[num_of_sel_mic] = i;
@@ -2643,7 +2643,7 @@ __cold static int kpb_set_large_config(struct comp_dev *dev, uint32_t param_id,
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	extended_param_id.full = param_id;
 
@@ -2677,7 +2677,6 @@ __cold static int kpb_set_large_config(struct comp_dev *dev, uint32_t param_id,
 }
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(kpb_tr, SOF_UUID(KPB_UUID), LOG_LEVEL_INFO);
 
 static const struct comp_driver comp_kpb = {
 	.type = SOF_COMP_KPB,

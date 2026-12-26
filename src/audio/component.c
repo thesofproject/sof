@@ -54,7 +54,6 @@ struct comp_driver_list *comp_drivers_get(void)
 SOF_DEFINE_REG_UUID(component);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(comp_tr, SOF_UUID(component_uuid), LOG_LEVEL_INFO);
 
 int comp_register(struct comp_driver_info *drv)
 {
@@ -93,12 +92,12 @@ int comp_set_adapter_ops(const struct comp_driver *drv, const struct module_inte
 			 * be NULL. Do a sanity check.
 			 */
 			if (!info->adapter_ops) {
-				tr_err(&comp_tr, "NULL adapter ops ptr for %pU!",
+				LOG_ERR("NULL adapter ops ptr for %pU!",
 				       SOF_DRV_UID_NAME(info->drv));
 				return -EINVAL;
 			}
 
-			tr_dbg(&comp_tr, "update uuid %pU", SOF_DRV_UID_NAME(info->drv));
+			LOG_DBG("update uuid %pU", SOF_DRV_UID_NAME(info->drv));
 			*info->adapter_ops = ops;
 			return 0;
 		}
@@ -139,7 +138,7 @@ int comp_set_state(struct comp_dev *dev, int cmd)
 	int requested_state = comp_get_requested_state(cmd);
 
 	if (dev->state == requested_state) {
-		comp_info(dev, "state already set to %u",
+		LOG_INF_COMP(dev, "state already set to %u",
 			  dev->state);
 #ifdef CONFIG_IPC_MAJOR_4
 		return 0;
@@ -151,14 +150,14 @@ int comp_set_state(struct comp_dev *dev, int cmd)
 	switch (cmd) {
 	case COMP_TRIGGER_START:
 		if (dev->state != COMP_STATE_PRE_ACTIVE) {
-			comp_err(dev, "wrong state = %u, COMP_TRIGGER_START",
+			LOG_ERR_COMP(dev, "wrong state = %u, COMP_TRIGGER_START",
 				 dev->state);
 			return -EINVAL;
 		}
 		break;
 	case COMP_TRIGGER_RELEASE:
 		if (dev->state != COMP_STATE_PRE_ACTIVE) {
-			comp_err(dev, "wrong state = %u, COMP_TRIGGER_RELEASE",
+			LOG_ERR_COMP(dev, "wrong state = %u, COMP_TRIGGER_RELEASE",
 				 dev->state);
 			return -EINVAL;
 		}
@@ -166,7 +165,7 @@ int comp_set_state(struct comp_dev *dev, int cmd)
 	case COMP_TRIGGER_STOP:
 		if (dev->state != COMP_STATE_ACTIVE &&
 		    dev->state != COMP_STATE_PAUSED) {
-			comp_err(dev, "wrong state = %u, COMP_TRIGGER_STOP",
+			LOG_ERR_COMP(dev, "wrong state = %u, COMP_TRIGGER_STOP",
 				 dev->state);
 			return -EINVAL;
 		}
@@ -174,7 +173,7 @@ int comp_set_state(struct comp_dev *dev, int cmd)
 	case COMP_TRIGGER_PAUSE:
 		/* only support pausing for running */
 		if (dev->state != COMP_STATE_ACTIVE) {
-			comp_err(dev, "wrong state = %u, COMP_TRIGGER_PAUSE",
+			LOG_ERR_COMP(dev, "wrong state = %u, COMP_TRIGGER_PAUSE",
 				 dev->state);
 			return -EINVAL;
 		}
@@ -182,22 +181,22 @@ int comp_set_state(struct comp_dev *dev, int cmd)
 	case COMP_TRIGGER_RESET:
 		/* reset always succeeds */
 		if (dev->state == COMP_STATE_ACTIVE)
-			comp_err(dev, "wrong state = %u, COMP_TRIGGER_RESET",
+			LOG_ERR_COMP(dev, "wrong state = %u, COMP_TRIGGER_RESET",
 				 dev->state);
 		else if (dev->state == COMP_STATE_PAUSED)
-			comp_info(dev, "state = %u, COMP_TRIGGER_RESET",
+			LOG_INF_COMP(dev, "state = %u, COMP_TRIGGER_RESET",
 				  dev->state);
 		break;
 	case COMP_TRIGGER_PREPARE:
 		if (dev->state != COMP_STATE_READY) {
-			comp_err(dev, "wrong state = %u, COMP_TRIGGER_PREPARE",
+			LOG_ERR_COMP(dev, "wrong state = %u, COMP_TRIGGER_PREPARE",
 				 dev->state);
 			return -EINVAL;
 		}
 		break;
 	case COMP_TRIGGER_PRE_START:
 		if (dev->state != COMP_STATE_PREPARE) {
-			comp_err(dev,
+			LOG_ERR_COMP(dev,
 				 "wrong state = %u, COMP_TRIGGER_PRE_START",
 				 dev->state);
 			return -EINVAL;
@@ -205,7 +204,7 @@ int comp_set_state(struct comp_dev *dev, int cmd)
 		break;
 	case COMP_TRIGGER_PRE_RELEASE:
 		if (dev->state != COMP_STATE_PAUSED) {
-			comp_err(dev,
+			LOG_ERR_COMP(dev,
 				 "wrong state = %u, COMP_TRIGGER_PRE_RELEASE",
 				 dev->state);
 			return -EINVAL;
@@ -671,7 +670,7 @@ static bool comp_check_eos(struct comp_dev *dev)
 			 * the EOS state. However, silence is generated to flush its internal
 			 * buffers, so pass this state to the output buffers.
 			 */
-			comp_dbg(dev, "- EOS flush detected");
+			LOG_DBG_COMP(dev, "- EOS flush detected");
 			sink_state = AUDIOBUF_STATE_END_OF_STREAM_FLUSH;
 			break;
 		} else if (state == AUDIOBUF_STATE_END_OF_STREAM) {
@@ -679,7 +678,7 @@ static bool comp_check_eos(struct comp_dev *dev)
 			size_t min_avail = source_get_min_available(source);
 
 			if (source_get_data_available(source) < min_avail) {
-				comp_dbg(dev, "- EOS detected");
+				LOG_DBG_COMP(dev, "- EOS detected");
 				if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
 					/* For DP modules, fill missing input data with silence to
 					 * allow it to process the remaining data.
@@ -801,7 +800,7 @@ bool comp_update_performance_data(struct comp_dev *dev, uint32_t cycles_used)
 				 */
 				item->total_iteration_count = 1;
 				item->total_cycles_consumed = 0;
-				tr_err(&ipc_tr,
+				LOG_ERR(
 				       "overflow for module %#x, performance measurement incorrect",
 				       dev_comp_id(dev));
 			}
@@ -839,7 +838,7 @@ void comp_update_ibs_obs_cpc(struct comp_dev *dev)
 
 	ret = comp_get_attribute(dev, COMP_ATTR_BASE_CONFIG, &dev_cfg);
 	if (ret < 0) {
-		tr_err(&ipc_tr, "failed to get base config for module %#x",
+		LOG_ERR("failed to get base config for module %#x",
 		       dev_comp_id(dev));
 		/* set neutral values */
 		dev->ll_chunk_size = 0;

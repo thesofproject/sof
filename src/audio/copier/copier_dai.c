@@ -5,7 +5,7 @@
 // Author: Baofeng Tian <baofeng.tian@intel.com>
 
 #include <sof/lib/cold.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/audio/component_dai.h>
 #include <ipc/dai.h>
 #include <sof/audio/module_adapter/module/generic.h>
@@ -51,7 +51,7 @@ __cold static int copier_set_alh_multi_gtw_channel_map(struct comp_dev *dev,
 	assert_can_be_cold();
 
 	if (!copier_cfg->gtw_cfg.config_length) {
-		comp_err(dev, "No ipc4_alh_multi_gtw_cfg found in blob!");
+		LOG_ERR_COMP(dev, "No ipc4_alh_multi_gtw_cfg found in blob!");
 		return -EINVAL;
 	}
 
@@ -63,7 +63,7 @@ __cold static int copier_set_alh_multi_gtw_channel_map(struct comp_dev *dev,
 
 	channels = popcount(chan_bitmask);
 	if (channels < 1 || channels > SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "Invalid channels mask: 0x%x", chan_bitmask);
+		LOG_ERR_COMP(dev, "Invalid channels mask: 0x%x", chan_bitmask);
 		return -EINVAL;
 	}
 
@@ -91,20 +91,20 @@ __cold static int copier_alh_assign_dai_index(struct comp_dev *dev,
 	assert_can_be_cold();
 
 	if (!cd->config.gtw_cfg.config_length) {
-		comp_err(mod->dev, "No gateway config found in blob!");
+		LOG_ERR_COMP(mod->dev, "No gateway config found in blob!");
 		return -EINVAL;
 	}
 
 	blob_size = (size_t)cd->config.gtw_cfg.config_length << 2;
 	if (blob_size < sizeof(alh_blob->gtw_attributes) + sizeof(alh_blob->alh_cfg.count)) {
-		comp_err(mod->dev, "Invalid ALH gateway config: blob=%zu bytes", blob_size);
+		LOG_ERR_COMP(mod->dev, "Invalid ALH gateway config: blob=%zu bytes", blob_size);
 		return -EINVAL;
 	}
 
 	alh_count = alh_blob->alh_cfg.count;
 	if (alh_count > IPC4_ALH_MAX_NUMBER_OF_GTW ||
 	    get_alh_config_size(alh_blob) > blob_size) {
-		comp_err(mod->dev, "Invalid ALH gateway config: count=%u, blob=%zu bytes",
+		LOG_ERR_COMP(mod->dev, "Invalid ALH gateway config: count=%u, blob=%zu bytes",
 			 alh_count, blob_size);
 		return -EINVAL;
 	}
@@ -114,7 +114,7 @@ __cold static int copier_alh_assign_dai_index(struct comp_dev *dev,
 	case SOF_DAI_INTEL_HDA:
 		/* We use DAI_INTEL_HDA for ACE 2.0 platforms */
 		if (!alh_count) {
-			comp_err(mod->dev, "Invalid ALH count: %u",
+			LOG_ERR_COMP(mod->dev, "Invalid ALH count: %u",
 				 alh_count);
 			return -EINVAL;
 		}
@@ -129,7 +129,7 @@ __cold static int copier_alh_assign_dai_index(struct comp_dev *dev,
 			ret = ipc4_find_dma_config_multiple(dai, dma_config, dma_config_length,
 							    alh_blob->alh_cfg.mapping[0].alh_id, 0);
 			if (ret != 0) {
-				comp_err(mod->dev, "No sndw dma_config found in blob!");
+				LOG_ERR_COMP(mod->dev, "No sndw dma_config found in blob!");
 				return -EINVAL;
 			}
 			dai_index[0] = dai->host_dma_config[0]->stream_id;
@@ -138,7 +138,7 @@ __cold static int copier_alh_assign_dai_index(struct comp_dev *dev,
 
 		dai_num = alh_blob->alh_cfg.count;
 		if (dai_num > IPC4_ALH_MAX_NUMBER_OF_GTW || dai_num <= 0) {
-			comp_err(mod->dev, "Invalid dai_count: %d", dai_num);
+			LOG_ERR_COMP(mod->dev, "Invalid dai_count: %d", dai_num);
 			return -EINVAL;
 		}
 
@@ -147,7 +147,7 @@ __cold static int copier_alh_assign_dai_index(struct comp_dev *dev,
 							    dma_config_length,
 							    alh_blob->alh_cfg.mapping[i].alh_id, i);
 			if (ret != 0) {
-				comp_err(mod->dev, "No sndw dma_config found in blob!");
+				LOG_ERR_COMP(mod->dev, "No sndw dma_config found in blob!");
 				return -EINVAL;
 			}
 
@@ -168,7 +168,7 @@ __cold static int copier_alh_assign_dai_index(struct comp_dev *dev,
 
 		dai_num = alh_blob->alh_cfg.count;
 		if (dai_num > IPC4_ALH_MAX_NUMBER_OF_GTW || dai_num <= 0) {
-			comp_err(mod->dev, "Invalid dai_count: %d", dai_num);
+			LOG_ERR_COMP(mod->dev, "Invalid dai_count: %d", dai_num);
 			return -EINVAL;
 		}
 
@@ -178,7 +178,7 @@ __cold static int copier_alh_assign_dai_index(struct comp_dev *dev,
 		*dai_count = dai_num;
 		break;
 	default:
-		comp_err(mod->dev, "Invalid dai type selected: %d", dai->type);
+		LOG_ERR_COMP(mod->dev, "Invalid dai type selected: %d", dai->type);
 		return -EINVAL;
 	}
 
@@ -267,7 +267,7 @@ __cold static int copier_dai_init(struct comp_dev *dev,
 					     GAIN_DEFAULT_FADE_PERIOD,
 					     cd->dd[index]->dai->type);
 		if (ret < 0) {
-			comp_err(dev, "Failed to set gain params!");
+			LOG_ERR_COMP(dev, "Failed to set gain params!");
 			goto gain_free;
 		}
 	}
@@ -331,7 +331,7 @@ __cold int copier_dai_create(struct comp_dev *dev, struct copier_data *cd,
 		cd->gtw_type = ipc4_gtw_ssp;
 		ret = ipc4_find_dma_config(&dai, gtw_cfg_data, gtw_cfg_size);
 		if (ret != 0) {
-			comp_err(dev, "No ssp dma_config found in blob!");
+			LOG_ERR_COMP(dev, "No ssp dma_config found in blob!");
 			return -EINVAL;
 		}
 		break;
@@ -358,7 +358,7 @@ __cold int copier_dai_create(struct comp_dev *dev, struct copier_data *cd,
 		cd->gtw_type = ipc4_gtw_alh;
 		ret = ipc4_find_all_dma_configs_tlvs_only(&dai, gtw_cfg_data, gtw_cfg_size);
 		if (ret != IPC4_SUCCESS) {
-			comp_err(dev, "No uaol dma_config found in blob!");
+			LOG_ERR_COMP(dev, "No uaol dma_config found in blob!");
 			return -EINVAL;
 		}
 		break;
@@ -368,7 +368,7 @@ __cold int copier_dai_create(struct comp_dev *dev, struct copier_data *cd,
 		cd->gtw_type = ipc4_gtw_dmic;
 		ret = ipc4_find_dma_config(&dai, gtw_cfg_data, gtw_cfg_size);
 		if (ret != 0) {
-			comp_err(dev, "No dmic dma_config found in blob!");
+			LOG_ERR_COMP(dev, "No dmic dma_config found in blob!");
 			return -EINVAL;
 		}
 #if CONFIG_COPIER_GAIN
@@ -384,7 +384,7 @@ __cold int copier_dai_create(struct comp_dev *dev, struct copier_data *cd,
 		ret = copier_dai_init(dev, config, copier, pipeline, &dai, cd->gtw_type, i,
 				      dai_count);
 		if (ret) {
-			comp_err(dev, "failed to create dai");
+			LOG_ERR_COMP(dev, "failed to create dai");
 			goto err_free_dais;
 		}
 	}
@@ -393,7 +393,7 @@ __cold int copier_dai_create(struct comp_dev *dev, struct copier_data *cd,
 			get_converter_func(&copier->base.audio_fmt, &copier->out_fmt, cd->gtw_type,
 					   IPC4_DIRECTION(dai.direction), DUMMY_CHMAP);
 	if (!cd->converter[IPC4_COPIER_GATEWAY_PIN]) {
-		comp_err(dev, "failed to get converter type %d, dir %d",
+		LOG_ERR_COMP(dev, "failed to get converter type %d, dir %d",
 			 cd->gtw_type, dai.direction);
 		ret = -EINVAL;
 		goto err_free_dais;
@@ -642,7 +642,7 @@ int copier_dai_params(struct copier_data *cd, struct comp_dev *dev,
 		cd->dd[dai_index]->channel_copy = copy_single_channel_c32;
 		break;
 	default:
-		comp_err(dev, "Unexpected container size: %d", container_size);
+		LOG_ERR_COMP(dev, "Unexpected container size: %d", container_size);
 		return -EINVAL;
 	}
 

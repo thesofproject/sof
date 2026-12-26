@@ -171,10 +171,10 @@ __cold int module_load_config(struct comp_dev *dev, const void *cfg, size_t size
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!cfg || !size) {
-		comp_err(dev, "wrong input params! dev %zx, cfg %zx size %zu",
+		LOG_ERR_COMP(dev, "wrong input params! dev %zx, cfg %zx size %zu",
 			 (size_t)dev, (size_t)cfg, size);
 		return -EINVAL;
 	}
@@ -183,7 +183,7 @@ __cold int module_load_config(struct comp_dev *dev, const void *cfg, size_t size
 
 	/* allocate space for the config, unless the previous one can be reused */
 	if (!module_cfg_buf_get(mod, &dst->data, &mod->cfg_data_size, size)) {
-		comp_err(dev, "failed to allocate space for setup config.");
+		LOG_ERR_COMP(dev, "failed to allocate space for setup config.");
 		return -ENOMEM;
 	}
 
@@ -194,7 +194,7 @@ __cold int module_load_config(struct comp_dev *dev, const void *cfg, size_t size
 	dst->size = size;
 	dst->avail = true;
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return ret;
 }
 
@@ -218,7 +218,7 @@ __cold int module_init(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 #if CONFIG_IPC_MAJOR_3
 	if (mod->priv.state == MODULE_INITIALIZED)
@@ -227,13 +227,13 @@ __cold int module_init(struct processing_module *mod)
 		return -EPERM;
 #endif
 	if (!interface) {
-		comp_err(dev, "module interface not defined");
+		LOG_ERR_COMP(dev, "module interface not defined");
 		return -EIO;
 	}
 
 	/* check interface, there must be a processing procedure */
 	if (!interface->init || !interface->process) {
-		comp_err(dev, "comp is missing mandatory interfaces");
+		LOG_ERR_COMP(dev, "comp is missing mandatory interfaces");
 		return -EIO;
 	}
 
@@ -253,14 +253,14 @@ __cold int module_init(struct processing_module *mod)
 		ret = interface->init(mod);
 
 	if (ret) {
-		comp_err(dev, "error %d: module specific init failed", ret);
+		LOG_ERR_COMP(dev, "error %d: module specific init failed", ret);
 		/* the DP thread already did, see ipc_thread_unflatten_run() */
 		if (!user_dp)
 			mod_free_all(mod);
 		return ret;
 	}
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 #if CONFIG_IPC_MAJOR_3
 	mod->priv.state = MODULE_INITIALIZED;
 #endif
@@ -335,7 +335,7 @@ void *z_impl_mod_balloc_align(struct processing_module *mod, size_t size, size_t
 	}
 
 	if (!size) {
-		comp_err(mod->dev, "requested allocation of 0 bytes.");
+		LOG_ERR_COMP(mod->dev, "requested allocation of 0 bytes.");
 		container_put(mod, container);
 		mod_res_unlock();
 		return NULL;
@@ -346,7 +346,7 @@ void *z_impl_mod_balloc_align(struct processing_module *mod, size_t size, size_t
 				  size, alignment);
 
 	if (!ptr) {
-		comp_err(mod->dev, "Failed to alloc %zu bytes %zu alignment for comp %#x.",
+		LOG_ERR_COMP(mod->dev, "Failed to alloc %zu bytes %zu alignment for comp %#x.",
 			 size, alignment, dev_comp_id(mod->dev));
 		container_put(mod, container);
 		mod_res_unlock();
@@ -384,7 +384,7 @@ void *z_impl_mod_alloc_ext(struct processing_module *mod, uint32_t flags, size_t
 	struct module_resource *container;
 
 	if (!size) {
-		comp_err(mod->dev, "requested allocation of 0 bytes.");
+		LOG_ERR_COMP(mod->dev, "requested allocation of 0 bytes.");
 		return NULL;
 	}
 
@@ -400,7 +400,7 @@ void *z_impl_mod_alloc_ext(struct processing_module *mod, uint32_t flags, size_t
 	void *ptr = sof_ctx_alloc(res->alloc, flags, size, alignment);
 
 	if (!ptr) {
-		comp_err(mod->dev, "Failed to alloc %zu bytes %zu alignment for comp %#x.",
+		LOG_ERR_COMP(mod->dev, "Failed to alloc %zu bytes %zu alignment for comp %#x.",
 			 size, alignment, dev_comp_id(mod->dev));
 		container_put(mod, container);
 		mod_res_unlock();
@@ -453,7 +453,7 @@ struct comp_data_blob_handler *z_impl_mod_data_blob_handler_new(struct processin
 	if (!ret) {
 		mod_res_unlock();
 		/* data blob already exists */
-		comp_warn(mod->dev, "Returning existing data blob");
+		LOG_WRN_COMP(mod->dev, "Returning existing data blob");
 		return bhp;
 	}
 
@@ -624,7 +624,7 @@ static int free_contents(struct processing_module *mod, struct module_resource *
 				return 0;
 			}
 			if (ret != -ENOENT || k_is_in_user_syscall()) {
-				comp_err(mod->dev, "no fast_get reference to %p: %d", sram_ptr, ret);
+				LOG_ERR_COMP(mod->dev, "no fast_get reference to %p: %d", sram_ptr, ret);
 				return ret;
 			}
 		}
@@ -638,7 +638,7 @@ static int free_contents(struct processing_module *mod, struct module_resource *
 		return 0;
 #endif
 	default:
-		comp_err(mod->dev, "Unknown resource type: %d", container->type);
+		LOG_ERR_COMP(mod->dev, "Unknown resource type: %d", container->type);
 	}
 	return -EINVAL;
 }
@@ -659,7 +659,7 @@ static bool mod_res_free(void *data, void *arg)
 	int ret = free_contents(cb_arg->mod, container);
 
 	if (ret < 0)
-		comp_err(cb_arg->mod->dev, "Cannot free allocation %p", cb_arg->ptr);
+		LOG_ERR_COMP(cb_arg->mod->dev, "Cannot free allocation %p", cb_arg->ptr);
 
 	container_put(cb_arg->mod, container);
 
@@ -688,7 +688,7 @@ int z_impl_mod_free(struct processing_module *mod, const void *ptr)
 	mod_res_unlock();
 
 	if (ret < 0)
-		comp_err(mod->dev, "error: could not find memory pointed by %p", ptr);
+		LOG_ERR_COMP(mod->dev, "error: could not find memory pointed by %p", ptr);
 	else
 		mod_res_perf_update(mod);
 
@@ -1102,7 +1102,7 @@ int module_prepare(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	const struct module_interface *const ops = dev->drv->adapter_ops;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 #if CONFIG_IPC_MAJOR_3
 	if (mod->priv.state == MODULE_IDLE)
@@ -1131,7 +1131,7 @@ int module_prepare(struct processing_module *mod,
 			ret = ops->prepare(mod, sources, num_of_sources, sinks, num_of_sinks);
 
 		if (ret) {
-			comp_err(dev, "error %d: module specific prepare failed", ret);
+			LOG_ERR_COMP(dev, "error %d: module specific prepare failed", ret);
 			return ret;
 		}
 	}
@@ -1147,7 +1147,7 @@ int module_prepare(struct processing_module *mod,
 #if CONFIG_IPC_MAJOR_3
 	md->state = MODULE_IDLE;
 #endif
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return 0;
 }
@@ -1161,12 +1161,12 @@ int module_process_sink_src(struct processing_module *mod,
 	const struct module_interface *const ops = dev->drv->adapter_ops;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 #if CONFIG_IPC_MAJOR_3
 	struct module_data *md = &mod->priv;
 	if (md->state != MODULE_IDLE) {
-		comp_err(dev, "wrong state %d", md->state);
+		LOG_ERR_COMP(dev, "wrong state %d", md->state);
 		return -EPERM;
 	}
 
@@ -1177,11 +1177,11 @@ int module_process_sink_src(struct processing_module *mod,
 	ret = ops->process(mod, sources, num_of_sources, sinks, num_of_sinks);
 
 	if (ret && ret != -ENOSPC && ret != -ENODATA) {
-		comp_err(dev, "error %d", ret);
+		LOG_ERR_COMP(dev, "error %d", ret);
 		return ret;
 	}
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 #if CONFIG_IPC_MAJOR_3
 	/* reset state to idle */
@@ -1221,7 +1221,7 @@ int module_reset(struct processing_module *mod)
 
 		if (ret) {
 			if (ret != PPL_STATUS_PATH_STOP)
-				comp_err(mod->dev,
+				LOG_ERR_COMP(mod->dev,
 					 "error %d: module specific reset() failed", ret);
 			return ret;
 		}
@@ -1293,7 +1293,7 @@ __cold int module_free(struct processing_module *mod)
 	} else if (ops->free) {
 		ret = ops->free(mod);
 		if (ret)
-			comp_warn(mod->dev, "error: %d", ret);
+			LOG_WRN_COMP(mod->dev, "error: %d", ret);
 	}
 
 	/* Free all memory shared by module_adapter & module */
@@ -1365,7 +1365,7 @@ __cold int module_set_configuration(struct processing_module *mod,
 
 		/* Check that there is no previous request in progress */
 		if (md->runtime_params) {
-			comp_err(dev, "busy with previous request");
+			LOG_ERR_COMP(dev, "busy with previous request");
 			return -EBUSY;
 		}
 
@@ -1373,13 +1373,13 @@ __cold int module_set_configuration(struct processing_module *mod,
 			return 0;
 
 		if (data_offset_size > CONFIG_MODULE_MAX_BLOB_SIZE) {
-			comp_err(dev, "blob size is too big cfg size %zu, allowed %d",
+			LOG_ERR_COMP(dev, "blob size is too big cfg size %zu, allowed %d",
 				 data_offset_size, CONFIG_MODULE_MAX_BLOB_SIZE);
 			return -EINVAL;
 		}
 
 		if (fragment_size > data_offset_size) {
-			comp_err(dev, "fragment size %zu exceeds config size %zu",
+			LOG_ERR_COMP(dev, "fragment size %zu exceeds config size %zu",
 				 fragment_size, data_offset_size);
 			return -EINVAL;
 		}
@@ -1387,7 +1387,7 @@ __cold int module_set_configuration(struct processing_module *mod,
 		/* Allocate buffer for new params */
 		md->runtime_params = module_cfg_staging_get(mod, data_offset_size);
 		if (!md->runtime_params) {
-			comp_err(dev, "space allocation for new params failed");
+			LOG_ERR_COMP(dev, "space allocation for new params failed");
 			return -ENOMEM;
 		}
 
@@ -1397,7 +1397,7 @@ __cold int module_set_configuration(struct processing_module *mod,
 		break;
 	default:
 		if (!md->runtime_params) {
-			comp_err(dev, "error: no memory available for runtime params in consecutive load");
+			LOG_ERR_COMP(dev, "error: no memory available for runtime params in consecutive load");
 			return -EIO;
 		}
 
@@ -1405,7 +1405,7 @@ __cold int module_set_configuration(struct processing_module *mod,
 		offset = data_offset_size;
 		if (offset > md->new_cfg_size ||
 		    fragment_size > md->new_cfg_size - offset) {
-			comp_err(dev, "fragment (offset %zu, size %zu) exceeds config buffer %zu",
+			LOG_ERR_COMP(dev, "fragment (offset %zu, size %zu) exceeds config buffer %zu",
 				 offset, fragment_size, md->new_cfg_size);
 			ret = -EINVAL;
 			goto out;
@@ -1417,7 +1417,7 @@ __cold int module_set_configuration(struct processing_module *mod,
 
 	ret = memcpy_s(dst, md->new_cfg_size - offset, fragment, fragment_size);
 	if (ret < 0) {
-		comp_err(dev, "error: %d failed to copy fragment", ret);
+		LOG_ERR_COMP(dev, "error: %d failed to copy fragment", ret);
 		goto out;
 	}
 
@@ -1428,9 +1428,9 @@ __cold int module_set_configuration(struct processing_module *mod,
 	/* config fully copied, now load it */
 	ret = module_load_config(dev, md->runtime_params, md->new_cfg_size);
 	if (ret)
-		comp_err(dev, "error %d: config failed", ret);
+		LOG_ERR_COMP(dev, "error %d: config failed", ret);
 	else
-		comp_dbg(dev, "config load successful");
+		LOG_DBG_COMP(dev, "config load successful");
 
 out:
 	md->new_cfg_size = 0;
