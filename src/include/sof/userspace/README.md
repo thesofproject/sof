@@ -344,6 +344,15 @@ still hold lines of an earlier copy at the same address. LL threads cannot chang
 copy. A user thread can release copies that other LL modules use, which only affects LL
 modules.
 
+The DP area holds the components (`struct comp_dev`) of the DP modules with
+`CONFIG_SOF_USERSPACE_APPLICATION`, a page each, from a bitmap allocator in kernel memory.
+The LL and IPC user threads and kernel threads write the component, and the DP memory domain
+of the module maps its page read-only, so module code can read its component but not change
+what the LL and IPC threads and the kernel read from it, such as its state, period, pipeline
+and buffer lists. As the Xtensa MMU has one write permission for both rings, kernel code in a
+system call from the DP thread cannot write the component either. The area size limits the
+number of DP modules that can exist at once.
+
 DP modules keep their copies in their own memory: small copies are private, in the module
 memory, and large copies come from `vpage_alloc()`, mapped read-only into the domain of each
 user. Kernel code still follows
