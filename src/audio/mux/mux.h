@@ -16,7 +16,7 @@
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/common.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <sof/lib/uuid.h>
 #include <user/trace.h>
@@ -225,8 +225,6 @@ void sys_comp_module_demux_interface_init(void);
 #endif
 
 extern const struct sof_uuid demux_uuid;
-extern struct tr_ctx mux_tr;
-extern struct tr_ctx demux_tr;
 
 bool mux_mix_check(struct sof_mux_config *cfg);
 int mux_params(struct processing_module *mod);

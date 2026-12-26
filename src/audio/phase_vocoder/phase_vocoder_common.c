@@ -11,7 +11,7 @@
 #include <sof/math/sqrt.h>
 #include <sof/math/trig.h>
 #include <sof/math/window.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 
 #include "phase_vocoder.h"
 
@@ -393,12 +393,12 @@ static int stft_do_fft_ifft(const struct processing_module *mod)
 		stft_apply_fft_symmetry(&state->fft);
 		ret = stft_do_ifft(state, ch);
 		if (ret) {
-			comp_err(mod->dev, "IFFT failure, check output overlap-add buffer size");
+			LOG_ERR_COMP(mod->dev, "IFFT failure, check output overlap-add buffer size");
 			return ret;
 		}
 	}
 
-	comp_dbg(mod->dev, "no = %d, ni = %d, frac = %d", state->num_output_ifft,
+	LOG_DBG_COMP(mod->dev, "no = %d, ni = %d, frac = %d", state->num_output_ifft,
 		 state->num_input_fft, frac);
 	state->num_output_ifft++;
 	state->first_output_ifft_done = true;

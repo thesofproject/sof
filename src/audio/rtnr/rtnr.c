@@ -22,7 +22,7 @@
 #include <sof/list.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -62,7 +62,6 @@ LOG_MODULE_REGISTER(rtnr, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(rtnr);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(rtnr_tr, SOF_UUID(rtnr_uuid), LOG_LEVEL_INFO);
 
 /* Generic processing */
 
@@ -75,27 +74,27 @@ void rtnr_printf(int a, int b, int c, int d, int e)
 {
 	switch (a) {
 	case 0xa:
-		tr_info(&rtnr_tr, "1st=%08x, 2nd=%08x, 3rd=%08x, 4st=%08x",
+		LOG_INF("1st=%08x, 2nd=%08x, 3rd=%08x, 4st=%08x",
 			b, c, d, e);
 		break;
 
 	case 0xb:
-		tr_info(&rtnr_tr, "1st=%08x, 2nd=%08x, 3rd=%08x, 4st=%08x",
+		LOG_INF("1st=%08x, 2nd=%08x, 3rd=%08x, 4st=%08x",
 			b, c, d, e);
 		break;
 
 	case 0xc:
-		tr_warn(&rtnr_tr, "1st=%08x, 2nd=%08x, 3rd=%08x, 4st=%08x",
+		LOG_WRN("1st=%08x, 2nd=%08x, 3rd=%08x, 4st=%08x",
 			b, c, d, e);
 		break;
 
 	case 0xd:
-		tr_dbg(&rtnr_tr, "1st=%08x, 2nd=%08x, 3rd=%08x, 4st=%08x",
+		LOG_DBG("1st=%08x, 2nd=%08x, 3rd=%08x, 4st=%08x",
 		       b, c, d, e);
 		break;
 
 	case 0xe:
-		tr_err(&rtnr_tr, "1st=%08x, 2nd=%08x, 3rd=%08x, 4st=%08x",
+		LOG_ERR("1st=%08x, 2nd=%08x, 3rd=%08x, 4st=%08x",
 		       b, c, d, e);
 		break;
 
@@ -198,7 +197,7 @@ static inline void rtnr_set_process_sample_rate(struct processing_module *mod, u
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 	cd->process_sample_rate = sample_rate;
 }
 
@@ -207,12 +206,12 @@ static int32_t rtnr_check_config_validity(struct processing_module *mod)
 	struct comp_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "sample_rate:%d enabled: %d",
+	LOG_DBG_COMP(dev, "sample_rate:%d enabled: %d",
 		cd->config.params.sample_rate, cd->config.params.enabled);
 
 	if ((cd->config.params.sample_rate != 48000) &&
 		(cd->config.params.sample_rate != 16000)) {
-		comp_err(dev, "invalid sample_rate:%d",
+		LOG_ERR_COMP(dev, "invalid sample_rate:%d",
 			cd->config.params.sample_rate);
 		return -EINVAL;
 	}
@@ -231,13 +230,13 @@ static int rtnr_init(struct processing_module *mod)
 	size_t bs = ipc_rtnr->size;
 	int ret;
 
-	comp_info(dev, "rtnr_new()");
+	LOG_INF_COMP(dev, "rtnr_new()");
 
 	/* Check first before proceeding with dev and cd that coefficients
 	 * blob size is sane.
 	 */
 	if (bs > SOF_RTNR_MAX_SIZE) {
-		comp_err(dev, "rtnr_new(), error: configuration blob size = %u > %d",
+		LOG_ERR_COMP(dev, "rtnr_new(), error: configuration blob size = %u > %d",
 			 bs, SOF_RTNR_MAX_SIZE);
 		return -EINVAL;
 	}
@@ -253,14 +252,14 @@ static int rtnr_init(struct processing_module *mod)
 	/* Handler for component data */
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "mod_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "mod_data_blob_handler_new() failed.");
 		ret = -ENOMEM;
 		goto cd_fail;
 	}
 
 	ret = comp_init_data_blob(cd->model_handler, bs, ipc_rtnr->data);
 	if (ret < 0) {
-		comp_err(dev, "comp_init_data_blob() failed with error: %d", ret);
+		LOG_ERR_COMP(dev, "comp_init_data_blob() failed with error: %d", ret);
 		goto cd_fail;
 	}
 
@@ -269,11 +268,11 @@ static int rtnr_init(struct processing_module *mod)
 
 	cd->rtk_agl = RTKMA_API_Context_Create(cd->process_sample_rate);
 	if (cd->rtk_agl == 0) {
-		comp_err(dev, "RTKMA_API_Context_Create failed.");
+		LOG_ERR_COMP(dev, "RTKMA_API_Context_Create failed.");
 		ret = -EINVAL;
 		goto cd_fail;
 	}
-	comp_info(dev, "RTKMA_API_Context_Create succeeded.");
+	LOG_INF_COMP(dev, "RTKMA_API_Context_Create succeeded.");
 
 	/* comp_is_new_data_blob_available always returns false for the first
 	 * control write with non-empty config. The first non-empty write may
@@ -295,7 +294,7 @@ static int rtnr_free(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	mod_data_blob_handler_free(mod, cd->model_handler);
 
@@ -313,7 +312,7 @@ static int rtnr_check_params(struct processing_module *mod, struct sof_source *s
 	struct comp_data *cd = module_get_private_data(mod);
 	bool channels_valid;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* set source/sink_frames/rate */
 	cd->source_rate = source_get_rate(source);
@@ -323,26 +322,26 @@ static int rtnr_check_params(struct processing_module *mod, struct sof_source *s
 	channels_valid = source_get_channels(source) == sink_get_channels(sink);
 
 	if (!cd->sink_rate) {
-		comp_err(dev, "rtnr_nr_params(), zero sink rate");
+		LOG_ERR_COMP(dev, "rtnr_nr_params(), zero sink rate");
 		return -EINVAL;
 	}
 
 	/* Currently support 16kHz sample rate only. */
 	switch (cd->source_rate) {
 	case 16000:
-		comp_info(dev, "rtnr_params(), sample rate = 16000 kHz");
+		LOG_INF_COMP(dev, "rtnr_params(), sample rate = 16000 kHz");
 		break;
 	case 48000:
-		comp_info(dev, "rtnr_params(), sample rate = 48000 kHz");
+		LOG_INF_COMP(dev, "rtnr_params(), sample rate = 48000 kHz");
 		break;
 	default:
-		comp_err(dev, "rtnr_nr_params(), invalid sample rate(%d kHz)",
+		LOG_ERR_COMP(dev, "rtnr_nr_params(), invalid sample rate(%d kHz)",
 			 cd->source_rate);
 		return -EINVAL;
 	}
 
 	if (!channels_valid) {
-		comp_err(dev, "rtnr_params(), source/sink stream must have same channels");
+		LOG_ERR_COMP(dev, "rtnr_params(), source/sink stream must have same channels");
 		return -EINVAL;
 	}
 
@@ -400,7 +399,7 @@ static int rtnr_get_comp_data(struct processing_module *mod, struct sof_ipc_ctrl
 			       max_data_size,
 			       config,
 			       size);
-		comp_info(mod->dev, "size= %d, ret = %d",
+		LOG_INF_COMP(mod->dev, "size= %d, ret = %d",
 			  size, ret);
 		if (ret)
 			return ret;
@@ -420,18 +419,18 @@ static int rtnr_get_bin_data(struct processing_module *mod, struct sof_ipc_ctrl_
 	if (!dev)
 		return -ENODEV;
 
-	comp_err(dev, "type = %u, index = %u, size = %d",
+	LOG_ERR_COMP(dev, "type = %u, index = %u, size = %d",
 		 cdata->data->type, cdata->msg_index, cdata->num_elems);
 
 	switch (cdata->data->type) {
 	case SOF_RTNR_CONFIG:
-		comp_err(dev, "SOF_RTNR_CONFIG");
+		LOG_ERR_COMP(dev, "SOF_RTNR_CONFIG");
 		return rtnr_get_comp_config(mod, cdata, max_data_size);
 	case SOF_RTNR_DATA:
-		comp_err(dev, "SOF_RTNR_DATA");
+		LOG_ERR_COMP(dev, "SOF_RTNR_DATA");
 		return rtnr_get_comp_data(mod, cdata, max_data_size);
 	default:
-		comp_err(dev, "unknown binary data type");
+		LOG_ERR_COMP(dev, "unknown binary data type");
 		return -EINVAL;
 	}
 }
@@ -444,7 +443,7 @@ static int rtnr_get_config(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 
 #if CONFIG_IPC_MAJOR_4
-	comp_err(dev, "Not supported, should not happen");
+	LOG_ERR_COMP(dev, "Not supported, should not happen");
 	return -EINVAL;
 
 #elif CONFIG_IPC_MAJOR_3
@@ -452,7 +451,7 @@ static int rtnr_get_config(struct processing_module *mod,
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 	int j;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
@@ -460,20 +459,20 @@ static int rtnr_get_config(struct processing_module *mod,
 
 	case SOF_CTRL_CMD_SWITCH:
 		if (cdata->num_elems > SOF_IPC_MAX_CHANNELS) {
-			comp_err(dev, "num_elems %u > max %u",
+			LOG_ERR_COMP(dev, "num_elems %u > max %u",
 				 cdata->num_elems, SOF_IPC_MAX_CHANNELS);
 			return -EINVAL;
 		}
 		for (j = 0; j < cdata->num_elems; j++) {
 			cdata->chanv[j].channel = j;
 			cdata->chanv[j].value = cd->process_enable;
-			comp_dbg(dev, "rtnr_cmd_get_value(), channel = %u, value = %u",
+			LOG_DBG_COMP(dev, "rtnr_cmd_get_value(), channel = %u, value = %u",
 				 cdata->chanv[j].channel,
 				 cdata->chanv[j].value);
 		}
 		break;
 	default:
-		comp_err(dev, "rtnr_cmd_get_data() error: invalid command %d", cdata->cmd);
+		LOG_ERR_COMP(dev, "rtnr_cmd_get_data() error: invalid command %d", cdata->cmd);
 		return -EINVAL;
 	}
 #endif /* CONFIG_IPC_MAJOR_3 */
@@ -488,7 +487,7 @@ static int rtnr_reconfigure(struct processing_module *mod)
 	uint8_t *config;
 	size_t size;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!comp_is_current_data_blob_valid(cd->model_handler) &&
 	    !comp_is_new_data_blob_available(cd->model_handler)) {
@@ -504,7 +503,7 @@ static int rtnr_reconfigure(struct processing_module *mod)
 	}
 
 	config = comp_get_data_blob(cd->model_handler, &size, NULL);
-	comp_dbg(dev, "size: %d", size);
+	LOG_DBG_COMP(dev, "size: %d", size);
 
 	if (size == 0) {
 		/* No data to be handled */
@@ -512,11 +511,11 @@ static int rtnr_reconfigure(struct processing_module *mod)
 	}
 
 	if (!config) {
-		comp_err(dev, "Config not set");
+		LOG_ERR_COMP(dev, "Config not set");
 		return -EINVAL;
 	}
 
-	comp_info(dev, "New data applied %p (%zu bytes)",
+	LOG_INF_COMP(dev, "New data applied %p (%zu bytes)",
 		  config, size);
 
 	cd->reconfigure = false;
@@ -540,7 +539,7 @@ static int rtnr_set_config_bytes(struct processing_module *mod,
 	 * the whole config data is received.
 	 */
 	if (size < sizeof(cd->config)) {
-		comp_err(dev, "invalid size %u",
+		LOG_ERR_COMP(dev, "invalid size %u",
 			 size);
 		return -EINVAL;
 	}
@@ -550,7 +549,7 @@ static int rtnr_set_config_bytes(struct processing_module *mod,
 		       data,
 		       sizeof(cd->config));
 
-	comp_info(dev,
+	LOG_INF_COMP(dev,
 		  "sample_rate = %u, enabled=%d",
 		  cd->config.params.sample_rate,
 		  cd->config.params.enabled);
@@ -571,21 +570,21 @@ static int32_t rtnr_set_value(struct processing_module *mod, void *ctl_data)
 	int32_t j;
 
 	if (cdata->num_elems > SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "num_elems %u > max %u",
+		LOG_ERR_COMP(dev, "num_elems %u > max %u",
 			 cdata->num_elems, SOF_IPC_MAX_CHANNELS);
 		return -EINVAL;
 	}
 
 	for (j = 0; j < cdata->num_elems; j++) {
 		val |= cdata->chanv[j].value;
-		comp_dbg(dev, "value = %u", val);
+		LOG_DBG_COMP(dev, "value = %u", val);
 	}
 
 	if (val) {
-		comp_info(dev, "enabled");
+		LOG_INF_COMP(dev, "enabled");
 		cd->process_enable = true;
 	} else {
-		comp_info(dev, "passthrough");
+		LOG_INF_COMP(dev, "passthrough");
 		cd->process_enable = false;
 	}
 
@@ -607,7 +606,7 @@ static int rtnr_set_config(struct processing_module *mod, uint32_t param_id,
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
 		if (dev->state < COMP_STATE_READY) {
-			comp_err(dev, "driver in init!");
+			LOG_ERR_COMP(dev, "driver in init!");
 			return -EBUSY;
 		}
 
@@ -630,22 +629,22 @@ static int rtnr_set_config(struct processing_module *mod, uint32_t param_id,
 			 * concurrently which is the case when there is no preemption.
 			 */
 			if (comp_is_new_data_blob_available(cd->model_handler)) {
-				comp_dbg(dev, "new data blob available");
+				LOG_DBG_COMP(dev, "new data blob available");
 				comp_get_data_blob(cd->model_handler, NULL, NULL);
 				cd->reconfigure = true;
 			}
 			return 0;
 		}
 
-		comp_err(dev, "unknown binary data type");
+		LOG_ERR_COMP(dev, "unknown binary data type");
 		return -EINVAL;
 
 	case SOF_CTRL_CMD_SWITCH:
-		comp_dbg(dev, "rtnr_cmd_set_config(), SOF_CTRL_CMD_SWITCH");
+		LOG_DBG_COMP(dev, "rtnr_cmd_set_config(), SOF_CTRL_CMD_SWITCH");
 		return rtnr_set_value(mod, cdata);
 	}
 
-	comp_err(dev, "error: invalid command %d", cdata->cmd);
+	LOG_ERR_COMP(dev, "error: invalid command %d", cdata->cmd);
 	return -EINVAL;
 
 #elif CONFIG_IPC_MAJOR_4
@@ -653,20 +652,20 @@ static int rtnr_set_config(struct processing_module *mod, uint32_t param_id,
 
 	switch (param_id) {
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:
-		comp_dbg(dev, "SOF_IPC4_SWITCH_CONTROL_PARAM_ID");
+		LOG_DBG_COMP(dev, "SOF_IPC4_SWITCH_CONTROL_PARAM_ID");
 		return rtnr_set_value(mod, ctl);
 	case SOF_RTNR_CONFIG:
-		comp_dbg(dev, "SOF_RTNR_CONFIG");
+		LOG_DBG_COMP(dev, "SOF_RTNR_CONFIG");
 		if (dev->state < COMP_STATE_READY) {
-			comp_err(dev, "driver in init!");
+			LOG_ERR_COMP(dev, "driver in init!");
 			return -EBUSY;
 		}
 
 		return rtnr_set_config_bytes(mod, fragment, fragment_size);
 	case SOF_RTNR_DATA:
-		comp_dbg(dev, "SOF_RTNR_DATA");
+		LOG_DBG_COMP(dev, "SOF_RTNR_DATA");
 		if (dev->state < COMP_STATE_READY) {
-			comp_err(dev, "driver in init!");
+			LOG_ERR_COMP(dev, "driver in init!");
 			return -EBUSY;
 		}
 
@@ -684,14 +683,14 @@ static int rtnr_set_config(struct processing_module *mod, uint32_t param_id,
 		 * concurrently which is the case when there is no preemption.
 		 */
 		if (comp_is_new_data_blob_available(cd->model_handler)) {
-			comp_dbg(dev, "rtnr_set_bin_data(), new data blob available");
+			LOG_DBG_COMP(dev, "rtnr_set_bin_data(), new data blob available");
 			comp_get_data_blob(cd->model_handler, NULL, NULL);
 			cd->reconfigure = true;
 		}
 		return 0;
 	}
 
-	comp_err(dev, "error: invalid param_id = %d", param_id);
+	LOG_ERR_COMP(dev, "error: invalid param_id = %d", param_id);
 	return -EINVAL;
 #endif
 }
@@ -778,7 +777,7 @@ static int rtnr_process(struct processing_module *mod,
 	for (i = 0; i < RTNR_MAX_SOURCES; ++i)
 		sources_stream[i] = &cd->sources_stream[i];
 
-	comp_dbg(dev, "rtnr_copy()");
+	LOG_DBG_COMP(dev, "rtnr_copy()");
 
 	/* put empty data into output queue*/
 	RTKMA_API_First_Copy(cd->rtk_agl, cd->source_rate, source_get_channels(source));
@@ -787,7 +786,7 @@ static int rtnr_process(struct processing_module *mod,
 	if (!frames)
 		return 0;
 
-	comp_dbg(dev, "rtnr_copy() frames = %u", frames);
+	LOG_DBG_COMP(dev, "rtnr_copy() frames = %u", frames);
 	if (cd->process_enable) {
 
 		/* acquire the source/sink circular buffers and describe them for the library */
@@ -816,7 +815,7 @@ static int rtnr_process(struct processing_module *mod,
 		source_release_data(source, frames * src_frame_bytes);
 		sink_commit_buffer(sink, frames * snk_frame_bytes);
 	} else {
-		comp_dbg(dev, "rtnr_copy() passthrough");
+		LOG_DBG_COMP(dev, "rtnr_copy() passthrough");
 
 		return source_to_sink_copy(source, sink, true, frames * src_frame_bytes);
 	}
@@ -848,10 +847,10 @@ static int rtnr_prepare(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!num_of_sources || !num_of_sinks) {
-		comp_err(dev, "no source or sink buffer");
+		LOG_ERR_COMP(dev, "no source or sink buffer");
 		return -ENOTCONN;
 	}
 
@@ -862,7 +861,7 @@ static int rtnr_prepare(struct processing_module *mod,
 	/* Check config */
 	ret = rtnr_check_config_validity(mod);
 	if (ret < 0) {
-		comp_err(dev, "rtnr_check_config_validity() failed.");
+		LOG_ERR_COMP(dev, "rtnr_check_config_validity() failed.");
 		goto err;
 	}
 
@@ -876,10 +875,10 @@ static int rtnr_prepare(struct processing_module *mod,
 		goto err;
 
 	/* Check source and sink PCM format and get processing function */
-	comp_info(dev, "sink_format=%d", cd->sink_format);
+	LOG_INF_COMP(dev, "sink_format=%d", cd->sink_format);
 	cd->rtnr_func = rtnr_find_func(cd->sink_format);
 	if (!cd->rtnr_func) {
-		comp_err(dev, "No suitable processing function found.");
+		LOG_ERR_COMP(dev, "No suitable processing function found.");
 		ret = -EINVAL;
 		goto err;
 	}
@@ -900,7 +899,7 @@ static int rtnr_reset(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	cd->sink_format = 0;
 	cd->rtnr_func = NULL;

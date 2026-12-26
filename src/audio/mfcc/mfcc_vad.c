@@ -20,7 +20,7 @@
 #include <sof/audio/format.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/math/auditory.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <errno.h>
 #include <stddef.h>
 

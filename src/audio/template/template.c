@@ -33,7 +33,7 @@ __cold static int template_init(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	struct template_comp_data *cd;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -69,7 +69,7 @@ static int template_process(struct processing_module *mod,
 	int frames = source_get_data_frames_available(source);
 	int sink_frames = sink_get_free_frames(sink);
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	frames = MIN(frames, sink_frames);
 	if (cd->enable)
@@ -105,7 +105,7 @@ static int template_prepare(struct processing_module *mod,
 	enum sof_ipc_frame source_format;
 	int i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* The processing example in this component supports one input and one
 	 * output. Generally there can be more.
@@ -124,7 +124,7 @@ static int template_prepare(struct processing_module *mod,
 
 	cd->template_func = template_find_proc_func(source_format);
 	if (!cd->template_func) {
-		comp_err(dev, "No processing function found for format %d.",
+		LOG_ERR_COMP(dev, "No processing function found for format %d.",
 			 source_format);
 		return -EINVAL;
 	}
@@ -145,7 +145,7 @@ static int template_reset(struct processing_module *mod)
 {
 	struct template_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 	memset(cd, 0, sizeof(*cd));
 	return 0;
 }
@@ -167,7 +167,7 @@ __cold static int template_free(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 	mod_free(mod, cd);
 	return 0;
 }
@@ -202,7 +202,6 @@ SOF_LLEXT_BUILDINFO;
 
 /* Only used for the module adapter trace context, soon to be deprecated */
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(template_tr, SOF_UUID(template_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(template_interface, template_uuid, template_tr);
 SOF_MODULE_INIT(template, sys_comp_module_template_interface_init);
 

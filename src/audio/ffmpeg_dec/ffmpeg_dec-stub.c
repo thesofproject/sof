@@ -21,7 +21,7 @@ LOG_MODULE_DECLARE(ffmpeg_dec, CONFIG_SOF_LOG_LEVEL);
 
 static int ffmpeg_dec_stub_init(struct processing_module *mod)
 {
-	comp_info(mod->dev, "ffmpeg_dec stub backend: no decoder linked");
+	LOG_INF_COMP(mod->dev, "ffmpeg_dec stub backend: no decoder linked");
 	return 0;
 }
 

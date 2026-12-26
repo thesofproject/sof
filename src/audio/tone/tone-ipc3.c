@@ -20,7 +20,7 @@
 #include <sof/list.h>
 #include <sof/math/trig.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
@@ -47,7 +47,7 @@ static struct comp_dev *tone_new(const struct comp_driver *drv,
 	struct comp_data *cd;
 	int i;
 
-	comp_cl_info(&comp_tone, "tone_new()");
+	LOG_INF("tone_new()");
 
 	dev = comp_alloc(drv, sizeof(*dev));
 	if (!dev)
@@ -77,7 +77,7 @@ static void tone_free(struct comp_dev *dev)
 {
 	struct tone_data *td = comp_get_drvdata(dev);
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	rfree(td);
 	comp_free_device(dev);
@@ -93,11 +93,11 @@ static int tone_params(struct comp_dev *dev,
 	sourceb = comp_dev_get_first_data_producer(dev);
 	sinkb = comp_dev_get_first_data_consumer(dev);
 	if (!sourceb || !sinkb) {
-		comp_err(dev, "no source or sink buffer");
+		LOG_ERR_COMP(dev, "no source or sink buffer");
 		return -ENOTCONN;
 	}
 
-	comp_info(dev, "config->frame_fmt = %u",
+	LOG_INF_COMP(dev, "config->frame_fmt = %u",
 		  dev->ipc_config.frame_fmt);
 
 	/* Tone supports S32_LE and optionally FLOAT format */
@@ -133,10 +133,10 @@ static int tone_cmd_get_value(struct comp_dev *dev,
 	struct comp_data *cd = comp_get_drvdata(dev);
 	int j;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	if (cdata->type != SOF_CTRL_TYPE_VALUE_CHAN_GET) {
-		comp_err(dev, "wrong cdata->type: %u",
+		LOG_ERR_COMP(dev, "wrong cdata->type: %u",
 			 cdata->type);
 		return -EINVAL;
 	}
@@ -145,7 +145,7 @@ static int tone_cmd_get_value(struct comp_dev *dev,
 		for (j = 0; j < cdata->num_elems; j++) {
 			cdata->chanv[j].channel = j;
 			cdata->chanv[j].value = !cd->sg[j].mute;
-			comp_info(dev, "j = %u, cd->sg[j].mute = %u",
+			LOG_INF_COMP(dev, "j = %u, cd->sg[j].mute = %u",
 				  j, cd->sg[j].mute);
 		}
 	}
@@ -161,20 +161,20 @@ static int tone_cmd_set_value(struct comp_dev *dev,
 	bool val;
 
 	if (cdata->type != SOF_CTRL_TYPE_VALUE_CHAN_SET) {
-		comp_err(dev, "wrong cdata->type: %u",
+		LOG_ERR_COMP(dev, "wrong cdata->type: %u",
 			 cdata->type);
 		return -EINVAL;
 	}
 
 	if (cdata->cmd == SOF_CTRL_CMD_SWITCH) {
-		comp_info(dev, "SOF_CTRL_CMD_SWITCH");
+		LOG_INF_COMP(dev, "SOF_CTRL_CMD_SWITCH");
 		for (j = 0; j < cdata->num_elems; j++) {
 			ch = cdata->chanv[j].channel;
 			val = cdata->chanv[j].value;
-			comp_info(dev, "SOF_CTRL_CMD_SWITCH, ch = %u, val = %u",
+			LOG_INF_COMP(dev, "SOF_CTRL_CMD_SWITCH, ch = %u, val = %u",
 				  ch, val);
 			if (ch >= CONFIG_PLATFORM_MAX_CHANNELS) {
-				comp_err(dev, "ch >= PLATFORM_MAX_CHANNELS");
+				LOG_ERR_COMP(dev, "ch >= PLATFORM_MAX_CHANNELS");
 				return -EINVAL;
 			}
 
@@ -184,7 +184,7 @@ static int tone_cmd_set_value(struct comp_dev *dev,
 				tonegen_mute(&cd->sg[ch]);
 		}
 	} else {
-		comp_err(dev, "invalid cdata->cmd");
+		LOG_ERR_COMP(dev, "invalid cdata->cmd");
 		return -EINVAL;
 	}
 
@@ -200,66 +200,66 @@ static int tone_cmd_set_data(struct comp_dev *dev,
 	uint32_t ch;
 	uint32_t val;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	if (cdata->type != SOF_CTRL_TYPE_VALUE_COMP_SET) {
-		comp_err(dev, "wrong cdata->type: %u",
+		LOG_ERR_COMP(dev, "wrong cdata->type: %u",
 			 cdata->type);
 		return -EINVAL;
 	}
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_ENUM:
-		comp_info(dev, "SOF_CTRL_CMD_ENUM, cdata->index = %u",
+		LOG_INF_COMP(dev, "SOF_CTRL_CMD_ENUM, cdata->index = %u",
 			  cdata->index);
 		compv = (struct sof_ipc_ctrl_value_comp *)ASSUME_ALIGNED(&cdata->data->data, 4);
 
 		for (i = 0; i < (int)cdata->num_elems; i++) {
 			ch = compv[i].index;
 			val = compv[i].svalue;
-			comp_info(dev, "SOF_CTRL_CMD_ENUM, ch = %u, val = %u",
+			LOG_INF_COMP(dev, "SOF_CTRL_CMD_ENUM, ch = %u, val = %u",
 				  ch, val);
 			switch (cdata->index) {
 			case SOF_TONE_IDX_FREQUENCY:
-				comp_info(dev, "SOF_TONE_IDX_FREQUENCY");
+				LOG_INF_COMP(dev, "SOF_TONE_IDX_FREQUENCY");
 				tonegen_update_f(&cd->sg[ch], val);
 				break;
 			case SOF_TONE_IDX_AMPLITUDE:
-				comp_info(dev, "SOF_TONE_IDX_AMPLITUDE");
+				LOG_INF_COMP(dev, "SOF_TONE_IDX_AMPLITUDE");
 				tonegen_set_a(&cd->sg[ch], val);
 				break;
 			case SOF_TONE_IDX_FREQ_MULT:
-				comp_info(dev, "SOF_TONE_IDX_FREQ_MULT");
+				LOG_INF_COMP(dev, "SOF_TONE_IDX_FREQ_MULT");
 				tonegen_set_freq_mult(&cd->sg[ch], val);
 				break;
 			case SOF_TONE_IDX_AMPL_MULT:
-				comp_info(dev, "SOF_TONE_IDX_AMPL_MULT");
+				LOG_INF_COMP(dev, "SOF_TONE_IDX_AMPL_MULT");
 				tonegen_set_ampl_mult(&cd->sg[ch], val);
 				break;
 			case SOF_TONE_IDX_LENGTH:
-				comp_info(dev, "SOF_TONE_IDX_LENGTH");
+				LOG_INF_COMP(dev, "SOF_TONE_IDX_LENGTH");
 				tonegen_set_length(&cd->sg[ch], val);
 				break;
 			case SOF_TONE_IDX_PERIOD:
-				comp_info(dev, "SOF_TONE_IDX_PERIOD");
+				LOG_INF_COMP(dev, "SOF_TONE_IDX_PERIOD");
 				tonegen_set_period(&cd->sg[ch], val);
 				break;
 			case SOF_TONE_IDX_REPEATS:
-				comp_info(dev, "SOF_TONE_IDX_REPEATS");
+				LOG_INF_COMP(dev, "SOF_TONE_IDX_REPEATS");
 				tonegen_set_repeats(&cd->sg[ch], val);
 				break;
 			case SOF_TONE_IDX_LIN_RAMP_STEP:
-				comp_info(dev, "SOF_TONE_IDX_LIN_RAMP_STEP");
+				LOG_INF_COMP(dev, "SOF_TONE_IDX_LIN_RAMP_STEP");
 				tonegen_set_linramp(&cd->sg[ch], val);
 				break;
 			default:
-				comp_err(dev, "invalid cdata->index");
+				LOG_ERR_COMP(dev, "invalid cdata->index");
 				return -EINVAL;
 			}
 		}
 		break;
 	default:
-		comp_err(dev, "invalid cdata->cmd");
+		LOG_ERR_COMP(dev, "invalid cdata->cmd");
 		return -EINVAL;
 	}
 
@@ -273,7 +273,7 @@ static int tone_cmd(struct comp_dev *dev, int cmd, void *data,
 	struct sof_ipc_ctrl_data *cdata = ASSUME_ALIGNED(data, 4);
 	int ret = 0;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	switch (cmd) {
 	case COMP_CMD_SET_DATA:
@@ -293,7 +293,7 @@ static int tone_cmd(struct comp_dev *dev, int cmd, void *data,
 
 static int tone_trigger(struct comp_dev *dev, int cmd)
 {
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	return comp_set_state(dev, cmd);
 }
@@ -306,7 +306,7 @@ static int tone_copy(struct comp_dev *dev)
 	uint32_t free;
 	int ret = 0;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* tone component sink buffer */
 	sink = comp_dev_get_first_data_consumer(dev);
@@ -338,7 +338,7 @@ static int tone_prepare(struct comp_dev *dev)
 	int ret;
 	int i;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	ret = comp_set_state(dev, COMP_TRIGGER_PREPARE);
 	if (ret < 0)
@@ -349,12 +349,12 @@ static int tone_prepare(struct comp_dev *dev)
 
 	sourceb = comp_dev_get_first_data_producer(dev);
 	if (!sourceb) {
-		comp_err(dev, "no source buffer");
+		LOG_ERR_COMP(dev, "no source buffer");
 		return -ENOTCONN;
 	}
 
 	cd->channels = audio_stream_get_channels(&sourceb->stream);
-	comp_info(dev, "cd->channels = %u, cd->rate = %u",
+	LOG_INF_COMP(dev, "cd->channels = %u, cd->rate = %u",
 		  cd->channels, cd->rate);
 
 	for (i = 0; i < cd->channels; i++) {
@@ -374,7 +374,7 @@ static int tone_reset(struct comp_dev *dev)
 	struct comp_data *cd = comp_get_drvdata(dev);
 	int i;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* Initialize with the defaults */
 	for (i = 0; i < CONFIG_PLATFORM_MAX_CHANNELS; i++)
@@ -386,7 +386,6 @@ static int tone_reset(struct comp_dev *dev)
 }
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(tone_tr, SOF_UUID(tone_uuid), LOG_LEVEL_INFO);
 
 static const struct comp_driver comp_tone = {
 	.type = SOF_COMP_TONE,

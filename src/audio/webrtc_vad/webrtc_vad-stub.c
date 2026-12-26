@@ -18,14 +18,14 @@ LOG_MODULE_DECLARE(webrtc_vad, CONFIG_SOF_LOG_LEVEL);
 
 static int webrtc_vad_stub_init(struct processing_module *mod)
 {
-	comp_info(mod->dev, "webrtc_vad stub backend: no libfvad linked");
+	LOG_INF_COMP(mod->dev, "webrtc_vad stub backend: no libfvad linked");
 	return 0;
 }
 
 static int webrtc_vad_stub_configure(struct processing_module *mod,
 				     int sample_rate_hz, int mode)
 {
-	comp_info(mod->dev, "webrtc_vad stub: rate=%d mode=%d (ignored)",
+	LOG_INF_COMP(mod->dev, "webrtc_vad stub: rate=%d mode=%d (ignored)",
 		  sample_rate_hz, mode);
 	return 0;
 }

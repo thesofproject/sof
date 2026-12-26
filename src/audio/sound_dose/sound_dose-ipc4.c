@@ -47,7 +47,7 @@ static struct ipc_msg *sound_dose_notification_init(struct processing_module *mo
 	msg_payload = (struct sof_ipc4_control_msg_payload *)msg_module_data->event_data;
 	msg_payload->id = control_id;
 	msg_payload->num_elems = 0;
-	comp_dbg(dev, "instance_id = 0x%08x, module_id = 0x%08x",
+	LOG_DBG_COMP(dev, "instance_id = 0x%08x, module_id = 0x%08x",
 		 msg_module_data->instance_id, msg_module_data->module_id);
 	return msg;
 }
@@ -59,7 +59,7 @@ int sound_dose_ipc_notification_init(struct processing_module *mod)
 	cd->msg = sound_dose_notification_init(mod, SOF_IPC4_BYTES_CONTROL_PARAM_ID,
 					       SOF_SOUND_DOSE_PAYLOAD_PARAM_ID);
 	if (!cd->msg) {
-		comp_err(mod->dev, "Failed to initialize control notification.");
+		LOG_ERR_COMP(mod->dev, "Failed to initialize control notification.");
 		return -ENOMEM;
 	}
 
@@ -106,11 +106,11 @@ _sound_dose_set_config(struct processing_module *mod, uint32_t param_id,
 	assert_can_be_cold();
 
 	if (param_id != SOF_IPC4_BYTES_CONTROL_PARAM_ID) {
-		comp_warn(dev, "Not supported control type: %u", param_id);
+		LOG_WRN_COMP(dev, "Not supported control type: %u", param_id);
 		return 0;
 	}
 
-	comp_dbg(dev, "param_id = %u, control_id: %u", param_id, control_id);
+	LOG_DBG_COMP(dev, "param_id = %u, control_id: %u", param_id, control_id);
 
 	switch (control_id) {
 	case SOF_SOUND_DOSE_SETUP_PARAM_ID:
@@ -128,12 +128,12 @@ _sound_dose_set_config(struct processing_module *mod, uint32_t param_id,
 	case SOF_SOUND_DOSE_PAYLOAD_PARAM_ID:
 		return 0; /* Just return, no need to set the audio feature data */
 	default:
-		comp_warn(dev, "Ignored illegal control_id: %u", control_id);
+		LOG_WRN_COMP(dev, "Ignored illegal control_id: %u", control_id);
 		return 0;
 	}
 
 	if (data_size != dest_size) {
-		comp_err(dev, "Illegal fragment_size %u for %u:%u",
+		LOG_ERR_COMP(dev, "Illegal fragment_size %u for %u:%u",
 			 data_size, param_id, control_id);
 		return -EINVAL;
 	}
@@ -143,7 +143,7 @@ _sound_dose_set_config(struct processing_module *mod, uint32_t param_id,
 		new_setup = (struct sound_dose_setup_config *)data;
 		if (new_setup->sens_dbfs_dbspl < SOF_SOUND_DOSE_SENS_MIN_DB ||
 		    new_setup->sens_dbfs_dbspl > SOF_SOUND_DOSE_SENS_MAX_DB) {
-			comp_err(dev, "Illegal sensitivity = %d", new_setup->sens_dbfs_dbspl);
+			LOG_ERR_COMP(dev, "Illegal sensitivity = %d", new_setup->sens_dbfs_dbspl);
 			return -EINVAL;
 		}
 		break;
@@ -151,7 +151,7 @@ _sound_dose_set_config(struct processing_module *mod, uint32_t param_id,
 		new_volume = (struct sound_dose_volume_config *)data;
 		if (new_volume->volume_offset < SOF_SOUND_DOSE_VOLUME_MIN_DB ||
 		    new_volume->volume_offset > SOF_SOUND_DOSE_VOLUME_MAX_DB) {
-			comp_err(dev, "Illegal volume = %d", new_volume->volume_offset);
+			LOG_ERR_COMP(dev, "Illegal volume = %d", new_volume->volume_offset);
 			return -EINVAL;
 		}
 		break;
@@ -159,7 +159,7 @@ _sound_dose_set_config(struct processing_module *mod, uint32_t param_id,
 		new_gain = (struct sound_dose_gain_config *)data;
 		if (new_gain->gain < SOF_SOUND_DOSE_GAIN_MIN_DB ||
 		    new_gain->gain > SOF_SOUND_DOSE_GAIN_MAX_DB) {
-			comp_err(dev, "Illegal gain = %d", new_gain->gain);
+			LOG_ERR_COMP(dev, "Illegal gain = %d", new_gain->gain);
 			return -EINVAL;
 		}
 		cd->gain_update = true;
@@ -192,7 +192,7 @@ __cold int sound_dose_set_config(struct processing_module *mod,
 	assert_can_be_cold();
 
 	if (!fragment_size) {
-		comp_warn(mod->dev, "Zero fragment size for param_id %d", param_id);
+		LOG_WRN_COMP(mod->dev, "Zero fragment size for param_id %d", param_id);
 		return 0;
 	}
 
@@ -227,14 +227,14 @@ _sound_dose_get_config(struct processing_module *mod, uint32_t param_id,
 	assert_can_be_cold();
 
 	if (param_id != SOF_IPC4_BYTES_CONTROL_PARAM_ID) {
-		comp_warn(dev, "Not supported control type: %u", param_id);
+		LOG_WRN_COMP(dev, "Not supported control type: %u", param_id);
 		return 0;
 	}
 
-	comp_dbg(dev, "param_id = %u, control_id: %u", param_id, control_id);
+	LOG_DBG_COMP(dev, "param_id = %u, control_id: %u", param_id, control_id);
 
 	if (control_id != SOF_SOUND_DOSE_PAYLOAD_PARAM_ID) {
-		comp_warn(dev, "Ignored get config control_id: %u", control_id);
+		LOG_WRN_COMP(dev, "Ignored get config control_id: %u", control_id);
 		memset(data, 0, data_size);
 		*size_out = 0;
 		return 0;
@@ -260,7 +260,7 @@ __cold int sound_dose_get_config(struct processing_module *mod,
 	assert_can_be_cold();
 
 	if (!fragment_size) {
-		comp_warn(mod->dev, "Zero fragment size for param_id %d", param_id);
+		LOG_WRN_COMP(mod->dev, "Zero fragment size for param_id %d", param_id);
 		return 0;
 	}
 

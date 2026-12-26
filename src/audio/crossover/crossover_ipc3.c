@@ -7,7 +7,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/component.h>
 #include <module/module/base.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/audio/buffer.h>
 #include <ipc/control.h>
 #include <sof/common.h>
@@ -48,13 +48,13 @@ int crossover_check_sink_assign(struct processing_module *mod,
 
 		i = crossover_get_stream_index(mod, config, pipeline_id);
 		if (i < 0) {
-			comp_warn(dev, "could not assign sink %d",
+			LOG_WRN_COMP(dev, "could not assign sink %d",
 				  pipeline_id);
 			break;
 		}
 
 		if (assigned_sinks[i]) {
-			comp_warn(dev, "multiple sinks from pipeline %d are assigned",
+			LOG_WRN_COMP(dev, "multiple sinks from pipeline %d are assigned",
 				  pipeline_id);
 			break;
 		}
@@ -74,7 +74,7 @@ int crossover_check_config(struct processing_module *mod, const uint8_t *fragmen
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 
 	if (cdata->cmd != SOF_CTRL_CMD_BINARY) {
-		comp_err(mod->dev, "crossover_set/get_config(), invalid command");
+		LOG_ERR_COMP(mod->dev, "crossover_set/get_config(), invalid command");
 		return -EINVAL;
 	}
 

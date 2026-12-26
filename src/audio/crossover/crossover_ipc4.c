@@ -8,7 +8,7 @@
 #include <module/ipc4/base-config.h>
 #include <sof/audio/component.h>
 #include <module/module/base.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/audio/buffer.h>
 #include <sof/common.h>
 #include <sof/list.h>
@@ -40,19 +40,19 @@ static int crossover_init_output_pins(struct processing_module *mod)
 	struct ipc4_output_pin_format *output_pin;
 	int i;
 
-	comp_dbg(dev, "Number of input pins %u, output pins %u", num_input_pins, num_output_pins);
+	LOG_DBG_COMP(dev, "Number of input pins %u, output pins %u", num_input_pins, num_output_pins);
 
 	if (num_input_pins != 1 || num_output_pins > SOF_CROSSOVER_MAX_STREAMS) {
-		comp_err(dev, "Illegal number of pins %u %u", num_input_pins, num_output_pins);
+		LOG_ERR_COMP(dev, "Illegal number of pins %u %u", num_input_pins, num_output_pins);
 		return -EINVAL;
 	}
 
 	input_pin = (struct ipc4_input_pin_format *)base_cfg->base_cfg_ext.pin_formats;
 	output_pin = (struct ipc4_output_pin_format *)(input_pin + 1);
 	cd->num_output_pins = num_output_pins;
-	comp_dbg(dev, "input pin index = %u", input_pin->pin_index);
+	LOG_DBG_COMP(dev, "input pin index = %u", input_pin->pin_index);
 	for (i = 0; i < num_output_pins; i++) {
-		comp_dbg(dev, "output pin %d index = %u", i, output_pin[i].pin_index);
+		LOG_DBG_COMP(dev, "output pin %d index = %u", i, output_pin[i].pin_index);
 		cd->output_pin_index[i] = output_pin[i].pin_index;
 	}
 
@@ -81,13 +81,13 @@ int crossover_check_sink_assign(struct processing_module *mod,
 		pin_index = cd->output_pin_index[j];
 		i = crossover_get_stream_index(mod, config, pin_index);
 		if (i < 0) {
-			comp_warn(dev, "could not assign sink %u",
+			LOG_WRN_COMP(dev, "could not assign sink %u",
 				  pin_index);
 			break;
 		}
 
 		if (assigned_sinks[i]) {
-			comp_warn(dev, "multiple sinks from pin %u are assigned",
+			LOG_WRN_COMP(dev, "multiple sinks from pin %u are assigned",
 				  pin_index);
 			break;
 		}
@@ -114,7 +114,7 @@ void crossover_params(struct processing_module *mod, struct sof_source *source,
 	struct comp_dev *dev = mod->dev;
 	int i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
 	component_set_nearest_period_frames(dev, params->rate);

@@ -33,7 +33,7 @@ static int ffmpeg_enc_alac_validate_params(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 
 	if (codec_params->ch_in > 2 || codec_params->ch_out > 2) {
-		comp_err(dev, "unsupported ALAC channel count in=%u out=%u",
+		LOG_ERR_COMP(dev, "unsupported ALAC channel count in=%u out=%u",
 			 codec_params->ch_in, codec_params->ch_out);
 		return -ENOTSUP;
 	}
@@ -47,7 +47,7 @@ static int ffmpeg_enc_alac_validate_params(struct processing_module *mod,
 	    codec_params->format != SND_AUDIOSTREAMFORMAT_RAW &&
 	    codec_params->format != 2 &&
 	    codec_params->format != 10) {
-		comp_err(dev, "unsupported ALAC stream format 0x%x",
+		LOG_ERR_COMP(dev, "unsupported ALAC stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;
 	}
@@ -66,7 +66,7 @@ static int ffmpeg_enc_alac_init(struct processing_module *mod, struct ffmpeg_enc
 
 	alac->codec = avcodec_find_encoder(AV_CODEC_ID_ALAC);
 	if (!alac->codec) {
-		comp_err(dev, "libavcodec ALAC encoder not found");
+		LOG_ERR_COMP(dev, "libavcodec ALAC encoder not found");
 		mod_free(mod, alac);
 		return -ENODEV;
 	}
@@ -97,7 +97,7 @@ static int ffmpeg_enc_alac_configure(struct processing_module *mod, struct ffmpe
 	int ret;
 
 	if (cd->out_channels < 1 || cd->out_channels > 2) {
-		comp_err(dev, "unsupported ALAC channel count %u", cd->out_channels);
+		LOG_ERR_COMP(dev, "unsupported ALAC channel count %u", cd->out_channels);
 		return -EINVAL;
 	}
 
@@ -120,7 +120,7 @@ static int ffmpeg_enc_alac_configure(struct processing_module *mod, struct ffmpe
 
 	ret = avcodec_open2(alac->avctx, alac->codec, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_open2 (ALAC encoder) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_open2 (ALAC encoder) failed %d", ret);
 		return -EIO;
 	}
 
@@ -174,7 +174,7 @@ static int ffmpeg_enc_alac_encode_frame(struct processing_module *mod, struct ff
 	ret = avcodec_send_frame(alac->avctx, alac->frame);
 	av_frame_unref(alac->frame);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_send_frame (ALAC) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_send_frame (ALAC) failed %d", ret);
 		return -EIO;
 	}
 
@@ -183,7 +183,7 @@ static int ffmpeg_enc_alac_encode_frame(struct processing_module *mod, struct ff
 		if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
 			break;
 		if (ret < 0) {
-			comp_err(dev, "avcodec_receive_packet (ALAC) failed %d", ret);
+			LOG_ERR_COMP(dev, "avcodec_receive_packet (ALAC) failed %d", ret);
 			return -EIO;
 		}
 		if (alac->pkt->size > 0)

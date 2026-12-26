@@ -27,7 +27,7 @@ static int src_lite_prepare(struct processing_module *mod,
 	struct src_param *a = &cd->param;
 	int ret;
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	if (num_of_sources != 1 || num_of_sinks != 1)
 		return -EINVAL;
@@ -68,7 +68,6 @@ const struct module_interface src_lite_interface = {
 SOF_DEFINE_REG_UUID(src_lite);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(src_lite_tr, SOF_UUID(src_lite_uuid), LOG_LEVEL_INFO);
 
 #if !CONFIG_COMP_SRC_MODULE
 DECLARE_MODULE_ADAPTER(src_lite_interface, src_lite_uuid, src_lite_tr);

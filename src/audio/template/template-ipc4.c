@@ -26,27 +26,27 @@ __cold int template_set_config(struct processing_module *mod,
 
 	switch (param_id) {
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:
-		comp_dbg(dev, "Switch control id = %d, num_elems = %d.", ctl->id, ctl->num_elems);
+		LOG_DBG_COMP(dev, "Switch control id = %d, num_elems = %d.", ctl->id, ctl->num_elems);
 		if (ctl->id != 0) {
-			comp_err(dev, "Illegal switch control id = %d.", ctl->id);
+			LOG_ERR_COMP(dev, "Illegal switch control id = %d.", ctl->id);
 			return -EINVAL;
 		}
 
 		if (ctl->num_elems != 1) {
-			comp_err(dev, "Illegal switch control num_elems = %d.", ctl->num_elems);
+			LOG_ERR_COMP(dev, "Illegal switch control num_elems = %d.", ctl->num_elems);
 			return -EINVAL;
 		}
 
 		cd->enable = ctl->chanv[0].value;
-		comp_info(dev, "Setting enable = %d.", cd->enable);
+		LOG_INF_COMP(dev, "Setting enable = %d.", cd->enable);
 		return 0;
 
 	case SOF_IPC4_ENUM_CONTROL_PARAM_ID:
-		comp_err(dev, "Illegal enum control, no support in this component.");
+		LOG_ERR_COMP(dev, "Illegal enum control, no support in this component.");
 		return -EINVAL;
 	}
 
-	comp_err(mod->dev, "Illegal bytes control, no support in this component.");
+	LOG_ERR_COMP(mod->dev, "Illegal bytes control, no support in this component.");
 	return -EINVAL;
 }
 

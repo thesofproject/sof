@@ -21,7 +21,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <rtos/bit.h>
 #include <sof/common.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/stream.h>
 #include <user/trace.h>
 #include <stddef.h>
@@ -268,7 +268,7 @@ static inline vol_scale_func vol_get_processing_function(struct comp_dev *dev,
 		case IPC4_DEPTH_32BIT:
 			return volume_func_map[2].passthrough_func;
 		default:
-			comp_err(dev, "unsupported depth %d",
+			LOG_ERR_COMP(dev, "unsupported depth %d",
 				 mod->priv.cfg.base_cfg.audio_fmt.depth);
 			return NULL;
 		}
@@ -281,7 +281,7 @@ static inline vol_scale_func vol_get_processing_function(struct comp_dev *dev,
 		case IPC4_DEPTH_32BIT:
 			return volume_func_map[2].func;
 		default:
-			comp_err(dev, "unsupported depth %d",
+			LOG_ERR_COMP(dev, "unsupported depth %d",
 				 mod->priv.cfg.base_cfg.audio_fmt.depth);
 			return NULL;
 		}

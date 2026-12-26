@@ -22,12 +22,12 @@ __cold int stft_process_set_config(struct processing_module *mod, uint32_t param
 	switch (param_id) {
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:
 	case SOF_IPC4_ENUM_CONTROL_PARAM_ID:
-		comp_err(dev, "Illegal control param_id %d.", param_id);
+		LOG_ERR_COMP(dev, "Illegal control param_id %d.", param_id);
 		return -EINVAL;
 	}
 
 	if (fragment_size != sizeof(struct sof_stft_process_config)) {
-		comp_err(dev, "Illegal fragment size %d, expect %d.", fragment_size,
+		LOG_ERR_COMP(dev, "Illegal fragment size %d, expect %d.", fragment_size,
 			 sizeof(struct sof_stft_process_config));
 		return -EINVAL;
 	}
@@ -35,7 +35,7 @@ __cold int stft_process_set_config(struct processing_module *mod, uint32_t param
 	if (!cd->config) {
 		cd->config = mod_alloc(mod, sizeof(struct sof_stft_process_config));
 		if (!cd->config) {
-			comp_err(dev, "Failed to allocate configuration.");
+			LOG_ERR_COMP(dev, "Failed to allocate configuration.");
 			return -ENOMEM;
 		}
 	}

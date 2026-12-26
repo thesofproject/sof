@@ -6,7 +6,7 @@
 #include <sof/audio/ipc-config.h>
 #include <rtos/init.h>
 #include <sof/lib/uuid.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/common.h>
 #include <rtos/string.h>
 #include <ipc/stream.h>
@@ -17,7 +17,6 @@
 SOF_DEFINE_REG_UUID(asrc);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(asrc_tr, SOF_UUID(asrc_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_DECLARE(asrc, CONFIG_SOF_LOG_LEVEL);
 
 int asrc_dai_configure_timestamp(struct comp_data *cd)
@@ -89,14 +88,14 @@ int asrc_verify_stream_params(struct processing_module *mod, struct sof_ipc_stre
 	if (dev->direction == SOF_IPC_STREAM_PLAYBACK) {
 		if (asrc_get_source_rate(&cd->ipc_config) &&
 		    params->rate != asrc_get_source_rate(&cd->ipc_config)) {
-			comp_err(dev, "runtime stream pcm rate %u does not match rate %u fetched from ipc.",
+			LOG_ERR_COMP(dev, "runtime stream pcm rate %u does not match rate %u fetched from ipc.",
 				 params->rate, asrc_get_source_rate(&cd->ipc_config));
 			return -EINVAL;
 		}
 	} else {
 		if (asrc_get_sink_rate(&cd->ipc_config) &&
 		    params->rate != asrc_get_sink_rate(&cd->ipc_config)) {
-			comp_err(dev, "runtime stream pcm rate %u does not match rate %u fetched from ipc.",
+			LOG_ERR_COMP(dev, "runtime stream pcm rate %u does not match rate %u fetched from ipc.",
 				 params->rate, asrc_get_sink_rate(&cd->ipc_config));
 			return -EINVAL;
 		}

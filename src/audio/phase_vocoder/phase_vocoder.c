@@ -22,7 +22,6 @@ LOG_MODULE_REGISTER(phase_vocoder, CONFIG_SOF_LOG_LEVEL);
  * info, warning, and error messages.
  */
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(phase_vocoder_tr, SOF_UUID(phase_vocoder_uuid), LOG_LEVEL_INFO);
 
 #if STFT_DEBUG
 FILE *stft_debug_fft_in_fh;
@@ -62,7 +61,7 @@ __cold static int phase_vocoder_init(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_info(dev, "phase_vocoder_init()");
+	LOG_INF_COMP(dev, "phase_vocoder_init()");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -127,7 +126,7 @@ static int phase_vocoder_process(struct processing_module *mod, struct sof_sourc
 	if (cd->enable) {
 		ret = cd->phase_vocoder_func(mod, source, sink, source_frames, sink_frames);
 		if (ret)
-			comp_err(mod->dev, "Failure, check the setup parameters.");
+			LOG_ERR_COMP(mod->dev, "Failure, check the setup parameters.");
 
 		return ret;
 	}
@@ -163,19 +162,19 @@ static int phase_vocoder_prepare(struct processing_module *mod, struct sof_sourc
 	enum sof_ipc_frame source_format;
 	int ret;
 
-	comp_dbg(dev, "prepare");
+	LOG_DBG_COMP(dev, "prepare");
 
 	/* The processing example in this component supports one input and one
 	 * output. Generally there can be more.
 	 */
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "Only one source and one sink is supported.");
+		LOG_ERR_COMP(dev, "Only one source and one sink is supported.");
 		return -EINVAL;
 	}
 
 	/* Initialize STFT, max_frames is set to dev->frames + 4 */
 	if (!cd->config) {
-		comp_err(dev, "Can't prepare without bytes control configuration.");
+		LOG_ERR_COMP(dev, "Can't prepare without bytes control configuration.");
 		return -EINVAL;
 	}
 
@@ -194,18 +193,18 @@ static int phase_vocoder_prepare(struct processing_module *mod, struct sof_sourc
 	cd->max_input_frames = base_cfg->ibs / cd->frame_bytes + PHASE_VOCODER_MAX_FRAMES_MARGIN;
 	cd->max_output_frames = base_cfg->obs / cd->frame_bytes + PHASE_VOCODER_MAX_FRAMES_MARGIN;
 	source_format = source_get_valid_fmt(sources[0]);
-	comp_info(dev, "source_format %d channels %d max_input_frames %d max_output_frames %d",
+	LOG_INF_COMP(dev, "source_format %d channels %d max_input_frames %d max_output_frames %d",
 		  source_format, cd->stream_channels, cd->max_input_frames, cd->max_output_frames);
 
 	ret = phase_vocoder_setup(mod);
 	if (ret < 0) {
-		comp_err(dev, "setup failed.");
+		LOG_ERR_COMP(dev, "setup failed.");
 		return ret;
 	}
 
 	cd->phase_vocoder_func = phase_vocoder_find_proc_func(source_format);
 	if (!cd->phase_vocoder_func) {
-		comp_err(dev, "No processing function found for format %d.", source_format);
+		LOG_ERR_COMP(dev, "No processing function found for format %d.", source_format);
 		return -EINVAL;
 	}
 
@@ -223,7 +222,7 @@ static int phase_vocoder_prepare(struct processing_module *mod, struct sof_sourc
  */
 static int phase_vocoder_reset(struct processing_module *mod)
 {
-	comp_dbg(mod->dev, "reset");
+	LOG_DBG_COMP(mod->dev, "reset");
 
 	phase_vocoder_free_buffers(mod);
 	phase_vocoder_reset_parameters(mod);
@@ -247,7 +246,7 @@ __cold static int phase_vocoder_free(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_dbg(mod->dev, "free");
+	LOG_DBG_COMP(mod->dev, "free");
 	mod_free(mod, cd->config);
 	mod_free(mod, cd);
 

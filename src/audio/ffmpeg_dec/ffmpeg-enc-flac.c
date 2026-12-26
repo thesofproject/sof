@@ -42,7 +42,7 @@ static int ffmpeg_enc_flac_validate_params(struct processing_module *mod,
 	    codec_params->format != SND_AUDIOSTREAMFORMAT_RAW &&
 	    codec_params->format != 2 &&
 	    codec_params->format != 10) {
-		comp_err(dev, "unsupported FLAC stream format 0x%x",
+		LOG_ERR_COMP(dev, "unsupported FLAC stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;
 	}
@@ -61,7 +61,7 @@ static int ffmpeg_enc_flac_init(struct processing_module *mod, struct ffmpeg_enc
 
 	flac->codec = avcodec_find_encoder(AV_CODEC_ID_FLAC);
 	if (!flac->codec) {
-		comp_err(dev, "libavcodec FLAC encoder not found");
+		LOG_ERR_COMP(dev, "libavcodec FLAC encoder not found");
 		mod_free(mod, flac);
 		return -ENODEV;
 	}
@@ -92,7 +92,7 @@ static int ffmpeg_enc_flac_configure(struct processing_module *mod, struct ffmpe
 	int ret;
 
 	if (cd->out_channels < 1 || cd->out_channels > 2) {
-		comp_err(dev, "unsupported FLAC channel count %u", cd->out_channels);
+		LOG_ERR_COMP(dev, "unsupported FLAC channel count %u", cd->out_channels);
 		return -EINVAL;
 	}
 
@@ -117,7 +117,7 @@ static int ffmpeg_enc_flac_configure(struct processing_module *mod, struct ffmpe
 
 	ret = avcodec_open2(flac->avctx, flac->codec, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_open2 (FLAC encoder) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_open2 (FLAC encoder) failed %d", ret);
 		return -EIO;
 	}
 
@@ -174,7 +174,7 @@ static int ffmpeg_enc_flac_encode_frame(struct processing_module *mod, struct ff
 	ret = avcodec_send_frame(flac->avctx, flac->frame);
 	av_frame_unref(flac->frame);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_send_frame (FLAC) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_send_frame (FLAC) failed %d", ret);
 		return -EIO;
 	}
 
@@ -183,7 +183,7 @@ static int ffmpeg_enc_flac_encode_frame(struct processing_module *mod, struct ff
 		if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
 			break;
 		if (ret < 0) {
-			comp_err(dev, "avcodec_receive_packet (FLAC) failed %d", ret);
+			LOG_ERR_COMP(dev, "avcodec_receive_packet (FLAC) failed %d", ret);
 			return -EIO;
 		}
 		if (flac->pkt->size > 0)

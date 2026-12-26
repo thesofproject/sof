@@ -16,7 +16,7 @@
 #include <sof/math/sqrt.h>
 #include <sof/math/trig.h>
 #include <sof/math/window.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/mfcc.h>
 #include <errno.h>
 #include <stddef.h>

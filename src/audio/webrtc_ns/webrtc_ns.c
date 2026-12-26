@@ -43,7 +43,7 @@ __cold static int webrtc_ns_init(struct processing_module *mod)
 	int ret, i;
 
 	assert_can_be_cold();
-	comp_info(dev, "webrtc_ns: init");
+	LOG_INF_COMP(dev, "webrtc_ns: init");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -58,14 +58,14 @@ __cold static int webrtc_ns_init(struct processing_module *mod)
 		cd->out_ptrs[i] = cd->out_fifo[i];
 	}
 
-	comp_info(dev, "webrtc_ns: backend '%s'", cd->backend->name);
+	LOG_INF_COMP(dev, "webrtc_ns: backend '%s'", cd->backend->name);
 
 	webrtc_ns_set_active_mod(mod);
 
 	if (cd->backend->init) {
 		ret = cd->backend->init(mod);
 		if (ret) {
-			comp_err(dev, "webrtc_ns: backend init failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_ns: backend init failed %d", ret);
 			mod_free(mod, cd);
 			return ret;
 		}
@@ -88,7 +88,7 @@ __cold static int webrtc_ns_prepare(struct processing_module *mod,
 	assert_can_be_cold();
 
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "webrtc_ns: need exactly 1 source and 1 sink");
+		LOG_ERR_COMP(dev, "webrtc_ns: need exactly 1 source and 1 sink");
 		return -EINVAL;
 	}
 
@@ -99,25 +99,25 @@ __cold static int webrtc_ns_prepare(struct processing_module *mod,
 
 	if (cd->channels != sink_get_channels(sinks[0]) ||
 	    rate != sink_get_rate(sinks[0])) {
-		comp_err(dev, "webrtc_ns: source/sink mismatch");
+		LOG_ERR_COMP(dev, "webrtc_ns: source/sink mismatch");
 		return -EINVAL;
 	}
 
 	if (cd->channels > WEBRTC_NS_CHANNELS_MAX) {
-		comp_err(dev, "webrtc_ns: too many channels %d (max %d)",
+		LOG_ERR_COMP(dev, "webrtc_ns: too many channels %d (max %d)",
 			 cd->channels, WEBRTC_NS_CHANNELS_MAX);
 		return -EINVAL;
 	}
 
 	/* NS only accepts 8/16 kHz without filterbank. */
 	if (rate != 8000 && rate != 16000) {
-		comp_err(dev, "webrtc_ns: unsupported rate %d (only 8000 and 16000 Hz supported)", rate);
+		LOG_ERR_COMP(dev, "webrtc_ns: unsupported rate %d (only 8000 and 16000 Hz supported)", rate);
 		return -EINVAL;
 	}
 
 	if ((in_fmt != SOF_IPC_FRAME_S16_LE && in_fmt != SOF_IPC_FRAME_S32_LE) ||
 	    (out_fmt != SOF_IPC_FRAME_S16_LE && out_fmt != SOF_IPC_FRAME_S32_LE)) {
-		comp_err(dev, "webrtc_ns: unsupported format in=%d out=%d", in_fmt, out_fmt);
+		LOG_ERR_COMP(dev, "webrtc_ns: unsupported format in=%d out=%d", in_fmt, out_fmt);
 		return -EINVAL;
 	}
 
@@ -127,7 +127,7 @@ __cold static int webrtc_ns_prepare(struct processing_module *mod,
 	cd->proc_frame_samples = (cd->proc_rate * 10) / 1000; /* 10 ms */
 	cd->in_frame_samples   = cd->proc_frame_samples;
 
-	comp_info(dev, "webrtc_ns: in_rate=%d proc_rate=%d ch=%d in_fmt=%d out_fmt=%d proc_frame=%d",
+	LOG_INF_COMP(dev, "webrtc_ns: in_rate=%d proc_rate=%d ch=%d in_fmt=%d out_fmt=%d proc_frame=%d",
 		  cd->in_rate, cd->proc_rate, cd->channels, in_fmt, out_fmt,
 		  cd->proc_frame_samples);
 
@@ -138,7 +138,7 @@ __cold static int webrtc_ns_prepare(struct processing_module *mod,
 					     CONFIG_WEBRTC_NS_LEVEL,
 					     cd->channels);
 		if (ret) {
-			comp_err(dev, "webrtc_ns: backend configure failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_ns: backend configure failed %d", ret);
 			return ret;
 		}
 	}
@@ -310,7 +310,7 @@ static int webrtc_ns_process(struct processing_module *mod,
 
 		ret = cd->backend->process(mod, in_ptrs, out_ptrs, fs);
 		if (ret) {
-			comp_err(mod->dev, "webrtc_ns: backend process error %d", ret);
+			LOG_ERR_COMP(mod->dev, "webrtc_ns: backend process error %d", ret);
 			for (c = 0; c < cd->channels; c++)
 				memcpy(&cd->out_fifo[c][cd->buffered_out_frames],
 				       cd->in_buf[c],
@@ -388,7 +388,7 @@ static int webrtc_ns_reset(struct processing_module *mod)
 	struct webrtc_ns_comp_data *cd = module_get_private_data(mod);
 	int c;
 
-	comp_dbg(mod->dev, "webrtc_ns: reset");
+	LOG_DBG_COMP(mod->dev, "webrtc_ns: reset");
 	cd->buffered_in_frames = 0;
 	for (c = 0; c < cd->channels; c++)
 		memset(cd->out_fifo[c], 0, sizeof(float) * cd->proc_frame_samples);
@@ -410,7 +410,7 @@ __cold static int webrtc_ns_free(struct processing_module *mod)
 	struct webrtc_ns_comp_data *cd = module_get_private_data(mod);
 
 	assert_can_be_cold();
-	comp_dbg(mod->dev, "webrtc_ns: free");
+	LOG_DBG_COMP(mod->dev, "webrtc_ns: free");
 
 	webrtc_ns_set_active_mod(mod);
 
@@ -443,7 +443,6 @@ SOF_LLEXT_BUILDINFO;
 
 #else
 
-DECLARE_TR_CTX(webrtc_ns_tr, SOF_UUID(webrtc_ns_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(webrtc_ns_interface, webrtc_ns_uuid, webrtc_ns_tr);
 SOF_MODULE_INIT(webrtc_ns, sys_comp_module_webrtc_ns_interface_init);
 

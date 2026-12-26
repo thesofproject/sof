@@ -50,7 +50,7 @@ __cold static int webrtc_vad_init(struct processing_module *mod)
 	int ret;
 
 	assert_can_be_cold();
-	comp_info(dev, "webrtc_vad: init");
+	LOG_INF_COMP(dev, "webrtc_vad: init");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -59,12 +59,12 @@ __cold static int webrtc_vad_init(struct processing_module *mod)
 	md->private = cd;
 	cd->backend = &webrtc_vad_backend;
 
-	comp_info(dev, "webrtc_vad: backend '%s'", cd->backend->name);
+	LOG_INF_COMP(dev, "webrtc_vad: backend '%s'", cd->backend->name);
 
 	if (cd->backend->init) {
 		ret = cd->backend->init(mod);
 		if (ret) {
-			comp_err(dev, "webrtc_vad: backend init failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_vad: backend init failed %d", ret);
 			mod_free(mod, cd);
 			return ret;
 		}
@@ -111,12 +111,12 @@ __cold static int webrtc_vad_prepare(struct processing_module *mod,
 	assert_can_be_cold();
 
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "webrtc_vad: need exactly 1 source and 1 sink");
+		LOG_ERR_COMP(dev, "webrtc_vad: need exactly 1 source and 1 sink");
 		return -EINVAL;
 	}
 
 	if (frame_ms != 10 && frame_ms != 20 && frame_ms != 30) {
-		comp_err(dev, "webrtc_vad: invalid frame_ms %d (must be 10, 20, or 30)", frame_ms);
+		LOG_ERR_COMP(dev, "webrtc_vad: invalid frame_ms %d (must be 10, 20, or 30)", frame_ms);
 		return -EINVAL;
 	}
 
@@ -128,20 +128,20 @@ __cold static int webrtc_vad_prepare(struct processing_module *mod,
 
 	if (cd->channels != sink_get_channels(sinks[0]) ||
 	    rate != sink_get_rate(sinks[0])) {
-		comp_err(dev, "webrtc_vad: source/sink mismatch");
+		LOG_ERR_COMP(dev, "webrtc_vad: source/sink mismatch");
 		return -EINVAL;
 	}
 
 	/* libfvad accepts 8/16/32/48 kHz. */
 	if (rate != 8000 && rate != 16000 && rate != 32000 && rate != 48000) {
-		comp_err(dev, "webrtc_vad: unsupported rate %d", rate);
+		LOG_ERR_COMP(dev, "webrtc_vad: unsupported rate %d", rate);
 		return -EINVAL;
 	}
 
 	in_sb = webrtc_vad_sample_bytes(in_fmt);
 	out_sb = webrtc_vad_sample_bytes(out_fmt);
 	if (in_sb < 0 || out_sb < 0) {
-		comp_err(dev, "webrtc_vad: unsupported format in=%d out=%d",
+		LOG_ERR_COMP(dev, "webrtc_vad: unsupported format in=%d out=%d",
 			 in_fmt, out_fmt);
 		return -EINVAL;
 	}
@@ -153,17 +153,17 @@ __cold static int webrtc_vad_prepare(struct processing_module *mod,
 	/* Number of samples per VAD frame (mono). */
 	cd->frame_samples = (rate * frame_ms) / 1000;
 	if (cd->frame_samples > WEBRTC_VAD_MAX_FRAME_SAMPLES) {
-		comp_err(dev, "webrtc_vad: frame too large (%d samples)", cd->frame_samples);
+		LOG_ERR_COMP(dev, "webrtc_vad: frame too large (%d samples)", cd->frame_samples);
 		return -EINVAL;
 	}
 
-	comp_info(dev, "webrtc_vad: rate=%d ch=%d in_fmt=%d out_fmt=%d frame_ms=%d frame_samples=%d",
+	LOG_INF_COMP(dev, "webrtc_vad: rate=%d ch=%d in_fmt=%d out_fmt=%d frame_ms=%d frame_samples=%d",
 		  rate, cd->channels, in_fmt, out_fmt, frame_ms, cd->frame_samples);
 
 	if (cd->backend->configure) {
 		ret = cd->backend->configure(mod, rate, CONFIG_WEBRTC_VAD_MODE);
 		if (ret) {
-			comp_err(dev, "webrtc_vad: backend configure failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_vad: backend configure failed %d", ret);
 			return ret;
 		}
 	}
@@ -224,7 +224,7 @@ static void webrtc_vad_classify_pending(struct processing_module *mod)
 		decision = cd->backend->classify(mod, cd->accumulator,
 						 cd->frame_samples);
 		if (decision < 0) {
-			comp_warn(dev, "webrtc_vad: classify error %d", decision);
+			LOG_WRN_COMP(dev, "webrtc_vad: classify error %d", decision);
 			decision = cd->last_decision;
 		} else {
 			cd->last_decision = decision;
@@ -244,7 +244,7 @@ static void webrtc_vad_classify_pending(struct processing_module *mod)
 		 * notifier_event() is deprecated for userspace LLEXTs.
 		 */
 		if (decision != prev_decision)
-			comp_dbg(dev, "webrtc_vad: state=%d", decision);
+			LOG_DBG_COMP(dev, "webrtc_vad: state=%d", decision);
 	}
 }
 
@@ -362,7 +362,7 @@ static int webrtc_vad_reset(struct processing_module *mod)
 {
 	struct webrtc_vad_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "webrtc_vad: reset");
+	LOG_DBG_COMP(mod->dev, "webrtc_vad: reset");
 	cd->accum_samples = 0;
 	cd->last_decision = WEBRTC_VAD_SILENCE;
 
@@ -383,7 +383,7 @@ __cold static int webrtc_vad_free(struct processing_module *mod)
 	struct webrtc_vad_comp_data *cd = module_get_private_data(mod);
 
 	assert_can_be_cold();
-	comp_dbg(mod->dev, "webrtc_vad: free");
+	LOG_DBG_COMP(mod->dev, "webrtc_vad: free");
 
 	if (cd->backend->free)
 		cd->backend->free(mod);
@@ -416,7 +416,6 @@ SOF_LLEXT_BUILDINFO;
 
 #else
 
-DECLARE_TR_CTX(webrtc_vad_tr, SOF_UUID(webrtc_vad_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(webrtc_vad_interface, webrtc_vad_uuid, webrtc_vad_tr);
 SOF_MODULE_INIT(webrtc_vad, sys_comp_module_webrtc_vad_interface_init);
 

@@ -47,7 +47,7 @@ static int ffmpeg_dec_g711_configure_avctx(struct processing_module *mod, void *
 			(cd->out_rate ? cd->out_rate : G711_DEFAULT_RATE);
 
 	if (ch < 1 || ch > 2) {
-		comp_err(mod->dev, "unsupported G.711 channels %u", ch);
+		LOG_ERR_COMP(mod->dev, "unsupported G.711 channels %u", ch);
 		return -EINVAL;
 	}
 

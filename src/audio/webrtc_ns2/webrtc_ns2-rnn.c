@@ -56,7 +56,7 @@ static int webrtc_ns2_rnn_init(struct processing_module *mod)
 		return -ENOMEM;
 
 	cd->backend_data = rd;
-	comp_info(mod->dev, "webrtc_ns2: RNNoise real backend, frame=%d rate=%d",
+	LOG_INF_COMP(mod->dev, "webrtc_ns2: RNNoise real backend, frame=%d rate=%d",
 		  WEBRTC_NS2_FRAME_SAMPLES, WEBRTC_NS2_SAMPLE_RATE);
 	return 0;
 }
@@ -72,12 +72,12 @@ static int webrtc_ns2_rnn_configure(struct processing_module *mod, int num_chann
 	if (!rd->scratch) {
 		rd->scratch = mod_zalloc(mod, (size_t)rnnoise_get_scratch_size());
 		if (!rd->scratch) {
-			comp_err(mod->dev, "webrtc_ns2: scratch alloc failed");
+			LOG_ERR_COMP(mod->dev, "webrtc_ns2: scratch alloc failed");
 			return -ENOMEM;
 		}
 	}
 	if (rnnoise_init_scratch(rd->scratch) < 0) {
-		comp_err(mod->dev, "webrtc_ns2: scratch init failed");
+		LOG_ERR_COMP(mod->dev, "webrtc_ns2: scratch init failed");
 		mod_free(mod, rd->scratch);
 		rd->scratch = NULL;
 		return -ENOMEM;
@@ -96,7 +96,7 @@ static int webrtc_ns2_rnn_configure(struct processing_module *mod, int num_chann
 		/* Pass NULL to use the built-in model weights. */
 		rd->st[c] = rnnoise_create(NULL);
 		if (!rd->st[c]) {
-			comp_err(mod->dev,
+			LOG_ERR_COMP(mod->dev,
 				 "webrtc_ns2: rnnoise_create() failed ch%d", c);
 			goto err;
 		}
@@ -104,7 +104,7 @@ static int webrtc_ns2_rnn_configure(struct processing_module *mod, int num_chann
 	}
 
 	rd->num_channels = num_channels;
-	comp_info(mod->dev, "webrtc_ns2: %d RNNoise instance(s) created", num_channels);
+	LOG_INF_COMP(mod->dev, "webrtc_ns2: %d RNNoise instance(s) created", num_channels);
 	return 0;
 
 err:
@@ -157,7 +157,7 @@ static int webrtc_ns2_rnn_reset(struct processing_module *mod)
 			rnnoise_destroy(rd->st[c]);
 			rd->st[c] = rnnoise_create(NULL);
 			if (!rd->st[c]) {
-				comp_err(mod->dev, "webrtc_ns2: reset failed ch%d", c);
+				LOG_ERR_COMP(mod->dev, "webrtc_ns2: reset failed ch%d", c);
 				return -ENOMEM;
 			}
 			rnnoise_set_scratch(rd->st[c], rd->scratch);

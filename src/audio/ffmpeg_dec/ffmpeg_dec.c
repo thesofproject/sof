@@ -157,7 +157,7 @@ __cold static int ffmpeg_dec_init(struct processing_module *mod)
 	uint32_t frame_bytes;
 	int ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 #if CONFIG_IPC_MAJOR_4
 	if (mod->priv.cfg.ext_data &&
@@ -177,19 +177,19 @@ __cold static int ffmpeg_dec_init(struct processing_module *mod)
 #ifdef FFMPEG_DEC_ENABLE_ENC
 			return ffmpeg_enc_mod_init(mod);
 #else
-			comp_err(dev, "capture (encode) requested but no encoders enabled");
+			LOG_ERR_COMP(dev, "capture (encode) requested but no encoders enabled");
 			return -ENOTSUP;
 #endif
 		}
 		if (direction != SOF_IPC_STREAM_PLAYBACK) {
-			comp_err(dev, "invalid compress stream direction %u", direction);
+			LOG_ERR_COMP(dev, "invalid compress stream direction %u", direction);
 			return -EINVAL;
 		}
 		if (codec_params->id == SND_AUDIOCODEC_PCM) {
 #ifdef FFMPEG_DEC_ENABLE_FILTER
 			return ffmpeg_af_mod_init(mod);
 #else
-			comp_err(dev, "PCM filter requested but no filters enabled");
+			LOG_ERR_COMP(dev, "PCM filter requested but no filters enabled");
 			return -ENOTSUP;
 #endif
 		}
@@ -223,7 +223,7 @@ __cold static int ffmpeg_dec_init(struct processing_module *mod)
 
 		ops = ffmpeg_dec_find_codec_ops_by_snd_id(codec_params);
 		if (!ops) {
-			comp_err(dev, "unsupported or disabled snd_codec id 0x%x",
+			LOG_ERR_COMP(dev, "unsupported or disabled snd_codec id 0x%x",
 				 codec_params->id);
 			mod_free(mod, cd);
 			md->private = NULL;
@@ -243,14 +243,14 @@ __cold static int ffmpeg_dec_init(struct processing_module *mod)
 		cd->req_channels = codec_params->ch_in ? codec_params->ch_in : codec_params->ch_out;
 		cd->req_bit_rate = codec_params->bit_rate;
 		cd->req_profile = codec_params->profile;
-		comp_info(dev, "codec selected from IPC: %s (%d, snd_codec id 0x%x)",
+		LOG_INF_COMP(dev, "codec selected from IPC: %s (%d, snd_codec id 0x%x)",
 			  cd->codec_ops->name, cd->codec, codec_params->id);
 	}
 #endif
 
 #if !defined(CONFIG_COMP_FFMPEG_DEC_STUB)
 	if (!cd->codec_ops) {
-		comp_err(dev, "no decoder enabled for playback");
+		LOG_ERR_COMP(dev, "no decoder enabled for playback");
 		mod_free(mod, cd);
 		return -ENOTSUP;
 	}
@@ -274,14 +274,14 @@ __cold static int ffmpeg_dec_init(struct processing_module *mod)
 		md->mpd.out_buff_size = 65536;
 	if (md->mpd.out_buff_size < frame_bytes)	/* but always hold >=1 frame */
 		md->mpd.out_buff_size = frame_bytes;
-	comp_info(dev, "DP out ring block=%u (frame=%u)", md->mpd.out_buff_size, frame_bytes);
+	LOG_INF_COMP(dev, "DP out ring block=%u (frame=%u)", md->mpd.out_buff_size, frame_bytes);
 
-	comp_info(dev, "backend '%s'", cd->backend->name);
+	LOG_INF_COMP(dev, "backend '%s'", cd->backend->name);
 
 	if (cd->backend->init) {
 		ret = cd->backend->init(mod);
 		if (ret) {
-			comp_err(dev, "backend init failed %d", ret);
+			LOG_ERR_COMP(dev, "backend init failed %d", ret);
 			mod_free(mod, cd);
 			return ret;
 		}
@@ -291,7 +291,7 @@ __cold static int ffmpeg_dec_init(struct processing_module *mod)
 	/* Pre-build the compress end-of-stream notification (used at drain). */
 	cd->eos_msg = ffmpeg_dec_eos_notification_init(mod);
 	if (!cd->eos_msg) {
-		comp_err(dev, "failed to allocate EOS notification");
+		LOG_ERR_COMP(dev, "failed to allocate EOS notification");
 		if (cd->backend->free)
 			cd->backend->free(mod);
 		mod_free(mod, cd);
@@ -325,7 +325,7 @@ static int ffmpeg_dec_prepare(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	struct sof_sink *sink;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 #ifdef FFMPEG_DEC_ENABLE_ENC
 	if (cd && cd->is_encoder)
@@ -343,7 +343,7 @@ static int ffmpeg_dec_prepare(struct processing_module *mod,
 	 * Use the sink API directly to remain compliant with Pipeline 2.0.
 	 */
 	if (num_of_sinks < 1 || !sinks[0]) {
-		comp_err(dev, "no sink connected");
+		LOG_ERR_COMP(dev, "no sink connected");
 		return -EINVAL;
 	}
 	sink = sinks[0];
@@ -363,7 +363,7 @@ static int ffmpeg_dec_prepare(struct processing_module *mod,
 	cd->out_frame_fmt = sink_get_frm_fmt(sink);
 	cd->out_frame_bytes = sink_get_frame_bytes(sink);
 
-	comp_info(dev, "out rate %u ch %u fmt %d frame_bytes %u",
+	LOG_INF_COMP(dev, "out rate %u ch %u fmt %d frame_bytes %u",
 		  cd->out_rate, cd->out_channels, cd->out_frame_fmt,
 		  cd->out_frame_bytes);
 
@@ -591,7 +591,7 @@ static int ffmpeg_dec_process(struct processing_module *mod,
 		if (cd->backend->configure) {
 			ret = cd->backend->configure(mod);
 			if (ret) {
-				comp_err(dev, "backend configure failed %d", ret);
+				LOG_ERR_COMP(dev, "backend configure failed %d", ret);
 				return ret;
 			}
 		}
@@ -692,7 +692,7 @@ static int ffmpeg_dec_process(struct processing_module *mod,
 				return 0;
 			}
 		}
-		comp_err(dev, "decode failed %d", ret);
+		LOG_ERR_COMP(dev, "decode failed %d", ret);
 		return ret;
 	}
 
@@ -771,7 +771,7 @@ ffmpeg_dec_set_config(struct processing_module *mod, uint32_t config_id,
 	ret = module_set_configuration(mod, config_id, pos, data_offset_size, fragment,
 				       fragment_size, response, response_size);
 	if (ret < 0) {
-		comp_err(dev, "module_set_configuration failed %d", ret);
+		LOG_ERR_COMP(dev, "module_set_configuration failed %d", ret);
 		return ret;
 	}
 
@@ -786,7 +786,7 @@ ffmpeg_dec_set_config(struct processing_module *mod, uint32_t config_id,
 	 * the raw codec setup blob (e.g. the 34-byte FLAC STREAMINFO).
 	 */
 	if (!config->size || !config->data) {
-		comp_warn(dev, "empty codec config");
+		LOG_WRN_COMP(dev, "empty codec config");
 		return 0;
 	}
 
@@ -814,7 +814,7 @@ static int ffmpeg_dec_reset(struct processing_module *mod)
 {
 	struct ffmpeg_dec_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 #ifdef FFMPEG_DEC_ENABLE_ENC
 	if (cd && cd->is_encoder)
@@ -857,7 +857,7 @@ __cold static int ffmpeg_dec_free(struct processing_module *mod)
 	struct ffmpeg_dec_comp_data *cd = module_get_private_data(mod);
 
 	assert_can_be_cold();
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 #ifdef FFMPEG_DEC_ENABLE_ENC
 	if (cd && cd->is_encoder)
@@ -1022,7 +1022,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* Only used for the module adapter trace context, soon to be deprecated */
-DECLARE_TR_CTX(ffmpeg_dec_tr, SOF_UUID(ffmpeg_dec_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(ffmpeg_dec_interface, ffmpeg_dec_uuid, ffmpeg_dec_tr);
 
 static __maybe_unused void sys_comp_ffmpeg_dec_init(void)

@@ -38,7 +38,7 @@ static int ffmpeg_enc_g711_validate_params(struct processing_module *mod,
 	    codec_params->format != SND_AUDIOSTREAMFORMAT_RAW &&
 	    codec_params->format != 2 &&
 	    codec_params->format != 10) {
-		comp_err(dev, "unsupported G.711 stream format 0x%x",
+		LOG_ERR_COMP(dev, "unsupported G.711 stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;
 	}
@@ -61,7 +61,7 @@ static int ffmpeg_enc_g711_init(struct processing_module *mod, struct ffmpeg_enc
 		   AV_CODEC_ID_PCM_ALAW : AV_CODEC_ID_PCM_MULAW;
 	g711->codec = avcodec_find_encoder(codec_id);
 	if (!g711->codec) {
-		comp_err(dev, "libavcodec %s encoder not found", e->codec_ops->name);
+		LOG_ERR_COMP(dev, "libavcodec %s encoder not found", e->codec_ops->name);
 		mod_free(mod, g711);
 		return -ENODEV;
 	}
@@ -98,7 +98,7 @@ static int ffmpeg_enc_g711_configure(struct processing_module *mod, struct ffmpe
 
 	if (enc_ch < 1 || enc_ch > 2 ||
 	    (enc_ch != 1 && enc_ch != cd->out_channels)) {
-		comp_err(dev, "G.711 cannot convert %u ch source to %u ch",
+		LOG_ERR_COMP(dev, "G.711 cannot convert %u ch source to %u ch",
 			 cd->out_channels, enc_ch);
 		return -EINVAL;
 	}
@@ -110,13 +110,13 @@ static int ffmpeg_enc_g711_configure(struct processing_module *mod, struct ffmpe
 	} else if (cd->out_rate == 48000 && enc_rate == 8000) {
 		g711->decimate = 6;
 	} else {
-		comp_err(dev, "G.711 cannot convert %u Hz source to %u Hz",
+		LOG_ERR_COMP(dev, "G.711 cannot convert %u Hz source to %u Hz",
 			 cd->out_rate, enc_rate);
 		return -EINVAL;
 	}
 
 	if (g711->decimate > 1 && enc_ch != 1) {
-		comp_err(dev, "G.711 decimation %d:1 only supports mono (got %u ch)",
+		LOG_ERR_COMP(dev, "G.711 decimation %d:1 only supports mono (got %u ch)",
 			 g711->decimate, enc_ch);
 		return -EINVAL;
 	}
@@ -138,7 +138,7 @@ static int ffmpeg_enc_g711_configure(struct processing_module *mod, struct ffmpe
 
 	ret = avcodec_open2(g711->avctx, g711->codec, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_open2 (%s encoder) failed %d",
+		LOG_ERR_COMP(dev, "avcodec_open2 (%s encoder) failed %d",
 			 e->codec_ops->name, ret);
 		return -EIO;
 	}
@@ -187,7 +187,7 @@ static int ffmpeg_enc_g711_encode_frame(struct processing_module *mod, struct ff
 	ret = avcodec_send_frame(g711->avctx, g711->frame);
 	av_frame_unref(g711->frame);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_send_frame (%s) failed %d",
+		LOG_ERR_COMP(dev, "avcodec_send_frame (%s) failed %d",
 			 e->codec_ops->name, ret);
 		return -EIO;
 	}
@@ -198,7 +198,7 @@ static int ffmpeg_enc_g711_encode_frame(struct processing_module *mod, struct ff
 			break;
 		}
 		if (ret < 0) {
-			comp_err(dev, "avcodec_receive_packet (%s) failed %d",
+			LOG_ERR_COMP(dev, "avcodec_receive_packet (%s) failed %d",
 				 e->codec_ops->name, ret);
 			return -EIO;
 		}

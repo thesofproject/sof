@@ -33,7 +33,7 @@ __cold static int level_multiplier_init(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	struct level_multiplier_comp_data *cd;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_alloc(mod, sizeof(*cd));
 	if (!cd)
@@ -73,7 +73,7 @@ static int level_multiplier_process(struct processing_module *mod,
 	int frames = source_get_data_frames_available(source);
 	int sink_frames = sink_get_free_frames(sink);
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	frames = MIN(frames, sink_frames);
 	frames = MIN(frames, dev->frames);
@@ -109,7 +109,7 @@ static int level_multiplier_prepare(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	enum sof_ipc_frame source_format;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* The processing example in this component supports one input and one
 	 * output. Generally there can be more.
@@ -124,7 +124,7 @@ static int level_multiplier_prepare(struct processing_module *mod,
 
 	cd->level_multiplier_func = level_multiplier_find_proc_func(source_format);
 	if (!cd->level_multiplier_func) {
-		comp_err(dev, "No processing function found for format %d.",
+		LOG_ERR_COMP(dev, "No processing function found for format %d.",
 			 source_format);
 		return -EINVAL;
 	}
@@ -145,7 +145,7 @@ static int level_multiplier_reset(struct processing_module *mod)
 {
 	struct level_multiplier_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	memset(cd, 0, sizeof(*cd));
 	cd->gain = LEVEL_MULTIPLIER_GAIN_ONE;
@@ -172,7 +172,7 @@ __cold static int level_multiplier_free(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 	mod_free(mod, cd);
 	return 0;
 }
@@ -207,7 +207,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(level_multiplier_tr, SOF_UUID(level_multiplier_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(level_multiplier_interface, level_multiplier_uuid, level_multiplier_tr);
 SOF_MODULE_INIT(level_multiplier, sys_comp_module_level_multiplier_interface_init);
 
@@ -219,14 +218,14 @@ static int lm_static_apply_volume(struct comp_dev *dev, uint32_t channels, int32
 	struct processing_module *mod = comp_mod(dev);
 
 	if (!mod) {
-		comp_err(dev, "lm_static_apply_volume: NULL processing module");
+		LOG_ERR_COMP(dev, "lm_static_apply_volume: NULL processing module");
 		return -EINVAL;
 	}
 
 	struct level_multiplier_comp_data *cd = module_get_private_data(mod);
 
 	if (!cd) {
-		comp_err(dev, "lm_static_apply_volume: NULL private data");
+		LOG_ERR_COMP(dev, "lm_static_apply_volume: NULL private data");
 		return -EINVAL;
 	}
 
@@ -254,14 +253,14 @@ static int lm_static_apply_switch(struct comp_dev *dev, uint32_t channels, int32
 	struct processing_module *mod = comp_mod(dev);
 
 	if (!mod) {
-		comp_err(dev, "lm_static_apply_switch: NULL processing module");
+		LOG_ERR_COMP(dev, "lm_static_apply_switch: NULL processing module");
 		return -EINVAL;
 	}
 
 	struct level_multiplier_comp_data *cd = module_get_private_data(mod);
 
 	if (!cd) {
-		comp_err(dev, "lm_static_apply_switch: NULL private data");
+		LOG_ERR_COMP(dev, "lm_static_apply_switch: NULL private data");
 		return -EINVAL;
 	}
 

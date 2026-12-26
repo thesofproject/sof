@@ -21,7 +21,7 @@
 #include <sof/common.h>
 #include <rtos/init.h>
 #include <sof/lib/uuid.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <errno.h>
@@ -88,7 +88,7 @@ static int bt_codec_init_common(struct processing_module *mod, enum bt_codec_typ
 	cd->wire_rate = 8000;
 	cd->pcm_step = 1;
 	md->private = cd;
-	comp_info(dev, "bt_codec init type=%d", (int)type);
+	LOG_INF_COMP(dev, "bt_codec init type=%d", (int)type);
 	return 0;
 }
 
@@ -162,14 +162,14 @@ static int bt_codec_prepare(struct processing_module *mod,
 	out_rate = sink_get_rate(sinks[0]);
 
 	if (in_ch != 1 || out_ch != 1) {
-		comp_err(dev, "bt_codec invalid channels in=%u out=%u (expected mono)",
+		LOG_ERR_COMP(dev, "bt_codec invalid channels in=%u out=%u (expected mono)",
 			 in_ch, out_ch);
 		return -EINVAL;
 	}
 
 	if (in_fmt != out_fmt ||
 	    (in_fmt != SOF_IPC_FRAME_S16_LE && in_fmt != SOF_IPC_FRAME_S32_LE)) {
-		comp_err(dev, "bt_codec unsupported frame fmt in=%d out=%d",
+		LOG_ERR_COMP(dev, "bt_codec unsupported frame fmt in=%d out=%d",
 			 (int)in_fmt, (int)out_fmt);
 		return -EINVAL;
 	}
@@ -180,7 +180,7 @@ static int bt_codec_prepare(struct processing_module *mod,
 
 	if (cd->wire_rate != 8000 ||
 	    (cd->pcm_rate != 8000 && cd->pcm_rate != 16000)) {
-		comp_err(dev, "bt_codec invalid rates in=%u out=%u (pcm=%u wire=%u)",
+		LOG_ERR_COMP(dev, "bt_codec invalid rates in=%u out=%u (pcm=%u wire=%u)",
 			 in_rate, out_rate, cd->pcm_rate, cd->wire_rate);
 		return -EINVAL;
 	}
@@ -191,7 +191,7 @@ static int bt_codec_prepare(struct processing_module *mod,
 
 	bt_codec_state_init(&cd->state, cd->codec_type, is_enc, cd->pcm_rate);
 
-	comp_info(dev, "bt_codec prepare: type=%d enc=%d pcm_rate=%u wire_rate=%u fmt=%d",
+	LOG_INF_COMP(dev, "bt_codec prepare: type=%d enc=%d pcm_rate=%u wire_rate=%u fmt=%d",
 		  (int)cd->codec_type, (int)is_enc, cd->pcm_rate, cd->wire_rate,
 		  (int)cd->frame_format);
 	return 0;
@@ -395,10 +395,6 @@ static const struct module_interface bt_sb4_interface = {
 	.free = bt_codec_free,
 };
 
-DECLARE_TR_CTX(bt_lc3_tr, SOF_UUID(bt_lc3_uuid), LOG_LEVEL_INFO);
-DECLARE_TR_CTX(bt_msbc_tr, SOF_UUID(bt_msbc_uuid), LOG_LEVEL_INFO);
-DECLARE_TR_CTX(bt_g722_tr, SOF_UUID(bt_g722_uuid), LOG_LEVEL_INFO);
-DECLARE_TR_CTX(bt_sb4_tr, SOF_UUID(bt_sb4_uuid), LOG_LEVEL_INFO);
 
 #if CONFIG_COMP_BT_CODEC_MODULE
 /* modular: llext dynamic link */
