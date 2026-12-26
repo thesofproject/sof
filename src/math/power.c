@@ -19,7 +19,6 @@
 SOF_DEFINE_REG_UUID(math_power);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(math_power_tr, SOF_UUID(math_power_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_REGISTER(math_power, CONFIG_SOF_LOG_LEVEL);
 /* define constant */
 #define POWER_MAX_LIMIT 0x8000
@@ -59,7 +58,7 @@ int32_t power_int32(int32_t b, int32_t e)
 			multiplier = (int32_t)((1LL << 50) / (int64_t)b);
 		} else {
 			multiplier = INT32_MAX;
-			tr_err(&math_power_tr, "Divide by zero error.");
+			LOG_ERR("Divide by zero error.");
 		}
 	} else {
 		multiplier = b;

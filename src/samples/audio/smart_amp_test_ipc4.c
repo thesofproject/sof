@@ -57,11 +57,11 @@ static int smart_amp_init(struct processing_module *mod)
 	int ret;
 
 	if (!base_cfg) {
-		comp_err(dev, "No module configuration");
+		LOG_ERR_COMP(dev, "No module configuration");
 		return -EINVAL;
 	}
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	sad = mod_zalloc(mod, sizeof(*sad));
 	if (!sad)
@@ -78,7 +78,7 @@ static int smart_amp_init(struct processing_module *mod)
 
 	if (base_cfg->base_cfg_ext.nb_input_pins != SMART_AMP_NUM_IN_PINS ||
 	    base_cfg->base_cfg_ext.nb_output_pins != SMART_AMP_NUM_OUT_PINS) {
-		comp_err(dev, "Invalid pin configuration");
+		LOG_ERR_COMP(dev, "Invalid pin configuration");
 		ret = -EINVAL;
 		goto sad_fail;
 	}
@@ -108,7 +108,7 @@ static int smart_amp_set_config(struct processing_module *mod, uint32_t config_i
 	struct comp_dev *dev = mod->dev;
 	struct smart_amp_data *sad = module_get_private_data(mod);
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	switch (config_id) {
 	case SMART_AMP_SET_MODEL:
@@ -116,11 +116,11 @@ static int smart_amp_set_config(struct processing_module *mod, uint32_t config_i
 					 data_offset_size, fragment, fragment_size);
 	case SMART_AMP_SET_CONFIG:
 		if (fragment_size != sizeof(sad->config)) {
-			comp_err(dev, "invalid config size %u, expect %u",
+			LOG_ERR_COMP(dev, "invalid config size %u, expect %u",
 				 fragment_size, sizeof(struct sof_smart_amp_config));
 			return -EINVAL;
 		}
-		comp_dbg(dev, "config size = %u", fragment_size);
+		LOG_DBG_COMP(dev, "config size = %u", fragment_size);
 		memcpy_s(&sad->config, sizeof(sad->config), fragment, fragment_size);
 		return 0;
 	default:
@@ -136,13 +136,13 @@ static inline int smart_amp_get_config(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	switch (config_id) {
 	case SMART_AMP_GET_CONFIG:
 		ret = memcpy_s(fragment, fragment_size, &sad->config, sizeof(sad->config));
 		if (ret) {
-			comp_err(dev, "wrong config size %d",
+			LOG_ERR_COMP(dev, "wrong config size %d",
 				 fragment_size);
 			return ret;
 		}
@@ -158,7 +158,7 @@ static int smart_amp_free(struct processing_module *mod)
 	struct smart_amp_data *sad = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 	mod_data_blob_handler_free(mod, sad->model_handler);
 	mod_free(mod, sad);
 
@@ -358,7 +358,7 @@ static int smart_amp_prepare(struct processing_module *mod,
 
 	sad->process = get_smart_amp_process(sources, num_of_sources, sinks, num_of_sinks);
 	if (!sad->process) {
-		comp_err(dev, "get_smart_amp_process() failed");
+		LOG_ERR_COMP(dev, "get_smart_amp_process() failed");
 		return -EINVAL;
 	}
 

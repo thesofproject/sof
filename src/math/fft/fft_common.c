@@ -18,7 +18,6 @@
 LOG_MODULE_REGISTER(math_fft, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(math_fft);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(math_fft_tr, SOF_UUID(math_fft_uuid), LOG_LEVEL_INFO);
 
 struct fft_plan *fft_plan_common_new(struct processing_module *mod, void *inb,
 				     void *outb, uint32_t size, int bits)
@@ -28,18 +27,18 @@ struct fft_plan *fft_plan_common_new(struct processing_module *mod, void *inb,
 	int len = 0;
 
 	if (!inb || !outb) {
-		comp_cl_err(mod->dev, "NULL input/output buffers.");
+		LOG_ERR("NULL input/output buffers.");
 		return NULL;
 	}
 
 	if (!is_power_of_2(size)) {
-		comp_cl_err(mod->dev, "The FFT size must be a power of two.");
+		LOG_ERR("The FFT size must be a power of two.");
 		return NULL;
 	}
 
 	plan = mod_zalloc(mod, sizeof(struct fft_plan));
 	if (!plan) {
-		comp_cl_err(mod->dev, "Failed to allocate FFT plan.");
+		LOG_ERR("Failed to allocate FFT plan.");
 		return NULL;
 	}
 
@@ -53,7 +52,7 @@ struct fft_plan *fft_plan_common_new(struct processing_module *mod, void *inb,
 		plan->outb32 = outb;
 		break;
 	default:
-		comp_cl_err(mod->dev, "Invalid word length.");
+		LOG_ERR("Invalid word length.");
 		mod_free(mod, plan);
 		return NULL;
 	}
@@ -86,7 +85,7 @@ struct fft_plan *mod_fft_plan_new(struct processing_module *mod, void *inb,
 	struct fft_plan *plan;
 
 	if (size > FFT_SIZE_MAX || size < FFT_SIZE_MIN) {
-		comp_cl_err(mod->dev, "Invalid FFT size %d", size);
+		LOG_ERR("Invalid FFT size %d", size);
 		return NULL;
 	}
 
@@ -96,7 +95,7 @@ struct fft_plan *mod_fft_plan_new(struct processing_module *mod, void *inb,
 
 	plan->bit_reverse_idx = mod_zalloc(mod,	plan->size * sizeof(uint16_t));
 	if (!plan->bit_reverse_idx) {
-		comp_cl_err(mod->dev, "Failed to allocate bit reverse table.");
+		LOG_ERR("Failed to allocate bit reverse table.");
 		mod_free(mod, plan);
 		return NULL;
 	}

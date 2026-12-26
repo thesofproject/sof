@@ -69,13 +69,13 @@ void kwd_nn_detect_test(struct comp_dev *dev,
 			int result;
 			int i, j;
 
-			comp_dbg(dev, "Drain values (0-3): 0x%x, 0x%x, 0x%x, 0x%x\n",
+			LOG_DBG_COMP(dev, "Drain values (0-3): 0x%x, 0x%x, 0x%x, 0x%x\n",
 				 test_keyword_get_input_byte(dev, 0),
 				 test_keyword_get_input_byte(dev, 1),
 				 test_keyword_get_input_byte(dev, 2),
 				 test_keyword_get_input_byte(dev, 3)
 			);
-			comp_dbg(dev, "Drain values (4-7): 0x%x, 0x%x, 0x%x, 0x%x\n",
+			LOG_DBG_COMP(dev, "Drain values (4-7): 0x%x, 0x%x, 0x%x, 0x%x\n",
 				 test_keyword_get_input_byte(dev, 4),
 				 test_keyword_get_input_byte(dev, 5),
 				 test_keyword_get_input_byte(dev, 6),
@@ -86,18 +86,18 @@ void kwd_nn_detect_test(struct comp_dev *dev,
 			kwd_nn_process_data(preprocessed_data, confidences);
 			result = kwd_nn_detect_postprocess(confidences);
 			time_stop = sof_cycle_get_64();
-			comp_dbg(dev,
+			LOG_DBG_COMP(dev,
 				 "KWD: inference done in %u ms",
 				 (unsigned int)k_cyc_to_ms_near64(time_stop - time_start));
 			switch (result) {
 			case KWD_NN_YES_KEYWORD:
 			case KWD_NN_NO_KEYWORD:
 				if (result == KWD_NN_NO_KEYWORD)
-					comp_info(dev,
+					LOG_INF_COMP(dev,
 						  "keyword NO detected confidence %d",
 						  confidences[3]);
 				else
-					comp_info(dev,
+					LOG_INF_COMP(dev,
 						  "keyword YES detected confidences %d",
 						  confidences[2]);
 				/* The algorithm shall use cd->drain_req
@@ -111,11 +111,11 @@ void kwd_nn_detect_test(struct comp_dev *dev,
 				break;
 			default:
 				if (result == KWD_NN_SILENCE)
-					comp_dbg(dev,
+					LOG_DBG_COMP(dev,
 						 "detect_test_copy(): SILENCE detected conf %d",
 						 confidences[0]);
 				else if (result == KWD_NN_UNKNOWN)
-					comp_dbg(dev,
+					LOG_DBG_COMP(dev,
 						 "detect_test_copy(): UNKNOWN detected conf %d",
 						 confidences[1]);
 				/* now shift input buffer half second left */
