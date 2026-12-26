@@ -41,7 +41,6 @@ LOG_MODULE_REGISTER(chain_dma, CONFIG_SOF_LOG_LEVEL);
 
 SOF_DEFINE_REG_UUID(chain_dma);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(chain_dma_tr, SOF_UUID(chain_dma_uuid), LOG_LEVEL_INFO);
 
 /* chain dma component private data */
 struct chain_dma_data {
@@ -80,7 +79,7 @@ static int chain_host_start(struct comp_dev *dev)
 	int err;
 
 	if (cd->chan_host_index < 0 || !cd->dma_host) {
-		comp_err(dev, "incomplete initialization detected, aborting host %p",
+		LOG_ERR_COMP(dev, "incomplete initialization detected, aborting host %p",
 			 cd->dma_host);
 		return -ENODEV;
 	}
@@ -89,7 +88,7 @@ static int chain_host_start(struct comp_dev *dev)
 	if (err < 0)
 		return err;
 
-	comp_info(dev, "dma_start() host chan_index = %d",
+	LOG_INF_COMP(dev, "dma_start() host chan_index = %d",
 		  cd->chan_host_index);
 	return 0;
 }
@@ -100,7 +99,7 @@ static int chain_link_start(struct comp_dev *dev)
 	int err;
 
 	if (cd->chan_link_index < 0 || !cd->dma_link) {
-		comp_err(dev, "incomplete initialization detected, aborting link %p",
+		LOG_ERR_COMP(dev, "incomplete initialization detected, aborting link %p",
 			 cd->dma_link);
 		return -ENODEV;
 	}
@@ -109,7 +108,7 @@ static int chain_link_start(struct comp_dev *dev)
 	if (err < 0)
 		return err;
 
-	comp_info(dev, "dma_start() link chan_index = %d",
+	LOG_INF_COMP(dev, "dma_start() link chan_index = %d",
 		  cd->chan_link_index);
 	return 0;
 }
@@ -120,7 +119,7 @@ static int chain_link_stop(struct comp_dev *dev)
 	int err;
 
 	if (cd->chan_link_index < 0 || !cd->dma_link) {
-		comp_err(dev, "incomplete initialization detected, aborting link %p",
+		LOG_ERR_COMP(dev, "incomplete initialization detected, aborting link %p",
 			 cd->dma_link);
 		return -ENODEV;
 	}
@@ -129,7 +128,7 @@ static int chain_link_stop(struct comp_dev *dev)
 	if (err < 0)
 		return err;
 
-	comp_info(dev, "dma_stop() link chan_index = %d",
+	LOG_INF_COMP(dev, "dma_stop() link chan_index = %d",
 		  cd->chan_link_index);
 
 	return 0;
@@ -141,7 +140,7 @@ static int chain_host_stop(struct comp_dev *dev)
 	int err;
 
 	if (cd->chan_host_index < 0 || !cd->dma_host) {
-		comp_err(dev, "incomplete initialization detected, aborting host %p",
+		LOG_ERR_COMP(dev, "incomplete initialization detected, aborting host %p",
 			 cd->dma_host);
 		return -ENODEV;
 	}
@@ -150,7 +149,7 @@ static int chain_host_stop(struct comp_dev *dev)
 	if (err < 0)
 		return err;
 
-	comp_info(dev, "dma_stop() host chan_index = %d",
+	LOG_INF_COMP(dev, "dma_stop() host chan_index = %d",
 		  cd->chan_host_index);
 
 	return 0;
@@ -200,11 +199,11 @@ static enum task_state chain_task_run(void *data)
 #if CONFIG_XRUN_NOTIFICATIONS_ENABLE
 		chain_dma_send_xrun_notif(cd);
 #endif
-		tr_warn(&chain_dma_tr, "dma_get_status() link xrun occurred,"
+		LOG_WRN("dma_get_status() link xrun occurred,"
 			" ret = %d", ret);
 		break;
 	default:
-		tr_err(&chain_dma_tr, "dma_get_status() error, ret = %d", ret);
+		LOG_ERR("dma_get_status() error, ret = %d", ret);
 		return SOF_TASK_STATE_COMPLETED;
 	}
 
@@ -215,7 +214,7 @@ static enum task_state chain_task_run(void *data)
 	/* Host DMA does not report xruns. All error values will be treated as critical. */
 	ret = sof_dma_get_status(cd->dma_host, cd->chan_host_index, &stat);
 	if (ret < 0) {
-		tr_err(&chain_dma_tr, "dma_get_status() error, ret = %d", ret);
+		LOG_ERR("dma_get_status() error, ret = %d", ret);
 		return SOF_TASK_STATE_COMPLETED;
 	}
 
@@ -233,14 +232,14 @@ static enum task_state chain_task_run(void *data)
 
 		ret = sof_dma_reload(cd->dma_host, cd->chan_host_index, increment);
 		if (ret < 0) {
-			tr_err(&chain_dma_tr,
+			LOG_ERR(
 			       "dma_reload() host error, ret = %d", ret);
 			return SOF_TASK_STATE_COMPLETED;
 		}
 
 		ret = sof_dma_reload(cd->dma_link, cd->chan_link_index, increment);
 		if (ret < 0) {
-			tr_err(&chain_dma_tr,
+			LOG_ERR(
 			       "dma_reload() link error, ret = %d", ret);
 			return SOF_TASK_STATE_COMPLETED;
 		}
@@ -257,7 +256,7 @@ static enum task_state chain_task_run(void *data)
 			ret = sof_dma_reload(cd->dma_link, cd->chan_link_index,
 					     MIN(host_avail_bytes, link_free_bytes));
 			if (ret < 0) {
-				tr_err(&chain_dma_tr,
+				LOG_ERR(
 				       "dma_reload() link error, ret = %d", ret);
 				return SOF_TASK_STATE_COMPLETED;
 			}
@@ -272,7 +271,7 @@ static enum task_state chain_task_run(void *data)
 			ret = sof_dma_reload(cd->dma_host, cd->chan_host_index,
 					     transferred);
 			if (ret < 0) {
-				tr_err(&chain_dma_tr,
+				LOG_ERR(
 				       "dma_reload() host error, ret = %d", ret);
 				return SOF_TASK_STATE_COMPLETED;
 			}
@@ -282,7 +281,7 @@ static enum task_state chain_task_run(void *data)
 				ret = sof_dma_reload(cd->dma_link, cd->chan_link_index,
 						     half_buff_size);
 				if (ret < 0) {
-					tr_err(&chain_dma_tr,
+					LOG_ERR(
 					       "dma_reload() link error, ret = %d", ret);
 					return SOF_TASK_STATE_COMPLETED;
 				}
@@ -297,7 +296,7 @@ static int chain_task_start(struct comp_dev *dev)
 	struct chain_dma_data *cd = comp_get_drvdata(dev);
 	int ret;
 
-	comp_info(dev, "host_dma_id = 0x%08x", cd->host_connector_node_id.dw);
+	LOG_INF_COMP(dev, "host_dma_id = 0x%08x", cd->host_connector_node_id.dw);
 
 	switch (cd->chain_task.state) {
 	case SOF_TASK_STATE_QUEUED:
@@ -309,7 +308,7 @@ static int chain_task_start(struct comp_dev *dev)
 	case SOF_TASK_STATE_FREE:
 		break;
 	default:
-		comp_err(dev, "bad state transition");
+		LOG_ERR_COMP(dev, "bad state transition");
 		return -EINVAL;
 	}
 
@@ -337,13 +336,13 @@ static int chain_task_start(struct comp_dev *dev)
 				    SOF_SCHEDULE_LL_TIMER, SOF_TASK_PRI_HIGH,
 				    chain_task_run, cd, 0, 0);
 	if (ret < 0) {
-		comp_err(dev, "ll task initialization failed");
+		LOG_ERR_COMP(dev, "ll task initialization failed");
 		goto error_task;
 	}
 
 	ret = schedule_task(&cd->chain_task, 0, 0);
 	if (ret < 0) {
-		comp_err(dev, "ll schedule task failed");
+		LOG_ERR_COMP(dev, "ll schedule task failed");
 		schedule_task_free(&cd->chain_task);
 		goto error_task;
 	}
@@ -498,7 +497,7 @@ __cold static int chain_init(struct comp_dev *dev, void *addr, size_t length)
 	channel = cd->host_connector_node_id.f.v_index;
 	channel = sof_dma_request_channel(cd->dma_host, channel);
 	if (channel < 0) {
-		comp_err(dev, "host dma_request_channel() failed for %u",
+		LOG_ERR_COMP(dev, "host dma_request_channel() failed for %u",
 			 cd->host_connector_node_id.f.v_index);
 		return channel;
 	}
@@ -507,7 +506,7 @@ __cold static int chain_init(struct comp_dev *dev, void *addr, size_t length)
 
 	err = sof_dma_config(cd->dma_host, cd->chan_host_index, dma_cfg_host);
 	if (err < 0) {
-		comp_err(dev, "host dma_config() failed for %d", channel);
+		LOG_ERR_COMP(dev, "host dma_config() failed for %d", channel);
 		goto error_host;
 	}
 
@@ -515,7 +514,7 @@ __cold static int chain_init(struct comp_dev *dev, void *addr, size_t length)
 	channel = cd->link_connector_node_id.f.v_index;
 	channel = sof_dma_request_channel(cd->dma_link, channel);
 	if (channel < 0) {
-		comp_err(dev, "link dma_request_channel() failed for %u",
+		LOG_ERR_COMP(dev, "link dma_request_channel() failed for %u",
 			 cd->link_connector_node_id.f.v_index);
 		err = channel;
 		goto error_host;
@@ -525,7 +524,7 @@ __cold static int chain_init(struct comp_dev *dev, void *addr, size_t length)
 
 	err = sof_dma_config(cd->dma_link, cd->chan_link_index, dma_cfg_link);
 	if (err < 0) {
-		comp_err(dev, "link dma_config() failed for %d", channel);
+		LOG_ERR_COMP(dev, "link dma_config() failed for %d", channel);
 		goto error_link;
 	}
 	return 0;
@@ -576,7 +575,7 @@ __cold static int chain_task_init(struct comp_dev *dev, uint8_t host_dma_id, uin
 
 	cd->dma_host = sof_dma_get(dir, 0, SOF_DMA_DEV_HOST, SOF_DMA_ACCESS_SHARED);
 	if (!cd->dma_host) {
-		comp_err(dev, "dma_get() returned NULL");
+		LOG_ERR_COMP(dev, "dma_get() returned NULL");
 		return -EINVAL;
 	}
 
@@ -586,7 +585,7 @@ __cold static int chain_task_init(struct comp_dev *dev, uint8_t host_dma_id, uin
 	cd->dma_link = sof_dma_get(dir, SOF_DMA_CAP_HDA, SOF_DMA_DEV_HDA, SOF_DMA_ACCESS_SHARED);
 	if (!cd->dma_link) {
 		sof_dma_put(cd->dma_host);
-		comp_err(dev, "dma_get() returned NULL");
+		LOG_ERR_COMP(dev, "dma_get() returned NULL");
 		return -EINVAL;
 	}
 
@@ -594,7 +593,7 @@ __cold static int chain_task_init(struct comp_dev *dev, uint8_t host_dma_id, uin
 	ret = sof_dma_get_attribute(cd->dma_host, DMA_ATTR_BUFFER_ADDRESS_ALIGNMENT,
 				    &addr_align);
 	if (ret < 0) {
-		comp_err(dev,
+		LOG_ERR_COMP(dev,
 			 "could not get dma buffer address alignment, err = %d", ret);
 		goto error;
 	}
@@ -631,7 +630,7 @@ __cold static int chain_task_init(struct comp_dev *dev, uint8_t host_dma_id, uin
 				      addr_align, BUFFER_USAGE_NOT_SHARED);
 
 	if (!cd->dma_buffer) {
-		comp_err(dev, "failed to alloc dma buffer");
+		LOG_ERR_COMP(dev, "failed to alloc dma buffer");
 		ret = -EINVAL;
 		goto error;
 	}

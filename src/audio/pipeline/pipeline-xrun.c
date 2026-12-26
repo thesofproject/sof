@@ -69,12 +69,12 @@ int pipeline_xrun_recover(struct pipeline *p)
 {
 	int ret;
 
-	pipe_err(p, "entry");
+	LOG_ERR_PIPE(p, "entry");
 
 	/* prepare the pipeline */
 	ret = pipeline_prepare(p, p->source_comp);
 	if (ret < 0) {
-		pipe_err(p, "pipeline_prepare() failed, ret = %d",
+		LOG_ERR_PIPE(p, "pipeline_prepare() failed, ret = %d",
 			 ret);
 		return ret;
 	}
@@ -85,7 +85,7 @@ int pipeline_xrun_recover(struct pipeline *p)
 	/* restart pipeline comps */
 	ret = pipeline_trigger(p, p->source_comp, COMP_TRIGGER_START);
 	if (ret < 0) {
-		pipe_err(p, "pipeline_trigger() failed, ret = %d",
+		LOG_ERR_PIPE(p, "pipeline_trigger() failed, ret = %d",
 			 ret);
 		return ret;
 	}
@@ -120,11 +120,11 @@ int pipeline_xrun_handle_trigger(struct pipeline *p, int cmd)
 	switch (cmd) {
 	case COMP_TRIGGER_START:
 		/* in xrun, prepare before trigger start needed */
-		pipe_info(p, "in xrun, prepare it first");
+		LOG_INF_PIPE(p, "in xrun, prepare it first");
 		/* prepare the pipeline */
 		ret = pipeline_prepare(p, p->source_comp);
 		if (ret < 0) {
-			pipe_err(p, "prepare: ret = %d", ret);
+			LOG_ERR_PIPE(p, "prepare: ret = %d", ret);
 			return ret;
 		}
 		/* now ready for start, clear xrun_bytes */
@@ -132,7 +132,7 @@ int pipeline_xrun_handle_trigger(struct pipeline *p, int cmd)
 		break;
 	case COMP_TRIGGER_STOP:
 		/* in xrun, suppose pipeline is already stopped, ignore it */
-		pipe_info(p, "already stopped in xrun");
+		LOG_INF_PIPE(p, "already stopped in xrun");
 		/* no more further trigger stop needed */
 		ret = PPL_STATUS_PATH_STOP;
 		break;
@@ -170,7 +170,7 @@ void pipeline_xrun(struct pipeline *p, struct comp_dev *dev,
 	/* notify all pipeline comps we are in XRUN, and stop copying */
 	ret = pipeline_trigger(p, p->source_comp, COMP_TRIGGER_XRUN);
 	if (ret < 0)
-		pipe_err(p, "Pipelines notification about XRUN failed, ret = %d",
+		LOG_ERR_PIPE(p, "Pipelines notification about XRUN failed, ret = %d",
 			 ret);
 
 	/*

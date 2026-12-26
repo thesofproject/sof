@@ -86,7 +86,7 @@ static int destroy_instance(struct processing_module *mod)
 	dax_free(dax_ctx);
 	dax_buffer_release(mod, &dax_ctx->persist_buffer);
 	dax_buffer_release(mod, &dax_ctx->scratch_buffer);
-	comp_info(mod->dev, "freed instance");
+	LOG_INF_COMP(mod->dev, "freed instance");
 
 	return 0;
 }
@@ -108,23 +108,23 @@ static int establish_instance(struct processing_module *mod)
 
 	persist_sz = dax_query_persist_memory(dax_ctx);
 	if (dax_buffer_alloc(mod, &dax_ctx->persist_buffer, persist_sz) != 0) {
-		comp_err(dev, "allocate %u bytes failed for persist", persist_sz);
+		LOG_ERR_COMP(dev, "allocate %u bytes failed for persist", persist_sz);
 		ret = -ENOMEM;
 		goto err;
 	}
 	scratch_sz = dax_query_scratch_memory(dax_ctx);
 	if (dax_buffer_alloc(mod, &dax_ctx->scratch_buffer, scratch_sz) != 0) {
-		comp_err(dev, "allocate %u bytes failed for scratch", scratch_sz);
+		LOG_ERR_COMP(dev, "allocate %u bytes failed for scratch", scratch_sz);
 		ret = -ENOMEM;
 		goto err;
 	}
 	ret = dax_init(dax_ctx);
 	if (ret != 0) {
-		comp_err(dev, "dax instance initialization failed, ret %d", ret);
+		LOG_ERR_COMP(dev, "dax instance initialization failed, ret %d", ret);
 		goto err;
 	}
 
-	comp_info(dev, "allocated: persist %u, scratch %u. version: %s",
+	LOG_INF_COMP(dev, "allocated: persist %u, scratch %u. version: %s",
 		  persist_sz, scratch_sz, dax_get_version());
 	return 0;
 
@@ -209,7 +209,7 @@ int dax_register_user(struct processing_module *mod)
 
 	k_spin_unlock(&inst_mgr.lock, key);
 
-	comp_info(mod->dev, "added user %#x, priority %d",
+	LOG_INF_COMP(mod->dev, "added user %#x, priority %d",
 		  adapter_data->comp_id, adapter_data->priority);
 	return 0;
 }
@@ -243,7 +243,7 @@ int dax_unregister_user(struct processing_module *mod)
 	user->allocated = false;
 	k_spin_unlock(&inst_mgr.lock, key);
 
-	comp_info(mod->dev, "removed user %#x", adapter_data->comp_id);
+	LOG_INF_COMP(mod->dev, "removed user %#x", adapter_data->comp_id);
 	return 0;
 }
 

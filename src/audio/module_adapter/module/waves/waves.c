@@ -190,11 +190,11 @@ static int waves_effect_allocate(struct processing_module *mod)
 	struct waves_codec_data *waves_codec = codec->private;
 	MaxxStatus_t status;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	status = MaxxEffect_GetEffectSize(&waves_codec->effect_size);
 	if (status) {
-		comp_err(dev, "MaxxEffect_GetEffectSize returned %d",
+		LOG_ERR_COMP(dev, "MaxxEffect_GetEffectSize returned %d",
 			 status);
 		return -EINVAL;
 	}
@@ -203,12 +203,12 @@ static int waves_effect_allocate(struct processing_module *mod)
 		waves_codec->effect_size, 16);
 
 	if (!waves_codec->effect) {
-		comp_err(dev, "failed to allocate %d bytes for effect",
+		LOG_ERR_COMP(dev, "failed to allocate %d bytes for effect",
 			 waves_codec->effect_size);
 		return -ENOMEM;
 	}
 
-	comp_dbg(dev, "allocated %d bytes for effect",
+	LOG_DBG_COMP(dev, "allocated %d bytes for effect",
 		  waves_codec->effect_size);
 
 	return 0;
@@ -223,10 +223,10 @@ static int waves_effect_check(struct comp_dev *dev)
 	const struct audio_stream *snk_fmt = &sink->stream;
 
 	/* Init sink & source buffers */
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	if (!source || !sink) {
-		comp_err(dev, "no source or sink buffer");
+		LOG_ERR_COMP(dev, "no source or sink buffer");
 		return -ENOTCONN;
 	}
 
@@ -234,55 +234,55 @@ static int waves_effect_check(struct comp_dev *dev)
 
 	/* resampling not supported */
 	if (audio_stream_get_rate(src_fmt) != audio_stream_get_rate(snk_fmt)) {
-		comp_err(dev, "source %d sink %d rate mismatch",
+		LOG_ERR_COMP(dev, "source %d sink %d rate mismatch",
 			 audio_stream_get_rate(src_fmt), audio_stream_get_rate(snk_fmt));
 		return -EINVAL;
 	}
 
 	/* upmix/downmix not supported */
 	if (audio_stream_get_channels(src_fmt) != audio_stream_get_channels(snk_fmt)) {
-		comp_err(dev, "source %d sink %d channels mismatch",
+		LOG_ERR_COMP(dev, "source %d sink %d channels mismatch",
 			 audio_stream_get_channels(src_fmt), audio_stream_get_channels(snk_fmt));
 		return -EINVAL;
 	}
 
 	/* different frame format not supported */
 	if (audio_stream_get_frm_fmt(src_fmt) != audio_stream_get_frm_fmt(snk_fmt)) {
-		comp_err(dev, "source %d sink %d sample format mismatch",
+		LOG_ERR_COMP(dev, "source %d sink %d sample format mismatch",
 			 audio_stream_get_frm_fmt(src_fmt), audio_stream_get_frm_fmt(snk_fmt));
 		return -EINVAL;
 	}
 
 	/* different interleaving is not supported */
 	if (audio_stream_get_buffer_fmt(src_fmt) != audio_stream_get_buffer_fmt(snk_fmt)) {
-		comp_err(dev, "source %d sink %d buffer format mismatch",
+		LOG_ERR_COMP(dev, "source %d sink %d buffer format mismatch",
 			 audio_stream_get_buffer_fmt(src_fmt), audio_stream_get_buffer_fmt(snk_fmt));
 		return -EINVAL;
 	}
 
 	if (!format_is_supported(audio_stream_get_frm_fmt(src_fmt))) {
-		comp_err(dev, "float samples not supported");
+		LOG_ERR_COMP(dev, "float samples not supported");
 		return -EINVAL;
 	}
 
 	if (!layout_is_supported(audio_stream_get_buffer_fmt(src_fmt))) {
-		comp_err(dev, "non interleaved format not supported");
+		LOG_ERR_COMP(dev, "non interleaved format not supported");
 		return -EINVAL;
 	}
 
 	if (!rate_is_supported(audio_stream_get_rate(src_fmt))) {
-		comp_err(dev, "rate %d not supported",
+		LOG_ERR_COMP(dev, "rate %d not supported",
 			 audio_stream_get_rate(src_fmt));
 		return -EINVAL;
 	}
 
 	if (audio_stream_get_channels(src_fmt) != 2) {
-		comp_err(dev, "channels %d not supported",
+		LOG_ERR_COMP(dev, "channels %d not supported",
 			 audio_stream_get_channels(src_fmt));
 		return -EINVAL;
 	}
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return 0;
 }
 
@@ -301,25 +301,25 @@ static int waves_effect_init(struct processing_module *mod)
 	MaxxStreamFormat_t *i_formats[NUM_IO_STREAMS] = { &waves_codec->i_format };
 	MaxxStreamFormat_t *o_formats[NUM_IO_STREAMS] = { &waves_codec->o_format };
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	sample_format = format_convert_sof_to_me(audio_stream_get_frm_fmt(src_fmt));
 	if (sample_format < 0) {
-		comp_err(dev, "sof sample format %d not supported",
+		LOG_ERR_COMP(dev, "sof sample format %d not supported",
 			 audio_stream_get_frm_fmt(src_fmt));
 		return -EINVAL;
 	}
 
 	buffer_format = layout_convert_sof_to_me(audio_stream_get_buffer_fmt(src_fmt));
 	if (buffer_format < 0) {
-		comp_err(dev, "sof buffer format %d not supported",
+		LOG_ERR_COMP(dev, "sof buffer format %d not supported",
 			 audio_stream_get_buffer_fmt(src_fmt));
 		return -EINVAL;
 	}
 
 	sample_bytes = sample_format_convert_to_bytes(sample_format);
 	if (sample_bytes < 0) {
-		comp_err(dev, "sample_format %d not supported",
+		LOG_ERR_COMP(dev, "sample_format %d not supported",
 			 sample_format);
 		return -EINVAL;
 	}
@@ -345,22 +345,22 @@ static int waves_effect_init(struct processing_module *mod)
 
 	// trace allows printing only up-to 4 words at a time
 	// logging all the information in two calls
-	comp_info(dev, "rate %d, channels %d", waves_codec->i_format.sampleRate,
+	LOG_INF_COMP(dev, "rate %d, channels %d", waves_codec->i_format.sampleRate,
 		  waves_codec->i_format.numChannels);
 
-	comp_info(dev, "format %d, layout %d, frame %d",
+	LOG_INF_COMP(dev, "format %d, layout %d, frame %d",
 		  waves_codec->i_format.samplesFormat, waves_codec->i_format.samplesLayout,
 		  waves_codec->buffer_samples);
 
 	status = MaxxEffect_Initialize(waves_codec->effect, i_formats, 1, o_formats, 1);
 
 	if (status) {
-		comp_err(dev, "MaxxEffect_Initialize returned %d", status);
+		LOG_ERR_COMP(dev, "MaxxEffect_Initialize returned %d", status);
 		return -EINVAL;
 	}
 	waves_codec->initialized = true;
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return 0;
 }
 
@@ -373,11 +373,11 @@ static int waves_effect_buffers(struct processing_module *mod)
 	int ret;
 	void *i_buffer = NULL, *o_buffer = NULL;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	i_buffer = mod_alloc_align(mod, waves_codec->buffer_bytes, 16);
 	if (!i_buffer) {
-		comp_err(dev, "failed to allocate %d bytes for i_buffer",
+		LOG_ERR_COMP(dev, "failed to allocate %d bytes for i_buffer",
 			 waves_codec->buffer_bytes);
 		ret = -ENOMEM;
 		goto err;
@@ -385,7 +385,7 @@ static int waves_effect_buffers(struct processing_module *mod)
 
 	o_buffer = mod_alloc_align(mod, waves_codec->buffer_bytes, 16);
 	if (!o_buffer) {
-		comp_err(dev, "failed to allocate %d bytes for o_buffer",
+		LOG_ERR_COMP(dev, "failed to allocate %d bytes for o_buffer",
 			 waves_codec->buffer_bytes);
 		ret = -ENOMEM;
 		goto err;
@@ -398,10 +398,10 @@ static int waves_effect_buffers(struct processing_module *mod)
 	codec->mpd.out_buff = waves_codec->o_buffer;
 	codec->mpd.out_buff_size = waves_codec->buffer_bytes;
 
-	comp_dbg(dev, "in_buff_size %d, out_buff_size %d",
+	LOG_DBG_COMP(dev, "in_buff_size %d, out_buff_size %d",
 		  codec->mpd.in_buff_size, codec->mpd.out_buff_size);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return 0;
 
 err:
@@ -422,17 +422,17 @@ static int waves_effect_revision(struct processing_module *mod)
 	uint32_t revision_len;
 	MaxxStatus_t status;
 
-	comp_info(dev, "start");
+	LOG_INF_COMP(dev, "start");
 
 	status = MaxxEffect_Revision_Get(waves_codec->effect, &revision, &revision_len);
 
 	if (status) {
-		comp_err(dev, "MaxxEffect_Revision_Get returned %d",
+		LOG_ERR_COMP(dev, "MaxxEffect_Revision_Get returned %d",
 			 status);
 		return -EINVAL;
 	}
 
-	comp_info(dev, "done");
+	LOG_INF_COMP(dev, "done");
 	return 0;
 }
 
@@ -444,11 +444,11 @@ static int waves_effect_save_config_blob_to_cache(struct processing_module *mod,
 	struct module_data *codec = &mod->priv;
 	struct waves_codec_data *waves_codec = codec->private;
 
-	comp_info(dev, "start");
+	LOG_INF_COMP(dev, "start");
 
 	/* release old cached config blob*/
 	if (waves_codec->config_blob && size != waves_codec->config_blob_size) {
-		comp_info(dev, "release blob");
+		LOG_INF_COMP(dev, "release blob");
 		mod_free(mod, waves_codec->config_blob);
 		waves_codec->config_blob = NULL;
 		waves_codec->config_blob_size = 0;
@@ -457,7 +457,7 @@ static int waves_effect_save_config_blob_to_cache(struct processing_module *mod,
 	if (!waves_codec->config_blob) {
 		waves_codec->config_blob = mod_alloc_align(mod, size, 16);
 		if (!waves_codec->config_blob) {
-			comp_err(dev,
+			LOG_ERR_COMP(dev,
 				"failed to allocate %d bytes for config blob",
 				size);
 			return -ENOMEM;
@@ -468,7 +468,7 @@ static int waves_effect_save_config_blob_to_cache(struct processing_module *mod,
 	int ret = memcpy_s(waves_codec->config_blob, waves_codec->config_blob_size,
 			data, size);
 	if (ret) {
-		comp_err(dev,
+		LOG_ERR_COMP(dev,
 			"failed to copy config blob %d",
 			ret);
 		mod_free(mod, waves_codec->config_blob);
@@ -477,7 +477,7 @@ static int waves_effect_save_config_blob_to_cache(struct processing_module *mod,
 		return ret;
 	}
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return 0;
 }
 
@@ -491,13 +491,13 @@ static int waves_effect_message(struct processing_module *mod, void *data, uint3
 	uint32_t response_size = 0;
 
 	if (waves_codec->initialized) {
-		comp_info(dev, "start data %p size %d", data, size);
+		LOG_INF_COMP(dev, "start data %p size %d", data, size);
 
 		status = MaxxEffect_Message(waves_codec->effect, data, size,
 									waves_codec->response, &response_size);
 
 		if (status) {
-			comp_err(dev, "MaxxEffect_Message returned %d",
+			LOG_ERR_COMP(dev, "MaxxEffect_Message returned %d",
 					status);
 			return -EINVAL;
 		}
@@ -513,7 +513,7 @@ static int waves_effect_apply_config_blob_from_cache(struct processing_module *m
 	struct module_data *codec = &mod->priv;
 	struct waves_codec_data *waves_codec = codec->private;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	if (waves_codec->config_blob) {
 		return waves_effect_message(mod, waves_codec->config_blob,
@@ -544,24 +544,24 @@ static int waves_effect_apply_config(struct processing_module *mod)
 	uint32_t param_number = 0;
 	int ret = 0;
 
-	comp_info(dev, "start");
+	LOG_INF_COMP(dev, "start");
 
 	cfg = &codec->cfg;
 
-	comp_info(dev, "config %p, size %d, avail %d",
+	LOG_INF_COMP(dev, "config %p, size %d, avail %d",
 		  cfg->data, cfg->size, cfg->avail);
 
 	if (!cfg->data) {
 		ret = waves_effect_apply_config_blob_from_cache(mod);
 		if (ret) {
-			comp_err(dev, "error %x: apply cache fail",
+			LOG_ERR_COMP(dev, "error %x: apply cache fail",
 				ret);
 			return ret;
 		}
 	}
 
 	if (cfg->size > MAX_CONFIG_SIZE_BYTES) {
-		comp_err(dev, "provided config is too big, size %d",
+		LOG_ERR_COMP(dev, "provided config is too big, size %d",
 			 cfg->size);
 		return -EINVAL;
 	}
@@ -577,7 +577,7 @@ static int waves_effect_apply_config(struct processing_module *mod)
 		 * param->size / param->id below
 		 */
 		if (index + header_size > cfg->size) {
-			comp_err(dev, "module_param header at index %u (header %u) exceeds cfg size %zu",
+			LOG_ERR_COMP(dev, "module_param header at index %u (header %u) exceeds cfg size %zu",
 				 index, header_size, cfg->size);
 			return -EINVAL;
 		}
@@ -585,24 +585,24 @@ static int waves_effect_apply_config(struct processing_module *mod)
 		param = (struct module_param *)((char *)cfg->data + index);
 		param_data_size = param->size - sizeof(param->size) - sizeof(param->id);
 
-		comp_info(dev, "param num %d id %d size %d",
+		LOG_INF_COMP(dev, "param num %d id %d size %d",
 			  param_number, param->id, param->size);
 
 		if ((param->size <= header_size) || (param->size > MAX_CONFIG_SIZE_BYTES)) {
-			comp_err(dev, "invalid module_param size: %d",
+			LOG_ERR_COMP(dev, "invalid module_param size: %d",
 				param->size);
 			return -EINVAL;
 		}
 
 		if ((index + param->size) > cfg->size) {
-			comp_err(dev, "module_param size: %d exceeds cfg buffer size: %d",
+			LOG_ERR_COMP(dev, "module_param size: %d exceeds cfg buffer size: %d",
 				param->size, cfg->size);
 			return -EINVAL;
 		}
 
 		switch (param->id) {
 		case PARAM_NOP:
-			comp_info(dev, "NOP");
+			LOG_INF_COMP(dev, "NOP");
 			break;
 		case PARAM_MESSAGE:
 			ret = waves_effect_handle_param_message(mod, param->data, param_data_size);
@@ -619,11 +619,11 @@ static int waves_effect_apply_config(struct processing_module *mod)
 	}
 
 	if (ret) {
-		comp_err(dev, "failed %d", ret);
+		LOG_ERR_COMP(dev, "failed %d", ret);
 		return ret;
 	}
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return 0;
 }
 
@@ -635,11 +635,11 @@ static int waves_codec_init(struct processing_module *mod)
 	int ret = 0;
 	void *response = NULL;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	waves_codec = mod_alloc_align(mod, sizeof(struct waves_codec_data), 16);
 	if (!waves_codec) {
-		comp_err(dev, "failed to allocate %d bytes for waves_codec_data",
+		LOG_ERR_COMP(dev, "failed to allocate %d bytes for waves_codec_data",
 			 sizeof(struct waves_codec_data));
 		ret = -ENOMEM;
 	} else {
@@ -651,7 +651,7 @@ static int waves_codec_init(struct processing_module *mod)
 	}
 
 	if (ret) {
-		comp_err(dev, "failed %d", ret);
+		LOG_ERR_COMP(dev, "failed %d", ret);
 		return ret;
 	}
 
@@ -659,20 +659,20 @@ static int waves_codec_init(struct processing_module *mod)
 					      &waves_codec->response_max_bytes);
 
 	if (ret) {
-		comp_err(dev, "MaxxEffect_GetMessageMaxSize returned %d", ret);
+		LOG_ERR_COMP(dev, "MaxxEffect_GetMessageMaxSize returned %d", ret);
 		return -EINVAL;
 	}
 
 	response = mod_alloc_align(mod, waves_codec->response_max_bytes, 16);
 	if (!response) {
-		comp_err(dev, "failed to allocate %d bytes for response",
+		LOG_ERR_COMP(dev, "failed to allocate %d bytes for response",
 			 waves_codec->response_max_bytes);
 		return -ENOMEM;
 	}
 	waves_codec->response = response;
 	waves_codec->initialized = false;
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return ret;
 }
 
@@ -683,7 +683,7 @@ static int waves_codec_prepare(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	int ret;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	ret = waves_effect_check(dev);
 	if (ret)
@@ -701,11 +701,11 @@ static int waves_codec_prepare(struct processing_module *mod,
 	if (ret)
 		goto error;
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return 0;
 
 error:
-	comp_err(dev, "failed %d", ret);
+	LOG_ERR_COMP(dev, "failed %d", ret);
 	return ret;
 }
 
@@ -714,7 +714,7 @@ static int waves_codec_init_process(struct processing_module *mod)
 	struct module_data *codec = &mod->priv;
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	codec->mpd.produced = 0;
 	codec->mpd.consumed = 0;
@@ -742,7 +742,7 @@ static int waves_codec_process(struct processing_module *mod,
 
 	/* Proceed only if we have enough data to fill the module buffer completely */
 	if (source_get_data_available(sources[0]) < n_bytes) {
-		comp_dbg(dev, "not enough data to process");
+		LOG_DBG_COMP(dev, "not enough data to process");
 		return -ENODATA;
 	}
 
@@ -764,7 +764,7 @@ static int waves_codec_process(struct processing_module *mod,
 	}
 	codec->mpd.avail = n_bytes;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	MaxxStream_t *i_streams[NUM_IO_STREAMS] = { &waves_codec->i_stream };
 	MaxxStream_t *o_streams[NUM_IO_STREAMS] = { &waves_codec->o_stream };
@@ -776,7 +776,7 @@ static int waves_codec_process(struct processing_module *mod,
 	 * on the other hand there is available/produced counters in mpd, check them anyways
 	 */
 	if (codec->mpd.avail != waves_codec->buffer_bytes) {
-		comp_warn(dev, "input buffer %d is not full %d",
+		LOG_WRN_COMP(dev, "input buffer %d is not full %d",
 			  codec->mpd.avail, waves_codec->buffer_bytes);
 		num_input_samples = codec->mpd.avail /
 			(waves_codec->sample_size_in_bytes * waves_codec->i_format.numChannels);
@@ -795,7 +795,7 @@ static int waves_codec_process(struct processing_module *mod,
 	status = MaxxEffect_Process(waves_codec->effect, i_streams, o_streams);
 	if (status) {
 		source_release_data(sources[0], 0);
-		comp_err(dev, "MaxxEffect_Process returned %d", status);
+		LOG_ERR_COMP(dev, "MaxxEffect_Process returned %d", status);
 		ret = -EINVAL;
 	} else {
 		codec->mpd.produced = waves_codec->o_stream.numAvailableSamples *
@@ -825,9 +825,9 @@ static int waves_codec_process(struct processing_module *mod,
 	}
 
 	if (ret)
-		comp_err(dev, "failed %d", ret);
+		LOG_ERR_COMP(dev, "failed %d", ret);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return ret;
 }
 
@@ -839,16 +839,16 @@ static int waves_codec_reset(struct processing_module *mod)
 	struct module_data *codec = &mod->priv;
 	struct waves_codec_data *waves_codec = codec->private;
 
-	comp_info(dev, "start");
+	LOG_INF_COMP(dev, "start");
 
 	status = MaxxEffect_Reset(waves_codec->effect);
 	if (status) {
-		comp_err(dev, "MaxxEffect_Reset returned %d", status);
+		LOG_ERR_COMP(dev, "MaxxEffect_Reset returned %d", status);
 		ret = -EINVAL;
 	}
 
 	if (ret)
-		comp_err(dev, "failed %d", ret);
+		LOG_ERR_COMP(dev, "failed %d", ret);
 
 	if (codec->mpd.in_buff)
 		mod_free(mod, codec->mpd.in_buff);
@@ -857,13 +857,13 @@ static int waves_codec_reset(struct processing_module *mod)
 		mod_free(mod, codec->mpd.out_buff);
 
 	waves_codec->initialized = false;
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return ret;
 }
 
 static int waves_codec_free(struct processing_module *mod)
 {
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 	return 0;
 }
 
@@ -890,12 +890,12 @@ waves_codec_set_configuration(struct processing_module *mod, uint32_t config_id,
 	/* whole configuration received, apply it now */
 	ret = waves_effect_apply_config(mod);
 	if (ret) {
-		comp_err(dev, "error %x: runtime config apply failed",
+		LOG_ERR_COMP(dev, "error %x: runtime config apply failed",
 			 ret);
 		return ret;
 	}
 
-	comp_dbg(dev, "config applied");
+	LOG_DBG_COMP(dev, "config applied");
 
 	return 0;
 }
@@ -924,7 +924,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(waves_tr, SOF_UUID(waves_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(waves_interface, waves_uuid, waves_tr);
 SOF_MODULE_INIT(waves, sys_comp_module_waves_interface_init);
 

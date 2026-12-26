@@ -263,7 +263,7 @@ static int get_next_param(struct comp_dev *dev, void *data, uint32_t data_size,
 
 	if (remain < header_size || p->size < header_size || p->size > remain ||
 	    (p->size & 0x03) != 0) {
-		comp_err(dev, "invalid param at pos %u, remain %u", *pos, remain);
+		LOG_ERR_COMP(dev, "invalid param at pos %u, remain %u", *pos, remain);
 		return -EINVAL;
 	}
 
@@ -296,7 +296,7 @@ static int dax_cache_config(struct processing_module *mod,
 			return ret;
 		if (param->id != DAX_PARAM_ID_TUNING_FILE ||
 		    param->size <= sizeof(struct module_param)) {
-			comp_err(dev, "invalid tuning file param %#x, size %u",
+			LOG_ERR_COMP(dev, "invalid tuning file param %#x, size %u",
 				 param->id, param->size);
 			return -EINVAL;
 		}
@@ -304,13 +304,13 @@ static int dax_cache_config(struct processing_module *mod,
 
 		ret = dax_buffer_alloc(mod, &new_tuning_buf, size);
 		if (ret != 0) {
-			comp_err(dev, "allocate %u bytes failed for tuning file, ret %d", size,
+			LOG_ERR_COMP(dev, "allocate %u bytes failed for tuning file, ret %d", size,
 				 ret);
 			break;
 		}
 		ret = memcpy_s(new_tuning_buf.addr, new_tuning_buf.free, param->data, size);
 		if (ret != 0) {
-			comp_err(dev, "copy tuning file failed, ret %d", ret);
+			LOG_ERR_COMP(dev, "copy tuning file failed, ret %d", ret);
 			dax_buffer_release(mod, &new_tuning_buf);
 			break;
 		}
@@ -320,7 +320,7 @@ static int dax_cache_config(struct processing_module *mod,
 		k_spin_unlock(&adapter_data->lock, key);
 		dax_buffer_release(mod, &old_tuning_buf);
 		flag_process(adapter_data, DAX_TUNING_FILE_MASK, DAX_FLAG_SET);
-		comp_info(dev, "allocated: tuning %p, size %u", new_tuning_buf.addr,
+		LOG_INF_COMP(dev, "allocated: tuning %p, size %u", new_tuning_buf.addr,
 			  new_tuning_buf.size);
 		break;
 	}
@@ -370,7 +370,7 @@ static int dax_cache_config(struct processing_module *mod,
 		}
 		break;
 	default:
-		comp_err(dev, "unsupported param %#x", id);
+		LOG_ERR_COMP(dev, "unsupported param %#x", id);
 		ret = -EINVAL;
 		break;
 	}
@@ -404,27 +404,27 @@ static int apply_blob_params(struct processing_module *mod, void *data, uint32_t
 		if (param->id == DAX_PARAM_ID_ENDPOINT) {
 			/* Endpoint record: data[0] is the endpoint, followed by nested params */
 			if (param_data_size < sizeof(int32_t)) {
-				comp_err(dev, "invalid endpoint param size %u", param_data_size);
+				LOG_ERR_COMP(dev, "invalid endpoint param size %u", param_data_size);
 				return -EINVAL;
 			}
 			if (dax_ctx->endpoint != param->data[0])
 				continue;
 
 			if (depth >= 1) {
-				comp_err(dev, "endpoint nesting exceeds");
+				LOG_ERR_COMP(dev, "endpoint nesting exceeds");
 				return -EINVAL;
 			}
 
 			ret = apply_blob_params(mod, &param->data[1],
 						param_data_size - sizeof(int32_t), depth + 1);
-			comp_info(dev, "switched to endpoint %d, ret %d", dax_ctx->endpoint, ret);
+			LOG_INF_COMP(dev, "switched to endpoint %d, ret %d", dax_ctx->endpoint, ret);
 			continue;
 		}
 
 		ret = dax_set_param(param->id, param->data, param_data_size, dax_ctx);
 		get_params_str(param->data, param_data_size, adapter_data->params_str,
 			       sizeof(adapter_data->params_str));
-		comp_info(dev, "dax_set_param: ret %d, id %#x, size %u, value %s",
+		LOG_INF_COMP(dev, "dax_set_param: ret %d, id %#x, size %u, value %s",
 			  ret, param->id, param_data_size >> 2, adapter_data->params_str);
 	}
 
@@ -460,7 +460,7 @@ static int set_tuning_file(struct processing_module *mod)
 
 	dax_buffer_release(mod, &old_tuning_buf);
 
-	comp_info(dev, "apply tuning %p, ret %d", dax_ctx->tuning_file_buffer.addr, ret);
+	LOG_INF_COMP(dev, "apply tuning %p, ret %d", dax_ctx->tuning_file_buffer.addr, ret);
 	return ret;
 }
 
@@ -475,7 +475,7 @@ static int set_enable(struct processing_module *mod, int32_t enable)
 	ret = dax_set_enable(enable, dax_ctx);
 	if (ret)
 		dax_ctx->enable = old_enable;
-	comp_info(mod->dev, "set dax enable %d, ret %d", enable, ret);
+	LOG_INF_COMP(mod->dev, "set dax enable %d, ret %d", enable, ret);
 	return ret;
 }
 
@@ -490,7 +490,7 @@ static int set_volume(struct processing_module *mod, int32_t abs_volume)
 	ret = dax_set_volume(abs_volume, dax_ctx);
 	if (ret)
 		dax_ctx->volume = old_volume;
-	comp_info(mod->dev, "set volume %d, ret %d", abs_volume, ret);
+	LOG_INF_COMP(mod->dev, "set volume %d, ret %d", abs_volume, ret);
 	return ret;
 }
 
@@ -509,13 +509,13 @@ static int set_device(struct processing_module *mod, int32_t out_device)
 	ret = dax_set_device(out_device, dax_ctx);
 	if (ret)
 		dax_ctx->out_device = old_out_device;
-	comp_info(dev, "set device %d, ret %d", out_device, ret);
+	LOG_INF_COMP(dev, "set device %d, ret %d", out_device, ret);
 
 	params = dax_find_params(DAX_PARAM_ID_TUNING_DEVICE, dax_ctx->tuning_device,
 				 &params_sz, dax_ctx);
 	if (params)
 		tuning_device_ret = apply_blob_params(mod, params, params_sz, 0);
-	comp_info(dev, "switched to tuning device %d, ret %d",
+	LOG_INF_COMP(dev, "switched to tuning device %d, ret %d",
 		  dax_ctx->tuning_device, tuning_device_ret);
 
 	return ret;
@@ -532,7 +532,7 @@ static int set_crosstalk_cancellation_enable(struct processing_module *mod, int3
 	ret = dax_set_ctc_enable(enable, dax_ctx);
 	if (ret)
 		dax_ctx->ctc_enable = old_ctc_enable;
-	comp_info(mod->dev, "set ctc enable %d, ret %d", enable, ret);
+	LOG_INF_COMP(mod->dev, "set ctc enable %d, ret %d", enable, ret);
 	return ret;
 }
 
@@ -550,7 +550,7 @@ static int set_profile(struct processing_module *mod, int32_t profile_id)
 		ret = apply_blob_params(mod, params, params_sz, 0);
 	if (ret == 0)
 		dax_ctx->profile = profile_id;
-	comp_info(dev, "switched to profile %d, ret %d", profile_id, ret);
+	LOG_INF_COMP(dev, "switched to profile %d, ret %d", profile_id, ret);
 	return ret;
 }
 
@@ -568,7 +568,7 @@ static int set_content_processing_enable(struct processing_module *mod, int32_t 
 		ret = apply_blob_params(mod, params, params_sz, 0);
 	if (ret == 0)
 		dax_ctx->content_processing_enable = enable;
-	comp_info(dev, "set content processing enable %d, ret %d", enable, ret);
+	LOG_INF_COMP(dev, "set content processing enable %d, ret %d", enable, ret);
 	return ret;
 }
 
@@ -685,7 +685,7 @@ static int sof_dax_init(struct processing_module *mod)
 
 	md->private = mod_zalloc(mod, sizeof(struct dax_adapter_data));
 	if (!md->private) {
-		comp_err(dev, "failed to allocate %u bytes for initialization",
+		LOG_ERR_COMP(dev, "failed to allocate %u bytes for initialization",
 			 sizeof(struct dax_adapter_data));
 		return -ENOMEM;
 	}
@@ -713,7 +713,7 @@ static int sof_dax_init(struct processing_module *mod)
 
 	dax_ctx->blob_handler = mod_data_blob_handler_new(mod);
 	if (!dax_ctx->blob_handler) {
-		comp_err(dev, "create blob handler failed");
+		LOG_ERR_COMP(dev, "create blob handler failed");
 		mod_free(mod, adapter_data);
 		module_set_private_data(mod, NULL);
 		return -ENOMEM;
@@ -735,7 +735,7 @@ static int check_media_format(struct processing_module *mod)
 
 	if (audio_stream_get_frm_fmt(src_stream) != audio_stream_get_frm_fmt(sink_stream) ||
 	    sof_to_dax_frame_fmt(audio_stream_get_frm_fmt(src_stream)) == DAX_FMT_UNSUPPORTED) {
-		comp_err(dev, "unsupported format, source %d, sink %d",
+		LOG_ERR_COMP(dev, "unsupported format, source %d, sink %d",
 			 audio_stream_get_frm_fmt(src_stream),
 			 audio_stream_get_frm_fmt(sink_stream));
 		ret = -EINVAL;
@@ -743,7 +743,7 @@ static int check_media_format(struct processing_module *mod)
 
 	if (audio_stream_get_rate(src_stream) != audio_stream_get_rate(sink_stream) ||
 	    sof_to_dax_sample_rate(audio_stream_get_rate(src_stream)) == DAX_RATE_UNSUPPORTED) {
-		comp_err(dev, "unsupported sample rate, source %d, sink %d",
+		LOG_ERR_COMP(dev, "unsupported sample rate, source %d, sink %d",
 			 audio_stream_get_rate(src_stream), audio_stream_get_rate(sink_stream));
 		ret = -EINVAL;
 	}
@@ -751,7 +751,7 @@ static int check_media_format(struct processing_module *mod)
 	if (audio_stream_get_channels(sink_stream) != 2 ||
 	    sof_to_dax_channels(audio_stream_get_channels(src_stream)) ==
 				DAX_CHANNLES_UNSUPPORTED) {
-		comp_err(dev, "unsupported number of channels, source %d, sink %d",
+		LOG_ERR_COMP(dev, "unsupported number of channels, source %d, sink %d",
 			 audio_stream_get_channels(src_stream),
 			 audio_stream_get_channels(sink_stream));
 		ret = -EINVAL;
@@ -760,7 +760,7 @@ static int check_media_format(struct processing_module *mod)
 	if (audio_stream_get_buffer_fmt(src_stream) != audio_stream_get_buffer_fmt(sink_stream) ||
 	    sof_to_dax_buffer_layout(audio_stream_get_buffer_fmt(src_stream)) ==
 				     DAX_BUFFER_LAYOUT_UNSUPPORTED) {
-		comp_err(dev, "unsupported buffer layout %d",
+		LOG_ERR_COMP(dev, "unsupported buffer layout %d",
 			 audio_stream_get_buffer_fmt(src_stream));
 		ret = -EINVAL;
 	}
@@ -788,7 +788,7 @@ static int check_media_format(struct processing_module *mod)
 		sof_to_dax_buffer_layout(audio_stream_get_buffer_fmt(sink_stream));
 	dax_ctx->output_media_format.bytes_per_sample = audio_stream_sample_bytes(sink_stream);
 
-	comp_info(dev, "format %d, sample rate %d, channels %d, data format %d",
+	LOG_INF_COMP(dev, "format %d, sample rate %d, channels %d, data format %d",
 		  dax_ctx->input_media_format.data_format,
 		  dax_ctx->input_media_format.sampling_rate,
 		  dax_ctx->input_media_format.num_channels,
@@ -806,7 +806,7 @@ static int sof_dax_prepare(struct processing_module *mod, struct sof_source **so
 	uint32_t ibs, obs;
 
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "unsupported number of buffers, in %d, out %d",
+		LOG_ERR_COMP(dev, "unsupported number of buffers, in %d, out %d",
 			 num_of_sources, num_of_sinks);
 		return -EINVAL;
 	}
@@ -831,18 +831,18 @@ static int sof_dax_prepare(struct processing_module *mod, struct sof_source **so
 		dax_ctx->input_media_format.bytes_per_sample;
 	obs = dax_ctx->period_bytes + dax_ctx->sof_period_bytes;
 	if (dax_buffer_alloc(mod, &dax_ctx->input_buffer, ibs) != 0) {
-		comp_err(dev, "allocate %u bytes failed for input", ibs);
+		LOG_ERR_COMP(dev, "allocate %u bytes failed for input", ibs);
 		ret = -ENOMEM;
 		goto err;
 	}
 	if (dax_buffer_alloc(mod, &dax_ctx->output_buffer, obs) != 0) {
-		comp_err(dev, "allocate %u bytes failed for output", obs);
+		LOG_ERR_COMP(dev, "allocate %u bytes failed for output", obs);
 		ret = -ENOMEM;
 		goto err;
 	}
 	memset(dax_ctx->output_buffer.addr, 0, dax_ctx->output_buffer.size);
 	dax_buffer_produce(&dax_ctx->output_buffer, dax_ctx->output_buffer.size);
-	comp_info(dev, "allocated: ibs %u, obs %u", ibs, obs);
+	LOG_INF_COMP(dev, "allocated: ibs %u, obs %u", ibs, obs);
 
 	dax_register_user(mod);
 	dax_check_and_update_instance(mod);
@@ -870,7 +870,7 @@ static int sof_dax_process(struct processing_module *mod, struct sof_source **so
 	int ret;
 
 	if (!adapter_data) {
-		comp_err(mod->dev, "invalid adapter data");
+		LOG_ERR_COMP(mod->dev, "invalid adapter data");
 		return -EINVAL;
 	}
 	dax_ctx = &adapter_data->dax_ctx;
@@ -899,7 +899,7 @@ static int sof_dax_process(struct processing_module *mod, struct sof_source **so
 			flag_process(adapter_data, DAX_ENABLE_MASK, DAX_FLAG_SET);
 		} else if (!dax_ctx->p_dax /* A new destruction */) {
 			set_enable(mod, 0);
-			comp_info(mod->dev, "falling back to pass-through mode.");
+			LOG_INF_COMP(mod->dev, "falling back to pass-through mode.");
 		}
 	}
 
@@ -972,7 +972,7 @@ static int sof_dax_set_configuration(struct processing_module *mod, uint32_t con
 			dax_param_id = DAX_PARAM_ID_CTC_ENABLE;
 			break;
 		default:
-			comp_err(dev, "unknown switch control %d", ctl->id);
+			LOG_ERR_COMP(dev, "unknown switch control %d", ctl->id);
 			return -EINVAL;
 		}
 		break;
@@ -990,7 +990,7 @@ static int sof_dax_set_configuration(struct processing_module *mod, uint32_t con
 			dax_param_id = DAX_PARAM_ID_OUT_DEVICE;
 			break;
 		default:
-			comp_err(dev, "unknown enum control %d", ctl->id);
+			LOG_ERR_COMP(dev, "unknown enum control %d", ctl->id);
 			return -EINVAL;
 		}
 		break;
@@ -998,7 +998,7 @@ static int sof_dax_set_configuration(struct processing_module *mod, uint32_t con
 		dax_param_id = DAX_PARAM_ID_TUNING_FILE;
 		break;
 	default:
-		comp_err(dev, "unsupported config id %u", config_id);
+		LOG_ERR_COMP(dev, "unsupported config id %u", config_id);
 		return -EINVAL;
 	}
 #else
@@ -1033,7 +1033,7 @@ static int sof_dax_set_configuration(struct processing_module *mod, uint32_t con
 			dax_param_id = DAX_PARAM_ID_CTC_ENABLE;
 			break;
 		default:
-			comp_err(dev, "unknown switch control %d", ctl->index);
+			LOG_ERR_COMP(dev, "unknown switch control %d", ctl->index);
 			return -EINVAL;
 		}
 		break;
@@ -1050,7 +1050,7 @@ static int sof_dax_set_configuration(struct processing_module *mod, uint32_t con
 			dax_param_id = DAX_PARAM_ID_OUT_DEVICE;
 			break;
 		default:
-			comp_err(dev, "unknown enum control %d", ctl->index);
+			LOG_ERR_COMP(dev, "unknown enum control %d", ctl->index);
 			return -EINVAL;
 		}
 		break;
@@ -1060,7 +1060,7 @@ static int sof_dax_set_configuration(struct processing_module *mod, uint32_t con
 		dax_param_id = DAX_PARAM_ID_TUNING_FILE;
 		break;
 	default:
-		comp_err(dev, "unsupported control cmd %d", ctl->cmd);
+		LOG_ERR_COMP(dev, "unsupported control cmd %d", ctl->cmd);
 		return -EINVAL;
 	}
 #endif
@@ -1118,8 +1118,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(dolby_dax_audio_processing_tr, SOF_UUID(dolby_dax_audio_processing_uuid),
-	       LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(dolby_dax_audio_processing_interface, dolby_dax_audio_processing_uuid,
 		       dolby_dax_audio_processing_tr);
 SOF_MODULE_INIT(dolby_dax_audio_processing,

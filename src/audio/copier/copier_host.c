@@ -7,7 +7,7 @@
 #include <rtos/alloc.h>
 #include <sof/lib/cold.h>
 #include <sof/tlv.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/lib/mailbox.h>
 #include "copier.h"
@@ -56,7 +56,7 @@ __cold static int add_to_fpi_sync_group(struct comp_dev *parent_dev,
 
 	if (group) {
 		if (group->period != sync_group->fpi_update_period_usec) {
-			comp_err(parent_dev, "incorrect period %u for group %u (currently %u)",
+			LOG_ERR_COMP(parent_dev, "incorrect period %u for group %u (currently %u)",
 				 group->id, group->period, sync_group->fpi_update_period_usec);
 			return -EINVAL;
 		}
@@ -71,7 +71,7 @@ __cold static int add_to_fpi_sync_group(struct comp_dev *parent_dev,
 				       SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
 				       sizeof(*group), 0);
 		if (!group) {
-			comp_err(parent_dev, "Failed to alloc memory for new group");
+			LOG_ERR_COMP(parent_dev, "Failed to alloc memory for new group");
 			return -ENOMEM;
 		}
 		memset(group, 0, sizeof(*group));
@@ -85,7 +85,7 @@ __cold static int add_to_fpi_sync_group(struct comp_dev *parent_dev,
 	hd->is_grouped = true;
 	hd->group_id = group->id;
 	hd->period_in_cycles = k_us_to_cyc_ceil64(group->period);
-	comp_dbg(parent_dev, "gtw added to group %u with period %u", group->id, group->period);
+	LOG_DBG_COMP(parent_dev, "gtw added to group %u with period %u", group->id, group->period);
 	return 0;
 }
 
@@ -118,7 +118,7 @@ __cold static int init_pipeline_reg(struct comp_dev *dev)
 
 	gateway_id = cd->config.gtw_cfg.node_id.f.v_index;
 	if (gateway_id >= IPC4_MAX_PIPELINE_REG_SLOTS) {
-		comp_err(dev, "gateway_id %u out of array bounds.", gateway_id);
+		LOG_ERR_COMP(dev, "gateway_id %u out of array bounds.", gateway_id);
 		return -EINVAL;
 	}
 
@@ -163,7 +163,7 @@ __cold int copier_host_create(struct processing_module *mod,
 					  &in_frame_fmt, &in_valid_fmt,
 					  copier_cfg->base.audio_fmt.s_type);
 	if (ret) {
-		comp_err(dev, "failed with input format: depth %d, valid %d, type %d",
+		LOG_ERR_COMP(dev, "failed with input format: depth %d, valid %d, type %d",
 			 copier_cfg->base.audio_fmt.depth,
 			 copier_cfg->base.audio_fmt.valid_bit_depth,
 			 copier_cfg->base.audio_fmt.s_type);
@@ -175,7 +175,7 @@ __cold int copier_host_create(struct processing_module *mod,
 					  &out_frame_fmt, &out_valid_fmt,
 					  copier_cfg->out_fmt.s_type);
 	if (ret) {
-		comp_err(dev, "failed with output format: depth %d, valid %d, type %d",
+		LOG_ERR_COMP(dev, "failed with output format: depth %d, valid %d, type %d",
 			 copier_cfg->out_fmt.depth, copier_cfg->out_fmt.valid_bit_depth,
 			 copier_cfg->out_fmt.s_type);
 		return ret;
@@ -192,7 +192,7 @@ __cold int copier_host_create(struct processing_module *mod,
 
 	ret = host_common_new(hd, dev, &ipc_host, config->id);
 	if (ret < 0) {
-		comp_err(dev, "copier: host new failed with exit");
+		LOG_ERR_COMP(dev, "copier: host new failed with exit");
 		goto e_data;
 	}
 #if CONFIG_HOST_DMA_STREAM_SYNCHRONIZATION
@@ -233,7 +233,7 @@ __cold int copier_host_create(struct processing_module *mod,
 				   &copier_cfg->out_fmt,
 				   ipc4_gtw_host, IPC4_DIRECTION(dir), DUMMY_CHMAP);
 	if (!cd->converter[IPC4_COPIER_GATEWAY_PIN]) {
-		comp_err(dev, "failed to get converter for host, dir %d", dir);
+		LOG_ERR_COMP(dev, "failed to get converter for host, dir %d", dir);
 		ret = -EINVAL;
 		goto e_conv;
 	}
@@ -292,7 +292,7 @@ void copier_host_dma_cb(struct comp_dev *dev, size_t bytes)
 	struct copier_data *cd = module_get_private_data(mod);
 	int ret, frames;
 
-	comp_dbg(dev, "%p", dev);
+	LOG_DBG_COMP(dev, "%p", dev);
 
 	/* update position */
 	host_common_update(cd->hd, dev, bytes);
@@ -310,7 +310,7 @@ void copier_host_dma_cb(struct comp_dev *dev, size_t bytes)
 
 		ret = apply_attenuation(dev, cd, cd->hd->local_buffer, frames);
 		if (ret < 0)
-			comp_dbg(dev, "apply attenuation failed! %d", ret);
+			LOG_DBG_COMP(dev, "apply attenuation failed! %d", ret);
 
 		buffer_stream_writeback(cd->hd->local_buffer, bytes);
 	}

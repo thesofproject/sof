@@ -20,7 +20,6 @@
 SOF_DEFINE_REG_UUID(cadence_codec);
 LOG_MODULE_DECLARE(cadence_codec, CONFIG_SOF_LOG_LEVEL);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(cadence_codec_tr, SOF_UUID(cadence_codec_uuid), LOG_LEVEL_INFO);
 
 int cadence_codec_resolve_api(struct processing_module *mod)
 {
@@ -55,7 +54,7 @@ static int cadence_configure_mp3_dec_params(struct processing_module *mod)
 		word_size = 24;
 		break;
 	default:
-		comp_err(dev, "Unsupported bit depth: %d", cd->base_cfg.audio_fmt.depth);
+		LOG_ERR_COMP(dev, "Unsupported bit depth: %d", cd->base_cfg.audio_fmt.depth);
 		return -EINVAL;
 	}
 
@@ -63,10 +62,10 @@ static int cadence_configure_mp3_dec_params(struct processing_module *mod)
 		 (void *)&word_size, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to apply config param word size: error: %#x", ret);
+			LOG_ERR_COMP(dev, "failed to apply config param word size: error: %#x", ret);
 			return ret;
 		}
-		comp_warn(dev, "applied param word size return code: %#x", ret);
+		LOG_WRN_COMP(dev, "applied param word size return code: %#x", ret);
 	}
 
 	return 0;
@@ -86,7 +85,7 @@ static int cadence_configure_mp3_enc_params(struct processing_module *mod)
 	switch (cd->base_cfg.audio_fmt.depth) {
 	case IPC4_DEPTH_24BIT:
 	case IPC4_DEPTH_32BIT:
-		comp_err(dev, "Unsupported bit depth: %d for MP3 encoder",
+		LOG_ERR_COMP(dev, "Unsupported bit depth: %d for MP3 encoder",
 			 cd->base_cfg.audio_fmt.depth);
 		return -EINVAL;
 	default:
@@ -97,10 +96,10 @@ static int cadence_configure_mp3_enc_params(struct processing_module *mod)
 		 (void *)&word_size, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to apply config param word size: error: %#x", ret);
+			LOG_ERR_COMP(dev, "failed to apply config param word size: error: %#x", ret);
 			return ret;
 		}
-		comp_warn(dev, "applied param word size return code: %#x", ret);
+		LOG_WRN_COMP(dev, "applied param word size return code: %#x", ret);
 	}
 
 	int num_channels = cd->base_cfg.audio_fmt.channels_count;
@@ -109,7 +108,7 @@ static int cadence_configure_mp3_enc_params(struct processing_module *mod)
 		 (void *)&num_channels, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to apply config num_channels: error: %#x", ret);
+			LOG_ERR_COMP(dev, "failed to apply config num_channels: error: %#x", ret);
 			return ret;
 		}
 	}
@@ -120,7 +119,7 @@ static int cadence_configure_mp3_enc_params(struct processing_module *mod)
 		 (void *)&sampling_freq, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to apply config sampling_frequency: error: %#x", ret);
+			LOG_ERR_COMP(dev, "failed to apply config sampling_frequency: error: %#x", ret);
 			return ret;
 		}
 	}
@@ -131,7 +130,7 @@ static int cadence_configure_mp3_enc_params(struct processing_module *mod)
 		 (void *)&bitrate, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to apply config bitrate: error: %#x", ret);
+			LOG_ERR_COMP(dev, "failed to apply config bitrate: error: %#x", ret);
 			return ret;
 		}
 	}
@@ -152,7 +151,7 @@ static int cadence_configure_aac_dec_params(struct processing_module *mod)
 	int ret;
 
 	if (!setup_cfg->avail) {
-		comp_err(dev, "No setup config available for AAC decoder");
+		LOG_ERR_COMP(dev, "No setup config available for AAC decoder");
 		return -EINVAL;
 	}
 
@@ -169,7 +168,7 @@ static int cadence_configure_aac_dec_params(struct processing_module *mod)
 		bitstream_format = XA_AACDEC_EBITSTREAM_TYPE_AAC_RAW;
 		break;
 	default:
-		comp_err(dev, "Unsupported AAC format: %d", codec_params->format);
+		LOG_ERR_COMP(dev, "Unsupported AAC format: %d", codec_params->format);
 		return -EINVAL;
 	}
 
@@ -183,7 +182,7 @@ static int cadence_configure_aac_dec_params(struct processing_module *mod)
 		word_size = 24;
 		break;
 	default:
-		comp_err(dev, "Unsupported bit depth: %d", cd->base_cfg.audio_fmt.depth);
+		LOG_ERR_COMP(dev, "Unsupported bit depth: %d", cd->base_cfg.audio_fmt.depth);
 		return -EINVAL;
 	}
 
@@ -191,21 +190,21 @@ static int cadence_configure_aac_dec_params(struct processing_module *mod)
 		 (void *)&word_size, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to apply config param word size: error: %#x", ret);
+			LOG_ERR_COMP(dev, "failed to apply config param word size: error: %#x", ret);
 			return ret;
 		}
-		comp_warn(dev, "applied param word size return code: %#x", ret);
+		LOG_WRN_COMP(dev, "applied param word size return code: %#x", ret);
 	}
 
 	API_CALL(cd, XA_API_CMD_SET_CONFIG_PARAM, XA_AACDEC_CONFIG_PARAM_EXTERNALBSFORMAT,
 		 (void *)&bitstream_format, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to apply config param bitstream format: error: %#x",
+			LOG_ERR_COMP(dev, "failed to apply config param bitstream format: error: %#x",
 				 ret);
 			return ret;
 		}
-		comp_warn(dev, "applied param bitstream format return code: %#x", ret);
+		LOG_WRN_COMP(dev, "applied param bitstream format return code: %#x", ret);
 	}
 
 	if (bitstream_format == XA_AACDEC_EBITSTREAM_TYPE_AAC_RAW) {
@@ -214,10 +213,10 @@ static int cadence_configure_aac_dec_params(struct processing_module *mod)
 			 XA_AACDEC_CONFIG_PARAM_EXTERNAL_SAMPLERATE, &sample_rate, ret);
 		if (ret != LIB_NO_ERROR) {
 			if (LIB_IS_FATAL_ERROR(ret)) {
-				comp_err(dev, "failed to apply external sample rate: error: %#x", ret);
+				LOG_ERR_COMP(dev, "failed to apply external sample rate: error: %#x", ret);
 				return ret;
 			}
-			comp_warn(dev, "applied external sample rate return code: %#x", ret);
+			LOG_WRN_COMP(dev, "applied external sample rate return code: %#x", ret);
 		}
 	}
 
@@ -229,7 +228,7 @@ static int cadence_configure_aac_dec_params(struct processing_module *mod)
 	if (cd->base_cfg.audio_fmt.channels_count == 1) {
 		cd->mono_sample_bytes = word_size == 16 ? sizeof(int16_t) : sizeof(int32_t);
 	} else if (cd->base_cfg.audio_fmt.channels_count != 2) {
-		comp_err(dev, "Unsupported number of channels: %u",
+		LOG_ERR_COMP(dev, "Unsupported number of channels: %u",
 			 cd->base_cfg.audio_fmt.channels_count);
 		return -EINVAL;
 	}
@@ -273,7 +272,7 @@ static int cadence_flac_dec_get_blocksize(struct processing_module *mod)
 					   cd->base_cfg.audio_fmt.sampling_frequency;
 
 	if (!max_blk || max_blk == CADENCE_FLAC_DEC_BLOCKSIZE_UNKNOWN) {
-		comp_dbg(dev, "FLAC max blocksize not provided, using %d",
+		LOG_DBG_COMP(dev, "FLAC max blocksize not provided, using %d",
 			  CADENCE_FLAC_DEC_DEFAULT_BLOCKSIZE);
 		return CADENCE_FLAC_DEC_DEFAULT_BLOCKSIZE;
 	}
@@ -281,11 +280,11 @@ static int cadence_flac_dec_get_blocksize(struct processing_module *mod)
 	if (max_blk < CADENCE_FLAC_DEC_MIN_BLOCKSIZE ||
 	    max_blk > (rate <= 48000 ? CADENCE_FLAC_DEC_MAX_BLOCKSIZE_48K :
 				       CADENCE_FLAC_DEC_MAX_BLOCKSIZE)) {
-		comp_err(dev, "Unsupported FLAC max blocksize %u at %u Hz", max_blk, rate);
+		LOG_ERR_COMP(dev, "Unsupported FLAC max blocksize %u at %u Hz", max_blk, rate);
 		return -EINVAL;
 	}
 
-	comp_dbg(dev, "FLAC max blocksize %u", max_blk);
+	LOG_DBG_COMP(dev, "FLAC max blocksize %u", max_blk);
 	return max_blk;
 }
 
@@ -314,10 +313,10 @@ static int cadence_configure_flac_dec_params(struct processing_module *mod)
 		 (void *)&input_framesize, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to set input framesize: %#x", ret);
+			LOG_ERR_COMP(dev, "failed to set input framesize: %#x", ret);
 			return ret;
 		}
-		comp_warn(dev, "applied param input framesize return code: %#x", ret);
+		LOG_WRN_COMP(dev, "applied param input framesize return code: %#x", ret);
 	}
 
 	/*
@@ -328,10 +327,10 @@ static int cadence_configure_flac_dec_params(struct processing_module *mod)
 		 (void *)&channels, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to set channels: %#x", ret);
+			LOG_ERR_COMP(dev, "failed to set channels: %#x", ret);
 			return ret;
 		}
-		comp_warn(dev, "applied param channels return code: %#x", ret);
+		LOG_WRN_COMP(dev, "applied param channels return code: %#x", ret);
 	}
 
 	/* Configure output block size to limit memory allocation */
@@ -339,10 +338,10 @@ static int cadence_configure_flac_dec_params(struct processing_module *mod)
 		 (void *)&output_blocksize, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to set output blocksize: %#x", ret);
+			LOG_ERR_COMP(dev, "failed to set output blocksize: %#x", ret);
 			return ret;
 		}
-		comp_warn(dev, "applied param output blocksize return code: %#x", ret);
+		LOG_WRN_COMP(dev, "applied param output blocksize return code: %#x", ret);
 	}
 
 	/* FLAC decoder module supports 16bit, 24 bits, or 32 bits for bits per sample */
@@ -355,7 +354,7 @@ static int cadence_configure_flac_dec_params(struct processing_module *mod)
 		bits_per_sample = 24;
 		break;
 	default:
-		comp_err(dev, "Unsupported bit depth: %d", cd->base_cfg.audio_fmt.depth);
+		LOG_ERR_COMP(dev, "Unsupported bit depth: %d", cd->base_cfg.audio_fmt.depth);
 		return -EINVAL;
 	}
 
@@ -363,10 +362,10 @@ static int cadence_configure_flac_dec_params(struct processing_module *mod)
 		 (void *)&bits_per_sample, ret);
 	if (ret != LIB_NO_ERROR) {
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "failed to set bits per sample: %#x", ret);
+			LOG_ERR_COMP(dev, "failed to set bits per sample: %#x", ret);
 			return ret;
 		}
-		comp_warn(dev, "applied param bits per sample return code: %#x", ret);
+		LOG_WRN_COMP(dev, "applied param bits per sample return code: %#x", ret);
 	}
 
 	return 0;
@@ -395,7 +394,7 @@ static int cadence_configure_codec_params(struct processing_module *mod)
 		break;
 	}
 
-	comp_err(mod->dev, "Unsupported codec API ID: %u", cd->api_id);
+	LOG_ERR_COMP(mod->dev, "Unsupported codec API ID: %u", cd->api_id);
 	return -EINVAL;
 }
 
@@ -436,18 +435,18 @@ static int cadence_codec_init(struct processing_module *mod)
 	int mem_tabs_size;
 	int ret;
 
-	comp_dbg(dev, "cadence_codec_init() start");
+	LOG_DBG_COMP(dev, "cadence_codec_init() start");
 
 	cd = mod_zalloc(mod, sizeof(struct cadence_codec_data));
 	if (!cd) {
-		comp_err(dev, "failed to allocate memory for cadence codec data");
+		LOG_ERR_COMP(dev, "failed to allocate memory for cadence codec data");
 		return -ENOMEM;
 	}
 
 	codec->private = cd;
 	cd->msg = cadence_codec_notification_init(mod);
 	if (!cd->msg) {
-		comp_err(dev, "failed to allocate IPC notification template");
+		LOG_ERR_COMP(dev, "failed to allocate IPC notification template");
 		ret = -ENOMEM;
 		goto free_cd;
 	}
@@ -466,7 +465,7 @@ static int cadence_codec_init(struct processing_module *mod)
 		 * direction word; validate the size up front before using it
 		 */
 		if (size < (int)(sizeof(struct snd_codec) + sizeof(uint32_t))) {
-			comp_err(dev, "setup config too small: %d", size);
+			LOG_ERR_COMP(dev, "setup config too small: %d", size);
 			ret = -EINVAL;
 			goto free_cd;
 		}
@@ -476,7 +475,7 @@ static int cadence_codec_init(struct processing_module *mod)
 		/* allocate memory for set up config (codec params) */
 		setup_cfg->data = mod_alloc(mod, size);
 		if (!setup_cfg->data) {
-			comp_err(dev, "failed to alloc setup config");
+			LOG_ERR_COMP(dev, "failed to alloc setup config");
 			ret = -ENOMEM;
 			goto free_notification;
 		}
@@ -484,7 +483,7 @@ static int cadence_codec_init(struct processing_module *mod)
 		setup_cfg->size = size;
 		ret = memcpy_s(setup_cfg->data, size, ext_data->module_data, size);
 		if (ret) {
-			comp_err(dev, "failed to copy setup config %d", ret);
+			LOG_ERR_COMP(dev, "failed to copy setup config %d", ret);
 			goto free_cfg;
 		}
 		setup_cfg->avail = true;
@@ -498,7 +497,7 @@ static int cadence_codec_init(struct processing_module *mod)
 		       sizeof(direction));
 		cd->direction = direction;
 
-		comp_info(dev, "codec direction set to %u", cd->direction);
+		LOG_INF_COMP(dev, "codec direction set to %u", cd->direction);
 	}
 
 	ret = cadence_init_codec_object(mod);
@@ -512,31 +511,31 @@ static int cadence_codec_init(struct processing_module *mod)
 	/* Allocate memory for the codec */
 	API_CALL(cd, XA_API_CMD_GET_MEMTABS_SIZE, 0, &mem_tabs_size, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to get memtabs size", ret);
+		LOG_ERR_COMP(dev, "error %x: failed to get memtabs size", ret);
 		goto free_cfg;
 	}
 
 	cd->mem_tabs = mod_alloc(mod, mem_tabs_size);
 	if (!cd->mem_tabs) {
-		comp_err(dev, "failed to allocate space for memtabs");
+		LOG_ERR_COMP(dev, "failed to allocate space for memtabs");
 		goto free_cfg;
 	}
 
-	comp_dbg(dev, "allocated %d bytes for memtabs", mem_tabs_size);
+	LOG_DBG_COMP(dev, "allocated %d bytes for memtabs", mem_tabs_size);
 
 	API_CALL(cd, XA_API_CMD_SET_MEMTABS_PTR, 0, cd->mem_tabs, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to set memtabs", ret);
+		LOG_ERR_COMP(dev, "error %x: failed to set memtabs", ret);
 		goto free;
 	}
 
 	ret = cadence_codec_init_memory_tables(mod);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to init memory tables", ret);
+		LOG_ERR_COMP(dev, "error %x: failed to init memory tables", ret);
 		goto free;
 	}
 
-	comp_dbg(dev, "cadence_codec_init() done");
+	LOG_DBG_COMP(dev, "cadence_codec_init() done");
 
 	return 0;
 free:
@@ -570,7 +569,7 @@ int cadence_codec_apply_config(struct processing_module *mod)
 	size = cfg->size;
 
 	if (!size) {
-		comp_err(dev, "error: no data available in config to apply");
+		LOG_ERR_COMP(dev, "error: no data available in config to apply");
 		return -EIO;
 	}
 
@@ -585,11 +584,11 @@ static int cadence_codec_prepare(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	struct module_data *codec = &mod->priv;
 
-	comp_dbg(dev, "cadence_codec_prepare() start");
+	LOG_DBG_COMP(dev, "cadence_codec_prepare() start");
 
 	ret = cadence_codec_apply_config(mod);
 	if (ret) {
-		comp_err(dev, "failed to apply config error %x:", ret);
+		LOG_ERR_COMP(dev, "failed to apply config error %x:", ret);
 		return ret;
 	}
 
@@ -608,7 +607,7 @@ static int cadence_codec_prepare(struct processing_module *mod,
 	API_CALL(cd, XA_API_CMD_INIT, XA_CMD_TYPE_INIT_DONE_QUERY,
 		 &codec->mpd.init_done, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "failed to get lib init status error %x:", ret);
+		LOG_ERR_COMP(dev, "failed to get lib init status error %x:", ret);
 		return ret;
 	}
 #endif
@@ -616,13 +615,13 @@ static int cadence_codec_prepare(struct processing_module *mod,
 	/* set the period based on the minimum required input data size */
 	dev->period = 1000000ULL * codec->mpd.in_buff_size /
 			      (source_get_frame_bytes(sources[0]) * source_get_rate(sources[0]));
-	comp_dbg(dev, "period set to %u usec", dev->period);
+	LOG_DBG_COMP(dev, "period set to %u usec", dev->period);
 
 	/* align down period to LL cycle time */
 	dev->period /= LL_TIMER_PERIOD_US;
 	dev->period *= LL_TIMER_PERIOD_US;
 
-	comp_dbg(dev, "cadence_codec_prepare() done");
+	LOG_DBG_COMP(dev, "cadence_codec_prepare() done");
 	return 0;
 }
 
@@ -702,7 +701,7 @@ static int cadence_flac_dec_check_output(struct processing_module *mod)
 	API_CALL(cd, XA_API_CMD_GET_CONFIG_PARAM, XA_FLAC_DEC_CONFIG_PARAM_BITS_PER_SAMPLE,
 		 &bps, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "failed to get bits per sample: %#x", ret);
+		LOG_ERR_COMP(dev, "failed to get bits per sample: %#x", ret);
 		return -EINVAL;
 	}
 
@@ -722,11 +721,11 @@ static int cadence_flac_dec_check_output(struct processing_module *mod)
 	}
 
 	if (!ret) {
-		comp_err(dev, "Unsupported %d bit FLAC stream for %u bit output", bps, depth);
+		LOG_ERR_COMP(dev, "Unsupported %d bit FLAC stream for %u bit output", bps, depth);
 		return -EINVAL;
 	}
 
-	comp_info(dev, "%d bit FLAC stream, %u bit output, output buffer %u bytes",
+	LOG_INF_COMP(dev, "%d bit FLAC stream, %u bit output, output buffer %u bytes",
 		  bps, depth, mod->priv.mpd.out_buff_size);
 	cd->flac_bps = bps;
 
@@ -834,7 +833,7 @@ static int cadence_codec_fail(struct processing_module *mod, int ret)
 {
 	struct cadence_codec_data *cd = module_get_private_data(mod);
 
-	comp_err(mod->dev, "codec error %#x, stop decoding the stream", ret);
+	LOG_ERR_COMP(mod->dev, "codec error %#x, stop decoding the stream", ret);
 	cd->failed = true;
 
 	return ret;
@@ -893,7 +892,7 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 		ret = source_get_data(sources[0], input_size, &src_ptr,
 				      (const void **)&source_buffer_start, &src_bytes);
 		if (ret) {
-			comp_err(dev, "cannot get data from source buffer");
+			LOG_ERR_COMP(dev, "cannot get data from source buffer");
 			return ret;
 		}
 
@@ -937,7 +936,7 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 		ret = source_get_data(sources[0], input_size, &src_ptr, &source_buffer_start,
 				      &src_bytes);
 		if (ret) {
-			comp_err(dev, "cannot get data from source buffer");
+			LOG_ERR_COMP(dev, "cannot get data from source buffer");
 			return ret;
 		}
 
@@ -949,7 +948,7 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 	if (!cd->stream_end && cadence_raw_aac_input_is_padding(mod))
 		codec->mpd.avail = 0;
 
-	comp_dbg(dev, "cadence_codec_process() start");
+	LOG_DBG_COMP(dev, "cadence_codec_process() start");
 
 	ret = cadence_codec_process_data(mod, NULL);
 	if (ret) {
@@ -972,7 +971,7 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 	ret = sink_get_buffer(sinks[0], codec->mpd.produced, &sink_ptr, &sink_buffer_start,
 			      &sink_bytes);
 	if (ret) {
-		comp_err(dev, "cannot get sink buffer");
+		LOG_ERR_COMP(dev, "cannot get sink buffer");
 		source_release_data(sources[0], 0);
 		return ret;
 	}
@@ -988,7 +987,7 @@ static int cadence_codec_process(struct processing_module *mod, struct sof_sourc
 	codec->mpd.consumed = 0;
 	codec->mpd.produced = 0;
 
-	comp_dbg(dev, "cadence_codec_process() done");
+	LOG_DBG_COMP(dev, "cadence_codec_process() done");
 
 	return 0;
 }
@@ -1013,29 +1012,29 @@ static int cadence_handle_compr_ctrl(struct processing_module *mod, const uint8_
 		param = (const struct module_param *)data;
 
 		if (param->size < sizeof(*param) || param->size > size) {
-			comp_err(dev, "invalid stream control size %u, %zu bytes left",
+			LOG_ERR_COMP(dev, "invalid stream control size %u, %zu bytes left",
 				 param->size, size);
 			return -EINVAL;
 		}
 
 		if (!sof_compr_ctrl_is_ctrl(param->id)) {
-			comp_warn(dev, "skipping non stream control %#x", param->id);
+			LOG_WRN_COMP(dev, "skipping non stream control %#x", param->id);
 		} else {
 			switch (sof_compr_ctrl_get_ctrl(param->id)) {
 			case SOF_COMPR_CTRL_STREAM_END:
 				if (param->size < sizeof(*param) + sizeof(cd->stream_end)) {
-					comp_err(dev, "invalid stream end size %u", param->size);
+					LOG_ERR_COMP(dev, "invalid stream end size %u", param->size);
 					return -EINVAL;
 				}
 
 				memcpy_s(&cd->stream_end, sizeof(cd->stream_end), param->data,
 					 sizeof(cd->stream_end));
-				comp_info(dev, "stream end %u, position %u",
+				LOG_INF_COMP(dev, "stream end %u, position %u",
 					  (uint32_t)cd->stream_end,
 					  (uint32_t)cd->stream_pos);
 				break;
 			default:
-				comp_warn(dev, "unknown stream control %#x", param->id);
+				LOG_WRN_COMP(dev, "unknown stream control %#x", param->id);
 				break;
 			}
 		}

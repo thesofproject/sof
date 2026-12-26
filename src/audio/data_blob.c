@@ -70,14 +70,14 @@ void *comp_get_data_blob(struct comp_data_blob_handler *blob_handler,
 {
 	assert(blob_handler);
 
-	comp_dbg(blob_handler->dev, "comp_get_data_blob()");
+	LOG_DBG_COMP(blob_handler->dev, "comp_get_data_blob()");
 
 	if (size)
 		*size = 0;
 
 	/* Function returns new data blob if available */
 	if (comp_is_new_data_blob_available(blob_handler)) {
-		comp_dbg(blob_handler->dev, "new data available");
+		LOG_DBG_COMP(blob_handler->dev, "new data available");
 
 		/* Free "old" data blob and set data to data_new pointer */
 		blob_handler->free(blob_handler, blob_handler->data);
@@ -100,7 +100,7 @@ void *comp_get_data_blob(struct comp_data_blob_handler *blob_handler,
 		 * data blob it means that component hasn't got any config yet.
 		 * Function returns NULL in that case.
 		 */
-		comp_warn(blob_handler->dev, "blob_handler->data is not set.");
+		LOG_WRN_COMP(blob_handler->dev, "blob_handler->data is not set.");
 	}
 
 	if (size)
@@ -115,7 +115,7 @@ bool comp_is_new_data_blob_available(struct comp_data_blob_handler
 {
 	assert(blob_handler);
 
-	comp_dbg(blob_handler->dev, "entry");
+	LOG_DBG_COMP(blob_handler->dev, "entry");
 
 	/* New data blob is available when new data blob is allocated (data_new
 	 * is not NULL), and the component has received all required chunks of data
@@ -152,7 +152,7 @@ __cold int comp_init_data_blob(struct comp_data_blob_handler *blob_handler,
 	/* Data blob allocation */
 	blob_handler->data = blob_handler->alloc(blob_handler, size);
 	if (!blob_handler->data) {
-		comp_err(blob_handler->dev, "model->data allocation failed");
+		LOG_ERR_COMP(blob_handler->dev, "model->data allocation failed");
 		return -ENOMEM;
 	}
 
@@ -194,25 +194,25 @@ __cold int comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 
 #if CONFIG_IPC_MAJOR_3
 	if (cdata->cmd != SOF_CTRL_CMD_BINARY) {
-		comp_err(blob_handler->dev, "illegal control command");
+		LOG_ERR_COMP(blob_handler->dev, "illegal control command");
 		return -EINVAL;
 	}
 #endif
 
-	comp_dbg(blob_handler->dev, "pos = %d, fragment size = %zu",
+	LOG_DBG_COMP(blob_handler->dev, "pos = %d, fragment size = %zu",
 		 pos, fragment_size);
 
 	/* Check that there is no work-in-progress previous request */
 	if (blob_handler->data_new &&
 	    (pos == MODULE_CFG_FRAGMENT_FIRST || pos == MODULE_CFG_FRAGMENT_SINGLE)) {
-		comp_err(blob_handler->dev, "busy with previous request");
+		LOG_ERR_COMP(blob_handler->dev, "busy with previous request");
 		return -EBUSY;
 	}
 
 	/* In single blob mode the component can not be reconfigured if the component is active.
 	 */
 	if (blob_handler->single_blob && blob_handler->dev->state == COMP_STATE_ACTIVE) {
-		comp_err(blob_handler->dev, "on the fly updates forbidden in single blob mode");
+		LOG_ERR_COMP(blob_handler->dev, "on the fly updates forbidden in single blob mode");
 		return -EBUSY;
 	}
 
@@ -252,7 +252,7 @@ __cold int comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 		if (!blob_handler->data_new) {
 			blob_handler->data_new = blob_handler->alloc(blob_handler, data_offset_size);
 			if (!blob_handler->data_new) {
-				comp_err(blob_handler->dev, "blob_handler->data_new allocation failed.");
+				LOG_ERR_COMP(blob_handler->dev, "blob_handler->data_new allocation failed.");
 				return -ENOMEM;
 			}
 		}
@@ -264,7 +264,7 @@ __cold int comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 
 	/* return an error in case when we do not have allocated memory for model data */
 	if (!blob_handler->data_new) {
-		comp_err(blob_handler->dev, "buffer not allocated");
+		LOG_ERR_COMP(blob_handler->dev, "buffer not allocated");
 		return -ENOMEM;
 	}
 
@@ -272,20 +272,20 @@ __cold int comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 		       blob_handler->new_data_size - blob_handler->data_pos,
 		       fragment, fragment_size);
 	if (ret) {
-		comp_err(blob_handler->dev, "failed to copy fragment");
+		LOG_ERR_COMP(blob_handler->dev, "failed to copy fragment");
 		return ret;
 	}
 
 	blob_handler->data_pos += fragment_size;
 
 	if (pos == MODULE_CFG_FRAGMENT_SINGLE || pos == MODULE_CFG_FRAGMENT_LAST) {
-		comp_dbg(blob_handler->dev, "final package received");
+		LOG_DBG_COMP(blob_handler->dev, "final package received");
 		if (blob_handler->validator) {
-			comp_dbg(blob_handler->dev, "validating new data...");
+			LOG_DBG_COMP(blob_handler->dev, "validating new data...");
 			ret = blob_handler->validator(blob_handler->dev, blob_handler->data_new,
 						      blob_handler->new_data_size);
 			if (ret < 0) {
-				comp_err(blob_handler->dev, "new data is invalid! discarding it...");
+				LOG_ERR_COMP(blob_handler->dev, "new data is invalid! discarding it...");
 				blob_handler->free(blob_handler, blob_handler->data_new);
 				blob_handler->data_new = NULL;
 				return ret;
@@ -337,7 +337,7 @@ __cold int ipc4_comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 
 	assert(blob_handler);
 
-	comp_dbg(blob_handler->dev,
+	LOG_DBG_COMP(blob_handler->dev,
 		 "data_offset = %d",
 		 data_offset);
 
@@ -345,7 +345,7 @@ __cold int ipc4_comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 	 * overwriting new_data_size defeats the memcpy_s bound (heap overflow).
 	 */
 	if (blob_handler->data_new && first_block) {
-		comp_err(blob_handler->dev, "busy with previous request");
+		LOG_ERR_COMP(blob_handler->dev, "busy with previous request");
 		return -EBUSY;
 	}
 
@@ -371,7 +371,7 @@ __cold int ipc4_comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 				blob_handler->alloc(blob_handler, data_offset);
 
 			if (!blob_handler->data_new) {
-				comp_err(blob_handler->dev,
+				LOG_ERR_COMP(blob_handler->dev,
 					 "blob_handler allocation failed!");
 				return -ENOMEM;
 			}
@@ -386,7 +386,7 @@ __cold int ipc4_comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 		ret = memcpy_s((char *)blob_handler->data_new,
 			       blob_handler->new_data_size, data, valid_data_size);
 		if (ret) {
-			comp_err(blob_handler->dev, "failed to copy fragment");
+			LOG_ERR_COMP(blob_handler->dev, "failed to copy fragment");
 			blob_handler->free(blob_handler, blob_handler->data_new);
 			blob_handler->data_new = NULL;
 			blob_handler->new_data_size = 0;
@@ -401,13 +401,13 @@ __cold int ipc4_comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 		 * model data
 		 */
 		if (!blob_handler->data_new) {
-			comp_err(blob_handler->dev,
+			LOG_ERR_COMP(blob_handler->dev,
 				 "Buffer not allocated!");
 			return -ENOMEM;
 		}
 
 		if (blob_handler->data_pos != data_offset) {
-			comp_err(blob_handler->dev,
+			LOG_ERR_COMP(blob_handler->dev,
 				 "Wrong data offset received!");
 			return -EINVAL;
 		}
@@ -421,7 +421,7 @@ __cold int ipc4_comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 			       blob_handler->new_data_size - data_offset,
 			       data, valid_data_size);
 		if (ret) {
-			comp_err(blob_handler->dev, "failed to copy fragment");
+			LOG_ERR_COMP(blob_handler->dev, "failed to copy fragment");
 			blob_handler->free(blob_handler, blob_handler->data_new);
 			blob_handler->data_new = NULL;
 			blob_handler->new_data_size = 0;
@@ -434,7 +434,7 @@ __cold int ipc4_comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 	}
 
 	if (last_block) {
-		comp_dbg(blob_handler->dev,
+		LOG_DBG_COMP(blob_handler->dev,
 			 "final package received");
 
 		/* If component state is READY we can omit old
@@ -479,13 +479,13 @@ __cold int comp_data_blob_set_cmd(struct comp_data_blob_handler *blob_handler,
 
 	assert(blob_handler);
 
-	comp_dbg(blob_handler->dev, "msg_index = %d, num_elems = %d, remaining = %d ",
+	LOG_DBG_COMP(blob_handler->dev, "msg_index = %d, num_elems = %d, remaining = %d ",
 		 cdata->msg_index, cdata->num_elems,
 		 cdata->elems_remaining);
 
 	/* Check that there is no work-in-progress previous request */
 	if (blob_handler->data_new && cdata->msg_index == 0) {
-		comp_err(blob_handler->dev, "busy with previous request");
+		LOG_ERR_COMP(blob_handler->dev, "busy with previous request");
 		return -EBUSY;
 	}
 
@@ -494,7 +494,7 @@ __cold int comp_data_blob_set_cmd(struct comp_data_blob_handler *blob_handler,
 	 */
 	if (blob_handler->single_blob &&
 	    blob_handler->dev->state == COMP_STATE_ACTIVE) {
-		comp_err(blob_handler->dev, "on the fly updates forbidden in single blob mode");
+		LOG_ERR_COMP(blob_handler->dev, "on the fly updates forbidden in single blob mode");
 		return -EBUSY;
 	}
 
@@ -535,7 +535,7 @@ __cold int comp_data_blob_set_cmd(struct comp_data_blob_handler *blob_handler,
 			blob_handler->data_new =
 				blob_handler->alloc(blob_handler, cdata->data->size);
 			if (!blob_handler->data_new) {
-				comp_err(blob_handler->dev, "blob_handler->data_new allocation failed.");
+				LOG_ERR_COMP(blob_handler->dev, "blob_handler->data_new allocation failed.");
 				return -ENOMEM;
 			}
 		}
@@ -549,7 +549,7 @@ __cold int comp_data_blob_set_cmd(struct comp_data_blob_handler *blob_handler,
 	 * model data
 	 */
 	if (!blob_handler->data_new) {
-		comp_err(blob_handler->dev, "buffer not allocated");
+		LOG_ERR_COMP(blob_handler->dev, "buffer not allocated");
 		return -ENOMEM;
 	}
 
@@ -557,7 +557,7 @@ __cold int comp_data_blob_set_cmd(struct comp_data_blob_handler *blob_handler,
 		       blob_handler->new_data_size - blob_handler->data_pos,
 		       cdata->data->data, cdata->num_elems);
 	if (ret) {
-		comp_err(blob_handler->dev, "memcpy_s failed with error %d", ret);
+		LOG_ERR_COMP(blob_handler->dev, "memcpy_s failed with error %d", ret);
 		blob_handler->free(blob_handler, blob_handler->data_new);
 		blob_handler->data_new = NULL;
 		blob_handler->new_data_size = 0;
@@ -569,14 +569,14 @@ __cold int comp_data_blob_set_cmd(struct comp_data_blob_handler *blob_handler,
 	blob_handler->data_pos += cdata->num_elems;
 
 	if (!cdata->elems_remaining) {
-		comp_dbg(blob_handler->dev, "final package received");
+		LOG_DBG_COMP(blob_handler->dev, "final package received");
 
 		if (blob_handler->validator) {
-			comp_dbg(blob_handler->dev, "validating new data blob");
+			LOG_DBG_COMP(blob_handler->dev, "validating new data blob");
 			ret = blob_handler->validator(blob_handler->dev, blob_handler->data_new,
 						      blob_handler->new_data_size);
 			if (ret < 0) {
-				comp_err(blob_handler->dev, "new data blob invalid, discarding");
+				LOG_ERR_COMP(blob_handler->dev, "new data blob invalid, discarding");
 				blob_handler->free(blob_handler, blob_handler->data_new);
 				blob_handler->data_new = NULL;
 				return ret;
@@ -625,11 +625,11 @@ __cold int comp_data_blob_get_cmd(struct comp_data_blob_handler *blob_handler,
 	assert(blob_handler);
 
 	if (cdata->cmd != SOF_CTRL_CMD_BINARY) {
-		comp_err(blob_handler->dev, "comp_data_blob_set_cmd(), illegal control command");
+		LOG_ERR_COMP(blob_handler->dev, "comp_data_blob_set_cmd(), illegal control command");
 		return -EINVAL;
 	}
 
-	comp_dbg(blob_handler->dev, "msg_index = %d, num_elems = %d, remaining = %d ",
+	LOG_DBG_COMP(blob_handler->dev, "msg_index = %d, num_elems = %d, remaining = %d ",
 		 cdata->msg_index, cdata->num_elems,
 		 cdata->elems_remaining);
 
@@ -638,7 +638,7 @@ __cold int comp_data_blob_get_cmd(struct comp_data_blob_handler *blob_handler,
 		/* reset data_pos variable in case of copying first element */
 		if (!cdata->msg_index) {
 			blob_handler->data_pos = 0;
-			comp_dbg(blob_handler->dev, "model data_size = 0x%x",
+			LOG_DBG_COMP(blob_handler->dev, "model data_size = 0x%x",
 				 blob_handler->data_size);
 		}
 
@@ -646,7 +646,7 @@ __cold int comp_data_blob_get_cmd(struct comp_data_blob_handler *blob_handler,
 		 * required size
 		 */
 		if (cdata->num_elems > size) {
-			comp_err(blob_handler->dev, "invalid cdata->num_elems %d",
+			LOG_ERR_COMP(blob_handler->dev, "invalid cdata->num_elems %d",
 				 cdata->num_elems);
 			return -EINVAL;
 		}
@@ -656,7 +656,7 @@ __cold int comp_data_blob_get_cmd(struct comp_data_blob_handler *blob_handler,
 		 */
 		if (blob_handler->data_pos >= blob_handler->data_size ||
 		    cdata->num_elems > blob_handler->data_size - blob_handler->data_pos) {
-			comp_err(blob_handler->dev,
+			LOG_ERR_COMP(blob_handler->dev,
 				 "out of bounds read: pos %u elems %u size %u",
 				 blob_handler->data_pos, cdata->num_elems,
 				 blob_handler->data_size);
@@ -673,7 +673,7 @@ __cold int comp_data_blob_get_cmd(struct comp_data_blob_handler *blob_handler,
 		cdata->data->size = blob_handler->data_size;
 		blob_handler->data_pos += cdata->num_elems;
 	} else {
-		comp_warn(blob_handler->dev, "model->data not allocated yet.");
+		LOG_WRN_COMP(blob_handler->dev, "model->data not allocated yet.");
 		cdata->data->abi = SOF_ABI_VERSION;
 		cdata->data->size = 0;
 	}
@@ -710,7 +710,7 @@ comp_data_blob_handler_new_ext(struct comp_dev *dev, bool single_blob,
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (dev->mod)
 		handler = sof_ctx_alloc(dev->mod->priv.resources.alloc, 0,
