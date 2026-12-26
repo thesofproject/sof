@@ -17,7 +17,7 @@
 #include <sof/common.h>
 #include <sof/list.h>
 #include <rtos/task.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <errno.h>
 #include <stddef.h>

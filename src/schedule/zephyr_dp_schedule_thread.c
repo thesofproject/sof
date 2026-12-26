@@ -16,7 +16,7 @@
 #include <sof/list.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/schedule/dp_schedule.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/schedule/schedule.h>
 
 #include <zephyr/kernel.h>

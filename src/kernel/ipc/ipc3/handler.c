@@ -33,7 +33,7 @@
 #include <sof/kernel/platform.h>
 #include <rtos/string.h>
 #include <rtos/string_macro.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/dai.h>
 #include <ipc/debug.h>

@@ -23,7 +23,6 @@ LOG_MODULE_REGISTER(ll_schedule, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(zll_sched);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(ll_tr, SOF_UUID(zll_sched_uuid), LOG_LEVEL_INFO);
 
 /* The scheduler syscalls and access grants, which run in kernel mode, are in
  * src/kernel/schedule/zephyr_ll-kernel.c

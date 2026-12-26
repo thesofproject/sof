@@ -8,7 +8,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/format.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/lib/uuid.h>
 #include <sof/common.h>
 #include <rtos/alloc.h>

@@ -36,7 +36,7 @@
 #include <sof/kernel/platform.h>
 #include <rtos/spinlock.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sys/types.h>
 #include <ipc/topology.h>
 #include <user/trace.h>

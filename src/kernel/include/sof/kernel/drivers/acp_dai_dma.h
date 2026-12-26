@@ -13,7 +13,7 @@
 #include <ipc/dai-amd.h>
 #include <sof/lib/dai.h>
 #include <rtos/bit.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 
 #if CONFIG_AMD_BT

@@ -19,7 +19,7 @@
 #include <sof/schedule/twb_schedule.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/header.h>
 #include <ipc/info.h>
 #include <kernel/abi.h>

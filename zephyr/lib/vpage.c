@@ -9,6 +9,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/check.h>
+#include <sof/common.h>
 #include <sof/lib/cold.h>
 #include <sof/kernel/lib/regions_mm.h>
 #include <sof/kernel/lib/vpage.h>

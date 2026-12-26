@@ -27,7 +27,7 @@
 #include <sof/math/numbers.h>
 #include <rtos/spinlock.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <user/trace.h>
@@ -44,12 +44,9 @@
 struct comp_dev;
 struct buffer_cb_transact;
 
-/** \name Trace macros
+/** \name Logging macros
  *  @{
  */
-
-/* buffer tracing */
-extern struct tr_ctx buffer_tr;
 
 /** \brief Retrieves subid (comp id) from the buffer */
 #define buf_get_id(buf_ptr) ((buf_ptr)->stream.runtime_stream_params.id)
@@ -75,12 +72,6 @@ extern struct tr_ctx buffer_tr;
 #define LOG_DBG_BUF(buf_ptr, fmt, ...) \
 	LOG_DBG(__BUF_FMT fmt, buffer_pipeline_id(buf_ptr), \
 		buf_get_id(buf_ptr), ##__VA_ARGS__)
-
-/* Legacy transition aliases (to be removed once all callers migrate to LOG_*_BUF) */
-#define buf_err(buf_ptr, __e, ...) LOG_ERR_BUF(buf_ptr, __e, ##__VA_ARGS__)
-#define buf_warn(buf_ptr, __e, ...) LOG_WRN_BUF(buf_ptr, __e, ##__VA_ARGS__)
-#define buf_info(buf_ptr, __e, ...) LOG_INF_BUF(buf_ptr, __e, ##__VA_ARGS__)
-#define buf_dbg(buf_ptr, __e, ...) LOG_DBG_BUF(buf_ptr, __e, ##__VA_ARGS__)
 
 /** @}*/
 

@@ -8,7 +8,7 @@
 
  /* Include Files */
 #include <sof/audio/format.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/math/power.h>
 
 #include <sof/lib/uuid.h>

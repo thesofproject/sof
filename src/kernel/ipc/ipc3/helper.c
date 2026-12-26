@@ -32,7 +32,6 @@
 
 LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 
-extern struct tr_ctx comp_tr;
 
 /**
  * Retrieves component config data from component ipc.

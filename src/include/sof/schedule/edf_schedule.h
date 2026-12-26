@@ -20,7 +20,7 @@
 #define __SOF_SCHEDULE_EDF_SCHEDULE_H__
 
 #include <rtos/task.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <stdint.h>
 

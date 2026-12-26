@@ -25,7 +25,7 @@
 #include <sof/kernel/llext_manager.h>
 #include <sof/math/numbers.h>
 #include <sof/tlv.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc4/error_status.h>
 #include <ipc/header.h>
 #include <ipc4/module.h>
@@ -270,7 +270,7 @@ __cold int ipc4_route_init_module(struct ipc4_message_request *ipc4)
 		(const struct ipc4_module_init_instance *)ipc4;
 
 	if (cpu_is_me(mi->extension.r.core_id) && !mi->extension.r.proc_domain) {
-		BUILD_ASSERT(sizeof(struct comp_driver) + sizeof(struct tr_ctx) <=
+		BUILD_ASSERT(sizeof(struct comp_driver) <=
 			     sizeof(((struct ipc_user *)0)->init_drv_data),
 			     "ipc_user.init_drv_data too small for driver copy");
 
