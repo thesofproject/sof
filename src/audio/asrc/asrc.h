@@ -129,7 +129,6 @@ void asrc_update_source_format(struct sof_source *source, struct comp_data *cd);
 void asrc_update_sink_format(struct sof_sink *sink, struct comp_data *cd);
 void asrc_set_stream_params(struct comp_data *cd, struct sof_ipc_stream_params *params);
 int asrc_verify_stream_params(struct processing_module *mod, struct sof_ipc_stream_params *params);
-extern struct tr_ctx asrc_tr;
 
 /* Different UUID names for different build configurations... */
 #ifdef CONFIG_IPC_MAJOR_4

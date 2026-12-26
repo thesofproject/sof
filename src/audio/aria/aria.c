@@ -16,7 +16,7 @@
 #include <sof/list.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc4/fw_reg.h>
 #include <ipc/dai.h>
 #include <user/trace.h>
@@ -124,14 +124,14 @@ static int aria_init(struct processing_module *mod)
 	size_t ibs, chc, sgs, sgc, req_mem, att;
 	void *buf;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	list_init(&dev->bsource_list);
 	list_init(&dev->bsink_list);
 
 	/* sample group size is used as a divisor below, reject configs that make it zero */
 	if (!base_cfg->audio_fmt.channels_count || base_cfg->audio_fmt.depth < 8) {
-		comp_err(dev, "invalid channels:%u depth:%d",
+		LOG_ERR_COMP(dev, "invalid channels:%u depth:%d",
 			 base_cfg->audio_fmt.channels_count, base_cfg->audio_fmt.depth);
 		return -EINVAL;
 	}
@@ -149,7 +149,7 @@ static int aria_init(struct processing_module *mod)
 	att = aria->attenuation;
 
 	if (aria->attenuation > ARIA_MAX_ATT) {
-		comp_warn(dev, "Attenuation value %zu must not be greater than %d",
+		LOG_WRN_COMP(dev, "Attenuation value %zu must not be greater than %d",
 			  att, ARIA_MAX_ATT);
 		att = ARIA_MAX_ATT;
 	}
@@ -159,7 +159,7 @@ static int aria_init(struct processing_module *mod)
 
 	if (!buf) {
 		mod_free(mod, cd);
-		comp_err(dev, "allocation failed for size %zu", req_mem);
+		LOG_ERR_COMP(dev, "allocation failed for size %zu", req_mem);
 		return -ENOMEM;
 	}
 
@@ -186,10 +186,10 @@ static int aria_prepare(struct processing_module *mod,
 	struct comp_buffer *src_buf, *snk_buf;
 	size_t frame_bytes;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "expected 1 source and 1 sink, got %d sources and %d sinks",
+		LOG_ERR_COMP(dev, "expected 1 source and 1 sink, got %d sources and %d sinks",
 			 num_of_sources, num_of_sinks);
 		return -ENOTCONN;
 	}
@@ -200,7 +200,7 @@ static int aria_prepare(struct processing_module *mod,
 
 	if (source_get_valid_fmt(sources[0]) != SOF_IPC_FRAME_S24_4LE ||
 	    sink_get_valid_fmt(sinks[0]) != SOF_IPC_FRAME_S24_4LE) {
-		comp_err(dev, "format is not supported");
+		LOG_ERR_COMP(dev, "format is not supported");
 		return -EINVAL;
 	}
 
@@ -215,13 +215,13 @@ static int aria_prepare(struct processing_module *mod,
 	if (!src_buf || !snk_buf || !frame_bytes ||
 	    audio_stream_get_size(&src_buf->stream) % frame_bytes ||
 	    audio_stream_get_size(&snk_buf->stream) % frame_bytes) {
-		comp_err(dev, "source and sink buffers must hold whole %zu byte frames",
+		LOG_ERR_COMP(dev, "source and sink buffers must hold whole %zu byte frames",
 			 frame_bytes);
 		return -EINVAL;
 	}
 
 	if (dev->state == COMP_STATE_ACTIVE) {
-		comp_info(dev, "Component is in active state.");
+		LOG_INF_COMP(dev, "Component is in active state.");
 		return 0;
 	}
 
@@ -243,10 +243,10 @@ static int aria_reset(struct processing_module *mod)
 	struct aria_data *cd = module_get_private_data(mod);
 	int idx;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	if (dev->state == COMP_STATE_ACTIVE) {
-		comp_info(dev, "aria module is in active state. Ignore resetting");
+		LOG_INF_COMP(dev, "aria module is in active state. Ignore resetting");
 		return 0;
 	}
 
@@ -277,7 +277,7 @@ static int aria_process(struct processing_module *mod,
 	size_t frames;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	frames = source_get_data_frames_available(source);
 	frames = MIN(frames, sink_get_free_frames(sink));
@@ -319,22 +319,22 @@ static int aria_set_config(struct processing_module *mod, uint32_t param_id,
 	struct aria_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 	if (param_id == ARIA_SET_ATTENUATION) {
 		if (fragment_size != sizeof(uint32_t)) {
-			comp_err(dev, "Illegal fragment_size = %d", fragment_size);
+			LOG_ERR_COMP(dev, "Illegal fragment_size = %d", fragment_size);
 			return -EINVAL;
 		}
 		memcpy_s(&cd->att, sizeof(uint32_t), fragment, sizeof(uint32_t));
 		if (cd->att > ARIA_MAX_ATT) {
-			comp_warn(dev,
+			LOG_WRN_COMP(dev,
 				  "Attenuation parameter %d is limited to %d",
 				  cd->att, ARIA_MAX_ATT);
 			cd->att = ARIA_MAX_ATT;
 		}
 		aria_set_gains(cd);
 	} else {
-		comp_err(dev, "Illegal param_id = %d", param_id);
+		LOG_ERR_COMP(dev, "Illegal param_id = %d", param_id);
 		return -EINVAL;
 	}
 
@@ -365,7 +365,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(aria_comp_tr, SOF_UUID(aria_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(aria_interface, aria_uuid, aria_comp_tr);
 SOF_MODULE_INIT(aria, sys_comp_module_aria_interface_init);
 

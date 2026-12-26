@@ -25,7 +25,7 @@
 #include <sof/list.h>
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -243,7 +243,7 @@ static int google_rtc_audio_processing_reconfigure(struct processing_module *mod
 	size_t size;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!comp_is_current_data_blob_valid(cd->tuning_handler) &&
 	    !comp_is_new_data_blob_available(cd->tuning_handler)) {
@@ -265,11 +265,11 @@ static int google_rtc_audio_processing_reconfigure(struct processing_module *mod
 	}
 
 	if (!config) {
-		comp_err(dev, "Tuning config not set");
+		LOG_ERR_COMP(dev, "Tuning config not set");
 		return -EINVAL;
 	}
 
-	comp_info(dev, "New tuning config %p (%zu bytes)",
+	LOG_INF_COMP(dev, "New tuning config %p (%zu bytes)",
 		  config, size);
 
 	cd->reconfigure = false;
@@ -300,7 +300,7 @@ static int google_rtc_audio_processing_reconfigure(struct processing_module *mod
 						      &mic_gain_present);
 
 	if (google_rtc_audio_processing_config_present) {
-		comp_info(dev,
+		LOG_INF_COMP(dev,
 			  "Applying config of size %zu bytes",
 			  google_rtc_audio_processing_config_size);
 
@@ -308,7 +308,7 @@ static int google_rtc_audio_processing_reconfigure(struct processing_module *mod
 							  google_rtc_audio_processing_config,
 							  google_rtc_audio_processing_config_size);
 		if (ret) {
-			comp_err(dev, "GoogleRtcAudioProcessingReconfigure failed: %d",
+			LOG_ERR_COMP(dev, "GoogleRtcAudioProcessingReconfigure failed: %d",
 				 ret);
 			return ret;
 		}
@@ -317,7 +317,7 @@ static int google_rtc_audio_processing_reconfigure(struct processing_module *mod
 	if (num_capture_input_channels_present || num_capture_output_channels_present) {
 		if (num_capture_input_channels_present && num_capture_output_channels_present) {
 			if (num_capture_input_channels != num_capture_output_channels) {
-				comp_err(dev, "GoogleRtcAudioProcessingReconfigure failed: unsupported channel counts");
+				LOG_ERR_COMP(dev, "GoogleRtcAudioProcessingReconfigure failed: unsupported channel counts");
 				return -EINVAL;
 			}
 			cd->num_capture_channels = num_capture_input_channels;
@@ -326,7 +326,7 @@ static int google_rtc_audio_processing_reconfigure(struct processing_module *mod
 		} else {
 			cd->num_capture_channels = num_capture_output_channels;
 		}
-		comp_info(dev,
+		LOG_INF_COMP(dev,
 			  "Applying num capture channels %d",
 			  cd->num_capture_channels);
 
@@ -339,7 +339,7 @@ static int google_rtc_audio_processing_reconfigure(struct processing_module *mod
 							       cd->num_aec_reference_channels);
 
 		if (ret) {
-			comp_err(dev, "GoogleRtcAudioProcessingSetStreamFormats failed: %d",
+			LOG_ERR_COMP(dev, "GoogleRtcAudioProcessingSetStreamFormats failed: %d",
 				 ret);
 			return ret;
 		}
@@ -353,7 +353,7 @@ static int google_rtc_audio_processing_reconfigure(struct processing_module *mod
 			capture_headroom_linear_use = &mic_gain;
 
 			/* Logging of linear headroom, using integer workaround to the broken printout of floats */
-			comp_info(dev,
+			LOG_INF_COMP(dev,
 				  "Applying capture linear headroom: %d.%d",
 				  (int)mic_gain, (int)(100 * mic_gain) - 100 * ((int)mic_gain));
 		}
@@ -361,7 +361,7 @@ static int google_rtc_audio_processing_reconfigure(struct processing_module *mod
 			echo_path_delay_ms_use = &aec_reference_delay;
 
 			/* Logging of delay, using integer workaround to the broken printout of floats */
-			comp_info(dev,
+			LOG_INF_COMP(dev,
 				  "Applying aec reference delay: %d.%d",
 				  (int)aec_reference_delay,
 				  (int)(100 * aec_reference_delay) -
@@ -373,7 +373,7 @@ static int google_rtc_audio_processing_reconfigure(struct processing_module *mod
 							 echo_path_delay_ms_use);
 
 		if (ret) {
-			comp_err(dev, "GoogleRtcAudioProcessingParameters failed: %d",
+			LOG_ERR_COMP(dev, "GoogleRtcAudioProcessingParameters failed: %d",
 				 ret);
 			return ret;
 		}
@@ -409,7 +409,7 @@ static int google_rtc_audio_processing_cmd_set_data(struct processing_module *mo
 		}
 		return 0;
 	default:
-		comp_err(mod->dev,
+		LOG_ERR_COMP(mod->dev,
 			 "Only binary controls supported %d",
 			 cdata->cmd);
 		return -EINVAL;
@@ -422,13 +422,13 @@ static int google_rtc_audio_processing_cmd_get_data(struct processing_module *mo
 {
 	struct google_rtc_audio_processing_comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "%u", cdata->cmd);
+	LOG_INF_COMP(mod->dev, "%u", cdata->cmd);
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
 		return comp_data_blob_get_cmd(cd->tuning_handler, cdata, max_data_size);
 	default:
-		comp_err(mod->dev,
+		LOG_ERR_COMP(mod->dev,
 			 "Only binary controls supported %d",
 			 cdata->cmd);
 		return -EINVAL;
@@ -450,7 +450,7 @@ static int google_rtc_audio_processing_set_config(struct processing_module *mod,
 	switch (param_id) {
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:
 	case SOF_IPC4_ENUM_CONTROL_PARAM_ID:
-		comp_err(mod->dev, "Only binary controls supported");
+		LOG_ERR_COMP(mod->dev, "Only binary controls supported");
 		return -EINVAL;
 	}
 
@@ -489,7 +489,7 @@ static int google_rtc_audio_processing_get_config(struct processing_module *mod,
 						  uint8_t *fragment, size_t fragment_size)
 {
 #if CONFIG_IPC_MAJOR_4
-	comp_err(mod->dev, "Not supported");
+	LOG_ERR_COMP(mod->dev, "Not supported");
 	return -EINVAL;
 #elif CONFIG_IPC_MAJOR_3
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
@@ -505,7 +505,7 @@ static int google_rtc_audio_processing_init(struct processing_module *mod)
 	struct google_rtc_audio_processing_comp_data *cd;
 	int ret, i;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* Create private component data */
 	cd = mod_zalloc(mod, sizeof(*cd));
@@ -538,7 +538,7 @@ static int google_rtc_audio_processing_init(struct processing_module *mod)
 							     /*config=*/NULL, /*config_size=*/0);
 
 	if (!cd->state) {
-		comp_err(dev, "Failed to initialized GoogleRtcAudioProcessing");
+		LOG_ERR_COMP(dev, "Failed to initialized GoogleRtcAudioProcessing");
 		ret = -EINVAL;
 		goto fail;
 	}
@@ -550,7 +550,7 @@ static int google_rtc_audio_processing_init(struct processing_module *mod)
 						 &echo_path_delay_ms);
 
 	if (ret < 0) {
-		comp_err(dev, "Failed to apply GoogleRtcAudioProcessingParameters");
+		LOG_ERR_COMP(dev, "Failed to apply GoogleRtcAudioProcessingParameters");
 		goto fail;
 	}
 
@@ -571,11 +571,11 @@ static int google_rtc_audio_processing_init(struct processing_module *mod)
 	/* Mic and reference, needed for audio stream type copy module client */
 	mod->max_sources = 2;
 
-	comp_dbg(dev, "Ready");
+	LOG_DBG_COMP(dev, "Ready");
 	return 0;
 
 fail:
-	comp_err(dev, "Failed");
+	LOG_ERR_COMP(dev, "Failed");
 	if (cd) {
 		if (cd->state) {
 			GoogleRtcAudioProcessingFree(cd->state);
@@ -592,7 +592,7 @@ static int google_rtc_audio_processing_free(struct processing_module *mod)
 {
 	struct google_rtc_audio_processing_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	GoogleRtcAudioProcessingFree(cd->state);
 	cd->state = NULL;
@@ -612,10 +612,10 @@ static int google_rtc_audio_processing_prepare(struct processing_module *mod,
 	struct google_rtc_audio_processing_comp_data *cd = module_get_private_data(mod);
 	int ret = 0;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	if (num_of_sources != 2 || num_of_sinks != 1) {
-		comp_err(dev, "Invalid source/sink count");
+		LOG_ERR_COMP(dev, "Invalid source/sink count");
 		return -EINVAL;
 	}
 
@@ -665,32 +665,32 @@ static int google_rtc_audio_processing_prepare(struct processing_module *mod,
 
 	/* Too many channels is a soft failure, AEC treats only the first N */
 	if (mic_chan > CHAN_MAX)
-		comp_warn(dev, "Too many mic channels: %d, truncating to %d",
+		LOG_WRN_COMP(dev, "Too many mic channels: %d, truncating to %d",
 			  mic_chan, CHAN_MAX);
 	if (ref_chan > CHAN_MAX)
-		comp_warn(dev, "Too many ref channels: %d, truncating to %d",
+		LOG_WRN_COMP(dev, "Too many ref channels: %d, truncating to %d",
 			  ref_chan, CHAN_MAX);
 
 	if (out_chan != mic_chan) {
-		comp_err(dev, "Input/output mic channel mismatch");
+		LOG_ERR_COMP(dev, "Input/output mic channel mismatch");
 		ret = -EINVAL;
 	}
 
 	if (ref_rate != mic_rate || ref_rate != out_rate ||
 	    ref_rate != CONFIG_COMP_GOOGLE_RTC_AUDIO_PROCESSING_SAMPLE_RATE_HZ) {
-		comp_err(dev, "Incorrect source/sink sample rate, expect %d\n",
+		LOG_ERR_COMP(dev, "Incorrect source/sink sample rate, expect %d\n",
 			 CONFIG_COMP_GOOGLE_RTC_AUDIO_PROCESSING_SAMPLE_RATE_HZ);
 		ret = -EINVAL;
 	}
 
 	if (mic_fmt != out_fmt) {
-		comp_err(dev, "Mismatched in/out frame format");
+		LOG_ERR_COMP(dev, "Mismatched in/out frame format");
 		ret = -EINVAL;
 	}
 
 	if ((mic_fmt != SOF_IPC_FRAME_S32_LE && mic_fmt != SOF_IPC_FRAME_S16_LE) ||
 	    (ref_fmt != SOF_IPC_FRAME_S32_LE && ref_fmt != SOF_IPC_FRAME_S16_LE)) {
-		comp_err(dev, "Unsupported sample format");
+		LOG_ERR_COMP(dev, "Unsupported sample format");
 		ret = -EINVAL;
 	}
 
@@ -700,17 +700,17 @@ static int google_rtc_audio_processing_prepare(struct processing_module *mod,
 	int out_bufsz = sink_get_min_free_space(sinks[0]);
 
 	if (mic_bufsz > cd->num_frames * cd->cap_framesz) {
-		comp_err(dev, "Mic IBS %d >1 AEC block, needless delay!", mic_bufsz);
+		LOG_ERR_COMP(dev, "Mic IBS %d >1 AEC block, needless delay!", mic_bufsz);
 		ret = -EINVAL;
 	}
 
 	if (ref_bufsz > cd->num_frames * cd->ref_framesz) {
-		comp_err(dev, "Ref IBS %d >1 one AEC block, needless delay!", ref_bufsz);
+		LOG_ERR_COMP(dev, "Ref IBS %d >1 one AEC block, needless delay!", ref_bufsz);
 		ret = -EINVAL;
 	}
 
 	if (out_bufsz < cd->num_frames * cd->cap_framesz) {
-		comp_err(dev, "Capture OBS %d too small, must fit 1 AEC block", out_bufsz);
+		LOG_ERR_COMP(dev, "Capture OBS %d too small, must fit 1 AEC block", out_bufsz);
 		ret = -EINVAL;
 	}
 #endif
@@ -762,7 +762,7 @@ static int trigger_handler(struct processing_module *mod, int cmd)
 
 static int google_rtc_audio_processing_reset(struct processing_module *mod)
 {
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 	return 0;
 }
 
@@ -822,7 +822,7 @@ static int mod_process(struct processing_module *mod, struct sof_source **source
 
 		if (cd->buffered_frames >= cd->num_frames) {
 			if (sink_get_free_size(out) < cd->num_frames * cd->cap_framesz) {
-				comp_warn(mod->dev, "AEC sink backed up!");
+				LOG_WRN_COMP(mod->dev, "AEC sink backed up!");
 				break;
 			}
 
@@ -861,8 +861,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(google_rtc_audio_processing_tr, SOF_UUID(google_rtc_audio_processing_uuid),
-			   LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(google_rtc_audio_processing_interface,
 		       google_rtc_audio_processing_uuid, google_rtc_audio_processing_tr);
 SOF_MODULE_INIT(google_rtc_audio_processing,

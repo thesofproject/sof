@@ -16,7 +16,7 @@
 #include <rtos/init.h>
 #include <sof/lib/uuid.h>
 #include <sof/math/numbers.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/common.h>
 #include <sof/compiler_attributes.h>
 #include <sof/list.h>
@@ -88,7 +88,7 @@ static void src_copy_s32(struct processing_module *mod,
 					  in_frames, &idx);
 
 	if (ret)
-		comp_err(dev, "error %d", ret);
+		LOG_ERR_COMP(dev, "error %d", ret);
 
 	buf = (int32_t *)cd->obuf[0];
 	n = out_frames * channels;
@@ -163,7 +163,7 @@ static void src_copy_s16(struct processing_module *mod,
 					  in_frames, &idx);
 
 	if (ret)
-		comp_err(dev, "error %d", ret);
+		LOG_ERR_COMP(dev, "error %d", ret);
 
 	buf = (int16_t *)cd->obuf[0];
 	n = out_frames * channels;
@@ -192,13 +192,13 @@ static int asrc_init(struct processing_module *mod)
 	const ipc_asrc_cfg *ipc_asrc = (const ipc_asrc_cfg *)mod_data->cfg.init_data;
 	struct comp_data *cd;
 
-	comp_info(dev, "source_rate=%d, sink_rate=%d, asynchronous_mode=%d, operation_mode=%d",
+	LOG_INF_COMP(dev, "source_rate=%d, sink_rate=%d, asynchronous_mode=%d, operation_mode=%d",
 		  asrc_get_source_rate(ipc_asrc), asrc_get_sink_rate(ipc_asrc),
 		  asrc_get_asynchronous_mode(ipc_asrc), asrc_get_operation_mode(ipc_asrc));
 
 	/* validate init data - either SRC sink or source rate must be set */
 	if (asrc_get_source_rate(ipc_asrc) == 0 || asrc_get_sink_rate(ipc_asrc) == 0) {
-		comp_err(dev, "sink or source rates are not set");
+		LOG_ERR_COMP(dev, "sink or source rates are not set");
 		return -EINVAL;
 	}
 
@@ -301,7 +301,7 @@ static int asrc_free(struct processing_module *mod)
 	struct comp_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	mod_free(mod, cd->buf);
 	asrc_release_buffers(mod, cd->asrc_obj);
@@ -316,7 +316,7 @@ static int asrc_set_config(struct processing_module *mod, uint32_t config_id,
 			   const uint8_t *fragment, size_t fragment_size, uint8_t *response,
 			   size_t response_size)
 {
-	comp_err(mod->dev, "entry");
+	LOG_ERR_COMP(mod->dev, "entry");
 	return -EINVAL;
 }
 
@@ -329,7 +329,7 @@ static int asrc_params(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	int err;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	asrc_set_stream_params(cd, pcm_params);
 
@@ -339,7 +339,7 @@ static int asrc_params(struct processing_module *mod,
 
 	err = comp_verify_params(dev, BUFF_PARAMS_RATE, pcm_params);
 	if (err < 0) {
-		comp_err(dev, "comp_verify_params() failed.");
+		LOG_ERR_COMP(dev, "comp_verify_params() failed.");
 		return -EINVAL;
 	}
 
@@ -356,7 +356,7 @@ static int asrc_params(struct processing_module *mod,
 	cd->sink_rate = sink_get_rate(sink);
 
 	if (!cd->sink_rate) {
-		comp_err(dev, "zero sink rate");
+		LOG_ERR_COMP(dev, "zero sink rate");
 		return -EINVAL;
 	}
 
@@ -375,7 +375,7 @@ static int asrc_params(struct processing_module *mod,
 	cd->sink_frames_max = cd->sink_frames + 10;
 	cd->frames = MAX(cd->source_frames_max, cd->sink_frames_max);
 
-	comp_info(dev, "source_rate=%u, sink_rate=%u, source_frames_max=%d, sink_frames_max=%d",
+	LOG_INF_COMP(dev, "source_rate=%u, sink_rate=%u, source_frames_max=%d, sink_frames_max=%d",
 		  cd->source_rate, cd->sink_rate,
 		  cd->source_frames_max, cd->sink_frames_max);
 
@@ -396,18 +396,18 @@ static int asrc_dai_find(struct comp_dev *dev, struct comp_data *cd)
 		do {
 			sinkb = comp_dev_get_first_data_consumer(dev);
 			if (!sinkb) {
-				comp_err(asrc_dev, "At end: NULL buffer, no DAI found.");
+				LOG_ERR_COMP(asrc_dev, "At end: NULL buffer, no DAI found.");
 				return -EINVAL;
 			}
 
 			dev = comp_buffer_get_sink_component(sinkb);
 			if (!dev) {
-				comp_err(asrc_dev, "At end: NULL device, no DAI found.");
+				LOG_ERR_COMP(asrc_dev, "At end: NULL device, no DAI found.");
 				return -EINVAL;
 			}
 
 			if (dev_comp_pipe_id(dev) != pid) {
-				comp_err(asrc_dev, "No DAI sink in pipeline.");
+				LOG_ERR_COMP(asrc_dev, "No DAI sink in pipeline.");
 				return -EINVAL;
 			}
 
@@ -417,18 +417,18 @@ static int asrc_dai_find(struct comp_dev *dev, struct comp_data *cd)
 		do {
 			sourceb = comp_dev_get_first_data_producer(dev);
 			if (!sourceb) {
-				comp_err(asrc_dev, "At beginning: NULL buffer, no DAI found.");
+				LOG_ERR_COMP(asrc_dev, "At beginning: NULL buffer, no DAI found.");
 				return -EINVAL;
 			}
 
 			dev = comp_buffer_get_source_component(sourceb);
 			if (!dev) {
-				comp_err(asrc_dev, "At beginning: NULL device, no DAI found.");
+				LOG_ERR_COMP(asrc_dev, "At beginning: NULL device, no DAI found.");
 				return -EINVAL;
 			}
 
 			if (dev_comp_pipe_id(dev) != pid) {
-				comp_err(asrc_dev, "No DAI source in pipeline.");
+				LOG_ERR_COMP(asrc_dev, "No DAI source in pipeline.");
 				return -EINVAL;
 			}
 		} while (dev_comp_type(dev) != SOF_COMP_DAI);
@@ -446,13 +446,13 @@ static int asrc_trigger(struct processing_module *mod, int cmd)
 	struct comp_dev *dev = mod->dev;
 	int ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* Enable timestamping in pipeline DAI */
 	if (cmd == COMP_TRIGGER_START && cd->track_drift) {
 		ret = asrc_dai_find(dev, cd);
 		if (ret) {
-			comp_err(dev, "No DAI found to track");
+			LOG_ERR_COMP(dev, "No DAI found to track");
 			cd->track_drift = false;
 			return ret;
 		}
@@ -460,7 +460,7 @@ static int asrc_trigger(struct processing_module *mod, int cmd)
 		cd->ts_count = 0;
 		ret = asrc_dai_configure_timestamp(cd);
 		if (ret) {
-			comp_err(dev, "No timestamp capability in DAI");
+			LOG_ERR_COMP(dev, "No timestamp capability in DAI");
 			cd->track_drift = false;
 			return ret;
 		}
@@ -487,11 +487,11 @@ static int asrc_prepare(struct processing_module *mod,
 	int ret;
 	int i;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* SRC component will only ever have 1 source and 1 sink buffer */
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "expected exactly 1 source and 1 sink (got %d/%d)", num_of_sources,
+		LOG_ERR_COMP(dev, "expected exactly 1 source and 1 sink (got %d/%d)", num_of_sources,
 			 num_of_sinks);
 		return -ENOTCONN;
 	}
@@ -513,12 +513,12 @@ static int asrc_prepare(struct processing_module *mod,
 
 	/* validate */
 	if (!sink_period_bytes) {
-		comp_err(dev, "sink_period_bytes = 0");
+		LOG_ERR_COMP(dev, "sink_period_bytes = 0");
 		ret = -EINVAL;
 		goto err;
 	}
 	if (!source_period_bytes) {
-		comp_err(dev, "source_period_bytes = 0");
+		LOG_ERR_COMP(dev, "source_period_bytes = 0");
 		ret = -EINVAL;
 		goto err;
 	}
@@ -537,7 +537,7 @@ static int asrc_prepare(struct processing_module *mod,
 		cd->asrc_func = src_copy_s32;
 		break;
 	default:
-		comp_err(dev, "invalid frame format");
+		LOG_ERR_COMP(dev, "invalid frame format");
 		return -EINVAL;
 	}
 
@@ -549,7 +549,7 @@ static int asrc_prepare(struct processing_module *mod,
 	cd->buf = mod_zalloc(mod, cd->buf_size);
 	if (!cd->buf) {
 		cd->buf_size = 0;
-		comp_err(dev, "allocation fail for size %d",
+		LOG_ERR_COMP(dev, "allocation fail for size %d",
 			 cd->buf_size);
 		ret = -ENOMEM;
 		goto err;
@@ -567,13 +567,13 @@ static int asrc_prepare(struct processing_module *mod,
 				     source_get_channels(source),
 				     sample_bits);
 	if (ret) {
-		comp_err(dev, "get_required_size_bytes failed");
+		LOG_ERR_COMP(dev, "get_required_size_bytes failed");
 		goto err_free_buf;
 	}
 
 	cd->asrc_obj = mod_zalloc(mod, cd->asrc_size);
 	if (!cd->asrc_obj) {
-		comp_err(dev, "allocation fail for size %d",
+		LOG_ERR_COMP(dev, "allocation fail for size %d",
 			 cd->asrc_size);
 		cd->asrc_size = 0;
 		ret = -ENOMEM;
@@ -595,7 +595,7 @@ static int asrc_prepare(struct processing_module *mod,
 			      ASRC_BM_LINEAR, cd->frames, sample_bits,
 			      ASRC_CM_FEEDBACK, cd->mode);
 	if (ret) {
-		comp_err(dev, "initialise_asrc(), error %d", ret);
+		LOG_ERR_COMP(dev, "initialise_asrc(), error %d", ret);
 		goto err_free_asrc;
 	}
 
@@ -604,7 +604,7 @@ static int asrc_prepare(struct processing_module *mod,
 
 	/* check for errors */
 	if (ret) {
-		comp_err(dev, "asrc_initialize_buffers(), failed buffer initialize, error %d", ret);
+		LOG_ERR_COMP(dev, "asrc_initialize_buffers(), failed buffer initialize, error %d", ret);
 		goto err_free_asrc;
 	}
 
@@ -618,10 +618,10 @@ static int asrc_prepare(struct processing_module *mod,
 	cd->skew_min = cd->skew;
 	cd->skew_max = cd->skew;
 
-	comp_info(dev, "skew = %d", cd->skew);
+	LOG_INF_COMP(dev, "skew = %d", cd->skew);
 	ret = asrc_update_drift(dev, cd->asrc_obj, cd->skew);
 	if (ret) {
-		comp_err(dev, "asrc_update_drift(), error %d", ret);
+		LOG_ERR_COMP(dev, "asrc_update_drift(), error %d", ret);
 		goto err_free_asrc;
 	}
 
@@ -689,7 +689,7 @@ static int asrc_control_loop(struct comp_dev *dev, struct comp_data *cd)
 
 	/* Prevent divide by zero */
 	if (delta_sample == 0 || tsd.walclk_rate == 0) {
-		comp_err(dev, "DAI timestamp failed");
+		LOG_ERR_COMP(dev, "DAI timestamp failed");
 		return -EINVAL;
 	}
 
@@ -711,7 +711,7 @@ static int asrc_control_loop(struct comp_dev *dev, struct comp_data *cd)
 	 */
 	cd->skew_min = MIN(cd->skew, cd->skew_min);
 	cd->skew_max = MAX(cd->skew, cd->skew_max);
-	comp_dbg(dev, "skew %d %d %d %d", delta_sample, delta_ts, skew, cd->skew);
+	LOG_DBG_COMP(dev, "skew %d %d %d %d", delta_sample, delta_ts, skew, cd->skew);
 	return 0;
 }
 
@@ -735,7 +735,7 @@ static int asrc_process(struct processing_module *mod,
 	size_t bytes;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = asrc_control_loop(dev, cd);
 	if (ret)
@@ -786,7 +786,7 @@ static int asrc_process(struct processing_module *mod,
 
 	cd->asrc_func(mod, &source_buf, &sink_buf, channels, &consumed, &produced);
 
-	comp_dbg(dev, "consumed = %zu,  produced = %zu", consumed, produced);
+	LOG_DBG_COMP(dev, "consumed = %zu,  produced = %zu", consumed, produced);
 
 	source_release_data(source, consumed * src_frame_bytes);
 	sink_commit_buffer(sink, produced * snk_frame_bytes);
@@ -799,7 +799,7 @@ static int asrc_reset(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(dev, "skew_min=%d, skew_max=%d", cd->skew_min, cd->skew_max);
+	LOG_DBG_COMP(dev, "skew_min=%d, skew_max=%d", cd->skew_min, cd->skew_max);
 
 	/* If any resources feasible to stop */
 	if (cd->track_drift)

@@ -90,7 +90,7 @@ static int webrtc_aec_float_init(struct processing_module *mod)
 
 	rd->delay_ms = cd->delay_ms;
 	cd->backend_data = rd;
-	comp_info(mod->dev, "webrtc_aec: Classic Float AEC backend initialised");
+	LOG_INF_COMP(mod->dev, "webrtc_aec: Classic Float AEC backend initialised");
 	return 0;
 }
 
@@ -124,7 +124,7 @@ static int webrtc_aec_float_apply_cfg(struct processing_module *mod,
 
 	ret = WebRtcAec_set_config(inst, config);
 	if (ret) {
-		comp_err(mod->dev, "webrtc_aec: set_config ch%d failed %d", ch, ret);
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: set_config ch%d failed %d", ch, ret);
 		return ret;
 	}
 
@@ -162,7 +162,7 @@ static int webrtc_aec_float_configure(struct processing_module *mod, int sample_
 	if (rd->mic_dly_len) {
 		rd->mic_dly = mod_zalloc(mod, sizeof(float) * rd->mic_dly_len * num_mic_channels);
 		if (!rd->mic_dly) {
-			comp_err(mod->dev, "webrtc_aec: mic delay allocation failed");
+			LOG_ERR_COMP(mod->dev, "webrtc_aec: mic delay allocation failed");
 			return -ENOMEM;
 		}
 	}
@@ -171,13 +171,13 @@ static int webrtc_aec_float_configure(struct processing_module *mod, int sample_
 	for (c = 0; c < num_mic_channels; c++) {
 		rd->aec[c] = WebRtcAec_Create();
 		if (!rd->aec[c]) {
-			comp_err(mod->dev, "webrtc_aec: WebRtcAec_Create() failed ch%d", c);
+			LOG_ERR_COMP(mod->dev, "webrtc_aec: WebRtcAec_Create() failed ch%d", c);
 			goto err;
 		}
 
 		ret = WebRtcAec_Init(rd->aec[c], sample_rate_hz, sample_rate_hz);
 		if (ret) {
-			comp_err(mod->dev,
+			LOG_ERR_COMP(mod->dev,
 				 "webrtc_aec: WebRtcAec_Init(ch%d, %d) failed %d",
 				 c, sample_rate_hz, ret);
 			goto err;
@@ -191,7 +191,7 @@ static int webrtc_aec_float_configure(struct processing_module *mod, int sample_
 	rd->stats_frames = 0;
 	rd->ref_peak = 0;
 	rd->mic_peak = 0;
-	comp_info(mod->dev, "webrtc_aec: Float AEC rate=%d high_supp=%d mic_ch=%d ref_ch=%d delay=%d ms ref_gain=%d mic_delay=%d ms linear=%d mu=%d",
+	LOG_INF_COMP(mod->dev, "webrtc_aec: Float AEC rate=%d high_supp=%d mic_ch=%d ref_ch=%d delay=%d ms ref_gain=%d mic_delay=%d ms linear=%d mu=%d",
 		  sample_rate_hz, cd->high_suppression, num_mic_channels, num_ref_channels,
 		  rd->delay_ms, cd->config.float_ref_gain, cd->config.mic_delay_ms,
 		  cd->config.float_linear_output, cd->config.float_mu_permille);
@@ -228,12 +228,12 @@ static int webrtc_aec_float_set_suppression(struct processing_module *mod, bool 
 			continue;
 		ret = WebRtcAec_set_config(rd->aec[c], config);
 		if (ret) {
-			comp_err(mod->dev, "webrtc_aec: set_config failed %d ch%d", ret, c);
+			LOG_ERR_COMP(mod->dev, "webrtc_aec: set_config failed %d ch%d", ret, c);
 			return ret;
 		}
 	}
 
-	comp_info(mod->dev, "webrtc_aec: updated float suppression high=%d nlpMode=%d",
+	LOG_INF_COMP(mod->dev, "webrtc_aec: updated float suppression high=%d nlpMode=%d",
 		  high_suppression, config.nlpMode);
 	return 0;
 }
@@ -293,7 +293,7 @@ static void webrtc_aec_float_erle(struct processing_module *mod,
 		float out = rd->erle_out_e > 1.0f ? rd->erle_out_e : 1.0f;
 
 		norm = WEBRTC_AEC_FS_ENERGY * rd->erle_active * frame_samples;
-		comp_info(mod->dev,
+		LOG_INF_COMP(mod->dev,
 			  "webrtc_aec: ERLE %d dB mic %d ref %d dBFS active %d%%",
 			  webrtc_aec_db_round(10.0f * log10f(mic / out)),
 			  webrtc_aec_db_round(10.0f * log10f(mic / norm)),
@@ -419,7 +419,7 @@ static void webrtc_aec_float_xcorr(struct processing_module *mod,
 		}
 	}
 
-	comp_info(mod->dev, "webrtc_aec: xcorr lag %d ms corr %d%%",
+	LOG_INF_COMP(mod->dev, "webrtc_aec: xcorr lag %d ms corr %d%%",
 		  best_lag * 10, (int)(best_corr * 100.0f));
 }
 #endif
@@ -475,7 +475,7 @@ static int webrtc_aec_float_run_ch(struct processing_module *mod,
 	/* Queue the far-end reference block before running near-end echo cancellation. */
 	ret = WebRtcAec_BufferFarend(rd->aec[ch], ref_f, (size_t)frame_samples);
 	if (ret) {
-		comp_err(mod->dev, "webrtc_aec: BufferFarend ch%d failed %d", ch, ret);
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: BufferFarend ch%d failed %d", ch, ret);
 		return ret;
 	}
 
@@ -503,7 +503,7 @@ static int webrtc_aec_float_run_ch(struct processing_module *mod,
 	ret = WebRtcAec_Process(rd->aec[ch], nearend, 1, out_ptrs,
 				(size_t)frame_samples, (int16_t)rd->delay_ms, 0);
 	if (ret) {
-		comp_err(mod->dev, "webrtc_aec: Process ch%d failed %d", ch, ret);
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: Process ch%d failed %d", ch, ret);
 		return ret;
 	}
 
@@ -514,7 +514,7 @@ static int webrtc_aec_float_run_ch(struct processing_module *mod,
 		float poor;
 
 		if (!WebRtcAec_GetDelayMetrics(rd->aec[0], &median, &std, &poor))
-			comp_info(mod->dev,
+			LOG_INF_COMP(mod->dev,
 				  "webrtc_aec: delay median %d std %d ms poor %d%% ref_pk %d mic_pk %d",
 				  median, std, (int)(poor * 100.0f), rd->ref_peak, rd->mic_peak);
 		rd->stats_frames = 0;

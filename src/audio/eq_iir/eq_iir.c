@@ -25,7 +25,7 @@
 #include <sof/math/iir_df1.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -56,14 +56,14 @@ static int eq_iir_blob_words_max(struct comp_dev *dev,
 	 * authoritative blob_size so all later parsing stays within the buffer.
 	 */
 	if (blob_size < sizeof(*config) || config->size != blob_size) {
-		comp_err(dev, "blob size %zu / header size %u mismatch or too small",
+		LOG_ERR_COMP(dev, "blob size %zu / header size %u mismatch or too small",
 			 blob_size, config->size);
 		return -EINVAL;
 	}
 	payload_bytes = blob_size - sizeof(*config);
 	if (payload_bytes % sizeof(int32_t) ||
 	    payload_bytes < (size_t)config->channels_in_config * sizeof(int32_t)) {
-		comp_err(dev, "blob size %zu misaligned or too small", blob_size);
+		LOG_ERR_COMP(dev, "blob size %zu misaligned or too small", blob_size);
 		return -EINVAL;
 	}
 	*coef_words_max = payload_bytes / sizeof(int32_t) - config->channels_in_config;
@@ -100,7 +100,7 @@ static int eq_iir_init_response(struct comp_dev *dev, int idx,
 
 	/* Header must fit before reading num_sections */
 	if (header_end > coef_words_max) {
-		comp_err(dev, "response %d header out of bounds", idx);
+		LOG_ERR_COMP(dev, "response %d header out of bounds", idx);
 		return -EINVAL;
 	}
 	eq = (struct sof_eq_iir_header *)&coef_data[*j];
@@ -109,7 +109,7 @@ static int eq_iir_init_response(struct comp_dev *dev, int idx,
 	 */
 	section_end = header_end + (uint32_t)SOF_EQ_IIR_NBIQUAD * eq->num_sections;
 	if (eq->num_sections > SOF_EQ_IIR_BIQUADS_MAX || section_end > coef_words_max) {
-		comp_err(dev, "response %d num_sections %u out of bounds",
+		LOG_ERR_COMP(dev, "response %d num_sections %u out of bounds",
 			 idx, eq->num_sections);
 		return -EINVAL;
 	}
@@ -135,11 +135,11 @@ static int eq_iir_walk_config(struct comp_dev *dev,
 
 	if (config->channels_in_config > CONFIG_PLATFORM_MAX_CHANNELS ||
 	    !config->channels_in_config) {
-		comp_err(dev, "invalid channels_in_config %u", config->channels_in_config);
+		LOG_ERR_COMP(dev, "invalid channels_in_config %u", config->channels_in_config);
 		return -EINVAL;
 	}
 	if (config->number_of_responses > SOF_EQ_IIR_MAX_RESPONSES) {
-		comp_err(dev, "# of resp %u exceeds max", config->number_of_responses);
+		LOG_ERR_COMP(dev, "# of resp %u exceeds max", config->number_of_responses);
 		return -EINVAL;
 	}
 
@@ -178,7 +178,7 @@ int eq_iir_validate_config(struct comp_dev *dev, void *new_data, uint32_t new_da
 
 	if (new_data_size < sizeof(struct sof_eq_iir_config) ||
 	    new_data_size > SOF_EQ_IIR_MAX_SIZE) {
-		comp_err(dev, "invalid configuration blob, size %u", new_data_size);
+		LOG_ERR_COMP(dev, "invalid configuration blob, size %u", new_data_size);
 		return -EINVAL;
 	}
 
@@ -195,7 +195,7 @@ int eq_iir_validate_config(struct comp_dev *dev, void *new_data, uint32_t new_da
 	for (i = 0; i < config->channels_in_config; i++) {
 		resp = assign_response[i];
 		if (resp >= 0 && resp >= config->number_of_responses) {
-			comp_err(dev, "assign_response[%d] = %d exceeds %u",
+			LOG_ERR_COMP(dev, "assign_response[%d] = %d exceeds %u",
 				 i, resp, config->number_of_responses);
 			return -EINVAL;
 		}
@@ -219,11 +219,11 @@ static int eq_iir_init_coef(struct processing_module *mod, unsigned int nch,
 	size_t s;
 	int ret;
 
-	comp_info(mod->dev, "%u responses, %u channels, stream %u channels",
+	LOG_INF_COMP(mod->dev, "%u responses, %u channels, stream %u channels",
 		  config->number_of_responses, config->channels_in_config, nch);
 
 	if (nch > CONFIG_PLATFORM_MAX_CHANNELS) {
-		comp_err(mod->dev, "invalid stream channels %u", nch);
+		LOG_ERR_COMP(mod->dev, "invalid stream channels %u", nch);
 		return -EINVAL;
 	}
 
@@ -247,13 +247,13 @@ static int eq_iir_init_coef(struct processing_module *mod, unsigned int nch,
 			/* Initialize EQ channel to bypass and continue with
 			 * next channel response.
 			 */
-			comp_info(mod->dev, "ch %u is set to bypass", i);
+			LOG_INF_COMP(mod->dev, "ch %u is set to bypass", i);
 			iir_reset_df1(&iir[i]);
 			continue;
 		}
 
 		if (resp >= config->number_of_responses) {
-			comp_err(mod->dev, "requested response %d exceeds defined",
+			LOG_ERR_COMP(mod->dev, "requested response %d exceeds defined",
 				 resp);
 			return -EINVAL;
 		}
@@ -264,12 +264,12 @@ static int eq_iir_init_coef(struct processing_module *mod, unsigned int nch,
 		if (s > 0) {
 			size_sum += s;
 		} else {
-			comp_err(mod->dev, "sections count %d exceeds max", eq->num_sections);
+			LOG_ERR_COMP(mod->dev, "sections count %d exceeds max", eq->num_sections);
 			return -EINVAL;
 		}
 
 		iir_init_coef_df1(&iir[i], eq);
-		comp_info(mod->dev, "ch %u is set to response %d", i, resp);
+		LOG_INF_COMP(mod->dev, "ch %u is set to response %d", i, resp);
 	}
 
 	*delay_size = size_sum;
@@ -374,7 +374,7 @@ int eq_iir_setup(struct processing_module *mod, unsigned int nch)
 	/* Allocate all IIR channels data in a big chunk and clear it */
 	cd->iir_delay = mod_zalloc(mod, delay_size);
 	if (!cd->iir_delay) {
-		comp_err(mod->dev, "delay allocation fail");
+		LOG_ERR_COMP(mod->dev, "delay allocation fail");
 		return -ENOMEM;
 	}
 
@@ -525,7 +525,7 @@ static int eq_iir_init(struct processing_module *mod)
 	struct comp_data *cd;
 	unsigned int i;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -536,7 +536,7 @@ static int eq_iir_init(struct processing_module *mod)
 	/* component model data handler */
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "mod_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "mod_data_blob_handler_new() failed.");
 		mod_free(mod, cd);
 		return -ENOMEM;
 	}
@@ -576,7 +576,7 @@ static int eq_iir_set_config(struct processing_module *mod, uint32_t config_id,
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	return comp_data_blob_set(cd->model_handler, pos, data_offset_size, fragment,
 				  fragment_size);
@@ -589,7 +589,7 @@ static int eq_iir_get_config(struct processing_module *mod,
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	return comp_data_blob_get_cmd(cd->model_handler, cdata, fragment_size);
 }
@@ -613,7 +613,7 @@ static int eq_iir_process(struct processing_module *mod,
 	int ret;
 
 	if (num_input_buffers != 1 || num_output_buffers != 1) {
-		comp_err(mod->dev, "EQ IIR supports one source and one sink");
+		LOG_ERR_COMP(mod->dev, "EQ IIR supports one source and one sink");
 		return -EINVAL;
 	}
 
@@ -706,11 +706,11 @@ static int eq_iir_prepare(struct processing_module *mod,
 	unsigned int channels;
 	int ret = 0;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* EQ component will only ever have 1 source and 1 sink buffer. */
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "EQ IIR supports one source and one sink");
+		LOG_ERR_COMP(dev, "EQ IIR supports one source and one sink");
 		return -ENOTCONN;
 	}
 
@@ -730,7 +730,7 @@ static int eq_iir_prepare(struct processing_module *mod,
 	source_format = source_get_frm_fmt(source);
 	sink_format = sink_get_frm_fmt(sink);
 	if (channels != sink_get_channels(sink)) {
-		comp_err(dev, "source and sink channel counts do not match");
+		LOG_ERR_COMP(dev, "source and sink channel counts do not match");
 		return -EINVAL;
 	}
 	cd->channels = channels;
@@ -739,7 +739,7 @@ static int eq_iir_prepare(struct processing_module *mod,
 	cd->config = comp_get_data_blob(cd->model_handler, &cd->config_size, NULL);
 
 	/* Initialize EQ */
-	comp_info(dev, "source_format=%d, sink_format=%d",
+	LOG_INF_COMP(dev, "source_format=%d, sink_format=%d",
 		  source_format, sink_format);
 
 	eq_iir_set_passthrough_func(cd, source_format, sink_format);
@@ -752,7 +752,7 @@ static int eq_iir_prepare(struct processing_module *mod,
 	}
 
 	if (!cd->eq_iir_func) {
-		comp_err(dev, "No processing function found");
+		LOG_ERR_COMP(dev, "No processing function found");
 		ret = -EINVAL;
 	}
 
@@ -804,7 +804,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(eq_iir_tr, SOF_UUID(eq_iir_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(eq_iir_interface, eq_iir_uuid, eq_iir_tr);
 SOF_MODULE_INIT(eq_iir, sys_comp_module_eq_iir_interface_init);
 
@@ -816,14 +815,14 @@ static int eq_iir_static_apply_switch(struct comp_dev *dev, uint32_t channels, i
 	struct processing_module *mod = comp_mod(dev);
 
 	if (!mod) {
-		comp_err(dev, "eq_iir_static_apply_switch: NULL processing module");
+		LOG_ERR_COMP(dev, "eq_iir_static_apply_switch: NULL processing module");
 		return -EINVAL;
 	}
 
 	struct comp_data *cd = module_get_private_data(mod);
 
 	if (!cd) {
-		comp_err(dev, "eq_iir_static_apply_switch: NULL private data");
+		LOG_ERR_COMP(dev, "eq_iir_static_apply_switch: NULL private data");
 		return -EINVAL;
 	}
 

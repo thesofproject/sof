@@ -19,7 +19,7 @@
 #include <sof/list.h>
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
@@ -73,7 +73,7 @@ int volume_init(struct processing_module *mod)
 	int i;
 
 	if (!vol || cfg->size != sizeof(*vol)) {
-		comp_err(dev, "No configuration data or bad data size %zu",
+		LOG_ERR_COMP(dev, "No configuration data or bad data size %zu",
 			 cfg->size);
 		return -EINVAL;
 	}
@@ -89,7 +89,7 @@ int volume_init(struct processing_module *mod)
 	cd->vol = mod_alloc_align(mod, vol_size, SOF_FRAME_BYTE_ALIGN);
 	if (!cd->vol) {
 		mod_free(mod, cd);
-		comp_err(dev, "Failed to allocate %zu", vol_size);
+		LOG_ERR_COMP(dev, "Failed to allocate %zu", vol_size);
 		return -ENOMEM;
 	}
 
@@ -105,7 +105,7 @@ int volume_init(struct processing_module *mod)
 		if (vol->min_value < VOL_MIN) {
 			/* Use VOL_MIN instead, no need to stop new(). */
 			cd->vol_min = VOL_MIN;
-			comp_err(dev, "vol->min_value was limited to VOL_MIN.");
+			LOG_ERR_COMP(dev, "vol->min_value was limited to VOL_MIN.");
 		} else {
 			cd->vol_min = vol->min_value;
 		}
@@ -113,7 +113,7 @@ int volume_init(struct processing_module *mod)
 		if (vol->max_value > VOL_MAX) {
 			/* Use VOL_MAX instead, no need to stop new(). */
 			cd->vol_max = VOL_MAX;
-			comp_err(dev, "vol->max_value was limited to VOL_MAX.");
+			LOG_ERR_COMP(dev, "vol->max_value was limited to VOL_MAX.");
 		} else {
 			cd->vol_max = vol->max_value;
 		}
@@ -154,7 +154,7 @@ int volume_init(struct processing_module *mod)
 		cd->initial_ramp = vol->initial_ramp;
 		break;
 	default:
-		comp_err(dev, "invalid ramp type %d", vol->ramp);
+		LOG_ERR_COMP(dev, "invalid ramp type %d", vol->ramp);
 		mod_free(mod, cd->vol);
 		mod_free(mod, cd);
 		return -EINVAL;
@@ -182,26 +182,26 @@ int volume_set_config(struct processing_module *mod, uint32_t config_id,
 	int j;
 	int ret = 0;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* validate */
 	if (cdata->num_elems == 0 || cdata->num_elems > SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "invalid cdata->num_elems");
+		LOG_ERR_COMP(dev, "invalid cdata->num_elems");
 		return -EINVAL;
 	}
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_VOLUME:
-		comp_dbg(dev, "SOF_CTRL_CMD_VOLUME, cdata->comp_id = %u",
+		LOG_DBG_COMP(dev, "SOF_CTRL_CMD_VOLUME, cdata->comp_id = %u",
 			 cdata->comp_id);
 		for (j = 0; j < cdata->num_elems; j++) {
 			ch = cdata->chanv[j].channel;
 			val = cdata->chanv[j].value;
-			comp_dbg(dev, "channel = %d, value = %u",
+			LOG_DBG_COMP(dev, "channel = %d, value = %u",
 				 ch, val);
 
 			if (ch >= SOF_IPC_MAX_CHANNELS) {
-				comp_err(dev, "illegal channel = %d",
+				LOG_ERR_COMP(dev, "illegal channel = %d",
 					 ch);
 				return -EINVAL;
 			}
@@ -225,15 +225,15 @@ int volume_set_config(struct processing_module *mod, uint32_t config_id,
 		break;
 
 	case SOF_CTRL_CMD_SWITCH:
-		comp_dbg(dev, "SOF_CTRL_CMD_SWITCH, cdata->comp_id = %u",
+		LOG_DBG_COMP(dev, "SOF_CTRL_CMD_SWITCH, cdata->comp_id = %u",
 			 cdata->comp_id);
 		for (j = 0; j < cdata->num_elems; j++) {
 			ch = cdata->chanv[j].channel;
 			val = cdata->chanv[j].value;
-			comp_dbg(dev, "channel = %d, value = %u",
+			LOG_DBG_COMP(dev, "channel = %d, value = %u",
 				 ch, val);
 			if (ch >= SOF_IPC_MAX_CHANNELS) {
-				comp_err(dev, "illegal channel = %d",
+				LOG_ERR_COMP(dev, "illegal channel = %d",
 					 ch);
 				return -EINVAL;
 			}
@@ -248,7 +248,7 @@ int volume_set_config(struct processing_module *mod, uint32_t config_id,
 		break;
 
 	default:
-		comp_err(dev, "invalid cdata->cmd");
+		LOG_ERR_COMP(dev, "invalid cdata->cmd");
 		return -EINVAL;
 	}
 
@@ -264,11 +264,11 @@ int volume_get_config(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	int j;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* validate */
 	if (cdata->num_elems == 0 || cdata->num_elems > SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "invalid cdata->num_elems %u",
+		LOG_ERR_COMP(dev, "invalid cdata->num_elems %u",
 			 cdata->num_elems);
 		return -EINVAL;
 	}
@@ -278,7 +278,7 @@ int volume_get_config(struct processing_module *mod,
 		for (j = 0; j < cdata->num_elems; j++) {
 			cdata->chanv[j].channel = j;
 			cdata->chanv[j].value = cd->tvolume[j];
-			comp_dbg(dev, "channel = %u, value = %u",
+			LOG_DBG_COMP(dev, "channel = %u, value = %u",
 				 cdata->chanv[j].channel,
 				 cdata->chanv[j].value);
 		}
@@ -287,13 +287,13 @@ int volume_get_config(struct processing_module *mod,
 		for (j = 0; j < cdata->num_elems; j++) {
 			cdata->chanv[j].channel = j;
 			cdata->chanv[j].value = !cd->muted[j];
-			comp_dbg(dev, "channel = %u, value = %u",
+			LOG_DBG_COMP(dev, "channel = %u, value = %u",
 				 cdata->chanv[j].channel,
 				 cdata->chanv[j].value);
 		}
 		break;
 	default:
-		comp_err(dev, "invalid cdata->cmd");
+		LOG_ERR_COMP(dev, "invalid cdata->cmd");
 		return -EINVAL;
 	}
 

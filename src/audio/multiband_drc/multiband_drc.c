@@ -12,7 +12,7 @@
 #include <sof/lib/uuid.h>
 #include <sof/math/numbers.h>
 #include <module/crossover/crossover_common.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -171,7 +171,7 @@ static int multiband_drc_init_coef(struct processing_module *mod, int16_t nch, u
 	int i, ch, ret, num_bands;
 
 	if (!config) {
-		comp_err(dev, "no config is set");
+		LOG_ERR_COMP(dev, "no config is set");
 		return -EINVAL;
 	}
 
@@ -179,12 +179,12 @@ static int multiband_drc_init_coef(struct processing_module *mod, int16_t nch, u
 
 	/* Sanity checks */
 	if (nch > CONFIG_PLATFORM_MAX_CHANNELS) {
-		comp_err(dev,
+		LOG_ERR_COMP(dev,
 			 "invalid channels count(%i)", nch);
 		return -EINVAL;
 	}
 	if (config->num_bands > SOF_MULTIBAND_DRC_MAX_BANDS) {
-		comp_err(dev, "invalid bands count(%i)",
+		LOG_ERR_COMP(dev, "invalid bands count(%i)",
 			 config->num_bands);
 		return -EINVAL;
 	}
@@ -193,13 +193,13 @@ static int multiband_drc_init_coef(struct processing_module *mod, int16_t nch, u
 	if (cd->source_format == SOF_IPC_FRAME_FLOAT) {
 		struct multiband_drc_state_float *state_f = &cd->state_f;
 
-		comp_info(dev, "initializing %i-way crossover float",
+		LOG_INF_COMP(dev, "initializing %i-way crossover float",
 			  config->num_bands);
 
 		/* Crossover: determine the split function */
 		cd->crossover_split_f = crossover_find_split_func_float(config->num_bands);
 		if (!cd->crossover_split_f) {
-			comp_err(dev, "No crossover_split_f for band count(%i)",
+			LOG_ERR_COMP(dev, "No crossover_split_f for band count(%i)",
 				 config->num_bands);
 			return -EINVAL;
 		}
@@ -211,13 +211,13 @@ static int multiband_drc_init_coef(struct processing_module *mod, int16_t nch, u
 							   config->num_bands);
 			/* Free all previously allocated blocks in case of an error */
 			if (ret < 0) {
-				comp_err(dev,
+				LOG_ERR_COMP(dev,
 					 "could not assign coeffs to ch %d", ch);
 				goto err_f;
 			}
 		}
 
-		comp_info(dev, "initializing emphasis_eq float");
+		LOG_INF_COMP(dev, "initializing emphasis_eq float");
 
 		/* Emphasis: collect the coef array and assign it to every channel */
 		emphasis = config->emp_coef;
@@ -225,13 +225,13 @@ static int multiband_drc_init_coef(struct processing_module *mod, int16_t nch, u
 			ret = multiband_drc_eq_init_coef_ch_float(mod, emphasis, &state_f->emphasis[ch]);
 			/* Free all previously allocated blocks in case of an error */
 			if (ret < 0) {
-				comp_err(dev, "could not assign coeffs to ch %d",
+				LOG_ERR_COMP(dev, "could not assign coeffs to ch %d",
 					 ch);
 				goto err_f;
 			}
 		}
 
-		comp_info(dev, "initializing deemphasis_eq float");
+		LOG_INF_COMP(dev, "initializing deemphasis_eq float");
 
 		/* Deemphasis: collect the coef array and assign it to every channel */
 		deemphasis = config->deemp_coef;
@@ -239,7 +239,7 @@ static int multiband_drc_init_coef(struct processing_module *mod, int16_t nch, u
 			ret = multiband_drc_eq_init_coef_ch_float(mod, deemphasis, &state_f->deemphasis[ch]);
 			/* Free all previously allocated blocks in case of an error */
 			if (ret < 0) {
-				comp_err(dev, "could not assign coeffs to ch %d",
+				LOG_ERR_COMP(dev, "could not assign coeffs to ch %d",
 					 ch);
 				goto err_f;
 			}
@@ -247,12 +247,12 @@ static int multiband_drc_init_coef(struct processing_module *mod, int16_t nch, u
 
 		/* Allocate all DRC pre-delay buffers and set delay time with band number */
 		for (i = 0; i < num_bands; i++) {
-			comp_info(dev, "initializing drc band %d float", i);
+			LOG_INF_COMP(dev, "initializing drc band %d float", i);
 
 			ret = drc_init_pre_delay_buffers(mod, &state_f->drc[i],
 							 sizeof(float), (int)nch);
 			if (ret < 0) {
-				comp_err(dev,
+				LOG_ERR_COMP(dev,
 					 "could not init pre delay buffers");
 				goto err_f;
 			}
@@ -260,7 +260,7 @@ static int multiband_drc_init_coef(struct processing_module *mod, int16_t nch, u
 			ret = drc_set_pre_delay_time(&state_f->drc[i],
 						     cd->config->drc_coef[i].pre_delay_time, rate);
 			if (ret < 0) {
-				comp_err(dev, "could not set pre delay time");
+				LOG_ERR_COMP(dev, "could not set pre delay time");
 				goto err_f;
 			}
 		}
@@ -273,13 +273,13 @@ err_f:
 	}
 #endif
 
-	comp_info(dev, "initializing %i-way crossover",
+	LOG_INF_COMP(dev, "initializing %i-way crossover",
 		  config->num_bands);
 
 	/* Crossover: determine the split function */
 	cd->crossover_split = crossover_find_split_func(config->num_bands);
 	if (!cd->crossover_split) {
-		comp_err(dev, "No crossover_split for band count(%i)",
+		LOG_ERR_COMP(dev, "No crossover_split for band count(%i)",
 			 config->num_bands);
 		return -EINVAL;
 	}
@@ -291,13 +291,13 @@ err_f:
 					     config->num_bands);
 		/* Free all previously allocated blocks in case of an error */
 		if (ret < 0) {
-			comp_err(dev,
+			LOG_ERR_COMP(dev,
 				 "could not assign coeffs to ch %d", ch);
 			goto err;
 		}
 	}
 
-	comp_info(dev, "initializing emphasis_eq");
+	LOG_INF_COMP(dev, "initializing emphasis_eq");
 
 	/* Emphasis: collect the coef array and assign it to every channel */
 	emphasis = config->emp_coef;
@@ -305,13 +305,13 @@ err_f:
 		ret = multiband_drc_eq_init_coef_ch(mod, emphasis, &state->emphasis[ch]);
 		/* Free all previously allocated blocks in case of an error */
 		if (ret < 0) {
-			comp_err(dev, "could not assign coeffs to ch %d",
+			LOG_ERR_COMP(dev, "could not assign coeffs to ch %d",
 				 ch);
 			goto err;
 		}
 	}
 
-	comp_info(dev, "initializing deemphasis_eq");
+	LOG_INF_COMP(dev, "initializing deemphasis_eq");
 
 	/* Deemphasis: collect the coef array and assign it to every channel */
 	deemphasis = config->deemp_coef;
@@ -319,7 +319,7 @@ err_f:
 		ret = multiband_drc_eq_init_coef_ch(mod, deemphasis, &state->deemphasis[ch]);
 		/* Free all previously allocated blocks in case of an error */
 		if (ret < 0) {
-			comp_err(dev, "could not assign coeffs to ch %d",
+			LOG_ERR_COMP(dev, "could not assign coeffs to ch %d",
 				 ch);
 			goto err;
 		}
@@ -327,12 +327,12 @@ err_f:
 
 	/* Allocate all DRC pre-delay buffers and set delay time with band number */
 	for (i = 0; i < num_bands; i++) {
-		comp_info(dev, "initializing drc band %d", i);
+		LOG_INF_COMP(dev, "initializing drc band %d", i);
 
 		ret = drc_init_pre_delay_buffers(mod, &state->drc[i],
 						 (size_t)sample_bytes, (int)nch);
 		if (ret < 0) {
-			comp_err(dev,
+			LOG_ERR_COMP(dev,
 				 "could not init pre delay buffers");
 			goto err;
 		}
@@ -340,7 +340,7 @@ err_f:
 		ret = drc_set_pre_delay_time(&state->drc[i],
 					     cd->config->drc_coef[i].pre_delay_time, rate);
 		if (ret < 0) {
-			comp_err(dev, "could not set pre delay time");
+			LOG_ERR_COMP(dev, "could not set pre delay time");
 			goto err;
 		}
 	}
@@ -377,25 +377,25 @@ static int multiband_drc_validator(struct comp_dev *dev, void *new_data, uint32_
 
 	if (new_data_size < sizeof(struct sof_multiband_drc_config) ||
 	    new_data_size > SOF_MULTIBAND_DRC_MAX_BLOB_SIZE) {
-		comp_err(dev, "invalid configuration blob, size %u", new_data_size);
+		LOG_ERR_COMP(dev, "invalid configuration blob, size %u", new_data_size);
 		return -EINVAL;
 	}
 
 	if (new_data_size != config->size) {
-		comp_err(dev, "blob size %u does not match header size %u",
+		LOG_ERR_COMP(dev, "blob size %u does not match header size %u",
 			 new_data_size, config->size);
 		return -EINVAL;
 	}
 
 	if (!config->num_bands || config->num_bands > SOF_MULTIBAND_DRC_MAX_BANDS) {
-		comp_err(dev, "invalid num_bands %u", config->num_bands);
+		LOG_ERR_COMP(dev, "invalid num_bands %u", config->num_bands);
 		return -EINVAL;
 	}
 
 	expected = sizeof(struct sof_multiband_drc_config) +
 		   (size_t)config->num_bands * sizeof(struct sof_drc_params);
 	if (new_data_size != expected) {
-		comp_err(dev, "blob size %u does not match expected %zu for %u bands",
+		LOG_ERR_COMP(dev, "blob size %u does not match expected %zu for %u bands",
 			 new_data_size, expected, config->num_bands);
 		return -EINVAL;
 	}
@@ -413,7 +413,7 @@ static int multiband_drc_init(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	struct multiband_drc_comp_data *cd;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -435,7 +435,7 @@ static int multiband_drc_init(struct processing_module *mod)
 	/* Handler for configuration data */
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "comp_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "comp_data_blob_handler_new() failed.");
 		mod_free(mod, cd);
 		return -ENOMEM;
 	}
@@ -456,7 +456,7 @@ __cold static int multiband_drc_free(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	mod_data_blob_handler_free(mod, cd->model_handler);
 
@@ -474,7 +474,7 @@ __cold static int multiband_drc_set_config(struct processing_module *mod, uint32
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	return multiband_drc_set_ipc_config(mod, param_id,
 					    fragment, pos, data_offset_size, fragment_size);
@@ -488,7 +488,7 @@ __cold static int multiband_drc_get_config(struct processing_module *mod,
 
 	assert_can_be_cold();
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	return multiband_drc_get_ipc_config(mod, cdata, fragment_size);
 }
@@ -503,7 +503,7 @@ static int multiband_drc_process(struct processing_module *mod,
 	int sink_frames = sink_get_free_frames(sinks[0]);
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* Process only as many frames as both the source provides and the
 	 * sink can accept, otherwise the copy would fail with -ENODATA.
@@ -518,7 +518,7 @@ static int multiband_drc_process(struct processing_module *mod,
 		ret = multiband_drc_setup(mod, (int16_t)sink_get_channels(sinks[0]),
 					  sink_get_rate(sinks[0]));
 		if (ret < 0) {
-			comp_err(dev, "failed DRC setup");
+			LOG_ERR_COMP(dev, "failed DRC setup");
 			return ret;
 		}
 	}
@@ -529,7 +529,7 @@ static int multiband_drc_process(struct processing_module *mod,
 		ret = multiband_drc_default_pass(mod, sources[0], sinks[0], frames);
 
 	if (ret < 0)
-		comp_err(dev, "processing failed: %d", ret);
+		LOG_ERR_COMP(dev, "processing failed: %d", ret);
 
 	return ret;
 }
@@ -544,7 +544,7 @@ static int multiband_drc_prepare(struct processing_module *mod,
 	int rate;
 	int ret = 0;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	ret = multiband_drc_params(mod);
 	if (ret < 0)
@@ -556,21 +556,21 @@ static int multiband_drc_prepare(struct processing_module *mod,
 	rate = source_get_rate(sources[0]);
 
 	/* Initialize DRC */
-	comp_dbg(dev, "source_format=%d, sink_format=%d",
+	LOG_DBG_COMP(dev, "source_format=%d, sink_format=%d",
 		 cd->source_format, cd->source_format);
 	cd->config = comp_get_data_blob(cd->model_handler, NULL, NULL);
 
 	if (cd->config) {
 		ret = multiband_drc_setup(mod, channels, rate);
 		if (ret < 0) {
-			comp_err(dev, "error: multiband_drc_setup failed.");
+			LOG_ERR_COMP(dev, "error: multiband_drc_setup failed.");
 			return ret;
 		}
 	}
 
 	cd->multiband_drc_func = multiband_drc_find_proc_func(cd->source_format);
 	if (!cd->multiband_drc_func) {
-		comp_err(dev, "No proc func");
+		LOG_ERR_COMP(dev, "No proc func");
 		return -EINVAL;
 	}
 
@@ -581,7 +581,7 @@ static int multiband_drc_reset(struct processing_module *mod)
 {
 	struct multiband_drc_comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 #if CONFIG_FORMAT_FLOAT
 	if (cd->source_format == SOF_IPC_FRAME_FLOAT)
@@ -626,7 +626,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(multiband_drc_tr, SOF_UUID(multiband_drc_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(multiband_drc_interface, multiband_drc_uuid, multiband_drc_tr);
 SOF_MODULE_INIT(multiband_drc, sys_comp_module_multiband_drc_interface_init);
 

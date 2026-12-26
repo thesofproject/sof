@@ -115,7 +115,7 @@ void ffmpeg_enc_stage_packet(struct processing_module *mod, struct ffmpeg_enc_da
 			 e->out_cap - e->out_avail, data, len);
 		e->out_avail += len;
 	} else {
-		comp_warn(mod->dev, "%s stage full, packet dropped",
+		LOG_WRN_COMP(mod->dev, "%s stage full, packet dropped",
 			  e->codec_ops ? e->codec_ops->name : "enc");
 	}
 }
@@ -207,7 +207,7 @@ int ffmpeg_enc_mod_init(struct processing_module *mod)
 	if (!mod->priv.cfg.ext_data ||
 	    !mod->priv.cfg.ext_data->module_data ||
 	    mod->priv.cfg.ext_data->module_data_size < sizeof(struct snd_codec)) {
-		comp_err(dev, "missing IPC codec parameters for encoder");
+		LOG_ERR_COMP(dev, "missing IPC codec parameters for encoder");
 		mod_free(mod, e);
 		mod_free(mod, cd);
 		md->private = NULL;
@@ -220,7 +220,7 @@ int ffmpeg_enc_mod_init(struct processing_module *mod)
 
 		if (codec_params->ch_in && codec_params->ch_out &&
 		    codec_params->ch_in != codec_params->ch_out) {
-			comp_err(dev, "channel conversion ch_in %u -> ch_out %u not supported",
+			LOG_ERR_COMP(dev, "channel conversion ch_in %u -> ch_out %u not supported",
 				 codec_params->ch_in, codec_params->ch_out);
 			mod_free(mod, e);
 			mod_free(mod, cd);
@@ -230,7 +230,7 @@ int ffmpeg_enc_mod_init(struct processing_module *mod)
 		if (codec_params->rate_control != 0 &&
 		    codec_params->rate_control != SND_RATECONTROLMODE_CONSTANTBITRATE &&
 		    codec_params->rate_control != SND_RATECONTROLMODE_VARIABLEBITRATE) {
-			comp_err(dev, "unsupported rate_control mode 0x%x",
+			LOG_ERR_COMP(dev, "unsupported rate_control mode 0x%x",
 				 codec_params->rate_control);
 			mod_free(mod, e);
 			mod_free(mod, cd);
@@ -240,7 +240,7 @@ int ffmpeg_enc_mod_init(struct processing_module *mod)
 
 		ops = ffmpeg_enc_find_codec_ops_by_snd_id(codec_params);
 		if (!ops) {
-			comp_err(dev, "unsupported or disabled encoder snd_codec id 0x%x",
+			LOG_ERR_COMP(dev, "unsupported or disabled encoder snd_codec id 0x%x",
 				 codec_params->id);
 			mod_free(mod, e);
 			mod_free(mod, cd);
@@ -264,7 +264,7 @@ int ffmpeg_enc_mod_init(struct processing_module *mod)
 		e->req_ch_mode = codec_params->ch_mode;
 		e->req_profile = codec_params->profile;
 		e->req_bit_rate = codec_params->bit_rate;
-		comp_info(dev, "encoder codec selected from IPC: %s (snd_codec id 0x%x)",
+		LOG_INF_COMP(dev, "encoder codec selected from IPC: %s (snd_codec id 0x%x)",
 			  ops->name, codec_params->id);
 		if (codec_params->bit_rate)
 			e->bit_rate = codec_params->bit_rate;
@@ -299,7 +299,7 @@ int ffmpeg_enc_mod_prepare(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "ffmpeg_enc: need 1 source/1 sink, got %d/%d",
+		LOG_ERR_COMP(dev, "ffmpeg_enc: need 1 source/1 sink, got %d/%d",
 			 num_of_sources, num_of_sinks);
 		return -EINVAL;
 	}
@@ -315,7 +315,7 @@ int ffmpeg_enc_mod_prepare(struct processing_module *mod,
 
 	dev->period = 96000; /* us */
 
-	comp_info(dev, "ffmpeg_enc prepare: %d src / %d sink (open deferred to DP)",
+	LOG_INF_COMP(dev, "ffmpeg_enc prepare: %d src / %d sink (open deferred to DP)",
 		  num_of_sources, num_of_sinks);
 
 	return 0;
@@ -346,7 +346,7 @@ static int ffmpeg_enc_configure(struct processing_module *mod, struct sof_source
 		expected_bps = 4;
 		break;
 	default:
-		comp_err(dev, "ffmpeg_enc: unsupported input container format %d",
+		LOG_ERR_COMP(dev, "ffmpeg_enc: unsupported input container format %d",
 			 container_fmt);
 		return -EINVAL;
 	}
@@ -354,7 +354,7 @@ static int ffmpeg_enc_configure(struct processing_module *mod, struct sof_source
 	switch (e->src_fmt) {
 	case SOF_IPC_FRAME_S16_LE:
 		if (expected_bps != 2) {
-			comp_err(dev, "ffmpeg_enc: unsupported S16 valid format in %d-byte container",
+			LOG_ERR_COMP(dev, "ffmpeg_enc: unsupported S16 valid format in %d-byte container",
 				 expected_bps);
 			return -EINVAL;
 		}
@@ -362,19 +362,19 @@ static int ffmpeg_enc_configure(struct processing_module *mod, struct sof_source
 	case SOF_IPC_FRAME_S24_4LE:
 	case SOF_IPC_FRAME_S32_LE:
 		if (expected_bps != 4) {
-			comp_err(dev, "ffmpeg_enc: unsupported valid format %d in %d-byte container",
+			LOG_ERR_COMP(dev, "ffmpeg_enc: unsupported valid format %d in %d-byte container",
 				 e->src_fmt, expected_bps);
 			return -EINVAL;
 		}
 		break;
 	default:
-		comp_err(dev, "ffmpeg_enc: unsupported input valid sample format %d",
+		LOG_ERR_COMP(dev, "ffmpeg_enc: unsupported input valid sample format %d",
 			 e->src_fmt);
 		return -EINVAL;
 	}
 
 	if (cd->out_channels == 0 || e->frame_bytes != (int)cd->out_channels * expected_bps) {
-		comp_err(dev, "ffmpeg_enc: invalid channels %u / frame_bytes %d for fmt %d",
+		LOG_ERR_COMP(dev, "ffmpeg_enc: invalid channels %u / frame_bytes %d for fmt %d",
 			 cd->out_channels, e->frame_bytes, e->src_fmt);
 		return -EINVAL;
 	}
@@ -387,7 +387,7 @@ static int ffmpeg_enc_configure(struct processing_module *mod, struct sof_source
 		      (e->req_channels == 1 && e->codec_ops->supports_mono_downmix));
 
 	if (!rate_ok || !ch_ok) {
-		comp_err(dev, "ffmpeg_enc: requested %u Hz/%u ch does not match source %u Hz/%u ch",
+		LOG_ERR_COMP(dev, "ffmpeg_enc: requested %u Hz/%u ch does not match source %u Hz/%u ch",
 			 e->req_rate, e->req_channels, cd->out_rate, cd->out_channels);
 		return -EINVAL;
 	}
@@ -402,7 +402,7 @@ static int ffmpeg_enc_configure(struct processing_module *mod, struct sof_source
 	e->pcm_in = mod_alloc(mod, e->need);
 	e->out_stage = mod_alloc(mod, FFMPEG_ENC_STAGE_SIZE);
 	if (!e->pcm_in || !e->out_stage) {
-		comp_err(dev, "ffmpeg_enc: staging alloc failed");
+		LOG_ERR_COMP(dev, "ffmpeg_enc: staging alloc failed");
 		if (e->codec_ops->reset)
 			e->codec_ops->reset(mod, e);
 		ffmpeg_enc_free_staging(mod, e);
@@ -410,7 +410,7 @@ static int ffmpeg_enc_configure(struct processing_module *mod, struct sof_source
 	}
 	e->out_cap = FFMPEG_ENC_STAGE_SIZE;
 
-	comp_info(dev, "ffmpeg_enc: %s open OK, rate %u ch %u frame_size %d need %zu",
+	LOG_INF_COMP(dev, "ffmpeg_enc: %s open OK, rate %u ch %u frame_size %d need %zu",
 		  e->codec_ops->name, cd->out_rate, cd->out_channels, e->nb, e->need);
 	return 0;
 }

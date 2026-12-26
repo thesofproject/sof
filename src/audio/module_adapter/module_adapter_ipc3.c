@@ -90,7 +90,7 @@ int module_adapter_init_data(struct comp_dev *dev,
 		break;
 	}
 	default:
-		comp_err(dev, "unsupported comp type %d", config->type);
+		LOG_ERR_COMP(dev, "unsupported comp type %d", config->type);
 		return -EINVAL;
 	}
 
@@ -98,7 +98,7 @@ int module_adapter_init_data(struct comp_dev *dev,
 	if (size) {
 		ret = module_load_config(dev, data, size);
 		if (ret < 0) {
-			comp_err(dev, "error %d: config loading has failed.",
+			LOG_ERR_COMP(dev, "error %d: config loading has failed.",
 				 ret);
 			return ret;
 		}
@@ -170,7 +170,7 @@ static int module_adapter_get_set_params(struct comp_dev *dev, struct sof_ipc_ct
 	enum module_cfg_fragment_position pos;
 	uint32_t data_offset_size;
 
-	comp_dbg(dev, "num_of_elem %d, elem remain %d msg_index %u",
+	LOG_DBG_COMP(dev, "num_of_elem %d, elem remain %d msg_index %u",
 		 cdata->num_elems, cdata->elems_remaining, cdata->msg_index);
 
 	/*
@@ -205,7 +205,7 @@ static int module_adapter_get_set_params(struct comp_dev *dev, struct sof_ipc_ct
 							    (const uint8_t *)cdata,
 							    cdata->num_elems, NULL, 0);
 
-		comp_warn(dev, "no configuration op set for %d",
+		LOG_WRN_COMP(dev, "no configuration op set for %d",
 			  dev_comp_id(dev));
 		return 0;
 	}
@@ -219,7 +219,7 @@ static int module_adapter_get_set_params(struct comp_dev *dev, struct sof_ipc_ct
 		return interface->get_configuration(mod, pos, &data_offset_size,
 						    (uint8_t *)cdata, max_data_size);
 
-	comp_err(dev, "no configuration op get for %d",
+	LOG_ERR_COMP(dev, "no configuration op get for %d",
 		 dev_comp_id(dev));
 	return -EIO; /* non-implemented error */
 }
@@ -230,25 +230,25 @@ static int module_adapter_ctrl_get_set_data(struct comp_dev *dev, struct sof_ipc
 	int ret;
 	struct processing_module __maybe_unused *mod = comp_mod(dev);
 
-	comp_dbg(dev, "module_adapter_ctrl_set_data() start, state %d, cmd %d",
+	LOG_DBG_COMP(dev, "module_adapter_ctrl_set_data() start, state %d, cmd %d",
 		 mod->priv.state, cdata->cmd);
 
 	/* Check version from ABI header */
 	if (SOF_ABI_VERSION_INCOMPATIBLE(SOF_ABI_VERSION, cdata->data->abi)) {
-		comp_err(dev, "ABI mismatch!");
+		LOG_ERR_COMP(dev, "ABI mismatch!");
 		return -EINVAL;
 	}
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_ENUM:
-		comp_err(dev, "set enum is not implemented");
+		LOG_ERR_COMP(dev, "set enum is not implemented");
 		ret = -EIO;
 		break;
 	case SOF_CTRL_CMD_BINARY:
 		ret = module_adapter_get_set_params(dev, cdata, set, max_data_size);
 		break;
 	default:
-		comp_err(dev, "module_adapter_ctrl_set_data error: unknown set data command");
+		LOG_ERR_COMP(dev, "module_adapter_ctrl_set_data error: unknown set data command");
 		ret = -EINVAL;
 		break;
 	}
@@ -264,7 +264,7 @@ int module_adapter_cmd(struct comp_dev *dev, int cmd, void *data, int max_data_s
 	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
 	int ret = 0;
 
-	comp_dbg(dev, "%d start", cmd);
+	LOG_DBG_COMP(dev, "%d start", cmd);
 
 	switch (cmd) {
 	case COMP_CMD_SET_DATA:
@@ -301,12 +301,12 @@ int module_adapter_cmd(struct comp_dev *dev, int cmd, void *data, int max_data_s
 			ret = interface->get_configuration(mod, 0, 0, (uint8_t *)cdata, 0);
 		break;
 	default:
-		comp_err(dev, "error: unknown command");
+		LOG_ERR_COMP(dev, "error: unknown command");
 		ret = -EINVAL;
 		break;
 	}
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return ret;
 }
 
@@ -321,7 +321,7 @@ int module_adapter_sink_src_prepare(struct comp_dev *dev)
 	i = 0;
 	comp_dev_for_each_consumer(dev, sink_buffer) {
 		if (i == CONFIG_MODULE_MAX_CONNECTIONS) {
-			comp_err(dev, "more than %d sinks connected",
+			LOG_ERR_COMP(dev, "more than %d sinks connected",
 				 CONFIG_MODULE_MAX_CONNECTIONS);
 			return -EINVAL;
 		}
@@ -333,7 +333,7 @@ int module_adapter_sink_src_prepare(struct comp_dev *dev)
 	i = 0;
 	comp_dev_for_each_producer(dev, source_buffer) {
 		if (i == CONFIG_MODULE_MAX_CONNECTIONS) {
-			comp_err(dev, "more than %d sources connected",
+			LOG_ERR_COMP(dev, "more than %d sources connected",
 				 CONFIG_MODULE_MAX_CONNECTIONS);
 			return -EINVAL;
 		}

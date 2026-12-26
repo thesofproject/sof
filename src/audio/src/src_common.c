@@ -27,7 +27,7 @@
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -60,7 +60,7 @@ static int src_buffer_lengths(struct comp_dev *dev, struct comp_data *cd, unsign
 
 	if (nch > CONFIG_PLATFORM_MAX_CHANNELS) {
 		/* TODO: should be device, not class */
-		comp_err(dev, "nch = %u > PLATFORM_MAX_CHANNELS",
+		LOG_ERR_COMP(dev, "nch = %u > PLATFORM_MAX_CHANNELS",
 			 nch);
 		return -EINVAL;
 	}
@@ -72,7 +72,7 @@ static int src_buffer_lengths(struct comp_dev *dev, struct comp_data *cd, unsign
 
 	/* Check from stage1 parameter for a deleted in/out rate combination.*/
 	if (stage1->filter_length < 1) {
-		comp_err(dev, "Non-supported combination sfs_in = %d, fs_out = %d",
+		LOG_ERR_COMP(dev, "Non-supported combination sfs_in = %d, fs_out = %d",
 			 fs_in, fs_out);
 		return -EINVAL;
 	}
@@ -401,7 +401,7 @@ static int src_verify_params(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* check whether params->rate (received from driver) are equal
 	 * to src->source_rate (PLAYBACK) or src->sink_rate (CAPTURE) set during
@@ -411,13 +411,13 @@ static int src_verify_params(struct processing_module *mod)
 	if (dev->direction == SOF_IPC_STREAM_PLAYBACK) {
 		ret = src_stream_pcm_sink_rate_check(cd->ipc_config, params);
 		if (ret < 0) {
-			comp_err(dev, "sink stream rate does not match rate fetched from ipc.");
+			LOG_ERR_COMP(dev, "sink stream rate does not match rate fetched from ipc.");
 			return ret;
 		}
 	} else {
 		ret = src_stream_pcm_source_rate_check(cd->ipc_config, params);
 		if (ret < 0) {
-			comp_err(dev, "source stream rate does not match rate fetched from ipc.");
+			LOG_ERR_COMP(dev, "source stream rate does not match rate fetched from ipc.");
 			return ret;
 		}
 	}
@@ -426,7 +426,7 @@ static int src_verify_params(struct processing_module *mod)
 	 */
 	ret = comp_verify_params(dev, BUFF_PARAMS_RATE, params);
 	if (ret < 0)
-		comp_err(dev, "comp_verify_params() failed.");
+		LOG_ERR_COMP(dev, "comp_verify_params() failed.");
 
 	return ret;
 }
@@ -496,26 +496,26 @@ int src_params_general(struct processing_module *mod,
 	int n;
 	int err;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	err = src_set_params(mod, sink);
 	if (err < 0) {
-		comp_err(dev, "set params failed.");
+		LOG_ERR_COMP(dev, "set params failed.");
 		return err;
 	}
 
 	err = src_verify_params(mod);
 	if (err < 0) {
-		comp_err(dev, "pcm params verification failed.");
+		LOG_ERR_COMP(dev, "pcm params verification failed.");
 		return err;
 	}
 
-	comp_info(dev, "source_rate = %u, sink_rate = %u",
+	LOG_INF_COMP(dev, "source_rate = %u, sink_rate = %u",
 		  cd->source_rate, cd->sink_rate);
-	comp_dbg(dev, "sample_container_bytes = %zu, channels = %u, dev->frames = %u",
+	LOG_DBG_COMP(dev, "sample_container_bytes = %zu, channels = %u, dev->frames = %u",
 		 cd->sample_container_bytes, cd->channels_count, dev->frames);
 	if (!cd->sink_rate) {
-		comp_err(dev, "zero sink rate");
+		LOG_ERR_COMP(dev, "zero sink rate");
 		return  -EINVAL;
 	}
 
@@ -527,7 +527,7 @@ int src_params_general(struct processing_module *mod,
 	/* Allocate needed memory for delay lines */
 	err = src_buffer_lengths(dev, cd, cd->channels_count);
 	if (err < 0) {
-		comp_err(dev, "src_buffer_lengths() failed");
+		LOG_ERR_COMP(dev, "src_buffer_lengths() failed");
 		return err;
 	}
 
@@ -537,7 +537,7 @@ int src_params_general(struct processing_module *mod,
 	 * instructions (e.g AE_L32X2F24_XC)
 	 */
 	if (cd->param.total == 0) {
-		comp_err(dev, "configuration failed: total size = 0");
+		LOG_ERR_COMP(dev, "configuration failed: total size = 0");
 
 		return  -EINVAL;
 	}
@@ -550,7 +550,7 @@ int src_params_general(struct processing_module *mod,
 		/* Align delay lines for SIMD circular buffer accesses */
 		cd->delay_lines = mod_alloc_align(mod, delay_lines_size, SOF_FRAME_BYTE_ALIGN);
 		if (!cd->delay_lines) {
-			comp_err(dev, "failed to alloc cd->delay_lines, delay_lines_size = %zu",
+			LOG_ERR_COMP(dev, "failed to alloc cd->delay_lines, delay_lines_size = %zu",
 				 delay_lines_size);
 			return  -ENOMEM;
 		}
@@ -583,7 +583,7 @@ int src_params_general(struct processing_module *mod,
 		/* This is possibly due to missing coefficients for
 		 * requested rates combination.
 		 */
-		comp_info(dev, "missing coefficients for requested rates combination");
+		LOG_INF_COMP(dev, "missing coefficients for requested rates combination");
 		cd->src_func = src_fallback;
 		return  -EINVAL;
 	}
@@ -602,7 +602,7 @@ int src_param_set(struct comp_dev *dev, struct comp_data *cd)
 
 	/* Check that both in and out rates are supported */
 	if (a->idx_in < 0 || a->idx_out < 0) {
-		comp_err(dev, "rates not supported, fs_in: %u, fs_out: %u",
+		LOG_ERR_COMP(dev, "rates not supported, fs_in: %u, fs_out: %u",
 			 fs_in, fs_out);
 		return -EINVAL;
 	}
@@ -625,7 +625,7 @@ int src_allocate_copy_stages(struct processing_module *mod, struct src_param *pr
 
 	stage_dst = mod_alloc(mod, 2 * sizeof(*stage_dst));
 	if (!stage_dst) {
-		comp_err(mod->dev, "failed to allocate stages");
+		LOG_ERR_COMP(mod->dev, "failed to allocate stages");
 		return -ENOMEM;
 	}
 
@@ -637,7 +637,7 @@ int src_allocate_copy_stages(struct processing_module *mod, struct src_param *pr
 	coef_size[1] = tap_size * stage_src2->filter_length;
 
 	if (coef_size[0] == 0 || coef_size[1] == 0) {
-		comp_err(mod->dev,
+		LOG_ERR_COMP(mod->dev,
 			 "illegal zero coefficient vector size for unsupported conversion request %d to %d",
 			 prm->in_fs[prm->idx_in], prm->out_fs[prm->idx_out]);
 		return -EINVAL;
@@ -647,7 +647,7 @@ int src_allocate_copy_stages(struct processing_module *mod, struct src_param *pr
 	stage_dst[1].coefs = mod_fast_get(mod, stage_src2->coefs, coef_size[1]);
 
 	if (!stage_dst[0].coefs || !stage_dst[1].coefs)  {
-		comp_err(mod->dev, "failed to allocate coefficients");
+		LOG_ERR_COMP(mod->dev, "failed to allocate coefficients");
 		return -ENOMEM;
 	}
 
@@ -676,11 +676,11 @@ int src_process(struct processing_module *mod,
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	/* src component needs 1 source and 1 sink */
 	if (!src_get_copy_limits(cd, sources[0], sinks[0], &cd->param)) {
-		comp_dbg(mod->dev, "No data to process.");
+		LOG_DBG_COMP(mod->dev, "No data to process.");
 		return 0;
 	}
 
@@ -691,7 +691,7 @@ int src_reset(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	cd->src_func = src_fallback;
 	src_polyphase_reset(&cd->src);
@@ -705,7 +705,7 @@ __cold int src_free(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 #if CONFIG_FAST_GET
 	struct src_param *a = &cd->param;

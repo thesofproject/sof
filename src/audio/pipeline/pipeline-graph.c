@@ -36,7 +36,6 @@ LOG_MODULE_REGISTER(pipe, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(pipe);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(pipe_tr, SOF_UUID(pipe_uuid), LOG_LEVEL_INFO);
 
 /* number of pipeline stream metadata objects we export in mailbox */
 #define PPL_POSN_OFFSETS \
@@ -156,7 +155,7 @@ __cold void pipeline_posn_init(struct sof *sof)
 #ifdef CONFIG_SOF_USERSPACE_LL
 	pipeline_posn_mutex = k_object_alloc(K_OBJ_MUTEX);
 	if (!pipeline_posn_mutex) {
-		pipe_cl_err("pipeline posn mutex alloc failed");
+		LOG_ERR("pipeline posn mutex alloc failed");
 		k_panic();
 	}
 	k_mutex_init(pipeline_posn_mutex);
@@ -176,12 +175,12 @@ __cold struct pipeline *pipeline_new(struct k_heap *heap, uint32_t pipeline_id, 
 
 	assert_can_be_cold();
 
-	pipe_cl_info("pipeline new pipe_id %d priority %d",
+	LOG_INF("pipeline new pipe_id %d priority %d",
 		     pipeline_id, priority);
 
 	alloc = sof_heap_alloc(heap, SOF_MEM_FLAG_USER, sizeof(*alloc), 0);
 	if (!alloc) {
-		pipe_cl_err("Failed to allocate pipeline alloc context");
+		LOG_ERR("Failed to allocate pipeline alloc context");
 		return NULL;
 	}
 
@@ -201,14 +200,14 @@ __cold struct pipeline *pipeline_new(struct k_heap *heap, uint32_t pipeline_id, 
 
 		alloc->vreg = vregion_create_map(&vreg_start, &buf_size, vreg_flags);
 		if (!alloc->vreg)
-			pipe_cl_err("Failed to create pipeline vregion of %u bytes, using heap",
+			LOG_ERR("Failed to create pipeline vregion of %u bytes, using heap",
 				    pparams->mem_data->heap_bytes);
 	}
 
 	/* allocate new pipeline */
 	p = sof_ctx_zalloc(alloc, SOF_MEM_FLAG_USER, sizeof(*p), 0);
 	if (!p) {
-		pipe_cl_err("Out of Memory");
+		LOG_ERR("Out of Memory");
 		goto free_alloc;
 	}
 
@@ -222,7 +221,7 @@ __cold struct pipeline *pipeline_new(struct k_heap *heap, uint32_t pipeline_id, 
 
 	ret = pipeline_posn_offset_get(&p->posn_offset);
 	if (ret < 0) {
-		pipe_err(p, "pipeline_posn_offset_get failed %d",
+		LOG_ERR_PIPE(p, "pipeline_posn_offset_get failed %d",
 			 ret);
 		goto free;
 	}
@@ -233,7 +232,7 @@ __cold struct pipeline *pipeline_new(struct k_heap *heap, uint32_t pipeline_id, 
 	if (posn.rhdr.hdr.size) {
 		p->msg = ipc_msg_init(heap, posn.rhdr.hdr.cmd, posn.rhdr.hdr.size);
 		if (!p->msg) {
-			pipe_err(p, "ipc_msg_init failed");
+			LOG_ERR_PIPE(p, "ipc_msg_init failed");
 			goto free;
 		}
 	}
@@ -290,16 +289,16 @@ __cold int pipeline_connect(struct comp_dev *comp, struct comp_buffer *buffer,
 	assert_can_be_cold();
 
 	if (dir == PPL_CONN_DIR_COMP_TO_BUFFER)
-		comp_info(comp, "connect buffer %d as sink", buf_get_id(buffer));
+		LOG_INF_COMP(comp, "connect buffer %d as sink", buf_get_id(buffer));
 	else
-		comp_info(comp, "connect buffer %d as source", buf_get_id(buffer));
+		LOG_INF_COMP(comp, "connect buffer %d as source", buf_get_id(buffer));
 
 	PPL_LOCK(comp);
 
 	comp_list = comp_buffer_list(comp, dir);
 	ret = buffer_attach(buffer, comp_list, dir);
 	if (ret < 0) {
-		comp_err(comp, "buffer %d already connected dir %d",
+		LOG_ERR_COMP(comp, "buffer %d already connected dir %d",
 			 buf_get_id(buffer), dir);
 		PPL_UNLOCK();
 		return ret;
@@ -319,9 +318,9 @@ __cold void pipeline_disconnect(struct comp_dev *comp, struct comp_buffer *buffe
 	assert_can_be_cold();
 
 	if (dir == PPL_CONN_DIR_COMP_TO_BUFFER)
-		comp_dbg(comp, "disconnect buffer %d as sink", buf_get_id(buffer));
+		LOG_DBG_COMP(comp, "disconnect buffer %d as sink", buf_get_id(buffer));
 	else
-		comp_dbg(comp, "disconnect buffer %d as source", buf_get_id(buffer));
+		LOG_DBG_COMP(comp, "disconnect buffer %d as source", buf_get_id(buffer));
 
 	PPL_LOCK(comp);
 
@@ -339,7 +338,7 @@ __cold int pipeline_free(struct pipeline *p)
 
 	assert_can_be_cold();
 
-	pipe_dbg(p, "entry");
+	LOG_DBG_PIPE(p, "entry");
 
 	/*
 	 * pipeline_free should always be called only after all the widgets in the pipeline have
@@ -359,7 +358,7 @@ __cold int pipeline_free(struct pipeline *p)
 	/* free alloc context and vregion, the modules are gone */
 	vregion_user_heap_remove(alloc->vreg);
 	if (vregion_put(alloc->vreg))
-		pipe_cl_warn("pipeline vregion still in use");
+		LOG_WRN("pipeline vregion still in use");
 	sof_heap_free(alloc->heap, alloc);
 
 	return 0;
@@ -407,11 +406,11 @@ static int pipeline_comp_complete(struct comp_dev *current,
 {
 	struct pipeline_data *ppl_data = ctx->comp_data;
 
-	pipe_dbg(ppl_data->p, "current->comp.id = 0x%x, dir = %u",
+	LOG_DBG_PIPE(ppl_data->p, "current->comp.id = 0x%x, dir = %u",
 		 dev_comp_id(current), dir);
 
 	if (!comp_is_single_pipeline(current, ppl_data->start)) {
-		pipe_dbg(ppl_data->p, "current is from another pipeline");
+		LOG_DBG_PIPE(ppl_data->p, "current is from another pipeline");
 		return 0;
 	}
 
@@ -449,11 +448,11 @@ int pipeline_complete(struct pipeline *p, struct comp_dev *source,
 
 	int ret;
 
-	pipe_dbg(p, "pipeline complete");
+	LOG_DBG_PIPE(p, "pipeline complete");
 
 	/* check whether pipeline is already completed */
 	if (p->status != COMP_STATE_INIT) {
-		pipe_err(p, "Pipeline already completed");
+		LOG_ERR_PIPE(p, "Pipeline already completed");
 		return -EINVAL;
 	}
 
@@ -481,11 +480,11 @@ int pipeline_complete(struct pipeline *p, struct comp_dev *source,
 		 */
 		heap_ret = vregion_user_heap_add(p->alloc->vreg);
 		if (heap_ret == -ENOSPC) {
-			pipe_err(p, "no user-mode heap left for the region");
+			LOG_ERR_PIPE(p, "no user-mode heap left for the region");
 			return heap_ret;
 		}
 		if (heap_ret < 0)
-			pipe_warn(p, "no interim heap");
+			LOG_WRN_PIPE(p, "no interim heap");
 	}
 
 	p->status = COMP_STATE_READY;
@@ -503,11 +502,11 @@ static int pipeline_comp_reset(struct comp_dev *current,
 	int is_single_ppl;
 	int err;
 
-	pipe_dbg(p_current, "current->comp.id = 0x%x, dir = %u",
+	LOG_DBG_PIPE(p_current, "current->comp.id = 0x%x, dir = %u",
 		 dev_comp_id(current), dir);
 
 	if (!p->source_comp) {
-		pipe_err(p, "source_comp is NULL");
+		LOG_ERR_PIPE(p, "source_comp is NULL");
 		return -EINVAL;
 	}
 
@@ -532,10 +531,10 @@ static int pipeline_comp_reset(struct comp_dev *current,
 	 * 2. trigger functon skipped due to error of other component's trigger function
 	 */
 	if (current->state == COMP_STATE_ACTIVE) {
-		pipe_warn(current->pipeline, "component is in active state, try to stop it");
+		LOG_WRN_PIPE(current->pipeline, "component is in active state, try to stop it");
 		err = comp_trigger(current, COMP_TRIGGER_STOP);
 		if (err)
-			pipe_err(current->pipeline, "failed to recover");
+			LOG_ERR_PIPE(current->pipeline, "failed to recover");
 	}
 
 	err = comp_reset(current);
@@ -561,11 +560,11 @@ int pipeline_reset(struct pipeline *p, struct comp_dev *host)
 	};
 	int ret;
 
-	pipe_dbg(p, "pipe reset");
+	LOG_DBG_PIPE(p, "pipe reset");
 
 	ret = walk_ctx.comp_func(host, NULL, &walk_ctx, host->direction);
 	if (ret < 0) {
-		pipe_err(p, "ret = %d, host->comp.id = 0x%x",
+		LOG_ERR_PIPE(p, "ret = %d, host->comp.id = 0x%x",
 			 ret, dev_comp_id(host));
 	} else {
 		 /* pipeline is reset to default state */

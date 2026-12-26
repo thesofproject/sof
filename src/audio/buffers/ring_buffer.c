@@ -4,7 +4,7 @@
 //
 
 #include <sof/common.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
 #include <sof/lib/vregion.h>
@@ -20,7 +20,6 @@ LOG_MODULE_REGISTER(ring_buffer, CONFIG_SOF_LOG_LEVEL);
 
 SOF_DEFINE_REG_UUID(ring_buffer);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(ring_buffer_tr, SOF_UUID(ring_buffer_uuid), LOG_LEVEL_INFO);
 
 static inline struct ring_buffer *ring_buffer_from_sink(struct sof_sink *sink)
 {
@@ -389,14 +388,14 @@ __cold struct ring_buffer *ring_buffer_create(struct comp_dev *dev, size_t min_a
 
 	ring_buffer->_data_buffer = (__sparse_force __sparse_cache void *)data_buf;
 
-	tr_info(&ring_buffer_tr, "Ring buffer created, id: %u shared: %u min_available: %u min_free_space %u, size %u",
+	LOG_INF("Ring buffer created, id: %u shared: %u min_available: %u min_free_space %u, size %u",
 		id, ring_buffer_is_shared(ring_buffer), min_available, min_free_space,
 		ring_buffer->data_buffer_size);
 
 	/* return a pointer to allocated structure */
 	return ring_buffer;
 err:
-	tr_err(&ring_buffer_tr, "Ring buffer creation failure");
+	LOG_ERR("Ring buffer creation failure");
 	sof_ctx_free(alloc, ring_buffer);
 	return NULL;
 }

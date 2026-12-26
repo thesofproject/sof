@@ -29,31 +29,31 @@ static int ffmpeg_enc_mp3_validate_params(struct processing_module *mod,
 
 	if (codec_params->rate_control != 0 &&
 	    codec_params->rate_control != SND_RATECONTROLMODE_CONSTANTBITRATE) {
-		comp_err(dev, "unsupported MP3 rate_control mode 0x%x",
+		LOG_ERR_COMP(dev, "unsupported MP3 rate_control mode 0x%x",
 			 codec_params->rate_control);
 		return -ENOTSUP;
 	}
 	if (codec_params->format != SND_AUDIOSTREAMFORMAT_UNDEFINED) {
-		comp_err(dev, "unsupported MP3 stream format 0x%x",
+		LOG_ERR_COMP(dev, "unsupported MP3 stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;
 	}
 	if (codec_params->ch_mode != 0 &&
 	    codec_params->ch_mode != SND_AUDIOCHANMODE_MP3_MONO &&
 	    codec_params->ch_mode != SND_AUDIOCHANMODE_MP3_STEREO) {
-		comp_err(dev, "unsupported MP3 channel mode 0x%x",
+		LOG_ERR_COMP(dev, "unsupported MP3 channel mode 0x%x",
 			 codec_params->ch_mode);
 		return -ENOTSUP;
 	}
 	if (ch &&
 	    ((codec_params->ch_mode == SND_AUDIOCHANMODE_MP3_MONO && ch != 1) ||
 	     (codec_params->ch_mode == SND_AUDIOCHANMODE_MP3_STEREO && ch != 2))) {
-		comp_err(dev, "MP3 channel mode 0x%x does not match channels %u",
+		LOG_ERR_COMP(dev, "MP3 channel mode 0x%x does not match channels %u",
 			 codec_params->ch_mode, ch);
 		return -EINVAL;
 	}
 	if (codec_params->bit_rate % 1000 != 0) {
-		comp_err(dev, "MP3 bit_rate %u is not a multiple of 1000 bps",
+		LOG_ERR_COMP(dev, "MP3 bit_rate %u is not a multiple of 1000 bps",
 			 codec_params->bit_rate);
 		return -EINVAL;
 	}
@@ -72,7 +72,7 @@ static int ffmpeg_enc_mp3_init(struct processing_module *mod, struct ffmpeg_enc_
 
 	mp3->codec = avcodec_find_encoder_by_name("libshine");
 	if (!mp3->codec) {
-		comp_err(dev, "libshine MP3 encoder not found");
+		LOG_ERR_COMP(dev, "libshine MP3 encoder not found");
 		mod_free(mod, mp3);
 		return -ENODEV;
 	}
@@ -104,12 +104,12 @@ static int ffmpeg_enc_mp3_configure(struct processing_module *mod, struct ffmpeg
 
 	if ((e->req_ch_mode == SND_AUDIOCHANMODE_MP3_MONO && cd->out_channels != 1) ||
 	    (e->req_ch_mode == SND_AUDIOCHANMODE_MP3_STEREO && cd->out_channels != 2)) {
-		comp_err(dev, "MP3 channel mode 0x%x does not match source channels %u",
+		LOG_ERR_COMP(dev, "MP3 channel mode 0x%x does not match source channels %u",
 			 e->req_ch_mode, cd->out_channels);
 		return -EINVAL;
 	}
 	if (e->bit_rate == 0 || e->bit_rate % 1000 != 0) {
-		comp_err(dev, "MP3 bit_rate %u is invalid or not a multiple of 1000 bps",
+		LOG_ERR_COMP(dev, "MP3 bit_rate %u is invalid or not a multiple of 1000 bps",
 			 e->bit_rate);
 		return -EINVAL;
 	}
@@ -129,7 +129,7 @@ static int ffmpeg_enc_mp3_configure(struct processing_module *mod, struct ffmpeg
 
 	ret = avcodec_open2(mp3->avctx, mp3->codec, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_open2 (MP3 encoder) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_open2 (MP3 encoder) failed %d", ret);
 		return -EIO;
 	}
 
@@ -167,7 +167,7 @@ static int ffmpeg_enc_mp3_encode_frame(struct processing_module *mod, struct ffm
 	ret = avcodec_send_frame(mp3->avctx, mp3->frame);
 	av_frame_unref(mp3->frame);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_send_frame failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_send_frame failed %d", ret);
 		return -EIO;
 	}
 
@@ -176,7 +176,7 @@ static int ffmpeg_enc_mp3_encode_frame(struct processing_module *mod, struct ffm
 		if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
 			break;
 		if (ret < 0) {
-			comp_err(dev, "avcodec_receive_packet failed %d", ret);
+			LOG_ERR_COMP(dev, "avcodec_receive_packet failed %d", ret);
 			return -EIO;
 		}
 		if (mp3->pkt->size > 0)
