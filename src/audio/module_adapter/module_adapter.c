@@ -772,12 +772,24 @@ static int module_adapter_copy_ring_buffers(struct comp_dev *dev)
 		}
 	}
 
-	if (mod->dp_startup_delay)
+	if (mod->dp_startup_delay) {
+		/*
+		 * Ensure direct DP -> LL ring_buffers hold consumer-visible data
+		 * at 0 bytes while startup delay is active (including after pause).
+		 */
+		comp_dev_for_each_consumer(dev, buffer) {
+			if (buffer->audio_buffer.secondary_buffer_sink &&
+			    buffer->audio_buffer.secondary_buffer_sink ==
+			    buffer->audio_buffer.secondary_buffer_source)
+				audio_buffer_sync_secondary_buffer(&buffer->audio_buffer, 0);
+		}
 		return 0;
+	}
 
 	comp_dev_for_each_consumer(dev, buffer) {
 		/* output - we need to copy data from ring_buffer (as source)
-		 * to audio_stream (as sink)
+		 * to audio_stream (as sink), or refresh the per-LL-cycle budget
+		 * on a direct DP -> LL ring_buffer.
 		 *
 		 * a trick is needed there:
 		 * DP may produce a huge chunk of output data (i.e. 10 LL cycles), and the
@@ -786,14 +798,19 @@ static int module_adapter_copy_ring_buffers(struct comp_dev *dev)
 		 * unfortunately LL modules are designed to drain input buffer
 		 * That leads to issues when DP provide huge data portion
 		 *
-		 * FIX: copy only the following module's IBS in each LL cycle
+		 * FIX: copy (or expose on direct ring_buffer) only the following module's
+		 * IBS in each LL cycle. Prefer the active source API's min_available
+		 * (which captures dst_in_buff_size and runtime prepare updates) and fall
+		 * back to the primary audio_buffer's IBS if cleared to 0.
 		 */
 		struct sof_source *following_mod_data_source =
 				audio_buffer_get_source(&buffer->audio_buffer);
+		size_t limit = source_get_min_available(following_mod_data_source);
 
-		err = audio_buffer_sync_secondary_buffer
-			(&buffer->audio_buffer,
-			 source_get_min_available(following_mod_data_source));
+		if (!limit)
+			limit = source_get_min_available(&buffer->audio_buffer._source_api);
+
+		err = audio_buffer_sync_secondary_buffer(&buffer->audio_buffer, limit);
 
 		if (err) {
 			LOG_ERR_COMP(dev, "DP to LL copy error status: %d", err);

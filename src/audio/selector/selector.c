@@ -1145,6 +1145,9 @@ static int selector_prepare(struct processing_module *mod,
 	cd->sink_valid_format = audio_stream_get_valid_fmt(&sinkb->stream);
 	cd->sink_period_bytes = audio_stream_period_bytes(&sinkb->stream, dev->frames);
 	sink_size = audio_stream_get_size(&sinkb->stream);
+	if (!sink_size && num_of_sinks && sinks && sinks[0])
+		sink_size = MAX(sink_get_free_size(sinks[0]),
+				sink_get_min_free_space(sinks[0]));
 	md->mpd.in_buff_size = cd->source_period_bytes;
 	md->mpd.out_buff_size = cd->sink_period_bytes;
 

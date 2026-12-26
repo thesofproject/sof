@@ -587,7 +587,7 @@ __cold static struct comp_buffer *ipc4_create_buffer(struct comp_dev *src, bool 
 	ipc_buf.comp.core = cross_core ? PLATFORM_PRIMARY_CORE_ID : src->ipc_config.core;
 	assert(IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || ipc_buf.comp.core == cpu_get_id());
 
-#ifdef CONFIG_DP_TO_DP_BIND
+#if CONFIG_PIPELINE_2_0
 	if (!buf_size) {
 		struct comp_buffer *buffer = buffer_alloc_empty(alloc, 0, is_shared);
 
@@ -742,6 +742,36 @@ __cold static int ll_wait_finished_on_core(struct comp_dev *dev)
 #endif /* CONFIG_CROSS_CORE_STREAM */
 
 /* Only called from ipc4_bind_module_instance(), which is __cold */
+#if CONFIG_ZEPHYR_DP_SCHEDULER && CONFIG_PIPELINE_2_0
+/*
+ * Check whether an LL component uses the Sink/Source API exclusively so it can
+ * bind directly to a DP module's ring_buffer without a primary comp_buffer
+ * payload or per-tick shadow copy in module_adapter_copy_ring_buffers().
+ */
+static bool ipc4_ll_comp_supports_direct_ring_buffer(const struct comp_dev *ll)
+{
+	if (!ll || !ll->drv || ll->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_LL)
+		return false;
+
+	if (ll->drv->type != SOF_COMP_MODULE_ADAPTER)
+		return false;
+
+	/* Copiers (host/DAI/IPC/generic) access comp_buffer->stream directly */
+	if (ll->drv->adapter_ops && ll->drv->adapter_ops->endpoint_ops)
+		return false;
+
+	switch (ll->ipc_config.type) {
+	case SOF_COMP_HOST:
+	case SOF_COMP_DAI:
+	case SOF_COMP_KPB:
+	case SOF_COMP_SMART_AMP:
+		return false;
+	default:
+		return true;
+	}
+}
+#endif
+
 __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbind *bu)
 {
 	struct bind_info bind_data;
@@ -912,10 +942,25 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 		rb_in_size = MAX(ibs, dst_in_buff_size);
 		rb_out_size = MAX(obs, src_out_buff_size);
 	}
+#if CONFIG_PIPELINE_2_0
+	bool direct_ll_dp = false;
+
+	if (src_is_dp != sink_is_dp) {
+		struct comp_dev *ll = src_is_dp ? sink : source;
+
+		/*
+		 * For DP -> LL, require both endpoints' pipelines to run on the
+		 * same LL core so per-tick pacing budget updates stay LL-local.
+		 */
+		if (ipc4_ll_comp_supports_direct_ring_buffer(ll) &&
+		    (!src_is_dp || comp_ppl_core(source) == comp_ppl_core(sink)))
+			direct_ll_dp = true;
+	}
+#endif
 #endif /* CONFIG_ZEPHYR_DP_SCHEDULER */
 
 	/* create a buffer
-	 * in case of LL -> LL or LL->DP
+	 * in case of LL -> LL or legacy shadow-copy LL -> DP
 	 *	The ibs / obs should be equal between components. However, some modules
 	 *	(like kpb) produce different data sizes on output pins. Unfortunately, only
 	 *	one ibs/obs can be specified in the modules configuration. To avoid creating
@@ -923,12 +968,17 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 	 *
 	 *	size = 2*max(obs of source module, ibs of destination module)
 	 *	(obs and ibs is single buffer size)
-	 * in case of DP -> LL
+	 * in case of legacy shadow-copy DP -> LL
 	 *	size = 2*ibs of destination (LL) module. DP queue will handle obs of DP module
-	 * in case of DP -> DP
+	 * in case of DP -> DP or direct LL <-> DP
 	 *	data flows directly through the shared ring_buffer, so no primary stream
 	 *	payload is allocated (buf_size = 0)
 	 */
+#if CONFIG_ZEPHYR_DP_SCHEDULER && CONFIG_PIPELINE_2_0
+	if (direct_ll_dp)
+		buf_size = 0;
+	else
+#endif
 #ifdef CONFIG_DP_TO_DP_BIND
 	if (dp_to_dp)
 		buf_size = 0;
@@ -1101,8 +1151,30 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 #endif
 		} else
 #endif
+#if CONFIG_PIPELINE_2_0
+		if (direct_ll_dp) {
+			/*
+			 * Direct LL <-> DP binding: attach the ring_buffer on both sides
+			 * of the metadata-only comp_buffer so the LL module accesses it
+			 * directly via sof_sink / sof_source with no intermediate copy.
+			 * On DP -> LL edges, enable per-LL-cycle pacing to preserve
+			 * dp_startup_delay and 1x IBS consumption per LL tick.
+			 */
+			if (src_is_dp)
+				ring_buffer_enable_ll_pacing(ring_buffer);
+
+			audio_buffer_attach_secondary_buffer(&buffer->audio_buffer, true,
+							     &ring_buffer->audio_buffer);
+			audio_buffer_attach_secondary_buffer(&buffer->audio_buffer, false,
+							     &ring_buffer->audio_buffer);
+
+			LOG_INF("direct %s ring_buffer %#x -> %#x (%zu B)",
+				src_is_dp ? "DP->LL" : "LL->DP", src_id, sink_id,
+				ring_buffer->data_buffer_size);
+		} else
+#endif
 		{
-			/* data destination module needs to use ring_buffer */
+			/* legacy shadow-copy path for non-sink/source LL neighbors */
 			audio_buffer_attach_secondary_buffer(&buffer->audio_buffer, dp == source,
 							     &ring_buffer->audio_buffer);
 		}
