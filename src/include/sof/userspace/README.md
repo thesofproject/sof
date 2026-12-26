@@ -263,6 +263,7 @@ With `CONFIG_SOF_USERSPACE_LL`, the memory of the LL and IPC user threads is one
 | Kernel RO area (`CONFIG_SOF_ZEPHYR_LL_KAREA_RO_SIZE`) | read-only | `zephyr_ll_karea_alloc(ZEPHYR_LL_KAREA_RO, ...)` |
 | fast_get area (`CONFIG_SOF_ZEPHYR_LL_FG_AREA_SIZE`) | read-only, cached alias only | `zephyr_ll_fg_alloc()`, `zephyr_ll_fg_free()` |
 | Kernel RW area (`CONFIG_SOF_ZEPHYR_LL_KAREA_RW_SIZE`) | read-write | `zephyr_ll_karea_alloc(ZEPHYR_LL_KAREA_RW, ...)` |
+| DP area (`CONFIG_SOF_ZEPHYR_LL_DP_AREA_SIZE`) | read-write | `zephyr_ll_dp_page_alloc()`, `zephyr_ll_dp_page_free()` |
 | LL user heap (the rest) | read-write | `sof_heap_alloc(sof_sys_user_heap_get(), ...)`, in user mode only |
 
 The kernel areas are for objects that kernel code creates and LL user threads access. Their
