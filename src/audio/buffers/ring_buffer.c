@@ -15,6 +15,10 @@
 
 #include <rtos/alloc.h>
 #include <ipc/topology.h>
+#if CONFIG_SOF_USERSPACE_APPLICATION
+#include <sof/userspace/syscall_caller.h>
+#include <zephyr/kernel.h>
+#endif
 
 LOG_MODULE_REGISTER(ring_buffer, CONFIG_SOF_LOG_LEVEL);
 
@@ -270,6 +274,16 @@ static int ring_buffer_source_get_state(struct sof_source *source)
 
 	CORE_CHECK_STRUCT(&ring_buffer->audio_buffer);
 
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	/*
+	 * Isolated DP user threads do not map the peer module's private
+	 * virtual region in their memory domain, so dereferencing the bound
+	 * producer would trigger an MMU fault.
+	 */
+	if (k_is_user_context() && !sof_user_thread_is_infra())
+		return COMP_STATE_NOT_EXIST;
+#endif
+
 	producer = sink_get_bound_module(&ring_buffer->audio_buffer._sink_api);
 	return producer ? comp_get_state(producer->dev) : COMP_STATE_NOT_EXIST;
 }
@@ -280,6 +294,16 @@ static int ring_buffer_sink_get_state(struct sof_sink *sink)
 	struct processing_module *consumer;
 
 	CORE_CHECK_STRUCT(&ring_buffer->audio_buffer);
+
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	/*
+	 * Isolated DP user threads do not map the peer module's private
+	 * virtual region in their memory domain, so dereferencing the bound
+	 * consumer would trigger an MMU fault.
+	 */
+	if (k_is_user_context() && !sof_user_thread_is_infra())
+		return COMP_STATE_NOT_EXIST;
+#endif
 
 	consumer = source_get_bound_module(&ring_buffer->audio_buffer._source_api);
 	return consumer ? comp_get_state(consumer->dev) : COMP_STATE_NOT_EXIST;
@@ -347,17 +371,17 @@ static const struct audio_buffer_ops audio_buffer_ops = {
 	.reset = ring_buffer_reset,
 };
 
-__cold struct ring_buffer *ring_buffer_create(struct comp_dev *dev, size_t min_available,
-					      size_t min_free_space, bool is_shared,
-					      uint32_t id)
+__cold struct ring_buffer *ring_buffer_create_ctx(struct mod_alloc_ctx *alloc, int mem_region,
+						  size_t min_available, size_t min_free_space,
+						  bool is_shared, uint32_t id)
 {
 	struct ring_buffer *ring_buffer;
-	struct mod_alloc_ctx *alloc = dev->mod->priv.resources.alloc;
-	struct k_heap *heap = alloc->heap;
-	int memory_flags = (is_shared ? SOF_MEM_FLAG_COHERENT : 0) |
-			   user_get_buffer_memory_region(dev->drv);
+	int memory_flags = (is_shared ? SOF_MEM_FLAG_COHERENT : 0) | mem_region;
 
 	assert_can_be_cold();
+
+	if (!min_available && !min_free_space)
+		return NULL;
 
 	/* allocate ring_buffer structure */
 	ring_buffer = sof_ctx_alloc(alloc, memory_flags, sizeof(*ring_buffer), 0);
@@ -376,7 +400,6 @@ __cold struct ring_buffer *ring_buffer_create(struct comp_dev *dev, size_t min_a
 			  is_shared, &ring_buffer_source_ops, &ring_buffer_sink_ops,
 			  &audio_buffer_ops, NULL);
 	ring_buffer->audio_buffer.alloc = alloc;
-	ring_buffer->audio_buffer.alloc->heap = heap;
 
 	/* set obs/ibs in sink/source interfaces */
 	sink_set_min_free_space(audio_buffer_get_sink(&ring_buffer->audio_buffer),
@@ -436,7 +459,7 @@ __cold struct ring_buffer *ring_buffer_create(struct comp_dev *dev, size_t min_a
 
 	void *data_buf;
 
-	data_buf = sof_ctx_alloc(alloc, user_get_buffer_memory_region(dev->drv),
+	data_buf = sof_ctx_alloc(alloc, mem_region,
 				 ring_buffer->data_buffer_size, PLATFORM_DCACHE_ALIGN);
 
 	if (!data_buf)
@@ -454,4 +477,15 @@ err:
 	tr_err(&ring_buffer_tr, "Ring buffer creation failure");
 	sof_ctx_free(alloc, ring_buffer);
 	return NULL;
+}
+
+__cold struct ring_buffer *ring_buffer_create(struct comp_dev *dev, size_t min_available,
+					      size_t min_free_space, bool is_shared,
+					      uint32_t id)
+{
+	assert_can_be_cold();
+
+	return ring_buffer_create_ctx(dev->mod->priv.resources.alloc,
+				      user_get_buffer_memory_region(dev->drv),
+				      min_available, min_free_space, is_shared, id);
 }

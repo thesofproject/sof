@@ -17,6 +17,7 @@
 #include <sof/list.h>
 #include <sof/kernel/llext_manager.h>
 #include <sof/lib/fast-get.h>
+#include <sof/lib/vregion.h>
 #include <sof/objpool.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/schedule.h>
@@ -72,6 +73,7 @@ struct scheduler_dp_task_kobj {
 	struct k_heap *heap;		/* module heap of the task memory without vreg */
 	k_thread_stack_t *stack;
 	sys_slist_t fast_get_refs;	/* struct dp_fast_get_ref of the module */
+	sys_slist_t shared_vregs;	/* struct dp_shared_vreg_ref mapped in mdom */
 	struct k_mem_partition mpart[SOF_DP_PART_TYPE_COUNT];
 	uint32_t comp_id;
 	uint16_t core;
@@ -85,8 +87,17 @@ struct dp_fast_get_ref {
 	struct k_heap *heap;		/* of the allocation context at fast_get() */
 };
 
+/* A shared DP-to-DP buffer vregion mapped into a DP task's memory domain */
+struct dp_shared_vreg_ref {
+	sys_snode_t node;
+	struct vregion *vreg;
+	struct k_mem_partition mpart[2]; /* [0] uncached, [1] cached */
+};
+
 static struct list_item dp_task_kobj_list = LIST_INIT(dp_task_kobj_list);
 static struct k_spinlock dp_task_kobj_lock;
+/* serializes shared_vregs map/unmap against kobj unlink/free */
+static K_MUTEX_DEFINE(dp_shared_vreg_lock);
 /* generation of the last added record, under dp_task_kobj_lock */
 static uint32_t dp_task_kobj_gen;
 
@@ -231,6 +242,157 @@ static void dp_task_kobj_fast_put_all(struct scheduler_dp_task_kobj *kobj)
 
 	if (n)
 		tr_info(&dp_tr, "released %u fast_get references of %#x", n, kobj->comp_id);
+}
+
+/* Unmap and release shared DP-to-DP vregions left in an unlinked record */
+static void dp_task_kobj_shared_vreg_put_all(struct scheduler_dp_task_kobj *kobj)
+{
+	struct dp_shared_vreg_ref *ref;
+	sys_snode_t *node;
+
+	while ((node = sys_slist_get(&kobj->shared_vregs))) {
+		ref = CONTAINER_OF(node, struct dp_shared_vreg_ref, node);
+		k_mem_domain_remove_partition(kobj->mdom, &ref->mpart[1]);
+		k_mem_domain_remove_partition(kobj->mdom, &ref->mpart[0]);
+		vregion_put(ref->vreg);
+		rfree(ref);
+	}
+}
+
+static int scheduler_dp_vregion_map_internal(struct processing_module *mod,
+					     struct vregion *vreg, bool pinned)
+{
+	struct dp_shared_vreg_ref *ref, *it;
+	struct scheduler_dp_task_kobj *kobj;
+	k_spinlock_key_t key;
+	uintptr_t start;
+	size_t size;
+	int ret;
+
+	if (!mod || !vreg)
+		return -EINVAL;
+
+	ref = rmalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT, sizeof(*ref));
+	if (!ref)
+		return -ENOMEM;
+
+	vregion_mem_info(vreg, &size, &start);
+	if (!size) {
+		rfree(ref);
+		return -EINVAL;
+	}
+
+	ref->vreg = vreg;
+	ref->mpart[0] = (struct k_mem_partition){
+		.start = (uintptr_t)sys_cache_uncached_ptr_get((void *)start),
+		.size = size,
+		.attr = K_MEM_PARTITION_P_RW_U_RW,
+	};
+	ref->mpart[1] = (struct k_mem_partition){
+		.start = start,
+		.size = size,
+		.attr = K_MEM_PARTITION_P_RW_U_RW | XTENSA_MMU_CACHED_WB,
+	};
+
+	k_mutex_lock(&dp_shared_vreg_lock, K_FOREVER);
+
+	key = k_spin_lock(&dp_task_kobj_lock);
+	kobj = dp_task_kobj_find_mod(mod);
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	/*
+	 * dp_shared_vreg_lock prevents scheduler_dp_internal_free_kobj() from
+	 * unlinking or freeing kobj and kobj->mdom until we unlock.
+	 */
+	if (!kobj || !kobj->mdom) {
+		k_mutex_unlock(&dp_shared_vreg_lock);
+		rfree(ref);
+		return -ENOENT;
+	}
+
+	SYS_SLIST_FOR_EACH_CONTAINER(&kobj->shared_vregs, it, node) {
+		if (it->vreg == vreg) {
+			k_mutex_unlock(&dp_shared_vreg_lock);
+			rfree(ref);
+			return -EALREADY;
+		}
+	}
+
+	if (pinned) {
+		if (!vregion_pinned_get(vreg)) {
+			k_mutex_unlock(&dp_shared_vreg_lock);
+			rfree(ref);
+			return -EINVAL;
+		}
+	} else {
+		vregion_get(vreg);
+	}
+
+	ret = k_mem_domain_add_partition(kobj->mdom, &ref->mpart[0]);
+	if (ret < 0)
+		goto e_put;
+
+	ret = k_mem_domain_add_partition(kobj->mdom, &ref->mpart[1]);
+	if (ret < 0)
+		goto e_rm0;
+
+	sys_slist_append(&kobj->shared_vregs, &ref->node);
+	k_mutex_unlock(&dp_shared_vreg_lock);
+
+	return 0;
+
+e_rm0:
+	k_mem_domain_remove_partition(kobj->mdom, &ref->mpart[0]);
+e_put:
+	k_mutex_unlock(&dp_shared_vreg_lock);
+	vregion_put(vreg);
+	rfree(ref);
+	return ret;
+}
+
+int z_impl_scheduler_dp_vregion_map(struct processing_module *mod, struct vregion *vreg)
+{
+	return scheduler_dp_vregion_map_internal(mod, vreg, false);
+}
+
+void z_impl_scheduler_dp_vregion_unmap(struct processing_module *mod, struct vregion *vreg)
+{
+	struct dp_shared_vreg_ref *ref, *found = NULL;
+	sys_snode_t *prev = NULL;
+	struct scheduler_dp_task_kobj *kobj;
+	k_spinlock_key_t key;
+
+	if (!mod || !vreg)
+		return;
+
+	k_mutex_lock(&dp_shared_vreg_lock, K_FOREVER);
+
+	key = k_spin_lock(&dp_task_kobj_lock);
+	kobj = dp_task_kobj_find_mod(mod);
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	if (kobj) {
+		SYS_SLIST_FOR_EACH_CONTAINER(&kobj->shared_vregs, ref, node) {
+			if (ref->vreg == vreg) {
+				sys_slist_remove(&kobj->shared_vregs, prev, &ref->node);
+				found = ref;
+				break;
+			}
+			prev = &ref->node;
+		}
+	}
+
+	if (found) {
+		k_mem_domain_remove_partition(kobj->mdom, &found->mpart[1]);
+		k_mem_domain_remove_partition(kobj->mdom, &found->mpart[0]);
+	}
+
+	k_mutex_unlock(&dp_shared_vreg_lock);
+
+	if (found) {
+		vregion_put(found->vreg);
+		rfree(found);
+	}
 }
 
 #if CONFIG_FAST_GET && CONFIG_SOF_VREGION_OWNER_HEAP && FAST_GET_STAGED
@@ -429,7 +591,11 @@ static void scheduler_dp_domain_free(struct processing_module *pmod, struct k_me
 static bool scheduler_dp_internal_free_kobj(struct task *task,
 					    const struct scheduler_dp_task_kobj *expected)
 {
-	struct scheduler_dp_task_kobj *kobj = dp_task_kobj_take(task, expected);
+	struct scheduler_dp_task_kobj *kobj;
+
+	k_mutex_lock(&dp_shared_vreg_lock, K_FOREVER);
+	kobj = dp_task_kobj_take(task, expected);
+	k_mutex_unlock(&dp_shared_vreg_lock);
 
 	if (!kobj)
 		return false;
@@ -443,6 +609,7 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 	 * of the region, which goes with the region.
 	 */
 	dp_task_kobj_fast_put_all(kobj);
+	dp_task_kobj_shared_vreg_put_all(kobj);
 	vregion_owner_set(kobj->vreg, NULL);
 	k_object_free(kobj->event);
 	k_object_free(kobj->thread);
@@ -608,6 +775,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	kobj->vreg = vregion_get(vreg);
 	kobj->heap = heap;
 	sys_slist_init(&kobj->fast_get_refs);
+	sys_slist_init(&kobj->shared_vregs);
 	kobj->core = core;
 	kobj->comp_id = comp_id;
 
@@ -944,6 +1112,7 @@ int scheduler_dp_test_record_add(struct task *task, struct k_event *event,
 	kobj->core = core;
 	kobj->mod = mod;
 	sys_slist_init(&kobj->fast_get_refs);
+	sys_slist_init(&kobj->shared_vregs);
 	dp_task_kobj_add(kobj);
 
 	return 0;
@@ -963,8 +1132,12 @@ void scheduler_dp_test_record_mdom(struct task *task, struct k_mem_domain *mdom)
 
 void scheduler_dp_test_record_del(struct task *task)
 {
-	struct scheduler_dp_task_kobj *kobj = dp_task_kobj_take(task, NULL);
+	struct scheduler_dp_task_kobj *kobj;
 	sys_snode_t *node;
+
+	k_mutex_lock(&dp_shared_vreg_lock, K_FOREVER);
+	kobj = dp_task_kobj_take(task, NULL);
+	k_mutex_unlock(&dp_shared_vreg_lock);
 
 	if (!kobj)
 		return;
@@ -972,6 +1145,9 @@ void scheduler_dp_test_record_del(struct task *task)
 	/* the test references are not real copies */
 	while ((node = sys_slist_get(&kobj->fast_get_refs)))
 		rfree(CONTAINER_OF(node, struct dp_fast_get_ref, node));
+
+	while ((node = sys_slist_get(&kobj->shared_vregs)))
+		rfree(CONTAINER_OF(node, struct dp_shared_vreg_ref, node));
 
 	rfree(kobj);
 }
@@ -1064,6 +1240,37 @@ int z_vrfy_scheduler_dp_kick(const struct scheduler_dp_kick *kicks, uint32_t cou
 	return z_impl_scheduler_dp_kick(kkicks, count);
 }
 #include <zephyr/syscalls/scheduler_dp_kick_mrsh.c>
+
+int z_vrfy_scheduler_dp_vregion_map(struct processing_module *mod, struct vregion *vreg)
+{
+	int ret;
+
+	/* without user-space LL, only kernel IPC code maps shared DP vregions */
+	K_OOPS(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL));
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_IPC);
+
+	if (!vregion_verify_pin(vreg))
+		return -EINVAL;
+
+	ret = scheduler_dp_vregion_map_internal(mod, vreg, true);
+	vregion_unpin(vreg);
+
+	return ret;
+}
+#include <zephyr/syscalls/scheduler_dp_vregion_map_mrsh.c>
+
+void z_vrfy_scheduler_dp_vregion_unmap(struct processing_module *mod, struct vregion *vreg)
+{
+	K_OOPS(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL));
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_IPC);
+
+	if (!vregion_verify_pin(vreg))
+		return;
+
+	z_impl_scheduler_dp_vregion_unmap(mod, vreg);
+	vregion_unpin(vreg);
+}
+#include <zephyr/syscalls/scheduler_dp_vregion_unmap_mrsh.c>
 
 #if CONFIG_FAST_GET && CONFIG_SOF_VREGION_OWNER_HEAP && FAST_GET_STAGED
 /* Kill the caller unless it is the DP thread of @mod, by the kernel-only record */

@@ -108,6 +108,7 @@
  */
 
 struct comp_dev;
+struct mod_alloc_ctx;
 struct ring_buffer;
 struct sof_audio_stream_params;
 
@@ -124,6 +125,20 @@ struct ring_buffer {
 	size_t _write_offset;		/**< Producer write offset in bytes */
 	size_t _read_offset;		/**< Consumer read offset in bytes */
 };
+
+/**
+ * \brief Create and allocate a lockless async circular ring buffer from an explicit alloc context.
+ * \param[in,out] alloc Allocation context (heap and/or virtual region) to allocate from.
+ * \param[in] mem_region Memory region flags (e.g. SOF_MEM_FLAG_USER).
+ * \param[in] min_available Minimum data available required by source API consumer.
+ * \param[in] min_free_space Minimum buffer space required by sink API producer.
+ * \param[in] is_shared True if buffer memory is shared across processing cores.
+ * \param[in] id Stream identifier accessible via sink/source interface.
+ * \return Pointer to newly allocated ring_buffer, or NULL on failure.
+ */
+struct ring_buffer *ring_buffer_create_ctx(struct mod_alloc_ctx *alloc, int mem_region,
+					   size_t min_available, size_t min_free_space,
+					   bool is_shared, uint32_t id);
 
 /**
  * \brief Create and allocate a lockless async circular ring buffer.

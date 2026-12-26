@@ -799,10 +799,16 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 	 * The buffers of a DP module come from its region. Once its pipeline is
 	 * complete, only the interim heap of the region is left, which only the
 	 * DP thread uses: refuse binds to a DP module in a completed pipeline.
+	 * DP-to-DP binds allocate their own dedicated shared vregion, so they
+	 * do not allocate from either DP module's region.
 	 * This can run on another core than the pipeline, so do not read its
 	 * cached state but the flag in the coherent module memory.
 	 */
-	if (dp && dp->mod && dp->mod->priv.resources.interim) {
+	if (dp && dp->mod && dp->mod->priv.resources.interim
+#ifdef CONFIG_DP_TO_DP_BIND
+	    && !dp_to_dp
+#endif
+	    ) {
 		LOG_ERR("can't bind %x to %x: DP module pipeline %u already complete",
 		       src_id, sink_id, dp->ipc_config.pipeline_id);
 		return IPC4_INVALID_REQUEST;
@@ -884,6 +890,30 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 		ibs = sink_src_cfg.ibs;
 	}
 
+#if CONFIG_ZEPHYR_DP_SCHEDULER
+	struct processing_module *srcmod = comp_mod(source);
+	struct processing_module *dstmod = comp_mod(sink);
+	uint32_t rb_in_size = 0;
+	uint32_t rb_out_size = 0;
+#if defined(CONFIG_DP_TO_DP_BIND) && CONFIG_SOF_USERSPACE_APPLICATION
+	struct vregion *dp_vreg = NULL;
+	bool src_vreg_mapped = false;
+	bool dst_vreg_mapped = false;
+#endif
+
+	if (src_is_dp || sink_is_dp) {
+		struct module_data *src_module_data = srcmod ? &srcmod->priv : NULL;
+		struct module_data *dst_module_data = dstmod ? &dstmod->priv : NULL;
+		uint32_t dst_in_buff_size =
+			dst_module_data ? dst_module_data->mpd.in_buff_size : 0;
+		uint32_t src_out_buff_size =
+			src_module_data ? src_module_data->mpd.out_buff_size : 0;
+
+		rb_in_size = MAX(ibs, dst_in_buff_size);
+		rb_out_size = MAX(obs, src_out_buff_size);
+	}
+#endif /* CONFIG_ZEPHYR_DP_SCHEDULER */
+
 	/* create a buffer
 	 * in case of LL -> LL or LL->DP
 	 *	The ibs / obs should be equal between components. However, some modules
@@ -909,10 +939,59 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 	else
 		buf_size = ibs * 2;
 
+#if defined(CONFIG_DP_TO_DP_BIND) && CONFIG_SOF_USERSPACE_APPLICATION
+	if (dp_to_dp) {
+		size_t max_ibs_obs = MAX(rb_in_size, rb_out_size);
+		size_t meta_size = ALIGN_UP(sizeof(struct mod_alloc_ctx), PLATFORM_DCACHE_ALIGN) +
+				   ALIGN_UP(sizeof(struct comp_buffer), PLATFORM_DCACHE_ALIGN) +
+				   ALIGN_UP(sizeof(struct ring_buffer), PLATFORM_DCACHE_ALIGN);
+		size_t data_size;
+		size_t vreg_size;
+		uintptr_t vreg_start;
+		uint32_t vreg_flags = IS_ENABLED(CONFIG_SOF_VREGION_USER_HEAP) ?
+				      VREGION_FLAG_USER_HEAP : 0;
+
+		if (!srcmod || !dstmod) {
+			LOG_ERR("missing DP module descriptor for %#x -> %#x", src_id, sink_id);
+			return IPC4_INVALID_RESOURCE_STATE;
+		}
+
+		if (max_ibs_obs > (SIZE_MAX - meta_size - PLATFORM_DCACHE_ALIGN) / 3) {
+			LOG_ERR("DP-to-DP buffer size overflow for %#x -> %#x", src_id, sink_id);
+			return IPC4_OUT_OF_MEMORY;
+		}
+
+		data_size = ALIGN_UP(3 * max_ibs_obs, PLATFORM_DCACHE_ALIGN);
+		vreg_size = meta_size + data_size;
+
+		dp_vreg = vregion_create_map(&vreg_start, &vreg_size, vreg_flags);
+		if (!dp_vreg) {
+			LOG_ERR("failed to create shared DP vregion (%zu bytes) for %#x -> %#x",
+				vreg_size, src_id, sink_id);
+			return IPC4_OUT_OF_MEMORY;
+		}
+
+		alloc = vregion_user_alloc_coherent_align(dp_vreg, sizeof(*alloc), 0);
+		if (!alloc) {
+			LOG_ERR("failed to allocate shared DP alloc ctx for %#x -> %#x",
+				src_id, sink_id);
+			vregion_put(dp_vreg);
+			return IPC4_OUT_OF_MEMORY;
+		}
+
+		memset(alloc, 0, sizeof(*alloc));
+		alloc->vreg = dp_vreg;
+	}
+#endif
+
 	buffer = ipc4_create_buffer(source, cross_core_bind, shared_buffer, buf_size,
 				    bu->extension.r.src_queue, bu->extension.r.dst_queue, alloc);
 	if (!buffer) {
 		LOG_ERR("failed to allocate buffer to bind %#x to %#x", src_id, sink_id);
+#if defined(CONFIG_DP_TO_DP_BIND) && CONFIG_SOF_USERSPACE_APPLICATION
+		if (dp_vreg)
+			vregion_put(dp_vreg);
+#endif
 		return IPC4_OUT_OF_MEMORY;
 	}
 
@@ -938,12 +1017,6 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 	struct ring_buffer *ring_buffer = NULL;
 
 	if (src_is_dp || sink_is_dp) {
-		struct processing_module *srcmod = comp_mod(source);
-		struct module_data *src_module_data = srcmod ? &srcmod->priv : NULL;
-		struct processing_module *dstmod = comp_mod(sink);
-		struct module_data *dst_module_data = dstmod ? &dstmod->priv : NULL;
-		uint32_t dst_in_buff_size = dst_module_data ? dst_module_data->mpd.in_buff_size : 0;
-		uint32_t src_out_buff_size = src_module_data ? src_module_data->mpd.out_buff_size : 0;
 		bool is_shared = audio_buffer_is_shared(&buffer->audio_buffer);
 		uint32_t buf_id = buf_get_id(buffer);
 
@@ -955,11 +1028,22 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 		 * is only for the ring buffer. The size of intermediate buffer created above is
 		 * unchanged.
 		 */
-		ring_buffer = ring_buffer_create(dp, MAX(ibs, dst_in_buff_size),
-						 MAX(obs, src_out_buff_size),
-						 is_shared, buf_id);
+#if defined(CONFIG_DP_TO_DP_BIND) && CONFIG_SOF_USERSPACE_APPLICATION
+		if (dp_vreg)
+			ring_buffer = ring_buffer_create_ctx(alloc,
+							     user_get_buffer_memory_region(dp->drv),
+							     rb_in_size, rb_out_size,
+							     is_shared, buf_id);
+		else
+#endif
+			ring_buffer = ring_buffer_create(dp, rb_in_size, rb_out_size,
+							 is_shared, buf_id);
 		if (!ring_buffer) {
 			buffer_free(buffer);
+#if defined(CONFIG_DP_TO_DP_BIND) && CONFIG_SOF_USERSPACE_APPLICATION
+			if (dp_vreg)
+				vregion_put(dp_vreg);
+#endif
 			return IPC4_OUT_OF_MEMORY;
 		}
 
@@ -984,6 +1068,37 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 							     &ring_buffer->audio_buffer);
 			audio_buffer_attach_secondary_buffer(&buffer->audio_buffer, false,
 							     &ring_buffer->audio_buffer);
+
+#if CONFIG_SOF_USERSPACE_APPLICATION
+			if (dp_vreg) {
+				ret = scheduler_dp_vregion_map(srcmod, dp_vreg);
+				if (ret < 0) {
+					LOG_ERR("failed to map shared DP vregion to src %#x: %d",
+						src_id, ret);
+					buffer_free(buffer);
+					vregion_put(dp_vreg);
+					return IPC4_FAILURE;
+				}
+				src_vreg_mapped = true;
+
+				ret = scheduler_dp_vregion_map(dstmod, dp_vreg);
+				if (ret < 0) {
+					LOG_ERR("failed to map shared DP vregion to sink %#x: %d",
+						sink_id, ret);
+					scheduler_dp_vregion_unmap(srcmod, dp_vreg);
+					buffer_free(buffer);
+					vregion_put(dp_vreg);
+					return IPC4_FAILURE;
+				}
+				dst_vreg_mapped = true;
+
+				/*
+				 * Release creator's initial reference; comp_buffer,
+				 * ring_buffer, and both DP task records hold the rest.
+				 */
+				vregion_put(dp_vreg);
+			}
+#endif
 		} else
 #endif
 		{
@@ -1075,6 +1190,14 @@ e_sink_connect:
 	pipeline_disconnect(source, buffer, PPL_CONN_DIR_COMP_TO_BUFFER);
 free:
 	ll_unblock(source, sink, flags);
+#if defined(CONFIG_DP_TO_DP_BIND) && CONFIG_SOF_USERSPACE_APPLICATION
+	if (dp_vreg) {
+		if (dst_vreg_mapped)
+			scheduler_dp_vregion_unmap(dstmod, dp_vreg);
+		if (src_vreg_mapped)
+			scheduler_dp_vregion_unmap(srcmod, dp_vreg);
+	}
+#endif
 	buffer_free(buffer);
 	return IPC4_INVALID_RESOURCE_STATE;
 }
@@ -1180,6 +1303,17 @@ __cold int ipc4_comp_disconnect(struct ipc *ipc, const struct ipc4_module_bind_u
 	ret1 = comp_unbind(sink, &unbind_data);
 
 	ll_unblock(src, sink, flags);
+
+#if defined(CONFIG_DP_TO_DP_BIND) && CONFIG_SOF_USERSPACE_APPLICATION
+	if (src->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP &&
+	    sink->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP &&
+	    buffer->audio_buffer.alloc && buffer->audio_buffer.alloc->vreg) {
+		struct vregion *dp_vreg = buffer->audio_buffer.alloc->vreg;
+
+		scheduler_dp_vregion_unmap(comp_mod(src), dp_vreg);
+		scheduler_dp_vregion_unmap(comp_mod(sink), dp_vreg);
+	}
+#endif
 
 	buffer_free(buffer);
 

@@ -257,6 +257,33 @@ __syscall int scheduler_dp_kick(const struct scheduler_dp_kick *kicks, uint32_t 
  */
 __syscall void scheduler_dp_tel_sample(void);
 
+/**
+ * @brief Map a shared virtual region into a DP module's memory domain.
+ *
+ * Takes a reference to @p vreg and adds both its uncached and cached memory
+ * partitions to the DP task's memory domain so the DP thread can access a
+ * shared DP-to-DP ring buffer. The mapping and reference are released by
+ * scheduler_dp_vregion_unmap() or automatically when the DP task is freed.
+ *
+ * @param[in] mod Processing module owning the target DP task.
+ * @param[in] vreg Virtual region to map into the DP module's memory domain.
+ * @return 0 on success, -ENOENT if @p mod has no DP task, -EALREADY if already
+ *         mapped, -ENOMEM or negative error code on failure.
+ */
+__syscall int scheduler_dp_vregion_map(struct processing_module *mod, struct vregion *vreg);
+
+/**
+ * @brief Unmap a shared virtual region from a DP module's memory domain.
+ *
+ * Removes the uncached and cached partitions of @p vreg previously mapped by
+ * scheduler_dp_vregion_map() and drops the DP task's reference to @p vreg.
+ * Safe to call if the DP task has already been freed or @p vreg is not mapped.
+ *
+ * @param[in] mod Processing module owning the target DP task.
+ * @param[in] vreg Virtual region to unmap from the DP module's memory domain.
+ */
+__syscall void scheduler_dp_vregion_unmap(struct processing_module *mod, struct vregion *vreg);
+
 #include <zephyr/syscalls/dp_schedule.h>
 #else
 static inline void scheduler_dp_check_deadline(uint16_t core, uint32_t deadline_clock_ticks)
@@ -266,6 +293,19 @@ static inline void scheduler_dp_check_deadline(uint16_t core, uint32_t deadline_
 }
 
 static inline void scheduler_dp_tel_sample(void) {}
+
+static inline int scheduler_dp_vregion_map(struct processing_module *mod, struct vregion *vreg)
+{
+	(void)mod;
+	(void)vreg;
+	return 0;
+}
+
+static inline void scheduler_dp_vregion_unmap(struct processing_module *mod, struct vregion *vreg)
+{
+	(void)mod;
+	(void)vreg;
+}
 #endif
 
 /**
