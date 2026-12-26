@@ -23,7 +23,7 @@
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/debug/telemetry/performance_monitor.h>
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/schedule/ll_schedule_domain.h> /* zephyr_ll_user_heap() */
@@ -86,7 +86,7 @@ static int host_dma_set_config_and_copy(struct host_data *hd, struct comp_dev *d
 	/* reconfigure transfer */
 	ret = sof_dma_config(hd->dma, hd->chan_index, &hd->z_config);
 	if (ret < 0) {
-		comp_err(dev, "dma_config() failed, ret = %d",
+		LOG_ERR_COMP(dev, "dma_config() failed, ret = %d",
 			 ret);
 		return ret;
 	}
@@ -95,7 +95,7 @@ static int host_dma_set_config_and_copy(struct host_data *hd, struct comp_dev *d
 
 	ret = sof_dma_reload(hd->dma, hd->chan_index, bytes);
 	if (ret < 0) {
-		comp_err(dev, "dma_reload() failed, ret = %d",
+		LOG_ERR_COMP(dev, "dma_reload() failed, ret = %d",
 			 ret);
 		return ret;
 	}
@@ -137,11 +137,11 @@ static int host_copy_one_shot(struct host_data *hd, struct comp_dev *dev, copy_c
 	uint32_t split_value;
 	int ret = 0;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	copy_bytes = host_get_copy_bytes_one_shot(hd);
 	if (!copy_bytes) {
-		comp_info(dev, "no bytes to copy");
+		LOG_INF_COMP(dev, "no bytes to copy");
 		return ret;
 	}
 
@@ -207,11 +207,11 @@ static int host_copy_one_shot(struct host_data *hd, struct comp_dev *dev, copy_c
 	struct dma_sg_elem *local_elem = hd->config.elem_array.elems;
 	int ret = 0;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	copy_bytes = host_get_copy_bytes_one_shot(hd);
 	if (!copy_bytes) {
-		comp_info(dev, "no bytes to copy");
+		LOG_INF_COMP(dev, "no bytes to copy");
 		return ret;
 	}
 
@@ -225,7 +225,7 @@ static int host_copy_one_shot(struct host_data *hd, struct comp_dev *dev, copy_c
 	/* reconfigure transfer */
 	ret = sof_dma_config(hd->dma, hd->chan_index, &hd->z_config);
 	if (ret < 0) {
-		comp_err(dev, "dma_config() failed, ret = %d", ret);
+		LOG_ERR_COMP(dev, "dma_config() failed, ret = %d", ret);
 		return ret;
 	}
 
@@ -233,7 +233,7 @@ static int host_copy_one_shot(struct host_data *hd, struct comp_dev *dev, copy_c
 
 	ret = sof_dma_reload(hd->dma, hd->chan_index, copy_bytes);
 	if (ret < 0)
-		comp_err(dev, "dma_reload() failed, ret = %d", ret);
+		LOG_ERR_COMP(dev, "dma_reload() failed, ret = %d", ret);
 
 	return ret;
 }
@@ -282,7 +282,7 @@ void host_common_update(struct host_data *hd, struct comp_dev *dev, uint32_t byt
 	}
 
 	if (ret < 0) {
-		comp_err(dev, "copy failed, dir %d bytes %d  return: %d",
+		LOG_ERR_COMP(dev, "copy failed, dir %d bytes %d  return: %d",
 			 dev->direction, bytes, ret);
 		return;
 	}
@@ -388,7 +388,7 @@ static void host_dma_cb(struct comp_dev *dev, size_t bytes)
 {
 	struct host_data *hd = comp_get_drvdata(dev);
 
-	comp_cl_dbg(&comp_host, "%p", &comp_host);
+	LOG_DBG("%p", &comp_host);
 
 	/* update position */
 	host_common_update(hd, dev, bytes);
@@ -435,7 +435,7 @@ static inline bool host_handle_eos(struct host_data *hd, struct comp_dev *dev,
 	if (hd->drain_bytes && hd->total_data_processed >= hd->drain_bytes) {
 		if (state != AUDIOBUF_STATE_END_OF_STREAM) {
 			audio_buffer_set_eos(buffer);
-			comp_info(dev, "- EOS detected (drain %u bytes)",
+			LOG_INF_COMP(dev, "- EOS detected (drain %u bytes)",
 				  (uint32_t)hd->drain_bytes);
 		}
 		return true;
@@ -447,13 +447,13 @@ static inline bool host_handle_eos(struct host_data *hd, struct comp_dev *dev,
 		 */
 		if (state != AUDIOBUF_STATE_END_OF_STREAM) {
 			audio_buffer_set_eos(buffer);
-			comp_info(dev, "- EOS detected");
+			LOG_INF_COMP(dev, "- EOS detected");
 		}
 		return true;
 	}
 
 	if (state == AUDIOBUF_STATE_END_OF_STREAM)
-		comp_warn(dev, "Data available after reporting end of stream!");
+		LOG_WRN_COMP(dev, "Data available after reporting end of stream!");
 
 	return false;
 }
@@ -476,7 +476,7 @@ static uint32_t host_get_copy_bytes_normal(struct host_data *hd, struct comp_dev
 	/* get data sizes from DMA */
 	ret = host_get_status(dev, hd, &dma_stat);
 	if (ret < 0) {
-		comp_err(dev, "dma_get_status() failed, ret = %d",
+		LOG_ERR_COMP(dev, "dma_get_status() failed, ret = %d",
 			 ret);
 		/* return 0 copy_bytes in case of error to skip DMA copy */
 		return 0;
@@ -544,7 +544,7 @@ static uint32_t host_get_copy_bytes_normal(struct host_data *hd, struct comp_dev
 		dma_copy_bytes = MIN(hd->period_bytes, dma_copy_bytes);
 
 		if (hd->n_skipped > 1 && (dma_copy_bytes || reset_skipped)) {
-			comp_warn(dev,
+			LOG_WRN_COMP(dev,
 				  "Skipped %u no-bytes events in last %llu ms, bytes %u",
 				  hd->n_skipped - 1, delta, dma_copy_bytes);
 			hd->n_skipped = 0;
@@ -554,7 +554,7 @@ static uint32_t host_get_copy_bytes_normal(struct host_data *hd, struct comp_dev
 			if (!hd->n_skipped || reset_skipped) {
 				hd->nobytes_last_logged = now;
 				hd->n_skipped = 0;
-				comp_warn(dev,
+				LOG_WRN_COMP(dev,
 					  "no bytes to copy, available samples: %u, free_samples: %u",
 					  avail_samples, free_samples);
 			}
@@ -588,7 +588,7 @@ static inline bool stream_sync(struct host_data *hd, struct comp_dev *dev)
 
 	if (current_time >= hd->next_sync) {
 		hd->next_sync = current_time + hd->period_in_cycles;
-		comp_dbg(dev, "hd(%p) next sync = %llu", hd, hd->next_sync);
+		LOG_DBG_COMP(dev, "hd(%p) next sync = %llu", hd, hd->next_sync);
 		return true;
 	}
 
@@ -617,7 +617,7 @@ static int host_copy_normal(struct host_data *hd, struct comp_dev *dev, copy_cal
 		0;
 	int ret = 0;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	copy_bytes = host_get_copy_bytes_normal(hd, dev);
 	if (!copy_bytes) {
@@ -626,7 +626,7 @@ static int host_copy_normal(struct host_data *hd, struct comp_dev *dev, copy_cal
 				ret = sof_dma_reload(hd->dma, hd->chan_index,
 						     hd->partial_size);
 				if (ret < 0)
-					comp_err(dev, "dma_reload() failed, ret = %d", ret);
+					LOG_ERR_COMP(dev, "dma_reload() failed, ret = %d", ret);
 
 				hd->partial_size = 0;
 			}
@@ -653,7 +653,7 @@ static int host_copy_normal(struct host_data *hd, struct comp_dev *dev, copy_cal
 			ret = sof_dma_reload(hd->dma, hd->chan_index,
 					     hd->partial_size);
 			if (ret < 0)
-				comp_err(dev, "dma_reload() failed, ret = %d", ret);
+				LOG_ERR_COMP(dev, "dma_reload() failed, ret = %d", ret);
 
 			hd->partial_size = 0;
 		}
@@ -680,7 +680,7 @@ static int create_local_elems(struct host_data *hd, struct comp_dev *dev,
 		err = dma_sg_alloc(hd->alloc_ctx.heap, &hd->config.elem_array, SOF_MEM_FLAG_USER,
 				   dir, 1, 0, 0, 0);
 		if (err < 0) {
-			comp_err(dev, "dma_sg_alloc() failed");
+			LOG_ERR_COMP(dev, "dma_sg_alloc() failed");
 			return err;
 		}
 	} else {
@@ -691,7 +691,7 @@ static int create_local_elems(struct host_data *hd, struct comp_dev *dev,
 			   buffer_bytes,
 			   (uintptr_t)audio_stream_get_addr(&hd->dma_buffer->stream), 0);
 	if (err < 0) {
-		comp_err(dev, "dma_sg_alloc() failed");
+		LOG_ERR_COMP(dev, "dma_sg_alloc() failed");
 		return err;
 	}
 
@@ -719,7 +719,7 @@ int host_common_trigger(struct host_data *hd, struct comp_dev *dev, int cmd)
 		return ret;
 
 	if (hd->chan_index < 0) {
-		comp_err(dev, "no dma channel configured");
+		LOG_ERR_COMP(dev, "no dma channel configured");
 		return -EINVAL;
 	}
 
@@ -728,14 +728,14 @@ int host_common_trigger(struct host_data *hd, struct comp_dev *dev, int cmd)
 		hd->partial_size = 0;
 		ret = sof_dma_start(hd->dma, hd->chan_index);
 		if (ret < 0)
-			comp_err(dev, "dma_start() failed, ret = %d",
+			LOG_ERR_COMP(dev, "dma_start() failed, ret = %d",
 				 ret);
 		break;
 	case COMP_TRIGGER_STOP:
 	case COMP_TRIGGER_XRUN:
 		ret = sof_dma_stop(hd->dma, hd->chan_index);
 		if (ret < 0)
-			comp_err(dev, "dma stop failed: %d",
+			LOG_ERR_COMP(dev, "dma stop failed: %d",
 				 ret);
 		break;
 	default:
@@ -754,7 +754,7 @@ static int host_trigger(struct comp_dev *dev, int cmd)
 	struct host_data *hd = comp_get_drvdata(dev);
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = comp_set_state(dev, cmd);
 	if (ret < 0)
@@ -781,7 +781,7 @@ __cold int host_common_new(struct host_data *hd, struct comp_dev *dev,
 
 	hd->dma = sof_dma_get(dir, 0, SOF_DMA_DEV_HOST, SOF_DMA_ACCESS_SHARED);
 	if (!hd->dma) {
-		comp_err(dev, "dma_get() returned NULL");
+		LOG_ERR_COMP(dev, "dma_get() returned NULL");
 		return -ENODEV;
 	}
 
@@ -795,7 +795,7 @@ __cold int host_common_new(struct host_data *hd, struct comp_dev *dev,
 #if CONFIG_HOST_DMA_IPC_POSITION_UPDATES
 	hd->msg = ipc_msg_init(NULL, hd->posn.rhdr.hdr.cmd, sizeof(hd->posn));
 	if (!hd->msg) {
-		comp_err(dev, "ipc_msg_init failed");
+		LOG_ERR_COMP(dev, "ipc_msg_init failed");
 		sof_dma_put(hd->dma);
 		return -ENOMEM;
 	}
@@ -830,7 +830,7 @@ __cold static struct comp_dev *host_new(const struct comp_driver *drv,
 
 	assert_can_be_cold();
 
-	comp_cl_dbg(&comp_host, "host_new()");
+	LOG_DBG("host_new()");
 
 	dev = comp_alloc(drv, sizeof(*dev));
 	if (!dev)
@@ -897,7 +897,7 @@ __cold static void host_free(struct comp_dev *dev)
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 	host_common_free(hd);
 	/* NULL heap passed in host_new(), must match! */
 	sof_heap_free(NULL, hd);
@@ -944,11 +944,11 @@ static int host_verify_params(struct comp_dev *dev,
 {
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = comp_verify_params(dev, 0, params);
 	if (ret < 0) {
-		comp_err(dev, "comp_verify_params() failed");
+		LOG_ERR_COMP(dev, "comp_verify_params() failed");
 		return ret;
 	}
 
@@ -988,7 +988,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 	err = sof_dma_get_attribute(hd->dma, DMA_ATTR_BUFFER_ADDRESS_ALIGNMENT,
 				    &addr_align);
 	if (err < 0) {
-		comp_err(dev, "could not get dma buffer address alignment, err = %d",
+		LOG_ERR_COMP(dev, "could not get dma buffer address alignment, err = %d",
 			 err);
 		return err;
 	}
@@ -996,7 +996,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 	/* retrieve DMA buffer size alignment */
 	err = sof_dma_get_attribute(hd->dma, DMA_ATTR_BUFFER_SIZE_ALIGNMENT, &align);
 	if (err < 0 || !align) {
-		comp_err(dev, "could not get valid dma buffer alignment, err = %d, align = %u",
+		LOG_ERR_COMP(dev, "could not get valid dma buffer alignment, err = %d, align = %u",
 			 err, align);
 		return -EINVAL;
 	}
@@ -1004,7 +1004,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 	/* retrieve DMA buffer period count */
 	period_count = hd->dma->plat_data.period_count;
 	if (!period_count) {
-		comp_err(dev, "could not get valid dma buffer period count");
+		LOG_ERR_COMP(dev, "could not get valid dma buffer period count");
 		return -EINVAL;
 	}
 
@@ -1014,14 +1014,14 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 		hd->local_buffer = comp_dev_get_first_data_producer(dev);
 
 	if (!hd->local_buffer) {
-		comp_err(dev, "no local buffer found");
+		LOG_ERR_COMP(dev, "no local buffer found");
 		return -EINVAL;
 	}
 
 	period_bytes = dev->frames * get_frame_bytes(params->frame_fmt, params->channels);
 
 	if (!period_bytes) {
-		comp_err(dev, "invalid period_bytes");
+		LOG_ERR_COMP(dev, "invalid period_bytes");
 		return -EINVAL;
 	}
 
@@ -1054,7 +1054,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 		uint32_t max_buffer_size = ROUND_DOWN(UINT16_MAX, buffer_size);
 
 		if (!max_buffer_size) {
-			comp_err(dev, "HDA DMA minimum buffer size %u exceeds 16-bit limit",
+			LOG_ERR_COMP(dev, "HDA DMA minimum buffer size %u exceeds 16-bit limit",
 				 buffer_size);
 			return -EINVAL;
 		}
@@ -1070,7 +1070,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 		err = buffer_set_size_range(hd->dma_buffer, buffer_size_preferred, buffer_size,
 					    addr_align);
 		if (err < 0) {
-			comp_err(dev, "buffer_set_size() failed, buffer_size = %u",
+			LOG_ERR_COMP(dev, "buffer_set_size() failed, buffer_size = %u",
 				 buffer_size);
 			return err;
 		}
@@ -1080,7 +1080,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 						    SOF_MEM_FLAG_USER | SOF_MEM_FLAG_DMA,
 						    addr_align, BUFFER_USAGE_NOT_SHARED);
 		if (!hd->dma_buffer) {
-			comp_err(dev, "failed to alloc dma buffer");
+			LOG_ERR_COMP(dev, "failed to alloc dma buffer");
 			return -ENOMEM;
 		}
 
@@ -1123,7 +1123,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 	 */
 	hd->chan_index = sof_dma_request_channel(hd->dma, hda_chan);
 	if (hd->chan_index < 0) {
-		comp_err(dev, "requested channel %d is busy", hda_chan);
+		LOG_ERR_COMP(dev, "requested channel %d is busy", hda_chan);
 		return -ENODEV;
 	}
 
@@ -1137,7 +1137,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 				       sizeof(*dma_block_cfg), 0);
 
 	if (!dma_block_cfg) {
-		comp_err(dev, "dma_block_config allocation failed");
+		LOG_ERR_COMP(dev, "dma_block_config allocation failed");
 		err = -ENOMEM;
 		goto err_release_channel;
 	}
@@ -1181,7 +1181,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 
 	err = sof_dma_config(hd->dma, hd->chan_index, dma_cfg);
 	if (err < 0) {
-		comp_err(dev, "dma_config() failed");
+		LOG_ERR_COMP(dev, "dma_config() failed");
 		goto err_free_block_cfg;
 	}
 
@@ -1189,7 +1189,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 				    &hd->dma_copy_align);
 
 	if (err < 0) {
-		comp_err(dev, "dma_get_attribute() failed");
+		LOG_ERR_COMP(dev, "dma_get_attribute() failed");
 		goto err_free_block_cfg;
 	}
 
@@ -1241,11 +1241,11 @@ static int host_params(struct comp_dev *dev,
 	struct host_data *hd = comp_get_drvdata(dev);
 	int err;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	err = host_verify_params(dev, params);
 	if (err < 0) {
-		comp_err(dev, "pcm params verification failed.");
+		LOG_ERR_COMP(dev, "pcm params verification failed.");
 		return err;
 	}
 
@@ -1266,7 +1266,7 @@ static int host_prepare(struct comp_dev *dev)
 	struct host_data *hd = comp_get_drvdata(dev);
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = comp_set_state(dev, COMP_TRIGGER_PREPARE);
 	if (ret < 0)
@@ -1332,7 +1332,7 @@ static int host_reset(struct comp_dev *dev)
 {
 	struct host_data *hd = comp_get_drvdata(dev);
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	host_common_reset(hd, dev->state);
 	dev->state = COMP_STATE_READY;
@@ -1408,7 +1408,6 @@ static uint64_t host_get_processed_data(struct comp_dev *dev, uint32_t stream_no
 }
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(host_tr, SOF_UUID(host_uuid), LOG_LEVEL_INFO);
 
 static const struct comp_driver comp_host = {
 	.type	= SOF_COMP_HOST,

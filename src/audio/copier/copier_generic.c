@@ -39,7 +39,7 @@ int apply_attenuation(struct comp_dev *dev, struct copier_data *cd,
 	/* only support attenuation in format of 32bit */
 	switch (audio_stream_get_frm_fmt(&sink->stream)) {
 	case SOF_IPC_FRAME_S16_LE:
-		comp_err(dev, "16bit sample isn't supported by attenuation");
+		LOG_ERR_COMP(dev, "16bit sample isn't supported by attenuation");
 		return -EINVAL;
 	case SOF_IPC_FRAME_S24_4LE:
 	case SOF_IPC_FRAME_S32_LE:
@@ -56,7 +56,7 @@ int apply_attenuation(struct comp_dev *dev, struct copier_data *cd,
 
 		return 0;
 	default:
-		comp_err(dev, "unsupported format %d for attenuation",
+		LOG_ERR_COMP(dev, "unsupported format %d for attenuation",
 			 audio_stream_get_frm_fmt(&sink->stream));
 		return -EINVAL;
 	}
@@ -341,7 +341,7 @@ void copier_update_params(struct copier_data *cd, struct comp_dev *dev,
 
 		/* src_queue id is host-controlled; bound it before indexing out_fmt[] */
 		if (j >= IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT) {
-			comp_err(dev, "invalid src_queue id %d", j);
+			LOG_ERR_COMP(dev, "invalid src_queue id %d", j);
 			continue;
 		}
 

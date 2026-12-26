@@ -63,7 +63,7 @@ void process_uaol_feedback(struct comp_dev *dev, struct dai_data *dd)
 	struct dma_status stat = {0};
 	int ret = sof_dma_get_status(dd->uaol.fb_dma, dd->uaol.fb_chan_idx, &stat);
 	if (ret) {
-		comp_err(dev, "Failed to get UAOL feedback DMA status: %d", ret);
+		LOG_ERR_COMP(dev, "Failed to get UAOL feedback DMA status: %d", ret);
 		return;
 	}
 
@@ -83,18 +83,18 @@ void process_uaol_feedback(struct comp_dev *dev, struct dai_data *dd)
 
 	ret = sof_dma_reload(dd->uaol.fb_dma, dd->uaol.fb_chan_idx, stat.pending_length);
 	if (ret < 0) {
-		comp_err(dev, "Failed to reload UAOL feedback DMA: %d, pending_length: %d",
+		LOG_ERR_COMP(dev, "Failed to reload UAOL feedback DMA: %d, pending_length: %d",
 		 ret, stat.pending_length);
 		return;
 	}
 
-	comp_dbg(dev, "UAOL feedback: 0x%x", feedback_value);
+	LOG_DBG_COMP(dev, "UAOL feedback: 0x%x", feedback_value);
 
 	const struct device *uaol_zdev = get_uaol_zdevice(dd->uaol.link_id);
 	int freq = uaol_interpret_feedback_value(uaol_zdev, dd->uaol.stream_id, feedback_value);
 
 	if (freq < 0) {
-		comp_err(dev, "Unexpected feedback value: 0x%x, err/freq: %d", feedback_value, freq);
+		LOG_ERR_COMP(dev, "Unexpected feedback value: 0x%x, err/freq: %d", feedback_value, freq);
 		return;
 	}
 
@@ -108,12 +108,12 @@ void process_uaol_feedback(struct comp_dev *dev, struct dai_data *dd)
 	int drift = freq - dd->ipc_config.sampling_frequency;
 
 	if (drift < -REJECT_DRIFT_HZ || drift > REJECT_DRIFT_HZ) {
-		comp_dbg(dev, "Weird UAOL feedback freq value: %d, drift: %d. Rejected!",
+		LOG_DBG_COMP(dev, "Weird UAOL feedback freq value: %d, drift: %d. Rejected!",
 		 freq, drift);
 		return;
 	}
 	if (drift < -CLIP_DRIFT_HZ || drift > CLIP_DRIFT_HZ) {
-		comp_dbg(dev, "Unreasonable UAOL feedback freq value: %d, drift: %d. Clipped!",
+		LOG_DBG_COMP(dev, "Unreasonable UAOL feedback freq value: %d, drift: %d. Clipped!",
 		  freq, drift);
 		drift = MAX(-CLIP_DRIFT_HZ, MIN(drift, CLIP_DRIFT_HZ));
 	}
@@ -133,7 +133,7 @@ void adjust_uaol_rate(const struct dai_data *dd, bool increase)
 	int ret = uaol_adjust_rate(uaol_zdev, dd->uaol.stream_id, increase);
 
 	if (ret != 0)
-		comp_err(dd->dai_dev, "Failed to adjust UAOL rate: %d", ret);
+		LOG_ERR_COMP(dd->dai_dev, "Failed to adjust UAOL rate: %d", ret);
 }
 
 /* For UAOL playback with non-zero feedback frequency drift, the UAOL rate should be adjusted
@@ -215,19 +215,19 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 	/* UAOL feedback is an optional 2nd DMA link (1st is audio DMA link) */
 	assert(GTW_DMA_DEVICE_MAX_COUNT >= 2);
 	if (!dai->host_dma_config[1] || !dai->host_dma_config[1]->pre_allocated_by_host) {
-		comp_info(dev, "No UAOL feedback DMA link supplied by host.");
+		LOG_INF_COMP(dev, "No UAOL feedback DMA link supplied by host.");
 		return 0;
 	}
 
 	int channel = dai->host_dma_config[1]->dma_channel_id;
-	comp_dbg(dev, "UAOL feedback channel: %d", channel);
+	LOG_DBG_COMP(dev, "UAOL feedback channel: %d", channel);
 
 	/* copier input format, i.e. local_buffer format for playback */
 	const struct ipc4_audio_format *local_fmt =
 		&((const struct ipc4_copier_module_cfg *)dd->dai_spec_config)->base.audio_fmt;
 
 	if (local_fmt->depth != 32) {
-		comp_err(dev, "UAOL feedback disabled: DSRC supports only 32-bit samples, got %d",
+		LOG_ERR_COMP(dev, "UAOL feedback disabled: DSRC supports only 32-bit samples, got %d",
 			 local_fmt->depth);
 		return -EINVAL;
 	}
@@ -236,7 +236,7 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 		dd->uaol.fb_dma = sof_dma_get(SOF_DMA_DIR_DEV_TO_MEM, dd->dai->dma_caps,
 					      dd->dai->dma_dev, SOF_DMA_ACCESS_SHARED);
 		if (!dd->uaol.fb_dma) {
-			comp_err(dev, "dma_get() failed to get the UAOL feedback DMA");
+			LOG_ERR_COMP(dev, "dma_get() failed to get the UAOL feedback DMA");
 			return -ENODEV;
 		}
 	}
@@ -249,7 +249,7 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 	ret = sof_dma_get_attribute(dd->uaol.fb_dma, DMA_ATTR_BUFFER_ADDRESS_ALIGNMENT,
 				    &addr_align);
 	if (ret < 0) {
-		comp_err(dev, "can't get UAOL feedback dma buffer addr align, err = %d", ret);
+		LOG_ERR_COMP(dev, "can't get UAOL feedback dma buffer addr align, err = %d", ret);
 		return ret;
 	}
 
@@ -259,7 +259,7 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 						SOF_MEM_FLAG_DMA,
 					     dd->uaol.fb_dma_buf_size, addr_align);
 	if (!dd->uaol.fb_dma_buf) {
-		comp_err(dev, "UAOL feedback buffer allocation failed!");
+		LOG_ERR_COMP(dev, "UAOL feedback buffer allocation failed!");
 		return -ENOMEM;
 	}
 	memset(dd->uaol.fb_dma_buf, 0, dd->uaol.fb_dma_buf_size);
@@ -270,7 +270,7 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 	if (!dma_cfg) {
 		sof_heap_free(dd->alloc_ctx.heap, dd->uaol.fb_dma_buf);
 		dd->uaol.fb_dma_buf = NULL;
-		comp_err(dev, "dma_cfg allocation failed");
+		LOG_ERR_COMP(dev, "dma_cfg allocation failed");
 		return -ENOMEM;
 	}
 
@@ -292,7 +292,7 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 		sof_heap_free(dd->alloc_ctx.heap, dma_cfg);
 		sof_heap_free(dd->alloc_ctx.heap, dd->uaol.fb_dma_buf);
 		dd->uaol.fb_dma_buf = NULL;
-		comp_err(dev, "dma_block_config allocation failed");
+		LOG_ERR_COMP(dev, "dma_block_config allocation failed");
 		return -ENOMEM;
 	}
 
@@ -318,7 +318,7 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 					       SOF_MEM_FLAG_USER, PLATFORM_DCACHE_ALIGN,
 					       BUFFER_USAGE_NOT_SHARED);
 	if (!dd->uaol.dsrc_buf) {
-		comp_err(dev, "failed to alloc dsrc buffer");
+		LOG_ERR_COMP(dev, "failed to alloc dsrc buffer");
 		sof_heap_free(dd->alloc_ctx.heap, dma_cfg->head_block);
 		sof_heap_free(dd->alloc_ctx.heap, dma_cfg);
 		sof_heap_free(dd->alloc_ctx.heap, dd->uaol.fb_dma_buf);
@@ -330,7 +330,7 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 
 	dd->uaol.fb_chan_idx = sof_dma_request_channel(dd->uaol.fb_dma, channel);
 	if (dd->uaol.fb_chan_idx < 0) {
-		comp_err(dev, "UAOL feedback dma_request_channel(%d) failed: %d",
+		LOG_ERR_COMP(dev, "UAOL feedback dma_request_channel(%d) failed: %d",
 			 channel, dd->uaol.fb_chan_idx);
 		buffer_free(dd->uaol.dsrc_buf);
 		dd->uaol.dsrc_buf = NULL;
@@ -347,7 +347,7 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 
 	dsrc_init(&dd->uaol.dsrc, local_fmt->channels_count);
 
-	comp_dbg(dev, "New configured UAOL feedback DMA channel: %d", dd->uaol.fb_chan_idx);
+	LOG_DBG_COMP(dev, "New configured UAOL feedback DMA channel: %d", dd->uaol.fb_chan_idx);
 
 	return 0;
 }

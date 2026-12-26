@@ -120,7 +120,7 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 	    IS_ENABLED(CONFIG_USERSPACE) && !IS_ENABLED(CONFIG_SOF_USERSPACE_USE_DRIVER_HEAP)) {
 		mod_vreg = module_adapter_dp_heap_new(config, ext_init);
 		if (!mod_vreg) {
-			comp_cl_err(drv, "Failed to allocate DP module heap / vregion");
+			LOG_ERR("Failed to allocate DP module heap / vregion");
 			return NULL;
 		}
 #ifdef CONFIG_SOF_USERSPACE_LL
@@ -131,7 +131,7 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 	} else {
 #ifdef CONFIG_SOF_USERSPACE_LL
 		mod_heap = sof_sys_user_heap_get();
-		comp_cl_dbg(drv, "using ll user heap for module");
+		LOG_DBG("using ll user heap for module");
 #else
 		mod_heap = drv->user_heap;
 #endif
@@ -146,7 +146,7 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 		mod = vregion_user_alloc_align(mod_vreg, sizeof(*mod), 0);
 
 	if (!mod) {
-		comp_cl_err(drv, "failed to allocate memory for module");
+		LOG_ERR("failed to allocate memory for module");
 		goto emod;
 	}
 
@@ -188,7 +188,7 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 		dev = sof_heap_alloc(mod_heap, SOF_MEM_FLAG_COHERENT, sizeof(*dev), 0);
 
 	if (!dev) {
-		comp_cl_err(drv, "failed to allocate memory for comp_dev");
+		LOG_ERR("failed to allocate memory for comp_dev");
 		goto edev;
 	}
 
@@ -202,7 +202,7 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 	/* an LL module in LL memory, its resources are used in user mode */
 	if (k_is_user_context() && config->proc_domain != COMP_PROCESSING_DOMAIN_DP &&
 	    mod_res_user_add(mod) < 0) {
-		comp_cl_err(drv, "failed to register the module resources");
+		LOG_ERR("failed to register the module resources");
 		goto eres;
 	}
 #endif
@@ -341,10 +341,10 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 
 	assert_can_be_cold();
 
-	comp_cl_dbg(drv, "start");
+	LOG_DBG("start");
 
 	if (!config) {
-		comp_cl_err(drv, "NULL config! drv = %p", drv);
+		LOG_ERR("NULL config! drv = %p", drv);
 		return NULL;
 	}
 #if CONFIG_IPC_MAJOR_4
@@ -428,7 +428,7 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 		/* All data allocated, create a thread */
 		ret = pipeline_comp_dp_task_init(&dpm, ext_init);
 		if (ret) {
-			comp_cl_err(drv, "DP task creation failed with error %d.", ret);
+			LOG_ERR("DP task creation failed with error %d.", ret);
 			goto err;
 		}
 	}
@@ -436,7 +436,7 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 
 	ret = module_adapter_init_data(dev, dst, config, &spec, dp_vreg);
 	if (ret) {
-		comp_err(dev, "%d: module init data failed",
+		LOG_ERR_COMP(dev, "%d: module init data failed",
 			 ret);
 		goto err;
 	}
@@ -448,7 +448,7 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 	/* Init processing module */
 	ret = module_init(mod);
 	if (ret) {
-		comp_err(dev, "%d: module initialization failed", ret);
+		LOG_ERR_COMP(dev, "%d: module initialization failed", ret);
 		goto err;
 	}
 
@@ -470,7 +470,7 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 	else
 		ret = module_adapter_params(dev, &params);
 	if (ret) {
-		comp_err(dev, "%d: module params failed", ret);
+		LOG_ERR_COMP(dev, "%d: module params failed", ret);
 		goto err;
 	}
 
@@ -481,7 +481,7 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 #if CONFIG_IPC_MAJOR_4
 	dst->ext_data = NULL;
 #endif
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return dev;
 
 err:
@@ -583,20 +583,20 @@ int module_adapter_prepare(struct comp_dev *dev)
 	struct processing_module *mod = comp_mod(dev);
 	struct comp_buffer *sink;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 #if CONFIG_IPC_MAJOR_4
 	/* allocate stream_params and retrieve the params from the basecfg if needed */
 	if (!mod->stream_params) {
 		struct sof_ipc_stream_params params;
 
 		if (module_adapter_params_kept(mod)) {
-			comp_err(dev, "no stream params");
+			LOG_ERR_COMP(dev, "no stream params");
 			return -EINVAL;
 		}
 
 		ret = module_adapter_params(dev, &params);
 		if (ret) {
-			comp_err(dev, "module params failed: %d", ret);
+			LOG_ERR_COMP(dev, "module params failed: %d", ret);
 			return ret;
 		}
 	}
@@ -605,7 +605,7 @@ int module_adapter_prepare(struct comp_dev *dev)
 	ret = module_adapter_sink_src_prepare(dev);
 	if (ret) {
 		if (ret != PPL_STATUS_PATH_STOP)
-			comp_err(dev, "error %d: module prepare failed", ret);
+			LOG_ERR_COMP(dev, "error %d: module prepare failed", ret);
 		return ret;
 	}
 
@@ -622,7 +622,7 @@ int module_adapter_prepare(struct comp_dev *dev)
 			module_adapter_calculate_dp_period(dev);
 
 		if (dev->period < LL_TIMER_PERIOD_US) {
-			comp_err(dev, "DP Module period too short (%u us), must be at least 1LL cycle (%llu us)",
+			LOG_ERR_COMP(dev, "DP Module period too short (%u us), must be at least 1LL cycle (%llu us)",
 				 dev->period, LL_TIMER_PERIOD_US);
 			return -EINVAL;
 		}
@@ -630,7 +630,7 @@ int module_adapter_prepare(struct comp_dev *dev)
 		/* align down period to LL cycle time */
 		dev->period /= LL_TIMER_PERIOD_US;
 		dev->period *= LL_TIMER_PERIOD_US;
-		comp_info(dev, "DP Module period set to %u us", dev->period);
+		LOG_INF_COMP(dev, "DP Module period set to %u us", dev->period);
 	}
 #endif /* CONFIG_ZEPHYR_DP_SCHEDULER */
 
@@ -647,7 +647,7 @@ int module_adapter_prepare(struct comp_dev *dev)
 		return ret;
 
 	if (ret == COMP_STATUS_STATE_ALREADY_SET) {
-		comp_warn(dev, "module has already been prepared");
+		LOG_WRN_COMP(dev, "module has already been prepared");
 		return PPL_STATUS_PATH_STOP;
 	}
 
@@ -663,12 +663,12 @@ int module_adapter_prepare(struct comp_dev *dev)
 
 	/* A sinkless module still needs at least one source. */
 	if (!sink && !comp_dev_get_first_data_producer(dev)) {
-		comp_err(dev, "no source or sink buffer connected");
+		LOG_ERR_COMP(dev, "no source or sink buffer connected");
 		return -EINVAL;
 	}
 
 	mod->period_bytes = sink ? audio_stream_period_bytes(&sink->stream, dev->frames) : 0;
-	comp_dbg(dev, "got period_bytes = %u", mod->period_bytes);
+	LOG_DBG_COMP(dev, "got period_bytes = %u", mod->period_bytes);
 
 	return 0;
 }
@@ -690,13 +690,13 @@ int module_adapter_params(struct comp_dev *dev, struct sof_ipc_stream_params *pa
 	 * applies the same bound on IPC4.
 	 */
 	if (params->channels > CONFIG_PLATFORM_MAX_CHANNELS) {
-		comp_err(dev, "invalid channels count %u", params->channels);
+		LOG_ERR_COMP(dev, "invalid channels count %u", params->channels);
 		return -EINVAL;
 	}
 
 	ret = comp_verify_params(dev, mod->verify_params_flags, params);
 	if (ret < 0) {
-		comp_err(dev, "comp_verify_params() failed.");
+		LOG_ERR_COMP(dev, "comp_verify_params() failed.");
 		return ret;
 	}
 #endif
@@ -752,7 +752,7 @@ static int module_adapter_copy_ring_buffers(struct comp_dev *dev)
 		err = audio_buffer_sync_secondary_buffer(&buffer->audio_buffer, UINT_MAX);
 
 		if (err) {
-			comp_err(dev, "LL to DP copy error status: %d", err);
+			LOG_ERR_COMP(dev, "LL to DP copy error status: %d", err);
 			return err;
 		}
 	}
@@ -781,7 +781,7 @@ static int module_adapter_copy_ring_buffers(struct comp_dev *dev)
 			 source_get_min_available(following_mod_data_source));
 
 		if (err) {
-			comp_err(dev, "DP to LL copy error status: %d", err);
+			LOG_ERR_COMP(dev, "DP to LL copy error status: %d", err);
 			return err;
 		}
 	}
@@ -800,7 +800,7 @@ static int module_adapter_sink_source_copy(struct comp_dev *dev)
 	int ret;
 	int i = 0;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	/* reset number of processed bytes */
 	for (i = 0; i < mod->num_of_sources; i++)
@@ -813,7 +813,7 @@ static int module_adapter_sink_source_copy(struct comp_dev *dev)
 				      mod->sinks, mod->num_of_sinks);
 
 	if (ret)
-		comp_err(dev, "process failed with error: %d", ret);
+		LOG_ERR_COMP(dev, "process failed with error: %d", ret);
 
 	/* count number of processed data. To be removed in pipeline 2.0 */
 	for (i = 0; i < mod->num_of_sources; i++)
@@ -822,14 +822,14 @@ static int module_adapter_sink_source_copy(struct comp_dev *dev)
 	for (i = 0; i < mod->num_of_sinks; i++)
 		mod->total_data_produced += sink_get_num_of_processed_bytes(mod->sinks[i]);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return ret;
 }
 
 int module_adapter_copy(struct comp_dev *dev)
 {
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	struct processing_module *mod = comp_mod(dev);
 
@@ -844,7 +844,7 @@ int module_adapter_trigger(struct comp_dev *dev, int cmd)
 	struct processing_module *mod = comp_mod(dev);
 	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
 
-	comp_dbg(dev, "cmd %d", cmd);
+	LOG_DBG_COMP(dev, "cmd %d", cmd);
 
 	/* handle host/DAI gateway modules separately */
 	if (dev->ipc_config.type == SOF_COMP_HOST || dev->ipc_config.type == SOF_COMP_DAI)
@@ -883,12 +883,12 @@ int module_adapter_reset(struct comp_dev *dev)
 	int ret;
 	struct processing_module *mod = comp_mod(dev);
 
-	comp_dbg(dev, "resetting");
+	LOG_DBG_COMP(dev, "resetting");
 
 	ret = module_reset(mod);
 	if (ret) {
 		if (ret != PPL_STATUS_PATH_STOP)
-			comp_err(dev, "failed with error: %d", ret);
+			LOG_ERR_COMP(dev, "failed with error: %d", ret);
 		return ret;
 	}
 
@@ -900,7 +900,7 @@ int module_adapter_reset(struct comp_dev *dev)
 		mod->stream_params = NULL;
 	}
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return comp_set_state(dev, COMP_TRIGGER_RESET);
 }
@@ -914,11 +914,11 @@ __cold void module_adapter_free(struct comp_dev *dev)
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	ret = module_free(mod);
 	if (ret)
-		comp_err(dev, "failed with error: %d", ret);
+		LOG_ERR_COMP(dev, "failed with error: %d", ret);
 
 	if (dev->task)
 		schedule_task_free(dev->task);

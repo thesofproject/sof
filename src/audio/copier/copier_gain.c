@@ -5,7 +5,7 @@
 // Author: Ievgen Ganakov <ievgen.ganakov@intel.com>
 
 #include <sof/lib/cold.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc4/base-config.h>
 #include <sof/audio/component.h>
 #include <sof/lib/dai.h>
@@ -51,7 +51,7 @@ __cold int copier_gain_set_params(struct comp_dev *dev, struct copier_gain_param
 			union dmic_global_cfg *dmic_glb_cfg;
 
 			if (cd->config.gtw_cfg.config_length < DMIC_GLOBAL_CFG_MIN_BLOB_WORDS) {
-				comp_err(dev, "DMIC gateway blob too short: %u dwords",
+				LOG_ERR_COMP(dev, "DMIC gateway blob too short: %u dwords",
 					 cd->config.gtw_cfg.config_length);
 				return -EINVAL;
 			}
@@ -68,14 +68,14 @@ __cold int copier_gain_set_params(struct comp_dev *dev, struct copier_gain_param
 		}
 		break;
 	default:
-		comp_info(dev, "Apply default fade period for dai type %d", dai_type);
+		LOG_INF_COMP(dev, "Apply default fade period for dai type %d", dai_type);
 		break;
 	}
 
 	/* Set fade parameters */
 	ret = copier_gain_set_fade_params(dev, gain_params, ipc4_cfg, fade_period, frames);
 	if (ret)
-		comp_err(dev, "Failed to set fade params");
+		LOG_ERR_COMP(dev, "Failed to set fade params");
 
 	return ret;
 }
@@ -93,7 +93,7 @@ int copier_gain_input(struct comp_dev *dev, struct comp_buffer *buff,
 
 	state = copier_gain_eval_state(gain_params);
 
-	comp_dbg(dev, "copier selected gain state %d", state);
+	LOG_DBG_COMP(dev, "copier selected gain state %d", state);
 
 	switch (frame_fmt) {
 	case SOF_IPC_FRAME_S16_LE:
@@ -101,7 +101,7 @@ int copier_gain_input(struct comp_dev *dev, struct comp_buffer *buff,
 	case SOF_IPC_FRAME_S32_LE:
 		return copier_gain_input32(buff, state, dir, gain_params, frames);
 	default:
-		comp_err(dev, "unsupported frame format %d for copier gain", frame_fmt);
+		LOG_ERR_COMP(dev, "unsupported frame format %d for copier gain", frame_fmt);
 		return -EINVAL;
 	}
 }
@@ -154,20 +154,20 @@ __cold int copier_gain_dma_control(union ipc4_connector_node_id node, const char
 				continue;
 
 			if (!config_size) {
-				comp_err(dev, "Config length for DMIC couldn't be zero");
+				LOG_ERR_COMP(dev, "Config length for DMIC couldn't be zero");
 				return -EINVAL;
 			}
 
 			/* Gain coefficients for DMIC */
 			tlv_val = tlv_value_ptr_get(tlv, DMIC_SET_GAIN_COEFFICIENTS);
 			if (!tlv_val) {
-				comp_err(dev, "No gain coefficients in DMA_CONTROL ipc");
+				LOG_ERR_COMP(dev, "No gain coefficients in DMA_CONTROL ipc");
 				return -EINVAL;
 			}
 			gain_data = tlv_val;
 			break;
 		default:
-			comp_warn(dev, "Gain DMA control: no dai type=%d found", dai_type);
+			LOG_WRN_COMP(dev, "Gain DMA control: no dai type=%d found", dai_type);
 			break;
 		}
 
@@ -176,7 +176,7 @@ __cold int copier_gain_dma_control(union ipc4_connector_node_id node, const char
 
 		ret = copier_set_gain(dev, cd->dd[0]->gain_data, gain_data, channels);
 		if (ret)
-			comp_err(dev, "Gain DMA control: failed to set gain");
+			LOG_ERR_COMP(dev, "Gain DMA control: failed to set gain");
 		return ret;
 	}
 
@@ -192,24 +192,24 @@ __cold int copier_set_gain(struct comp_dev *dev, struct copier_gain_params *gain
 	assert_can_be_cold();
 
 	if (!gain_data) {
-		comp_err(dev, "Gain data is NULL");
+		LOG_ERR_COMP(dev, "Gain data is NULL");
 		return -EINVAL;
 	}
 
 	if (channels == 0 || channels > MAX_GAIN_COEFFS_CNT) {
-		comp_err(dev, "invalid channels count %u", channels);
+		LOG_ERR_COMP(dev, "invalid channels count %u", channels);
 		return -EINVAL;
 	}
 
 	/* Set gain coefficients */
-	comp_info(dev, "Update gain coefficients from DMA_CONTROL ipc");
+	LOG_INF_COMP(dev, "Update gain coefficients from DMA_CONTROL ipc");
 
 	size_t gain_coef_size = channels * sizeof(uint16_t);
 
 	ret = memcpy_s(static_gain, sizeof(static_gain), gain_data->gain_coeffs,
 		       gain_coef_size);
 	if (ret) {
-		comp_err(dev, "memcpy_s failed with error %d", ret);
+		LOG_ERR_COMP(dev, "memcpy_s failed with error %d", ret);
 		return ret;
 	}
 
@@ -219,7 +219,7 @@ __cold int copier_set_gain(struct comp_dev *dev, struct copier_gain_params *gain
 	ret = memcpy_s(gain_params->gain_coeffs, sizeof(static_gain),
 		       static_gain, sizeof(static_gain));
 	if (ret) {
-		comp_err(dev, "memcpy_s failed with error %d", ret);
+		LOG_ERR_COMP(dev, "memcpy_s failed with error %d", ret);
 		return ret;
 	}
 

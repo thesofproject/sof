@@ -23,7 +23,7 @@
 #include <sof/list.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc4/alh.h>
 #include <ipc4/base-config.h>
 #include <ipc4/module.h>
@@ -169,7 +169,7 @@ __cold static int copier_init(struct processing_module *mod)
 		 * before doing any size arithmetic on it.
 		 */
 		if (copier->gtw_cfg.config_length > md->cfg.size / sizeof(uint32_t)) {
-			comp_err(dev, "copier_init(): invalid gtw_cfg.config_length %u",
+			LOG_ERR_COMP(dev, "copier_init(): invalid gtw_cfg.config_length %u",
 				 copier->gtw_cfg.config_length);
 			return -EINVAL;
 		}
@@ -186,7 +186,7 @@ __cold static int copier_init(struct processing_module *mod)
 	 * empty (md->cfg.size == 0) or otherwise too-small init payload.
 	 */
 	if (cfg_total_size > md->cfg.size) {
-		comp_err(dev, "copier_init(): cfg size %zu exceeds init payload %zu",
+		LOG_ERR_COMP(dev, "copier_init(): cfg size %zu exceeds init payload %zu",
 			 cfg_total_size, md->cfg.size);
 		return -EINVAL;
 	}
@@ -213,7 +213,7 @@ __cold static int copier_init(struct processing_module *mod)
 		 * are exempt in ipc4_comp_new_config()). Reject here to avoid a NULL deref.
 		 */
 		if (!dev->pipeline) {
-			comp_err(dev, "gateway copier requires a valid parent pipeline");
+			LOG_ERR_COMP(dev, "gateway copier requires a valid parent pipeline");
 			ret = -EINVAL;
 			goto error;
 		}
@@ -225,7 +225,7 @@ __cold static int copier_init(struct processing_module *mod)
 		case ipc4_hda_host_input_class:
 			ret = copier_host_create(mod, copier, dev->pipeline);
 			if (ret < 0) {
-				comp_err(dev, "unable to create host");
+				LOG_ERR_COMP(dev, "unable to create host");
 				goto error;
 			}
 #if CONFIG_INTEL_ADSP_MIC_PRIVACY
@@ -233,7 +233,7 @@ __cold static int copier_init(struct processing_module *mod)
 			    node_id.f.dma_type == ipc4_hda_host_output_class) {
 				ret = mic_privacy_configure(mod, cd);
 				if (ret < 0) {
-					comp_err(dev, "unable to configure mic privacy");
+					LOG_ERR_COMP(dev, "unable to configure mic privacy");
 					/* the host gateway is already set up and may have
 					 * joined an FPI sync group, which outlives this
 					 * module, so release it here: the shared error path
@@ -256,14 +256,14 @@ __cold static int copier_init(struct processing_module *mod)
 		case ipc4_alh_uaol_stream_link_input_class:
 			ret = copier_dai_create(dev, cd, copier, dev->pipeline);
 			if (ret < 0) {
-				comp_err(dev, "unable to create dai");
+				LOG_ERR_COMP(dev, "unable to create dai");
 				goto error;
 			}
 #if CONFIG_INTEL_ADSP_MIC_PRIVACY
 			if (cd->direction == SOF_IPC_STREAM_CAPTURE) {
 				ret = mic_privacy_configure(mod, cd);
 				if (ret < 0) {
-					comp_err(dev, "unable to configure mic privacy");
+					LOG_ERR_COMP(dev, "unable to configure mic privacy");
 					goto error;
 				}
 			}
@@ -274,13 +274,13 @@ __cold static int copier_init(struct processing_module *mod)
 		case ipc4_ipc_input_class:
 			ret = copier_ipcgtw_create(mod, copier, dev->pipeline);
 			if (ret < 0) {
-				comp_err(dev, "unable to create IPC gateway");
+				LOG_ERR_COMP(dev, "unable to create IPC gateway");
 				goto error;
 			}
 			break;
 #endif
 		default:
-			comp_err(dev, "unsupported dma type %x", (uint32_t)node_id.f.dma_type);
+			LOG_ERR_COMP(dev, "unsupported dma type %x", (uint32_t)node_id.f.dma_type);
 			ret = -EINVAL;
 			goto error;
 		};
@@ -346,7 +346,7 @@ static int copier_prepare(struct processing_module *mod,
 	if (ret < 0)
 		return ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	switch (dev->ipc_config.type) {
 	case SOF_COMP_HOST:
@@ -373,7 +373,7 @@ static int copier_prepare(struct processing_module *mod,
 							      &cd->config.out_fmt, ipc4_gtw_none,
 							      ipc4_bidirection, DUMMY_CHMAP);
 		if (!cd->converter[0]) {
-			comp_err(dev, "can't support for in format %d, out format %d",
+			LOG_ERR_COMP(dev, "can't support for in format %d, out format %d",
 				 cd->config.base.audio_fmt.depth,  cd->config.out_fmt.depth);
 			return -EINVAL;
 		}
@@ -388,7 +388,7 @@ static int copier_reset(struct processing_module *mod)
 	struct ipc4_pipeline_registers pipe_reg;
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	cd->input_total_data_processed = 0;
 	cd->output_total_data_processed = 0;
@@ -426,7 +426,7 @@ static int copier_comp_trigger(struct comp_dev *dev, int cmd)
 	uint32_t latency;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = comp_set_state(dev, cmd);
 	if (ret < 0)
@@ -460,7 +460,7 @@ static int copier_comp_trigger(struct comp_dev *dev, int cmd)
 		 * If the (playback) stream does not have a dai, the offset
 		 * calculation is skipped
 		 */
-		comp_info(dev,
+		LOG_INF_COMP(dev,
 			  "No dai copier found, start/end offset is not calculated");
 		return 0;
 	}
@@ -469,7 +469,7 @@ static int copier_comp_trigger(struct comp_dev *dev, int cmd)
 	if (dai_copier->state <= COMP_STATE_READY) {
 		struct ipc4_pipeline_registers pipe_reg;
 
-		comp_warn(dev, "dai is not ready");
+		LOG_WRN_COMP(dev, "dai is not ready");
 
 		pipe_reg.stream_start_offset = 0;
 		pipe_reg.stream_end_offset = 0;
@@ -509,7 +509,7 @@ static int copier_comp_trigger(struct comp_dev *dev, int cmd)
 		struct ipc4_pipeline_registers pipe_reg;
 
 		if (list_is_empty(&dai_copier->bsource_list)) {
-			comp_err(dev, "No source buffer bound to dai_copier");
+			LOG_ERR_COMP(dev, "No source buffer bound to dai_copier");
 			return -EINVAL;
 		}
 
@@ -541,7 +541,7 @@ static int copier_comp_trigger(struct comp_dev *dev, int cmd)
 			pipe_reg.stream_start_offset += posn.dai_posn - pipe_reg.stream_end_offset;
 
 		if (list_is_empty(&dai_copier->bsource_list)) {
-			comp_err(dev, "No source buffer bound to dai_copier");
+			LOG_ERR_COMP(dev, "No source buffer bound to dai_copier");
 			return -EINVAL;
 		}
 
@@ -619,7 +619,7 @@ static int copier_copy_to_sinks(struct copier_data *cd, struct comp_dev *dev,
 			cd->output_total_data_processed += processed_data->sink_bytes;
 		}
 		if (ret < 0) {
-			comp_err(dev, "failed to copy buffer for comp %x",
+			LOG_ERR_COMP(dev, "failed to copy buffer for comp %x",
 				 dev->ipc_config.id);
 			break;
 		}
@@ -793,7 +793,7 @@ static int copier_multi_endpoint_dai_copy(struct copier_data *cd, struct comp_de
 
 	/* component as input */
 	if (list_is_empty(&dev->bsource_list)) {
-		comp_err(dev, "No source buffer bound");
+		LOG_ERR_COMP(dev, "No source buffer bound");
 		return -EINVAL;
 	}
 
@@ -832,7 +832,7 @@ static int copier_process(struct processing_module *mod,
 	struct copier_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 #if CONFIG_INTEL_ADSP_MIC_PRIVACY
 	if (cd->mic_priv)
@@ -866,7 +866,7 @@ static int copier_params(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	int i, ret = 0;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	copier_update_params(cd, dev, params);
 
@@ -904,25 +904,25 @@ __cold static int copier_set_sink_fmt(struct comp_dev *dev, const void *data,
 	assert_can_be_cold();
 
 	if (max_data_size < sizeof(*sink_fmt)) {
-		comp_err(dev, "error: max_data_size %d should be bigger than %d", max_data_size,
+		LOG_ERR_COMP(dev, "error: max_data_size %d should be bigger than %d", max_data_size,
 			 sizeof(*sink_fmt));
 		return -EINVAL;
 	}
 
 	if (sink_fmt->sink_id >= IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT) {
-		comp_err(dev, "error: sink id %d is out of range", sink_fmt->sink_id);
+		LOG_ERR_COMP(dev, "error: sink id %d is out of range", sink_fmt->sink_id);
 		return -EINVAL;
 	}
 
 	if (memcmp(&cd->config.base.audio_fmt, &sink_fmt->source_fmt,
 		   sizeof(sink_fmt->source_fmt))) {
-		comp_err(dev, "error: source fmt should be equal to input fmt");
+		LOG_ERR_COMP(dev, "error: source fmt should be equal to input fmt");
 		return -EINVAL;
 	}
 
 	if (cd->endpoint_num && cd->bsource_buffer &&
 	    sink_fmt->sink_id == IPC4_COPIER_GATEWAY_PIN) {
-		comp_err(dev, "can't change gateway format");
+		LOG_ERR_COMP(dev, "can't change gateway format");
 		return -EINVAL;
 	}
 
@@ -953,13 +953,13 @@ __cold static int set_attenuation(struct comp_dev *dev, uint32_t data_offset, co
 	 * dereferenced as a uint32_t below so it must be exactly that size
 	 */
 	if (data_offset != sizeof(uint32_t)) {
-		comp_err(dev, "attenuation data size %u is incorrect", data_offset);
+		LOG_ERR_COMP(dev, "attenuation data size %u is incorrect", data_offset);
 		return -EINVAL;
 	}
 
 	attenuation = *(const uint32_t *)data;
 	if (attenuation > 31) {
-		comp_err(dev, "attenuation %d is out of range", attenuation);
+		LOG_ERR_COMP(dev, "attenuation %d is out of range", attenuation);
 		return -EINVAL;
 	}
 
@@ -969,7 +969,7 @@ __cold static int set_attenuation(struct comp_dev *dev, uint32_t data_offset, co
 				    cd->config.out_fmt.s_type);
 
 	if (frame_fmt < SOF_IPC_FRAME_S24_4LE) {
-		comp_err(dev, "frame_fmt %d isn't supported by attenuation",
+		LOG_ERR_COMP(dev, "frame_fmt %d isn't supported by attenuation",
 			 frame_fmt);
 		return -EINVAL;
 	}
@@ -995,16 +995,16 @@ __cold static int set_chmap(struct comp_dev *dev, const void *data, size_t data_
 	assert_can_be_cold();
 
 	if (data_size < sizeof(*chmap_cfg)) {
-		comp_err(dev, "Wrong payload size: %d", data_size);
+		LOG_ERR_COMP(dev, "Wrong payload size: %d", data_size);
 		return -EINVAL;
 	}
 
 	if (cd->endpoint_num == 0 || dev->ipc_config.type != SOF_COMP_DAI) {
-		comp_err(dev, "Only DAI gateway supports changing chmap");
+		LOG_ERR_COMP(dev, "Only DAI gateway supports changing chmap");
 		return -EINVAL;
 	}
 
-	comp_info(dev, "New chmap requested: %x", chmap_cfg->channel_map);
+	LOG_INF_COMP(dev, "New chmap requested: %x", chmap_cfg->channel_map);
 
 	if (!cd->dd[0]->dma_buffer) {
 		/* DMA buffer not yet created. Remember the chmap, it will be used
@@ -1024,7 +1024,7 @@ __cold static int set_chmap(struct comp_dev *dev, const void *data, size_t data_
 	process = get_converter_func(&in_fmt, &out_fmt, cd->gtw_type, dir, chmap_cfg->channel_map);
 
 	if (!process) {
-		comp_err(dev, "No gtw converter func found!");
+		LOG_ERR_COMP(dev, "No gtw converter func found!");
 		return -EINVAL;
 	}
 
@@ -1070,7 +1070,7 @@ __cold static int copier_set_configuration(struct processing_module *mod,
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "copier_set_config()");
+	LOG_DBG_COMP(dev, "copier_set_config()");
 
 	switch (config_id) {
 	case IPC4_COPIER_MODULE_CFG_PARAM_SET_SINK_FORMAT:
@@ -1084,7 +1084,7 @@ __cold static int copier_set_configuration(struct processing_module *mod,
 			return -EINVAL;
 		memcpy_s(&cd->hd->drain_bytes, sizeof(cd->hd->drain_bytes),
 			 fragment, sizeof(uint64_t));
-		comp_dbg(dev, "copier drain_bytes=%u", (uint32_t)cd->hd->drain_bytes);
+		LOG_DBG_COMP(dev, "copier drain_bytes=%u", (uint32_t)cd->hd->drain_bytes);
 		return 0;
 	default:
 		return -EINVAL;
@@ -1118,12 +1118,12 @@ __cold static int copier_get_configuration(struct processing_module *mod,
 		if (!cd->endpoint_num ||
 		    comp_get_endpoint_type(dev) !=
 		    COMP_ENDPOINT_DAI) {
-			comp_err(dev, "Invalid component type");
+			LOG_ERR_COMP(dev, "Invalid component type");
 			return -EINVAL;
 		}
 
 		if (*data_offset_size < sizeof(struct ipc4_llp_reading)) {
-			comp_err(dev, "Config size %d is inadequate", *data_offset_size);
+			LOG_ERR_COMP(dev, "Config size %d is inadequate", *data_offset_size);
 			return -EINVAL;
 		}
 
@@ -1150,12 +1150,12 @@ __cold static int copier_get_configuration(struct processing_module *mod,
 		if (!cd->endpoint_num ||
 		    comp_get_endpoint_type(dev) !=
 		    COMP_ENDPOINT_DAI) {
-			comp_err(dev, "Invalid component type");
+			LOG_ERR_COMP(dev, "Invalid component type");
 			return -EINVAL;
 		}
 
 		if (*data_offset_size < sizeof(struct ipc4_llp_reading_extended)) {
-			comp_err(dev, "Config size %d is inadequate", *data_offset_size);
+			LOG_ERR_COMP(dev, "Config size %d is inadequate", *data_offset_size);
 			return -EINVAL;
 		}
 
@@ -1183,7 +1183,7 @@ __cold static int copier_get_configuration(struct processing_module *mod,
 		return 0;
 
 	default:
-		comp_err(dev, "unsupported param %d", config_id);
+		LOG_ERR_COMP(dev, "unsupported param %d", config_id);
 		break;
 	}
 
@@ -1221,7 +1221,7 @@ static uint64_t copier_get_processed_data(struct comp_dev *dev, uint32_t stream_
 					ret = cd->dd[0]->total_data_processed;
 				break;
 			default:
-				comp_err(dev, "Unexpected gateway type encountered: %d",
+				LOG_ERR_COMP(dev, "Unexpected gateway type encountered: %d",
 					 dev->ipc_config.type);
 				break;
 			}
@@ -1278,7 +1278,7 @@ static int copier_dai_ts_start_op(struct comp_dev *dev)
 	struct copier_data *cd = module_get_private_data(mod);
 	struct dai_data *dd = cd->dd[0];
 
-	comp_dbg(dev, "dai_ts_start()");
+	LOG_DBG_COMP(dev, "dai_ts_start()");
 
 	return dai_common_ts_start(dd, dev);
 }
@@ -1293,7 +1293,7 @@ static int copier_dai_ts_get_op(struct comp_dev *dev, struct timestamp_data *tsd
 	struct copier_data *cd = module_get_private_data(mod);
 	struct dai_data *dd = cd->dd[0];
 
-	comp_dbg(dev, "dai_ts_get()");
+	LOG_DBG_COMP(dev, "dai_ts_get()");
 
 	return dai_common_ts_get(dd, dev, tsd);
 }
@@ -1304,7 +1304,7 @@ static int copier_dai_ts_stop_op(struct comp_dev *dev)
 	struct copier_data *cd = module_get_private_data(mod);
 	struct dai_data *dd = cd->dd[0];
 
-	comp_dbg(dev, "dai_ts_stop()");
+	LOG_DBG_COMP(dev, "dai_ts_stop()");
 
 	return dai_common_ts_stop(dd, dev);
 }
@@ -1349,7 +1349,7 @@ __cold static int copier_bind(struct processing_module *mod, const struct bind_i
 		}
 	}
 
-	comp_err(dev, "No sink buffer found for src_queue = %u", src_queue_id);
+	LOG_ERR_COMP(dev, "No sink buffer found for src_queue = %u", src_queue_id);
 	return -ENODEV;
 }
 
@@ -1394,7 +1394,6 @@ static APP_SYSUSER_DATA const struct module_interface copier_interface = {
 };
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(copier_comp_tr, SOF_UUID(copier_uuid), LOG_LEVEL_INFO);
 
 DECLARE_MODULE_ADAPTER(copier_interface, copier_uuid, copier_comp_tr);
 SOF_MODULE_INIT(copier, sys_comp_module_copier_interface_init);
