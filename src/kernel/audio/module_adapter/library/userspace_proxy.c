@@ -49,7 +49,6 @@ LOG_MODULE_REGISTER(userspace_proxy, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(userspace_proxy);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(userspace_proxy_tr, SOF_UUID(userspace_proxy_uuid), LOG_LEVEL_INFO);
 
 static const struct module_interface userspace_proxy_interface;
 
@@ -72,7 +71,7 @@ struct k_work_user *userspace_proxy_register_ipc_handler(struct processing_modul
 	struct userspace_context * const user_ctx = mod->user_ctx;
 
 	if (user_ctx) {
-		tr_dbg(&userspace_proxy_tr, "Set DP event %p for module %p",
+		LOG_DBG("Set DP event %p for module %p",
 		       (void *)event, (void *)mod);
 		__ASSERT_NO_MSG(user_ctx->work_item);
 
@@ -115,7 +114,7 @@ static int user_worker_get(void)
 	worker.stack_ptr = user_stack_allocate(CONFIG_SOF_USERSPACE_PROXY_WORKER_STACK_SIZE,
 					       K_USER);
 	if (!worker.stack_ptr) {
-		tr_err(&userspace_proxy_tr, "Userspace worker stack allocation failed.");
+		LOG_ERR("Userspace worker stack allocation failed.");
 		return -ENOMEM;
 	}
 
@@ -157,7 +156,7 @@ static void user_worker_leave_domain(struct k_mem_domain *domain)
 	k_thread_resume(worker.thread_id);
 
 	if (ret < 0)
-		tr_err(&userspace_proxy_tr, "Failed to move worker out of domain, error: %d", ret);
+		LOG_ERR("Failed to move worker out of domain, error: %d", ret);
 }
 #endif
 
@@ -236,7 +235,7 @@ static int userspace_proxy_invoke(struct userspace_context *user_ctx, uint32_t c
 	/* Pin worker thread to the same core as the module */
 	ret = k_thread_cpu_pin(worker.thread_id, cpu_get_id());
 	if (ret < 0) {
-		tr_err(&userspace_proxy_tr, "Failed to pin cpu, error: %d", ret);
+		LOG_ERR("Failed to pin cpu, error: %d", ret);
 		k_thread_resume(worker.thread_id);
 		return ret;
 	}
@@ -248,7 +247,7 @@ static int userspace_proxy_invoke(struct userspace_context *user_ctx, uint32_t c
 	if (ipc_payload_access) {
 		ret = k_mem_domain_add_partition(user_ctx->comp_dom, &ipc_part);
 		if (ret < 0) {
-			tr_err(&userspace_proxy_tr, "Add mailbox to domain error: %d", ret);
+			LOG_ERR("Add mailbox to domain error: %d", ret);
 #if !IS_ENABLED(CONFIG_SOF_USERSPACE_MOD_IPC_BY_DP_THREAD)
 			k_thread_resume(worker.thread_id);
 #endif
@@ -261,13 +260,13 @@ static int userspace_proxy_invoke(struct userspace_context *user_ctx, uint32_t c
 	ret = k_mem_domain_add_thread(user_ctx->comp_dom, worker.thread_id);
 	k_thread_resume(worker.thread_id);
 	if (ret < 0) {
-		tr_err(&userspace_proxy_tr, "Failed to switch memory domain, error: %d", ret);
+		LOG_ERR("Failed to switch memory domain, error: %d", ret);
 		goto done;
 	}
 
 	ret = k_work_user_submit_to_queue(&worker.work_queue, &user_ctx->work_item->work_item);
 	if (ret < 0) {
-		tr_err(&userspace_proxy_tr, "Submit to queue error: %d", ret);
+		LOG_ERR("Submit to queue error: %d", ret);
 		goto done;
 	}
 #else
@@ -278,7 +277,7 @@ static int userspace_proxy_invoke(struct userspace_context *user_ctx, uint32_t c
 	/* Timeout value is aligned with the ipc_wait_for_compound_msg function */
 	if (!k_event_wait_safe(event, DP_TASK_EVENT_IPC_DONE, false,
 			       Z_TIMEOUT_US(250 * 20))) {
-		tr_err(&userspace_proxy_tr, "IPC processing timedout.");
+		LOG_ERR("IPC processing timedout.");
 		ret = -ETIMEDOUT;
 	}
 
@@ -286,7 +285,7 @@ done:
 	if (ipc_payload_access) {
 		ret2 = k_mem_domain_remove_partition(user_ctx->comp_dom, &ipc_part);
 		if (ret2 < 0) {
-			tr_err(&userspace_proxy_tr, "Mailbox remove from domain error: %d", ret);
+			LOG_ERR("Mailbox remove from domain error: %d", ret);
 
 			if (!ret)
 				ret = ret2;
@@ -309,7 +308,7 @@ static int userspace_proxy_memory_init(struct userspace_context *user_ctx,
 			   POINTER_TO_UINT(heap->init_mem),
 			   heap->init_bytes, CONFIG_MM_DRV_PAGE_SIZE);
 
-	tr_dbg(&userspace_proxy_tr, "Heap partition %#lx + %zx, attr = %u",
+	LOG_DBG("Heap partition %#lx + %zx, attr = %u",
 	       heap_part.start, heap_part.size, heap_part.attr);
 
 	/* When a new memory domain is created, only the "factory" entries from the L2 page
@@ -327,7 +326,7 @@ static int userspace_proxy_memory_init(struct userspace_context *user_ctx,
 			   POINTER_TO_UINT(drv->user_heap),
 			   sizeof(*drv->user_heap), CONFIG_MM_DRV_PAGE_SIZE);
 
-	tr_dbg(&userspace_proxy_tr, "Heap struct partition %#lx + %zx, attr = %u",
+	LOG_DBG("Heap struct partition %#lx + %zx, attr = %u",
 	       heap_struct_part.start, heap_struct_part.size, heap_struct_part.attr);
 
 #if defined(CONFIG_SOF_ZEPHYR_HEAP_CACHED)
@@ -340,7 +339,7 @@ static int userspace_proxy_memory_init(struct userspace_context *user_ctx,
 			   POINTER_TO_UINT(sys_cache_cached_ptr_get(heap->init_mem)),
 			   heap->init_bytes, CONFIG_MM_DRV_PAGE_SIZE);
 
-	tr_dbg(&userspace_proxy_tr, "Cached heap partition %#lx + %zx, attr = %u",
+	LOG_DBG("Cached heap partition %#lx + %zx, attr = %u",
 	       heap_cached_part.start, heap_cached_part.size, heap_cached_part.attr);
 #endif
 
@@ -356,7 +355,7 @@ static int userspace_proxy_memory_init(struct userspace_context *user_ctx,
 		&heap_struct_part
 	};
 
-	tr_dbg(&userspace_proxy_tr, "Common partition %#lx + %zx, attr = %u",
+	LOG_DBG("Common partition %#lx + %zx, attr = %u",
 	       common_partition.start, common_partition.size, common_partition.attr);
 
 	return k_mem_domain_init(user_ctx->comp_dom, ARRAY_SIZE(parts_ptr), parts_ptr);
@@ -386,7 +385,7 @@ static int userspace_proxy_add_sections(struct userspace_context *user_ctx, uint
 
 		ret = k_mem_domain_add_partition(user_ctx->comp_dom, &mem_partition);
 
-		tr_dbg(&userspace_proxy_tr, "Add mod partition %#lx + %zx, attr = %u, ret = %d",
+		LOG_DBG("Add mod partition %#lx + %zx, attr = %u, ret = %d",
 		       mem_partition.start, mem_partition.size, mem_partition.attr, ret);
 
 		if (ret < 0)
@@ -399,7 +398,7 @@ static int userspace_proxy_add_sections(struct userspace_context *user_ctx, uint
 		K_MEM_PARTITION_P_RW_U_RW;
 	ret = k_mem_domain_add_partition(user_ctx->comp_dom, &mem_partition);
 
-	tr_dbg(&userspace_proxy_tr, "Add bss partition %#lx + %zx, attr = %u, ret = %d",
+	LOG_DBG("Add bss partition %#lx + %zx, attr = %u, ret = %d",
 	       mem_partition.start, mem_partition.size, mem_partition.attr, ret);
 
 	return ret;
@@ -451,7 +450,7 @@ static void userspace_proxy_domain_free(struct k_mem_domain *domain)
 	ret = k_mem_domain_deinit(domain);
 	if (ret == -EBUSY) {
 		/* A thread still runs in the domain, so it can only be leaked. */
-		tr_err(&userspace_proxy_tr, "Memory domain %p is still in use, not freed",
+		LOG_ERR("Memory domain %p is still in use, not freed",
 		       (void *)domain);
 		return;
 	}
@@ -468,7 +467,7 @@ int userspace_proxy_create(struct userspace_context **user_ctx, const struct com
 	struct k_mem_domain *domain;
 	int ret;
 
-	tr_dbg(&userspace_proxy_tr, "userspace create");
+	LOG_DBG("userspace create");
 
 	context = k_heap_alloc(drv->user_heap, sizeof(struct userspace_context), K_FOREVER);
 	if (!context)
@@ -505,7 +504,7 @@ int userspace_proxy_create(struct userspace_context **user_ctx, const struct com
 
 	ret = userspace_proxy_start_agent(context, agent_fn, agent_params, agent_interface);
 	if (ret) {
-		tr_err(&userspace_proxy_tr, "System agent failed with error %d.", ret);
+		LOG_ERR("System agent failed with error %d.", ret);
 		goto error_work_item;
 	}
 
@@ -536,7 +535,7 @@ error:
 
 void userspace_proxy_destroy(const struct comp_driver *drv, struct userspace_context *user_ctx)
 {
-	tr_dbg(&userspace_proxy_tr, "userspace proxy destroy");
+	LOG_DBG("userspace proxy destroy");
 	user_work_item_free(user_ctx, drv->user_heap);
 	userspace_proxy_domain_free(user_ctx->comp_dom);
 	k_heap_free(drv->user_heap, user_ctx);
@@ -555,7 +554,7 @@ static int userspace_proxy_init(struct processing_module *mod)
 	struct module_params *params = user_work_get_params(mod->user_ctx);
 	int ret;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 #if IS_ENABLED(CONFIG_SOF_USERSPACE_MOD_IPC_BY_DP_THREAD)
 	/* Start the system agent, if provided. Params is already filled by
@@ -596,7 +595,7 @@ static int userspace_proxy_prepare(struct processing_module *mod,
 	struct module_params *params = user_work_get_params(mod->user_ctx);
 	int ret;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 	if (!mod->user_ctx->interface->prepare)
 		return 0;
@@ -673,7 +672,7 @@ static int userspace_proxy_free(struct processing_module *mod)
 	struct module_params *params = user_work_get_params(mod->user_ctx);
 	int ret;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 	if (!mod->user_ctx->interface->free)
 		return 0;
@@ -713,7 +712,7 @@ static int userspace_proxy_set_configuration(struct processing_module *mod, uint
 	struct module_params *params = user_work_get_params(mod->user_ctx);
 	int ret;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 	if (!mod->user_ctx->interface->set_configuration)
 		return 0;
@@ -767,7 +766,7 @@ static int userspace_proxy_get_configuration(struct processing_module *mod, uint
 	};
 	int ret;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 	if (!mod->user_ctx->interface->get_configuration)
 		return -EIO;
@@ -779,7 +778,7 @@ static int userspace_proxy_get_configuration(struct processing_module *mod, uint
 
 	ret = k_mem_domain_add_partition(domain, &ipc_resp_part);
 	if (ret < 0) {
-		comp_err(mod->dev, "add response buffer to domain error: %d", ret);
+		LOG_ERR_COMP(mod->dev, "add response buffer to domain error: %d", ret);
 		return ret;
 	}
 
@@ -806,7 +805,7 @@ static int userspace_proxy_set_processing_mode(struct processing_module *mod,
 	struct module_params *params = user_work_get_params(mod->user_ctx);
 	int ret;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 	if (!mod->user_ctx->interface->set_processing_mode)
 		return 0;
@@ -834,7 +833,7 @@ enum module_processing_mode userspace_proxy_get_processing_mode(struct processin
 	struct module_params *params = user_work_get_params(mod->user_ctx);
 	int ret;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 	if (!mod->user_ctx->interface->get_processing_mode)
 		return -EIO;
@@ -864,7 +863,7 @@ static bool userspace_proxy_is_ready_to_process(struct processing_module *mod,
 	struct module_params *params = user_work_get_params(mod->user_ctx);
 	int ret;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 	if (!mod->user_ctx->interface->is_ready_to_process)
 		return generic_module_is_ready_to_process(mod, sources, num_of_sources, sinks,
@@ -898,7 +897,7 @@ static int userspace_proxy_bind(struct processing_module *mod, const struct bind
 	struct module_params *params = user_work_get_params(mod->user_ctx);
 	int ret;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 	if (!mod->user_ctx->interface->bind)
 		return 0;
@@ -926,7 +925,7 @@ static int userspace_proxy_unbind(struct processing_module *mod, const struct bi
 	struct module_params *params = user_work_get_params(mod->user_ctx);
 	int ret;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 	if (!mod->user_ctx->interface->unbind)
 		return 0;
@@ -953,7 +952,7 @@ static int userspace_proxy_trigger(struct processing_module *mod, int cmd)
 	struct module_params *params = user_work_get_params(mod->user_ctx);
 	int ret = 0;
 
-	comp_dbg(mod->dev, "start");
+	LOG_DBG_COMP(mod->dev, "start");
 
 	if (mod->user_ctx->interface->trigger) {
 		params->ext.trigger_data = cmd;

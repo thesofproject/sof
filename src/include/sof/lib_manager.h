@@ -143,7 +143,6 @@ struct ext_library {
 };
 
 /* lib manager context, used by lib_notification */
-extern struct tr_ctx lib_manager_tr;
 
 static inline struct ext_library *ext_lib_get(void)
 {

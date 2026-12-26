@@ -43,7 +43,7 @@ int llext_manager_store_to_dram(void)
 	size_t buf_size;
 
 	if (lib_manager_dram.n_llext) {
-		tr_err(&lib_manager_tr, "context already saved");
+		LOG_ERR("context already saved");
 		return 0;
 	}
 
@@ -62,7 +62,7 @@ int llext_manager_store_to_dram(void)
 					n_llext++;
 					n_sect += _ext_lib->desc[i]->mod[k].llext->sect_cnt;
 					n_sym += _ext_lib->desc[i]->mod[k].llext->exp_tab.sym_cnt;
-					tr_dbg(&lib_manager_tr, "add %u exported syms",
+					LOG_DBG("add %u exported syms",
 					       _ext_lib->desc[i]->mod[k].llext->exp_tab.sym_cnt);
 				}
 		}
@@ -85,10 +85,10 @@ int llext_manager_store_to_dram(void)
 	lib_manager_dram.bldr = (struct llext_buf_loader *)(lib_manager_dram.llext + n_llext);
 	lib_manager_dram.sym = (struct llext_symbol *)(lib_manager_dram.bldr + n_llext);
 
-	tr_dbg(&lib_manager_tr, "backup %u libs of %u modules with %u LLEXT with %u sections",
+	LOG_DBG("backup %u libs of %u modules with %u LLEXT with %u sections",
 	       n_lib, n_mod, n_llext, n_sect);
 
-	tr_dbg(&lib_manager_tr, "backup %p to %p, mod %p, loader %p",
+	LOG_DBG("backup %p to %p, mod %p, loader %p",
 	       lib_manager_dram.ctx, (void *)((uint8_t *)lib_manager_dram.ctx + buf_size),
 	       lib_manager_dram.mod, lib_manager_dram.bldr);
 
@@ -104,7 +104,7 @@ int llext_manager_store_to_dram(void)
 		lib_manager_dram.ctx[j++] = *_ext_lib->desc[i];
 		memcpy(lib_manager_dram.mod + n_mod, mod,
 		       sizeof(lib_manager_dram.mod[0]) * _ext_lib->desc[i]->n_mod);
-		tr_dbg(&lib_manager_tr, "lib %u base %p", j - 1,
+		LOG_DBG("lib %u base %p", j - 1,
 		       lib_manager_dram.ctx[j - 1].base_addr);
 		n_mod += _ext_lib->desc[i]->n_mod;
 
@@ -116,7 +116,7 @@ int llext_manager_store_to_dram(void)
 			if (!mod[k].llext)
 				continue;
 
-			tr_dbg(&lib_manager_tr, "mod %u of %u sections", k,
+			LOG_DBG("mod %u of %u sections", k,
 			       mod[k].llext->sect_cnt);
 
 			/* Copy the extension and the loader */
@@ -146,7 +146,7 @@ int llext_manager_store_to_dram(void)
 	int ret = llext_relink_dependency(lib_manager_dram.llext, n_llext);
 
 	if (ret < 0) {
-		tr_err(&lib_manager_tr, "Inconsistent dependencies!");
+		LOG_ERR("Inconsistent dependencies!");
 		return ret;
 	}
 
@@ -170,7 +170,7 @@ int llext_manager_restore_from_dram(void)
 	struct llext **llext;
 
 	if (!lib_manager_dram.n_mod || !lib_manager_dram.ctx) {
-		tr_dbg(&lib_manager_tr, "No modules saved");
+		LOG_DBG("No modules saved");
 		sys_cache_data_flush_range(&lib_manager_dram, sizeof(lib_manager_dram));
 		return 0;
 	}
@@ -204,7 +204,7 @@ int llext_manager_restore_from_dram(void)
 							  sizeof(*ctx));
 
 		if (!ctx) {
-			tr_err(&lib_manager_tr, "library context allocation failure");
+			LOG_ERR("library context allocation failure");
 			goto nomem;
 		}
 
@@ -216,10 +216,10 @@ int llext_manager_restore_from_dram(void)
 							 ctx->n_mod * sizeof(ctx->mod[0]));
 
 		if (!mod) {
-			tr_err(&lib_manager_tr, "module allocation failure");
+			LOG_ERR("module allocation failure");
 			goto nomem;
 		}
-		tr_dbg(&lib_manager_tr, "%u modules alloc %p base %p copy %#zx",
+		LOG_DBG("%u modules alloc %p base %p copy %#zx",
 		       ctx->n_mod, (void *)mod, ctx->base_addr, ctx->n_mod * sizeof(ctx->mod[0]));
 
 		memcpy(mod, lib_manager_dram.mod + n_mod, sizeof(mod[0]) * ctx->n_mod);
@@ -239,7 +239,7 @@ int llext_manager_restore_from_dram(void)
 			if (mod[k].vma.size &&
 			    vpage_reserve_at((void *)mod[k].vma.addr,
 					     mod[k].vma.size / CONFIG_MM_DRV_PAGE_SIZE) < 0) {
-				tr_err(&lib_manager_tr, "cannot reclaim %#zx bytes at %#lx",
+				LOG_ERR("cannot reclaim %#zx bytes at %#lx",
 				       mod[k].vma.size, mod[k].vma.addr);
 				goto nomem;
 			}
@@ -249,7 +249,7 @@ int llext_manager_restore_from_dram(void)
 								sizeof(*bldr));
 
 			if (!bldr) {
-				tr_err(&lib_manager_tr, "loader allocation failure");
+				LOG_ERR("loader allocation failure");
 				goto nomem;
 			}
 
@@ -266,11 +266,11 @@ int llext_manager_restore_from_dram(void)
 				 * Just a check, that we're restoring exported
 				 * symbols correctly
 				 */
-				tr_dbg(&lib_manager_tr, "got %u exported symbols",
+				LOG_DBG("got %u exported symbols",
 				       llext[n_llext]->exp_tab.sym_cnt);
 
 				if (llext[n_llext]->exp_tab.syms != lib_manager_dram.sym + n_sym) {
-					tr_err(&lib_manager_tr,
+					LOG_ERR(
 					       "bug detected! pointer mismatch %p vs. %p",
 					       (void *)llext[n_llext]->exp_tab.syms,
 					       (void *)(lib_manager_dram.sym + n_sym));
@@ -299,7 +299,7 @@ int llext_manager_restore_from_dram(void)
 		int ret = llext_restore(llext, ldr, lib_manager_dram.n_llext);
 
 		if (ret < 0) {
-			tr_err(&lib_manager_tr, "Zephyr failed to restore: %d", ret);
+			LOG_ERR("Zephyr failed to restore: %d", ret);
 			goto nomem;
 		}
 
@@ -319,7 +319,7 @@ int llext_manager_restore_from_dram(void)
 		}
 	}
 
-	tr_info(&lib_manager_tr, "restored %u modules with %u LLEXT", n_mod, n_llext);
+	LOG_INF("restored %u modules with %u LLEXT", n_mod, n_llext);
 
 	rfree(lib_manager_dram.ctx);
 	lib_manager_dram.ctx = NULL;
@@ -334,7 +334,7 @@ int llext_manager_restore_from_dram(void)
 	return 0;
 
 nomem:
-	tr_err(&lib_manager_tr, "Restore failed");
+	LOG_ERR("Restore failed");
 	for (i = 0; i < ARRAY_SIZE(_ext_lib->desc); i++) {
 		struct lib_manager_mod_ctx *ctx = _ext_lib->desc[i];
 

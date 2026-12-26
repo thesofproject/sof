@@ -199,7 +199,7 @@ __cold int basefw_vendor_modules_info_get(uint32_t *data_offset, char *data)
 		 * past the reply buffer. Bound the count against the space left.
 		 */
 		if (curr_mod_cnt > total_size_left / sizeof(struct sof_man_module)) {
-			tr_err(&basefw_comp_tr, "Module count %u of lib %d does not fit the reply",
+			LOG_ERR("Module count %u of lib %d does not fit the reply",
 			       curr_mod_cnt, lib_id);
 			return IPC4_OUT_OF_MEMORY;
 		}
@@ -209,7 +209,7 @@ __cold int basefw_vendor_modules_info_get(uint32_t *data_offset, char *data)
 		ret = memcpy_s(&module_info->modules[total_mod_cnt], total_size_left,
 			       (char *)desc + SOF_MAN_MODULE_OFFSET(0), curr_cpy_size);
 		if (ret) {
-			tr_err(&basefw_comp_tr, "Couldn't copy module info for %d lib", lib_id);
+			LOG_ERR("Couldn't copy module info for %d lib", lib_id);
 			return IPC4_OUT_OF_MEMORY;
 		}
 
@@ -402,7 +402,7 @@ __cold int basefw_vendor_get_large_config(struct comp_dev *dev, uint32_t param_i
 	case IPC4_EXTENDED_SYSTEM_TIME:
 		ret = basefw_get_ext_system_time(data_offset, data);
 		if (ret == IPC4_UNAVAILABLE) {
-			tr_warn(&basefw_comp_tr,
+			LOG_WRN(
 				"returning success for get host EXTENDED_SYSTEM_TIME without handling it");
 			return IPC4_SUCCESS;
 		} else {
@@ -424,10 +424,10 @@ __cold static int fw_config_set_force_l1_exit(const struct sof_tlv *tlv)
 	const uint32_t force = tlv->value[0];
 
 	if (force) {
-		tr_info(&basefw_comp_tr, "FW config set force dmi l0 state");
+		LOG_INF("FW config set force dmi l0 state");
 		intel_adsp_force_dmi_l0_state();
 	} else {
-		tr_info(&basefw_comp_tr, "FW config set allow dmi l1 state");
+		LOG_INF("FW config set allow dmi l1 state");
 		intel_adsp_allow_dmi_l1_state();
 	}
 
@@ -444,7 +444,7 @@ __cold static int basefw_set_fw_config(bool first_block, bool last_block,
 
 	/* Validate minimum TLV header (type + length fields) is present */
 	if (data_offset < sizeof(struct sof_tlv)) {
-		tr_err(&basefw_comp_tr, "FW_CONFIG payload too small: %u < %zu",
+		LOG_ERR("FW_CONFIG payload too small: %u < %zu",
 		       data_offset, sizeof(struct sof_tlv));
 		return IPC4_INVALID_CONFIG_DATA_LEN;
 	}
@@ -453,7 +453,7 @@ __cold static int basefw_set_fw_config(bool first_block, bool last_block,
 
 	/* Validate the TLV value payload fits within the reported buffer size */
 	if (tlv->length > data_offset - sizeof(struct sof_tlv)) {
-		tr_err(&basefw_comp_tr,
+		LOG_ERR(
 		       "FW_CONFIG TLV value truncated: len %u exceeds payload %u",
 		       tlv->length, data_offset);
 		return IPC4_INVALID_CONFIG_DATA_LEN;
@@ -462,7 +462,7 @@ __cold static int basefw_set_fw_config(bool first_block, bool last_block,
 	switch (tlv->type) {
 	case IPC4_DMI_FORCE_L1_EXIT:
 		if (tlv->length < sizeof(uint32_t)) {
-			tr_err(&basefw_comp_tr, "DMI_FORCE_L1_EXIT value too small: %u",
+			LOG_ERR("DMI_FORCE_L1_EXIT value too small: %u",
 			       tlv->length);
 			return IPC4_INVALID_CONFIG_DATA_LEN;
 		}
@@ -470,18 +470,18 @@ __cold static int basefw_set_fw_config(bool first_block, bool last_block,
 #if CONFIG_UAOL_INTEL_ADSP
 	case IPC4_UAOL_SUPPORT:
 		if (tlv->length < sizeof(uint32_t)) {
-			tr_err(&basefw_comp_tr, "UAOL_SUPPORT value too small: %u", tlv->length);
+			LOG_ERR("UAOL_SUPPORT value too small: %u", tlv->length);
 			return IPC4_INVALID_CONFIG_DATA_LEN;
 		}
 		uaol_host_enabled = !!tlv->value[0];
-		tr_info(&basefw_comp_tr, "FW config set UAOL host support: %u", uaol_host_enabled);
+		LOG_INF("FW config set UAOL host support: %u", uaol_host_enabled);
 		return 0;
 #endif
 	default:
 		break;
 	}
 
-	tr_warn(&basefw_comp_tr, "Set FW_CONFIG: no handler for type %u", tlv->type);
+	LOG_WRN("Set FW_CONFIG: no handler for type %u", tlv->type);
 	return 0;
 }
 
@@ -504,14 +504,14 @@ static int basefw_mic_priv_state_changed(bool first_block,
 {
 #if CONFIG_INTEL_ADSP_MIC_PRIVACY
 	if (data_offset_or_size < sizeof(uint8_t)) {
-		tr_err(&basefw_comp_tr, "mic_priv_state_changed: payload too small: %u",
+		LOG_ERR("mic_priv_state_changed: payload too small: %u",
 		       data_offset_or_size);
 		return IPC4_ERROR_INVALID_PARAM;
 	}
 
 	uint32_t mic_disable_status = (uint32_t)(uint8_t)(*data);
 
-	tr_info(&basefw_comp_tr, "state changed to %u", mic_disable_status);
+	LOG_INF("state changed to %u", mic_disable_status);
 	struct mic_privacy_settings settings;
 
 	mic_privacy_fill_settings(&settings, mic_disable_status);
@@ -552,7 +552,7 @@ __cold int basefw_vendor_dma_control(uint32_t node_id, const char *config_data, 
 
 	assert_can_be_cold();
 
-	tr_info(&basefw_comp_tr, "node_id 0x%x, config_data 0x%x, data_size %u",
+	LOG_INF("node_id 0x%x, config_data 0x%x, data_size %u",
 		node_id, (uint32_t)config_data, data_size);
 
 	switch (node.f.dma_type) {
@@ -561,7 +561,7 @@ __cold int basefw_vendor_dma_control(uint32_t node_id, const char *config_data, 
 		ret = copier_gain_dma_control(node, config_data, data_size,
 					      SOF_DAI_INTEL_DMIC);
 		if (ret) {
-			tr_err(&basefw_comp_tr,
+			LOG_ERR(
 			       "Failed to update copier gain coefs, error: %d", ret);
 			return IPC4_INVALID_REQUEST;
 		}
@@ -577,7 +577,7 @@ __cold int basefw_vendor_dma_control(uint32_t node_id, const char *config_data, 
 		type = SOF_DAI_INTEL_UAOL;
 		dai_index = uaol_stream_id_to_hda_link_stream_id(node.f.v_index);
 		if (dai_index < 0) {
-			tr_err(&basefw_comp_tr,
+			LOG_ERR(
 			       "HDA link stream not found! UAOL node ID: 0x%x", node_id);
 			return IPC4_INVALID_RESOURCE_ID;
 		}
@@ -591,7 +591,7 @@ __cold int basefw_vendor_dma_control(uint32_t node_id, const char *config_data, 
 	const struct device *dev = dai_get_device(type, dai_index);
 
 	if (!dev) {
-		tr_err(&basefw_comp_tr,
+		LOG_ERR(
 		       "Failed to find the DAI device for node_id: 0x%x",
 		       node_id);
 		return IPC4_INVALID_RESOURCE_ID;
@@ -599,14 +599,14 @@ __cold int basefw_vendor_dma_control(uint32_t node_id, const char *config_data, 
 
 	ret = pm_device_runtime_get(dev);
 	if (ret < 0) {
-		tr_err(&basefw_comp_tr, "Failed to get resume device, error: %d",
+		LOG_ERR("Failed to get resume device, error: %d",
 		       ret);
 		return IPC4_FAILURE;
 	}
 
 	result = dai_config_update(dev, config_data, data_size);
 	if (result < 0) {
-		tr_err(&basefw_comp_tr,
+		LOG_ERR(
 		       "Failed to set DMA control for DAI, error: %d",
 		       result);
 		result = IPC4_FAILURE;
@@ -614,7 +614,7 @@ __cold int basefw_vendor_dma_control(uint32_t node_id, const char *config_data, 
 
 	ret = pm_device_runtime_put(dev);
 	if (ret < 0)
-		tr_err(&basefw_comp_tr, "Failed to suspend device, error: %d",
+		LOG_ERR("Failed to suspend device, error: %d",
 		       ret);
 
 	return result;
