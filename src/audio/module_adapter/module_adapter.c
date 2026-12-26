@@ -454,6 +454,26 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 
 	module_initialised = true;
 
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	/*
+	 * The stream direction that the init operation of a DP module set, see
+	 * sof/audio/module_adapter/module/period.h. The module domain can write
+	 * it, so take it once and check it.
+	 */
+	if (mod->dp_direction_set) {
+		uint32_t direction = mod->dp_direction;
+
+		if (direction != SOF_IPC_STREAM_PLAYBACK && direction != SOF_IPC_STREAM_CAPTURE) {
+			LOG_ERR_COMP(dev, "invalid direction %u", direction);
+			ret = -EINVAL;
+			goto err;
+		}
+
+		dev->direction = direction;
+		dev->direction_set = true;
+	}
+#endif
+
 	module_adapter_reset_data(dst);
 
 	dev->state = COMP_STATE_READY;
