@@ -740,13 +740,14 @@ static int selector_init(struct processing_module *mod)
 }
 
 static void set_selector_params(struct processing_module *mod,
-				struct sof_ipc_stream_params *params)
+				struct sof_ipc_stream_params *params,
+				struct sof_source **sources, int num_of_sources,
+				struct sof_sink **sinks, int num_of_sinks)
 {
 	struct comp_dev *dev = mod->dev;
 	struct comp_data *cd = module_get_private_data(mod);
 	const struct sof_selector_ipc4_config *sel_cfg = &cd->sel_ipc4_cfg;
 	const struct ipc4_audio_format *out_fmt = NULL;
-	struct comp_buffer *src_buf;
 	int i;
 
 	if (cd->sel_ipc4_cfg.init_payload_fmt == IPC4_SEL_INIT_PAYLOAD_BASE_WITH_EXT)
@@ -766,12 +767,12 @@ static void set_selector_params(struct processing_module *mod,
 		params->chmap[i] = (out_fmt->ch_map >> i * 4) & 0xf;
 
 	/* update each sink format */
-	struct comp_buffer *sink_buf;
+	for (i = 0; i < num_of_sinks; i++) {
+		struct sof_sink *sink = sinks[i];
 
-	comp_dev_for_each_consumer(dev, sink_buf) {
-		ipc4_update_buffer_format(sink_buf, out_fmt);
-		audio_stream_set_channels(&sink_buf->stream, cd->config.out_channels_count);
-		audio_stream_set_rate(&sink_buf->stream, params->rate);
+		ipc4_update_sink_format(sink, out_fmt);
+		sink_set_channels(sink, cd->config.out_channels_count);
+		sink_set_rate(sink, params->rate);
 	}
 
 	/* update the source format
@@ -780,10 +781,9 @@ static void set_selector_params(struct processing_module *mod,
 	 * for a short time when the second pipeline already started
 	 * and the first one is not ready yet along with sink buffers params
 	 */
-	src_buf = comp_dev_get_first_data_producer(dev);
-
-	if (!audio_buffer_hw_params_configured(&src_buf->audio_buffer))
-		ipc4_update_buffer_format(src_buf, &mod->priv.cfg.base_cfg.audio_fmt);
+	if (num_of_sources > 0 &&
+	    source_get_state(sources[0]) == AUDIOBUF_STATE_INITIAL)
+		ipc4_update_source_format(sources[0], &mod->priv.cfg.base_cfg.audio_fmt);
 }
 
 static int selector_verify_params(struct processing_module *mod,
@@ -851,14 +851,16 @@ static int selector_free(struct processing_module *mod)
  *
  * All done in prepare since we need to know source and sink component params.
  */
-static int selector_params(struct processing_module *mod)
+static int selector_params(struct processing_module *mod,
+			   struct sof_source **sources, int num_of_sources,
+			   struct sof_sink **sinks, int num_of_sinks)
 {
 	struct sof_ipc_stream_params *params = mod->stream_params;
 	int err;
 
 	comp_dbg(mod->dev, "entry");
 
-	set_selector_params(mod, params);
+	set_selector_params(mod, params, sources, num_of_sources, sinks, num_of_sinks);
 
 	err = selector_verify_params(mod, params);
 	if (err < 0) {
@@ -1122,7 +1124,7 @@ static int selector_prepare(struct processing_module *mod,
 		return -ENOTCONN;
 	}
 
-	ret = selector_params(mod);
+	ret = selector_params(mod, sources, num_of_sources, sinks, num_of_sinks);
 	if (ret < 0)
 		return ret;
 

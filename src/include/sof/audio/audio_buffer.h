@@ -25,8 +25,11 @@
 /** \name Buffer type identifiers
  *  @{
  */
-#define BUFFER_TYPE_LEGACY_BUFFER 1	/**< Legacy comp_buffer type (pipeline 1.0) */
-#define BUFFER_TYPE_RING_BUFFER 2	/**< Lockless async circular ring buffer type (cross-core) */
+#define BUFFER_TYPE_LEGACY_BUFFER 1		/**< Legacy comp_buffer type (pipeline 1.0) */
+#define BUFFER_TYPE_RING_BUFFER 2		/**< Lockless async circular ring buffer type (cross-core) */
+#define BUFFER_TYPE_SHARED_BUFFER 3		/**< Pipeline-shared D$-hot ping-pong linear buffer (LL) */
+#define BUFFER_TYPE_SHARED_BUFFER_RETENTION 4	/**< Shared linear buffer with tail retention clipboard */
+#define BUFFER_TYPE_LINEAR_RING_BUFFER 5	/**< Lockless cross-core ring buffer with linear spans */
 /** @}*/
 
 /* forward def */
@@ -437,6 +440,20 @@ int audio_buffer_sink_set_alignment_constants(struct sof_sink *sink,
  * \return Buffered duration in microseconds (us_in_buffer) calculated from source available data and sample rate.
  */
 uint32_t audio_buffer_sink_get_lft(struct sof_sink *sink);
+
+/**
+ * \brief Get state of the component consuming from this buffer's source interface.
+ * \param[in] sink Pointer to sink interface.
+ * \return Component state (COMP_STATE_*), or COMP_STATE_NOT_EXIST if unbound.
+ */
+int audio_buffer_sink_get_state(struct sof_sink *sink);
+
+/**
+ * \brief Get state of the component producing to this buffer's sink interface.
+ * \param[in] source Pointer to source interface.
+ * \return Component state (COMP_STATE_*), or COMP_STATE_NOT_EXIST if unbound.
+ */
+int audio_buffer_source_get_state(struct sof_source *source);
 
 /** @}*/
 

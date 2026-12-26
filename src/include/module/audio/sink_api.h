@@ -60,6 +60,24 @@ struct sof_ipc_stream_params;
 struct processing_module;
 
 /**
+ * Generic probe hook attached to any sof_sink endpoint (buffers or provider modules).
+ *
+ * When attached, on_commit() is invoked on every non-empty commit with the
+ * circular buffer span written by the producer, enabling extraction or
+ * injection probes without depending on comp_buffer internals.
+ */
+struct sof_sink_probe {
+	void (*on_commit)(struct sof_sink *sink, void *arg,
+			  void *data_ptr, void *buffer_start,
+			  size_t buffer_size, size_t commit_size);
+	void (*on_free)(void *arg);
+	void *arg;
+	void *pending_data_ptr;
+	void *pending_buffer_start;
+	size_t pending_buffer_size;
+};
+
+/**
  * this is a definition of internals of sink API
  *
  * The clients of stream API should use access functions provided below!
@@ -92,7 +110,7 @@ struct sink_ops {
 	/**
 	 * OPTIONAL: get the state of the component consuming data from this sink
 	 *
-	 * see comment of sink_get_state()
+	 * see comment of sink_get_comp_state()
 	 */
 	int (*get_state)(struct sof_sink *sink);
 
@@ -147,6 +165,7 @@ struct sof_sink {
 					    */
 	struct processing_module *bound_module; /* a pointer module that is using sink API */
 	struct sof_audio_stream_params *audio_stream_params; /** pointer to audio params */
+	struct sof_sink_probe *probe;	  /** optional generic probe hook (NULL when unused) */
 };
 
 /**
@@ -346,6 +365,11 @@ static inline uint32_t sink_get_pipeline_id(struct sof_sink *sink)
 	return sink->audio_stream_params->pipeline_id;
 }
 
+static inline enum sof_audio_buffer_state sink_get_state(const struct sof_sink *sink)
+{
+	return sink->audio_stream_params->state;
+}
+
 /**
  * @brief get the state of the component consuming data from this sink
  *
@@ -357,7 +381,7 @@ static inline uint32_t sink_get_pipeline_id(struct sof_sink *sink)
  * @return state of the consuming component, or COMP_STATE_NOT_EXIST (0) if there
  *         is no connected consumer or the sink implementation does not track it
  */
-static inline int sink_get_state(struct sof_sink *sink)
+static inline int sink_get_comp_state(struct sof_sink *sink)
 {
 	if (!sink->ops->get_state)
 		return 0; /* COMP_STATE_NOT_EXIST */
@@ -410,6 +434,39 @@ static inline int sink_unbind(struct sof_sink *sink)
 static inline struct processing_module *sink_get_bound_module(struct sof_sink *sink)
 {
 	return sink->bound_module;
+}
+
+/**
+ * @brief Attach a generic probe hook to a sink endpoint.
+ *
+ * @param sink Target sink endpoint.
+ * @param probe Probe descriptor (must remain valid until detached or freed).
+ * @return 0 on success, -EBUSY if a probe is already attached, -EINVAL on NULL args.
+ */
+static inline int sink_attach_probe(struct sof_sink *sink, struct sof_sink_probe *probe)
+{
+	if (!sink || !probe)
+		return -EINVAL;
+
+	if (sink->probe)
+		return -EBUSY;
+
+	probe->pending_data_ptr = NULL;
+	probe->pending_buffer_start = NULL;
+	probe->pending_buffer_size = 0;
+	sink->probe = probe;
+	return 0;
+}
+
+/**
+ * @brief Detach any generic probe hook from a sink endpoint.
+ *
+ * @param sink Target sink endpoint.
+ */
+static inline void sink_detach_probe(struct sof_sink *sink)
+{
+	if (sink)
+		sink->probe = NULL;
 }
 
 static inline uint32_t sink_get_last_feeding_time(struct sof_sink *sink)

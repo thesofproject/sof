@@ -112,7 +112,7 @@ static unsigned int crossover_assign_sinks(struct processing_module *mod,
 		unsigned int sink_id, state;
 
 		sink_id = crossover_get_sink_id(cd, sink_get_pipeline_id(snk), j);
-		state = sink_get_state(snk);
+		state = sink_get_comp_state(snk);
 		if (state != dev->state)
 			continue;
 

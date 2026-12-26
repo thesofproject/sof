@@ -274,6 +274,7 @@ static const struct source_ops ring_buffer_source_ops = {
 	.audio_set_ipc_params = audio_buffer_source_set_ipc_params,
 	.on_audio_format_set = audio_buffer_source_on_audio_format_set,
 	.set_alignment_constants = audio_buffer_source_set_alignment_constants,
+	.get_state = audio_buffer_source_get_state,
 };
 
 static const struct sink_ops ring_buffer_sink_ops = {
@@ -285,6 +286,7 @@ static const struct sink_ops ring_buffer_sink_ops = {
 	.on_audio_format_set = audio_buffer_sink_on_audio_format_set,
 	.set_alignment_constants = audio_buffer_sink_set_alignment_constants,
 	.get_lft = audio_buffer_sink_get_lft,
+	.get_state = audio_buffer_sink_get_state,
 };
 
 static const struct audio_buffer_ops audio_buffer_ops = {

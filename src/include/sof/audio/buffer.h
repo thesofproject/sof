@@ -42,7 +42,7 @@
  */
 
 struct comp_dev;
-struct buffer_cb_transact;
+struct shared_buffer_pool;
 
 /** \name Trace macros
  *  @{
@@ -135,13 +135,11 @@ struct comp_buffer {
 	struct list_item source_list;		/**< List node in source component's buffer list */
 	struct list_item sink_list;		/**< List node in sink component's buffer list */
 
-#if CONFIG_PROBE
-	/** probe produce callback, called on buffer produce */
-	void (*probe_cb_produce)(void *arg, struct buffer_cb_transact *cb_data);
-	/** probe free callback, called on buffer free */
-	void (*probe_cb_free)(void *arg);
-	/** opaque argument passed to probe callbacks */
-	void *probe_cb_arg;
+#if CONFIG_PIPELINE_2_0
+	struct shared_buffer_pool *shared_pool;	/**< Owning ping-pong pool (NULL if private) */
+	bool uses_shared_pool;			/**< Stream backing owned by pipeline shared pool */
+	bool reset_on_drain;			/**< Reset r_ptr/w_ptr to offset 0 on full drain */
+	uint8_t shared_slot_idx;		/**< Assigned ping-pong slot index (0 or 1) */
 #endif
 };
 
@@ -206,7 +204,7 @@ static inline void comp_buffer_reset_sink_list(struct comp_buffer *buffer)
 }
 
 /**
- * \brief Transaction descriptor passed to buffer probe callbacks.
+ * \brief Transaction descriptor (deprecated; retained for sof-utils API compatibility).
  */
 struct buffer_cb_transact {
 	struct comp_buffer *buffer;		/**< Buffer being transacted */
@@ -353,6 +351,12 @@ void comp_update_buffer_produce(struct comp_buffer *buffer, uint32_t bytes);
  * \param[in] bytes Number of bytes consumed.
  */
 void comp_update_buffer_consume(struct comp_buffer *buffer, uint32_t bytes);
+
+#if CONFIG_PIPELINE_2_0
+void comp_buffer_attach_shared_pool(struct comp_buffer *buffer,
+				    struct shared_buffer_pool *pool,
+				    uint8_t slot_idx);
+#endif
 
 /**
  * \brief Set audio stream parameters on a component buffer.

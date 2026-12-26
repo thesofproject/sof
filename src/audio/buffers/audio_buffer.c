@@ -93,6 +93,14 @@ void audio_buffer_free(struct sof_audio_buffer *buffer)
 		return;
 
 	CORE_CHECK_STRUCT(buffer);
+
+	if (buffer->_sink_api.probe) {
+		struct sof_sink_probe *probe = buffer->_sink_api.probe;
+
+		buffer->_sink_api.probe = NULL;
+		if (probe->on_free)
+			probe->on_free(probe->arg);
+	}
 #if CONFIG_PIPELINE_2_0
 	audio_buffer_free(buffer->secondary_buffer_sink);
 	audio_buffer_free(buffer->secondary_buffer_source);
@@ -216,6 +224,28 @@ uint32_t audio_buffer_sink_get_lft(struct sof_sink *sink)
 	 *    class audio_buffer - allowing using comp_buffer and ring_buffer without current
 	 *    "hybrid buffer" solution
 	 */
+}
+
+int audio_buffer_sink_get_state(struct sof_sink *sink)
+{
+	struct sof_audio_buffer *buffer = sof_audio_buffer_from_sink(sink);
+	struct processing_module *consumer = source_get_bound_module(&buffer->_source_api);
+
+	if (!consumer || !consumer->dev)
+		return COMP_STATE_NOT_EXIST;
+
+	return comp_get_state(consumer->dev);
+}
+
+int audio_buffer_source_get_state(struct sof_source *source)
+{
+	struct sof_audio_buffer *buffer = sof_audio_buffer_from_source(source);
+	struct processing_module *producer = sink_get_bound_module(&buffer->_sink_api);
+
+	if (!producer || !producer->dev)
+		return COMP_STATE_NOT_EXIST;
+
+	return comp_get_state(producer->dev);
 }
 
 void audio_buffer_init(struct sof_audio_buffer *buffer, uint32_t buffer_type, bool is_shared,

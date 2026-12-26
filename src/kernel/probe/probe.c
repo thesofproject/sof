@@ -6,6 +6,7 @@
 // Author: Adrian Bonislawski <adrian.bonislawski@linux.intel.com>
 
 #include <sof/audio/buffer.h>
+#include <sof/audio/sink_api.h>
 #include <sof/audio/component.h>
 #include <sof/probe/probe.h>
 #include <sof/trace/trace.h>
@@ -91,6 +92,7 @@ struct probe_pdata {
 	struct probe_dma_ext ext_dma;				  /**< extraction DMA */
 	struct probe_dma_ext inject_dma[CONFIG_PROBE_DMA_MAX];	  /**< injection DMA */
 	struct probe_point probe_points[CONFIG_PROBE_POINTS_MAX]; /**< probe points */
+	struct sof_sink_probe sink_probes[CONFIG_PROBE_POINTS_MAX]; /**< sink probe hooks */
 	struct probe_data_packet header;			  /**< data packet header */
 };
 
@@ -1042,18 +1044,24 @@ static ssize_t probe_logging_hook(uint8_t *buffer, size_t length)
 #endif
 
 /**
- * \brief General extraction probe callback, called from buffer produce.
- *	  It will search for probe point connected to this buffer.
+ * \brief General extraction/injection probe callback, called from sof_sink commit.
+ *	  It will search for probe point connected to this sink.
  *	  Extraction probe: generate format, header and copy data to probe buffer.
  *	  Injection probe: find corresponding DMA, check avail data, copy data,
  *	  update pointers and request more data from host if needed.
+ * \param[in] sink Sink endpoint being committed.
  * \param[in] arg pointer to buffer_id.
- * \param[in] cb_data pointer to buffer callback transaction data.
+ * \param[in] data_ptr Pointer to start of committed data in circular buffer.
+ * \param[in] buffer_start Start address of circular buffer.
+ * \param[in] buffer_size Total size of circular buffer in bytes.
+ * \param[in] commit_size Number of committed bytes.
  */
-static void probe_cb_produce(void *arg, struct buffer_cb_transact *cb_data)
+static void probe_cb_produce(struct sof_sink *sink, void *arg,
+			     void *data_ptr, void *buffer_start,
+			     size_t buffer_size, size_t commit_size)
 {
 	struct probe_pdata *_probe = probe_get();
-	struct comp_buffer *buffer = cb_data->buffer;
+	char *buffer_end = (char *)buffer_start + buffer_size;
 	struct probe_dma_ext *dma;
 	uint32_t buffer_id;
 	uint32_t head, tail;
@@ -1078,36 +1086,32 @@ static void probe_cb_produce(void *arg, struct buffer_cb_transact *cb_data)
 	}
 
 	if (_probe->probe_points[i].purpose == PROBE_PURPOSE_EXTRACTION) {
-		format = probe_gen_format(audio_stream_get_frm_fmt(&buffer->stream),
-					  audio_stream_get_rate(&buffer->stream),
-					  audio_stream_get_channels(&buffer->stream));
+		format = probe_gen_format(sink_get_frm_fmt(sink),
+					  sink_get_rate(sink),
+					  sink_get_channels(sink));
 		ret = probe_gen_header(buffer_id,
-				       cb_data->transaction_amount,
+				       commit_size,
 				       format, &checksum);
 		if (ret < 0)
 			goto err;
 
-		/* check if transaction amount exceeds component buffer end addr */
+		/* check if transaction amount exceeds circular buffer end addr */
 		/* if yes: divide copying into two stages, head and tail */
-		if ((char *)cb_data->transaction_begin_address + cb_data->transaction_amount >
-		    (char *)audio_stream_get_end_addr(&buffer->stream)) {
-			head = (uintptr_t)audio_stream_get_end_addr(&buffer->stream) -
-			       (uintptr_t)cb_data->transaction_begin_address;
-			tail = (uintptr_t)cb_data->transaction_amount - head;
+		if ((char *)data_ptr + commit_size > buffer_end) {
+			head = (uintptr_t)buffer_end - (uintptr_t)data_ptr;
+			tail = commit_size - head;
 			ret = copy_to_pbuffer(&_probe->ext_dma.dmapb,
-					      cb_data->transaction_begin_address,
-					      head);
+					      data_ptr, head);
 			if (ret < 0)
 				goto err;
 
 			ret = copy_to_pbuffer(&_probe->ext_dma.dmapb,
-					      audio_stream_get_addr(&buffer->stream), tail);
+					      buffer_start, tail);
 			if (ret < 0)
 				goto err;
 		} else {
 			ret = copy_to_pbuffer(&_probe->ext_dma.dmapb,
-					      cb_data->transaction_begin_address,
-					      cb_data->transaction_amount);
+					      data_ptr, commit_size);
 			if (ret < 0)
 				goto err;
 		}
@@ -1155,27 +1159,24 @@ static void probe_cb_produce(void *arg, struct buffer_cb_transact *cb_data)
 		}
 #endif
 
-		/* check if transaction amount exceeds component buffer end addr */
+		/* check if transaction amount exceeds circular buffer end addr */
 		/* if yes: divide copying into two stages, head and tail */
-		if ((char *)cb_data->transaction_begin_address + cb_data->transaction_amount >
-		    (char *)audio_stream_get_end_addr(&buffer->stream)) {
-			head = (char *)audio_stream_get_end_addr(&buffer->stream) -
-				(char *)cb_data->transaction_begin_address;
-			tail = cb_data->transaction_amount - head;
+		if ((char *)data_ptr + commit_size > buffer_end) {
+			head = buffer_end - (char *)data_ptr;
+			tail = commit_size - head;
 
 			ret = copy_from_pbuffer(&dma->dmapb,
-						cb_data->transaction_begin_address, head);
+						data_ptr, head);
 			if (ret < 0)
 				goto err;
 
 			ret = copy_from_pbuffer(&dma->dmapb,
-						audio_stream_get_addr(&buffer->stream), tail);
+						buffer_start, tail);
 			if (ret < 0)
 				goto err;
 		} else {
 			ret = copy_from_pbuffer(&dma->dmapb,
-						cb_data->transaction_begin_address,
-						cb_data->transaction_amount);
+						data_ptr, commit_size);
 			if (ret < 0)
 				goto err;
 		}
@@ -1465,15 +1466,24 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 #endif
 		} else {
 			probe_point_id_t *new_buf_id = &_probe->probe_points[first_free].buffer_id;
+			struct sof_sink_probe *sink_probe = &_probe->sink_probes[first_free];
+			struct sof_sink *sink;
+			int ret;
 
 #if CONFIG_IPC_MAJOR_4
 			struct comp_buffer *probe_buf = buf;
 #else
 			struct comp_buffer *probe_buf = (struct comp_buffer *)dev->cb;
 #endif
-			probe_buf->probe_cb_produce = probe_cb_produce;
-			probe_buf->probe_cb_free = probe_cb_free;
-			probe_buf->probe_cb_arg = &new_buf_id->full_id;
+			sink = audio_buffer_get_sink(&probe_buf->audio_buffer);
+			sink_probe->on_commit = probe_cb_produce;
+			sink_probe->on_free = probe_cb_free;
+			sink_probe->arg = &new_buf_id->full_id;
+			ret = sink_attach_probe(sink, sink_probe);
+			if (ret < 0) {
+				_probe->probe_points[first_free].stream_tag = PROBE_POINT_INVALID;
+				return ret;
+			}
 		}
 	}
 
@@ -1598,11 +1608,8 @@ __cold int probe_point_remove(uint32_t count, const uint32_t *buffer_id)
 								      buf_id->fields.instance_id));
 				if (dev) {
 					buf = ipc4_get_buffer(dev, *buf_id);
-					if (buf) {
-						buf->probe_cb_produce = NULL;
-						buf->probe_cb_free = NULL;
-						buf->probe_cb_arg = NULL;
-					}
+					if (buf)
+						sink_detach_probe(audio_buffer_get_sink(&buf->audio_buffer));
 				}
 #else
 #if CONFIG_AMD_ACP_HOST_DMA_PROBE || CONFIG_PROBE_IMX_HOST_DMA
@@ -1614,9 +1621,7 @@ __cold int probe_point_remove(uint32_t count, const uint32_t *buffer_id)
 					struct comp_buffer *probe_buf =
 						(struct comp_buffer *)dev->cb;
 
-					probe_buf->probe_cb_produce = NULL;
-					probe_buf->probe_cb_free = NULL;
-					probe_buf->probe_cb_arg = NULL;
+					sink_detach_probe(audio_buffer_get_sink(&probe_buf->audio_buffer));
 				}
 #endif
 				_probe->probe_points[j].stream_tag =
