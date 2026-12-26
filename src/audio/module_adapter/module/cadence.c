@@ -140,7 +140,7 @@ int cadence_codec_init_memory_tables(struct processing_module *mod)
 	API_CALL(cd, XA_API_CMD_INIT, XA_CMD_TYPE_INIT_API_POST_CONFIG_PARAMS,
 		 NULL, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to calculate memory blocks size",
+		LOG_ERR_COMP(dev, "error %x: failed to calculate memory blocks size",
 			 ret);
 		return ret;
 	}
@@ -148,7 +148,7 @@ int cadence_codec_init_memory_tables(struct processing_module *mod)
 	/* Get number of memory tables */
 	API_CALL(cd, XA_API_CMD_GET_N_MEMTABS, 0, &no_mem_tables, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to get number of memory tables",
+		LOG_ERR_COMP(dev, "error %x: failed to get number of memory tables",
 			 ret);
 		return ret;
 	}
@@ -163,7 +163,7 @@ int cadence_codec_init_memory_tables(struct processing_module *mod)
 		/* Get type of memory - it specifies how the memory will be used */
 		API_CALL(cd, XA_API_CMD_GET_MEM_INFO_TYPE, i, &mem_type, ret);
 		if (ret != LIB_NO_ERROR) {
-			comp_err(dev, "error %x: failed to get mem. type info of id %d out of %d",
+			LOG_ERR_COMP(dev, "error %x: failed to get mem. type info of id %d out of %d",
 				 ret, i, no_mem_tables);
 			goto err;
 		}
@@ -172,21 +172,21 @@ int cadence_codec_init_memory_tables(struct processing_module *mod)
 		 */
 		API_CALL(cd, XA_API_CMD_GET_MEM_INFO_SIZE, i, &mem_size, ret);
 		if (ret != LIB_NO_ERROR) {
-			comp_err(dev, "error %x: failed to get mem. size for mem. type %d",
+			LOG_ERR_COMP(dev, "error %x: failed to get mem. size for mem. type %d",
 				 ret, mem_type);
 			goto err;
 		}
 		/* Get alignment constrains */
 		API_CALL(cd, XA_API_CMD_GET_MEM_INFO_ALIGNMENT, i, &mem_alignment, ret);
 		if (ret != LIB_NO_ERROR) {
-			comp_err(dev, "error %x: failed to get mem. alignment of mem. type %d",
+			LOG_ERR_COMP(dev, "error %x: failed to get mem. alignment of mem. type %d",
 				 ret, mem_type);
 			goto err;
 		}
 		/* Allocate memory for this type, taking alignment into account */
 		ptr = mod_alloc_align(mod, mem_size, mem_alignment);
 		if (!ptr) {
-			comp_err(dev, "error %x: failed to allocate memory for %d",
+			LOG_ERR_COMP(dev, "error %x: failed to allocate memory for %d",
 				 ret, mem_type);
 			ret = -EINVAL;
 			goto err;
@@ -195,7 +195,7 @@ int cadence_codec_init_memory_tables(struct processing_module *mod)
 		/* Finally, provide this memory for codec */
 		API_CALL(cd, XA_API_CMD_SET_MEM_PTR, i, ptr, ret);
 		if (ret != LIB_NO_ERROR) {
-			comp_err(dev, "error %x: failed to set memory pointer for %d",
+			LOG_ERR_COMP(dev, "error %x: failed to set memory pointer for %d",
 				 ret, mem_type);
 			goto err;
 		}
@@ -216,13 +216,13 @@ int cadence_codec_init_memory_tables(struct processing_module *mod)
 			codec->mpd.out_buff_size = mem_size;
 			break;
 		default:
-			comp_err(dev, "error %x: unrecognized memory type!",
+			LOG_ERR_COMP(dev, "error %x: unrecognized memory type!",
 				 mem_type);
 			ret = -EINVAL;
 			goto err;
 		}
 
-		comp_dbg(dev, "allocated memory of %d bytes and alignment %d for mem. type %d",
+		LOG_DBG_COMP(dev, "allocated memory of %d bytes and alignment %d for mem. type %d",
 			 mem_size, mem_alignment, mem_type);
 	}
 
@@ -243,7 +243,7 @@ unsigned int cadence_codec_get_samples(struct processing_module *mod)
 	struct cadence_codec_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	switch (cd->api_id) {
 	case CADENCE_CODEC_WRAPPER_ID:
@@ -291,14 +291,14 @@ int cadence_codec_init_process(struct processing_module *mod)
 
 	API_CALL(cd, XA_API_CMD_SET_INPUT_BYTES, 0, &codec->mpd.avail, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to set size of input data",
+		LOG_ERR_COMP(dev, "error %x: failed to set size of input data",
 			 ret);
 		return ret;
 	}
 
 	API_CALL(cd, XA_API_CMD_INIT, XA_CMD_TYPE_INIT_PROCESS, NULL, ret);
 	if (LIB_IS_FATAL_ERROR(ret)) {
-		comp_err(dev, "error %x: failed to initialize codec",
+		LOG_ERR_COMP(dev, "error %x: failed to initialize codec",
 			 ret);
 		return ret;
 	} else if (cd->api_id == CADENCE_CODEC_FLAC_DEC_ID &&
@@ -307,7 +307,7 @@ int cadence_codec_init_process(struct processing_module *mod)
 		 * Expected while the FLAC decoder walks through the metadata
 		 * blocks (e.g. a large embedded PICTURE) before the first frame.
 		 */
-		comp_dbg(dev, "FLAC init: more input needed");
+		LOG_DBG_COMP(dev, "FLAC init: more input needed");
 	} else if (ret != LIB_NO_ERROR) {
 		/* for SOF with native Zephyr, the first chunk of data will be
 		 * 0s since data is first transferred from host to the next
@@ -318,21 +318,21 @@ int cadence_codec_init_process(struct processing_module *mod)
 		 * a non-fatal error and let the init process continue. Next
 		 * chunk will contain the useful data.
 		 */
-		comp_warn(dev, "returned non-fatal error: 0x%x",
+		LOG_WRN_COMP(dev, "returned non-fatal error: 0x%x",
 			  ret);
 	}
 
 	API_CALL(cd, XA_API_CMD_INIT, XA_CMD_TYPE_INIT_DONE_QUERY,
 		 &codec->mpd.init_done, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to get lib init status",
+		LOG_ERR_COMP(dev, "error %x: failed to get lib init status",
 			 ret);
 		return ret;
 	}
 
 	API_CALL(cd, XA_API_CMD_GET_CURIDX_INPUT_BUF, 0, &codec->mpd.consumed, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: could not get consumed bytes",
+		LOG_ERR_COMP(dev, "error %x: could not get consumed bytes",
 			 ret);
 		return ret;
 	}
@@ -376,11 +376,11 @@ int cadence_codec_set_configuration(struct processing_module *mod, uint32_t conf
 	/* whole configuration received, apply it now */
 	ret = cadence_codec_apply_config(mod);
 	if (ret) {
-		comp_err(dev, "runtime config apply failed with error %x: ", ret);
+		LOG_ERR_COMP(dev, "runtime config apply failed with error %x: ", ret);
 		return ret;
 	}
 
-	comp_dbg(dev, "config applied");
+	LOG_DBG_COMP(dev, "config applied");
 
 	return 0;
 }
@@ -403,18 +403,18 @@ int cadence_codec_apply_params(struct processing_module *mod, int size, void *da
 		param = data;
 
 		if (size < (int)sizeof(*param)) {
-			comp_err(dev, "param header truncated, %d bytes left", size);
+			LOG_ERR_COMP(dev, "param header truncated, %d bytes left", size);
 			return -EINVAL;
 		}
 
 		/* param->size covers the whole record and must fit */
 		if (param->size <= sizeof(*param) || param->size > (uint32_t)size) {
-			comp_err(dev, "invalid param size %u, %d bytes left",
+			LOG_ERR_COMP(dev, "invalid param size %u, %d bytes left",
 				 param->size, size);
 			return -EINVAL;
 		}
 
-		comp_dbg(dev, "cadence_codec_apply_config() applying param %d value %d",
+		LOG_DBG_COMP(dev, "cadence_codec_apply_config() applying param %d value %d",
 			 param->id, param->data[0]);
 
 		param_id = param->id & 0xFF;
@@ -433,12 +433,12 @@ int cadence_codec_apply_params(struct processing_module *mod, int size, void *da
 			 param->data, ret);
 		if (ret != LIB_NO_ERROR) {
 			if (LIB_IS_FATAL_ERROR(ret)) {
-				comp_err(dev, "failed to apply parameter: %d value: %d error: %#x",
+				LOG_ERR_COMP(dev, "failed to apply parameter: %d value: %d error: %#x",
 					 param->id, *(int32_t *)param->data, ret);
 
 				return ret;
 			}
-			comp_warn(dev, "applied parameter %d value %d with return code: %#x",
+			LOG_WRN_COMP(dev, "applied parameter %d value %d with return code: %#x",
 				  param->id, *(int32_t *)param->data, ret);
 		}
 		/* Obtain next parameter, it starts right after the preceding one */
@@ -464,23 +464,23 @@ int cadence_init_codec_object(struct processing_module *mod)
 	API_CALL(cd, XA_API_CMD_GET_LIB_ID_STRINGS,
 		 XA_CMD_TYPE_LIB_NAME, cd->name, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "failed to get lib name error: %x: ", ret);
+		LOG_ERR_COMP(dev, "failed to get lib name error: %x: ", ret);
 		return ret;
 	}
 	/* Get codec object size */
 	API_CALL(cd, XA_API_CMD_GET_API_SIZE, 0, &obj_size, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "failed to get lib object size error %x:", ret);
+		LOG_ERR_COMP(dev, "failed to get lib object size error %x:", ret);
 		return ret;
 	}
 	/* Allocate space for codec object */
 	cd->self = mod_balloc(mod, obj_size);
 	if (!cd->self) {
-		comp_err(dev, "failed to allocate space for lib object");
+		LOG_ERR_COMP(dev, "failed to allocate space for lib object");
 		return -ENOMEM;
 	}
 
-	comp_dbg(dev, "allocated %d bytes for lib object", obj_size);
+	LOG_DBG_COMP(dev, "allocated %d bytes for lib object", obj_size);
 
 	/* Set all params to their default values */
 	API_CALL(cd, XA_API_CMD_INIT, XA_CMD_TYPE_INIT_API_PRE_CONFIG_PARAMS,
@@ -517,7 +517,7 @@ int cadence_codec_resolve_api_with_id(struct processing_module *mod, uint32_t co
 
 	/* Verify API assignment */
 	if (!api) {
-		comp_err(dev, "could not find API function for id %x",
+		LOG_ERR_COMP(dev, "could not find API function for id %x",
 			 api_id);
 		return -EINVAL;
 	}
@@ -535,7 +535,7 @@ static void cadence_store_api_error_code(struct comp_dev *dev,
 		return;
 
 	if (*api_error_code && *api_error_code != ret)
-		comp_dbg(dev, "overwriting api error code at %s: old %#x new %#x",
+		LOG_DBG_COMP(dev, "overwriting api error code at %s: old %#x new %#x",
 			 cmd_name, *api_error_code, ret);
 
 	*api_error_code = ret;
@@ -575,7 +575,7 @@ int cadence_codec_process_data(struct processing_module *mod,
 				*api_error_code = ret;
 
 			if (LIB_IS_FATAL_ERROR(ret)) {
-				comp_err(dev, "input_over failed with error: %x", ret);
+				LOG_ERR_COMP(dev, "input_over failed with error: %x", ret);
 				return ret;
 			}
 		}
@@ -583,7 +583,7 @@ int cadence_codec_process_data(struct processing_module *mod,
 
 	API_CALL(cd, XA_API_CMD_SET_INPUT_BYTES, 0, &codec->mpd.avail, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "failed to set size of input data with error: %x:", ret);
+		LOG_ERR_COMP(dev, "failed to set size of input data with error: %x:", ret);
 		return ret;
 	}
 
@@ -593,7 +593,7 @@ int cadence_codec_process_data(struct processing_module *mod,
 					     "XA_API_CMD_EXECUTE_DO_EXECUTE");
 
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "processing failed with error: %x", ret);
+			LOG_ERR_COMP(dev, "processing failed with error: %x", ret);
 			return ret;
 		}
 	}
@@ -604,21 +604,21 @@ int cadence_codec_process_data(struct processing_module *mod,
 					     "XA_API_CMD_EXECUTE_DONE_QUERY");
 
 		if (LIB_IS_FATAL_ERROR(ret)) {
-			comp_err(dev, "done query failed with error: %x", ret);
+			LOG_ERR_COMP(dev, "done query failed with error: %x", ret);
 			return ret;
 		}
 	}
 
 	API_CALL(cd, XA_API_CMD_GET_OUTPUT_BYTES, 0, &codec->mpd.produced, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "could not get produced bytes, error %x:",
+		LOG_ERR_COMP(dev, "could not get produced bytes, error %x:",
 			 ret);
 		return ret;
 	}
 
 	API_CALL(cd, XA_API_CMD_GET_CURIDX_INPUT_BUF, 0, &codec->mpd.consumed, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "could not get consumed bytes, error: %x", ret);
+		LOG_ERR_COMP(dev, "could not get consumed bytes, error: %x", ret);
 		return ret;
 	}
 

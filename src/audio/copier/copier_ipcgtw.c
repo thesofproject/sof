@@ -6,7 +6,7 @@
 #include <sof/audio/audio_buffer.h>
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <sof/lib/mailbox.h>
 #include "copier.h"
@@ -135,7 +135,7 @@ __cold int copier_ipcgtw_process(const struct ipc4_ipcgtw_cmd *cmd,
 	if (!dev)
 		return -ENODEV;
 
-	comp_dbg(dev, "%x %x",
+	LOG_DBG_COMP(dev, "%x %x",
 		 cmd->primary.dat, cmd->extension.dat);
 
 	out = (struct ipc4_ipc_gateway_cmd_data_reply *)reply_payload;
@@ -152,7 +152,7 @@ __cold int copier_ipcgtw_process(const struct ipc4_ipcgtw_cmd *cmd,
 	 * return 0 bytes available for GET_DATA and 0 bytes free for SET_DATA.
 	 */
 	if (!sink && !source)
-		comp_warn(dev, "no buffer found");
+		LOG_WRN_COMP(dev, "no buffer found");
 	
 	switch (cmd->primary.r.cmd) {
 	case IPC4_IPCGWCMD_GET_DATA:
@@ -199,7 +199,7 @@ __cold int copier_ipcgtw_process(const struct ipc4_ipcgtw_cmd *cmd,
 		break;
 
 	default:
-		comp_err(dev, "unexpected cmd: %u",
+		LOG_ERR_COMP(dev, "unexpected cmd: %u",
 			 (unsigned int)cmd->primary.r.cmd);
 		return -EINVAL;
 	}
@@ -215,7 +215,7 @@ int copier_ipcgtw_params(struct ipcgtw_data *ipcgtw_data, struct comp_dev *dev,
 	struct comp_buffer *buf;
 	int err;
 
-	comp_dbg(dev, "ipcgtw_params()");
+	LOG_DBG_COMP(dev, "ipcgtw_params()");
 
 	if (dev->direction == SOF_IPC_STREAM_PLAYBACK)
 		sink = ipcgtw_get_sink(dev);
@@ -227,7 +227,7 @@ int copier_ipcgtw_params(struct ipcgtw_data *ipcgtw_data, struct comp_dev *dev,
 	else if (source)
 		buf = comp_buffer_get_from_source(source);
 	else {
-		comp_err(dev, "no buffer found");
+		LOG_ERR_COMP(dev, "no buffer found");
 		return -EINVAL;
 	}
 
@@ -235,7 +235,7 @@ int copier_ipcgtw_params(struct ipcgtw_data *ipcgtw_data, struct comp_dev *dev,
 	err = buffer_set_size(buf, ipcgtw_data->buf_size, 0);
 
 	if (err < 0) {
-		comp_err(dev, "failed to resize buffer to %u bytes",
+		LOG_ERR_COMP(dev, "failed to resize buffer to %u bytes",
 			 ipcgtw_data->buf_size);
 		return err;
 	}
@@ -258,7 +258,7 @@ void copier_ipcgtw_reset(struct comp_dev *dev)
 	else if (source)
 		audio_buffer_reset(sof_audio_buffer_from_source(source));
 	else
-		comp_warn(dev, "no buffer found");
+		LOG_WRN_COMP(dev, "no buffer found");
 }
 
 __cold int copier_ipcgtw_create(struct processing_module *mod,
@@ -277,7 +277,7 @@ __cold int copier_ipcgtw_create(struct processing_module *mod,
 
 	gtw_cfg = &copier->gtw_cfg;
 	if (!gtw_cfg->config_length) {
-		comp_err(dev, "empty ipc4_gateway_config_data");
+		LOG_ERR_COMP(dev, "empty ipc4_gateway_config_data");
 		return -EINVAL;
 	}
 
@@ -290,7 +290,7 @@ __cold int copier_ipcgtw_create(struct processing_module *mod,
 	    SOF_DIV_ROUND_UP(sizeof(struct ipc4_gateway_config_data) +
 			     sizeof(struct ipc4_ipc_gateway_config_blob),
 			     sizeof(uint32_t))) {
-		comp_err(dev, "ipc4_gateway_config_data too small: %u",
+		LOG_ERR_COMP(dev, "ipc4_gateway_config_data too small: %u",
 			 gtw_cfg->config_length);
 		return -EINVAL;
 	}
@@ -314,7 +314,7 @@ __cold int copier_ipcgtw_create(struct processing_module *mod,
 	/* The buffer connected to the IPC gateway will be resized later in ipcgtw_params()
 	 * to the size specified in the IPC gateway blob.
 	 */
-	comp_dbg(dev, "buffer_size: %u", blob->buffer_size);
+	LOG_DBG_COMP(dev, "buffer_size: %u", blob->buffer_size);
 	ipcgtw_data->buf_size = blob->buffer_size;
 
 	cd->converter[IPC4_COPIER_GATEWAY_PIN] =
@@ -322,7 +322,7 @@ __cold int copier_ipcgtw_create(struct processing_module *mod,
 				   &copier->out_fmt,
 				   ipc4_gtw_host, IPC4_DIRECTION(cd->direction), DUMMY_CHMAP);
 	if (!cd->converter[IPC4_COPIER_GATEWAY_PIN]) {
-		comp_err(dev, "failed to get converter for IPC gateway, dir %d",
+		LOG_ERR_COMP(dev, "failed to get converter for IPC gateway, dir %d",
 			 cd->direction);
 		ret = -EINVAL;
 		goto e_ipcgtw;

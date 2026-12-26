@@ -15,7 +15,7 @@ SOF_DEFINE_REG_UUID(passthrough);
 
 static int passthrough_codec_init(struct processing_module *mod)
 {
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 	return 0;
 }
 
@@ -27,20 +27,20 @@ static int passthrough_codec_prepare(struct processing_module *mod,
 	struct module_data *codec = &mod->priv;
 	struct comp_buffer *source = comp_dev_get_first_data_producer(dev);
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	mod->period_bytes =  audio_stream_period_bytes(&source->stream, dev->frames);
 
 	codec->mpd.in_buff = rballoc(SOF_MEM_FLAG_USER, mod->period_bytes);
 	if (!codec->mpd.in_buff) {
-		comp_err(dev, "Failed to alloc in_buff");
+		LOG_ERR_COMP(dev, "Failed to alloc in_buff");
 		return -ENOMEM;
 	}
 	codec->mpd.in_buff_size = mod->period_bytes;
 
 	codec->mpd.out_buff = rballoc(SOF_MEM_FLAG_USER, mod->period_bytes);
 	if (!codec->mpd.out_buff) {
-		comp_err(dev, "Failed to alloc out_buff");
+		LOG_ERR_COMP(dev, "Failed to alloc out_buff");
 		rfree(codec->mpd.in_buff);
 		return -ENOMEM;
 	}
@@ -54,7 +54,7 @@ static int passthrough_codec_init_process(struct processing_module *mod)
 	struct module_data *codec = &mod->priv;
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	codec->mpd.produced = 0;
 	codec->mpd.consumed = 0;
@@ -76,11 +76,11 @@ static int passthrough_codec_process(struct processing_module *mod,
 	size_t size_to_wrap;
 	int err;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* Proceed only if we have enough data to fill the module buffer completely */
 	if (source_get_data_available(sources[0]) < n_bytes) {
-		comp_dbg(dev, "not enough data to process");
+		LOG_DBG_COMP(dev, "not enough data to process");
 		return -ENODATA;
 	}
 
@@ -127,7 +127,7 @@ static int passthrough_codec_reset(struct processing_module *mod)
 {
 	struct module_data *codec = &mod->priv;
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	rfree(codec->mpd.in_buff);
 	rfree(codec->mpd.out_buff);
@@ -136,7 +136,7 @@ static int passthrough_codec_reset(struct processing_module *mod)
 
 static int passthrough_codec_free(struct processing_module *mod)
 {
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	/* Nothing to do */
 	return 0;
@@ -151,6 +151,5 @@ static const struct module_interface passthrough_interface = {
 };
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(passthrough_tr, SOF_UUID(passthrough_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(passthrough_interface, passthrough_uuid, passthrough_tr);
 SOF_MODULE_INIT(passthrough, sys_comp_module_passthrough_interface_init);

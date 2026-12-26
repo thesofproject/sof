@@ -28,7 +28,7 @@
 #include <rtos/spinlock.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/dai.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -88,7 +88,7 @@ __cold int dai_assign_group(struct dai_data *dd, struct comp_dev *dev, uint32_t 
 
 	if (dd->group) {
 		if (dd->group->group_id != group_id) {
-			comp_err(dev, "DAI already in group %d, requested %d",
+			LOG_ERR_COMP(dev, "DAI already in group %d, requested %d",
 				 dd->group->group_id, group_id);
 			return -EINVAL;
 		}
@@ -99,12 +99,12 @@ __cold int dai_assign_group(struct dai_data *dd, struct comp_dev *dev, uint32_t 
 
 	dd->group = dai_group_get(group_id, DAI_CREAT);
 	if (!dd->group) {
-		comp_err(dev, "failed to assign group %d",
+		LOG_ERR_COMP(dev, "failed to assign group %d",
 			 group_id);
 		return -EINVAL;
 	}
 
-	comp_dbg(dev, "group %d num %d",
+	LOG_DBG_COMP(dev, "group %d num %d",
 		 group_id, dd->group->num_dais);
 
 	/* The group trigger walks the DAIs by their data */
@@ -340,7 +340,7 @@ dai_dma_cb(struct dai_data *dd, struct comp_dev *dev, uint32_t bytes,
 	enum sof_dma_cb_status dma_status = SOF_DMA_CB_STATUS_RELOAD;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* stop dma copy for pause/stop/xrun */
 	if (dev->state != COMP_STATE_ACTIVE || dd->xrun) {
@@ -384,14 +384,14 @@ dai_dma_cb(struct dai_data *dd, struct comp_dev *dev, uint32_t bytes,
 				j = IPC4_SRC_QUEUE_ID(buf_get_id(sink));
 
 				if (j >= IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT) {
-					comp_err(dev, "Sink queue ID: %d >= max output pin count: %d\n",
+					LOG_ERR_COMP(dev, "Sink queue ID: %d >= max output pin count: %d\n",
 						 j, IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT);
 					ret = -EINVAL;
 					continue;
 				}
 
 				if (!converter[j]) {
-					comp_err(dev, "No PCM converter for sink queue %d\n", j);
+					LOG_ERR_COMP(dev, "No PCM converter for sink queue %d\n", j);
 					ret = -EINVAL;
 					continue;
 				}
@@ -428,7 +428,7 @@ dai_dma_cb(struct dai_data *dd, struct comp_dev *dev, uint32_t bytes,
 			ret = copier_gain_input(dev, dd->local_buffer, dd->gain_data,
 						GAIN_ADD, bytes);
 			if (ret)
-				comp_err(dev, "copier_gain_input() failed err=%d", ret);
+				LOG_ERR_COMP(dev, "copier_gain_input() failed err=%d", ret);
 			buffer_stream_writeback(dd->local_buffer, bytes);
 		}
 
@@ -453,14 +453,14 @@ dai_dma_cb(struct dai_data *dd, struct comp_dev *dev, uint32_t bytes,
 				j = IPC4_SRC_QUEUE_ID(buf_get_id(sink));
 
 				if (j >= IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT) {
-					comp_err(dev, "Sink queue ID: %d >= max output pin count: %d\n",
+					LOG_ERR_COMP(dev, "Sink queue ID: %d >= max output pin count: %d\n",
 						 j, IPC4_COPIER_MODULE_OUTPUT_PINS_COUNT);
 					ret = -EINVAL;
 					continue;
 				}
 
 				if (!converter[j]) {
-					comp_err(dev, "No PCM converter for sink queue %d\n", j);
+					LOG_ERR_COMP(dev, "No PCM converter for sink queue %d\n", j);
 					ret = -EINVAL;
 					continue;
 				}
@@ -484,7 +484,7 @@ dai_dma_cb(struct dai_data *dd, struct comp_dev *dev, uint32_t bytes,
 					dd->local_buffer : dd->dma_buffer;
 		sink_c = dev->direction == SOF_IPC_STREAM_PLAYBACK ?
 					dd->dma_buffer : dd->local_buffer;
-		comp_err(dev, "dma buffer copy failed, dir %d bytes %d avail %d free %d",
+		LOG_ERR_COMP(dev, "dma buffer copy failed, dir %d bytes %d avail %d free %d",
 			 dev->direction, bytes,
 			 audio_stream_get_avail_samples(&source_c->stream) *
 				audio_stream_frame_bytes(&source_c->stream),
@@ -517,7 +517,7 @@ dai_dma_multi_endpoint_cb(struct dai_data *dd, struct comp_dev *dev, uint32_t fr
 	enum sof_dma_cb_status dma_status = SOF_DMA_CB_STATUS_RELOAD;
 	uint32_t i, bytes;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* stop dma copy for pause/stop/xrun */
 	if (dev->state != COMP_STATE_ACTIVE || dd->xrun) {
@@ -582,7 +582,7 @@ __cold int dai_common_new(struct dai_data *dd, struct comp_dev *dev,
 
 	dd->dai = dai_get(dai_cfg->type, dai_cfg->dai_index, DAI_CREAT);
 	if (!dd->dai) {
-		comp_err(dev, "dai_get() failed to create DAI.");
+		LOG_ERR_COMP(dev, "dai_get() failed to create DAI.");
 		return -ENODEV;
 	}
 
@@ -600,7 +600,7 @@ __cold int dai_common_new(struct dai_data *dd, struct comp_dev *dev,
 	dd->dma = sof_dma_get(dir, dd->dai->dma_caps, dd->dai->dma_dev, SOF_DMA_ACCESS_SHARED);
 	if (!dd->dma) {
 		dai_put(dd->dai);
-		comp_err(dev, "dma_get() failed to get shared access to DMA.");
+		LOG_ERR_COMP(dev, "dma_get() failed to get shared access to DMA.");
 		return -ENODEV;
 	}
 
@@ -641,7 +641,7 @@ __cold int dai_common_new(struct dai_data *dd, struct comp_dev *dev,
 
 	default:
 		perf_type = IO_PERF_INVALID_ID;
-		comp_warn(dev, "Unsupported DAI type");
+		LOG_WRN_COMP(dev, "Unsupported DAI type");
 	}
 	if (dai_cfg->direction == SOF_IPC_STREAM_PLAYBACK)
 		perf_dir = IO_PERF_OUTPUT_DIRECTION;
@@ -754,7 +754,7 @@ __cold static struct comp_dev *dai_new(const struct comp_driver *drv,
 
 	assert_can_be_cold();
 
-	comp_cl_dbg(&comp_dai, "dai_new()");
+	LOG_DBG("dai_new()");
 
 	dev = comp_alloc(drv, sizeof(*dev));
 	if (!dev)
@@ -834,7 +834,7 @@ int dai_common_get_hw_params(struct dai_data *dd, struct comp_dev *dev,
 	struct dai_config cfg;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = dai_config_get(dd->dai->dev, &cfg, dir);
 	if (ret)
@@ -876,7 +876,7 @@ static int dai_verify_params(struct dai_data *dd, struct comp_dev *dev,
 
 	ret = dai_common_get_hw_params(dd, dev, &hw_params, params->direction);
 	if (ret < 0) {
-		comp_err(dev, "failed ret %d", ret);
+		LOG_ERR_COMP(dev, "failed ret %d", ret);
 		return ret;
 	}
 
@@ -887,13 +887,13 @@ static int dai_verify_params(struct dai_data *dd, struct comp_dev *dev,
 	 * pcm_converter functions.
 	 */
 	if (hw_params.rate && hw_params.rate != params->rate) {
-		comp_err(dev, "pcm rate parameter %d does not match hardware rate %d",
+		LOG_ERR_COMP(dev, "pcm rate parameter %d does not match hardware rate %d",
 			 params->rate, hw_params.rate);
 		return -EINVAL;
 	}
 
 	if (hw_params.channels && hw_params.channels != params->channels) {
-		comp_err(dev, "pcm channels parameter %d does not match hardware channels %d",
+		LOG_ERR_COMP(dev, "pcm channels parameter %d does not match hardware channels %d",
 			 params->channels, hw_params.channels);
 		return -EINVAL;
 	}
@@ -912,13 +912,13 @@ static int dai_get_dma_slot(struct dai_data *dd, struct comp_dev *dev, uint32_t 
 
 	ret = dai_config_get(dd->dai->dev, &cfg, dev->direction);
 	if (ret < 0) {
-		comp_err(dev, "failed to fetch DAI configuration");
+		LOG_ERR_COMP(dev, "failed to fetch DAI configuration");
 		return ret;
 	}
 
 	hs = dai_get_handshake(dd->dai, dev->direction, dd->stream_id);
 	if (ret < 0) {
-		comp_err(dev, "failed to fetch DAI handshake");
+		LOG_ERR_COMP(dev, "failed to fetch DAI handshake");
 		return ret;
 	}
 
@@ -961,7 +961,7 @@ static int dai_set_sg_config(struct dai_data *dd, struct comp_dev *dev, uint32_t
 	}
 
 	if (!dd->process) {
-		comp_err(dev, "converter NULL: local fmt %d dma fmt %d\n",
+		LOG_ERR_COMP(dev, "converter NULL: local fmt %d dma fmt %d\n",
 			 local_fmt, dma_fmt);
 		return -EINVAL;
 	}
@@ -983,28 +983,28 @@ static int dai_set_sg_config(struct dai_data *dd, struct comp_dev *dev, uint32_t
 	config->is_scheduling_source = comp_is_scheduling_source(dev);
 	config->period = dev->pipeline->period;
 
-	comp_dbg(dev, "dest_dev = %d stream_id = %d src_width = %d dest_width = %d",
+	LOG_DBG_COMP(dev, "dest_dev = %d stream_id = %d src_width = %d dest_width = %d",
 		 config->dest_dev, dd->stream_id, config->src_width, config->dest_width);
 
 	if (!config->elem_array.elems) {
 		fifo = dai_get_fifo(dd->dai, dev->direction, dd->stream_id);
 
-		comp_dbg(dev, "fifo 0x%x", fifo);
+		LOG_DBG_COMP(dev, "fifo 0x%x", fifo);
 
 		err = sof_dma_get_attribute(dd->dma, DMA_ATTR_MAX_BLOCK_COUNT, &max_block_count);
 		if (err < 0) {
-			comp_err(dev, "can't get max block count, err = %d",
+			LOG_ERR_COMP(dev, "can't get max block count, err = %d",
 				 err);
 			goto out;
 		}
 
 		if (!max_block_count) {
-			comp_err(dev, "invalid max-block-count of zero");
+			LOG_ERR_COMP(dev, "invalid max-block-count of zero");
 			goto out;
 		}
 
 		if (max_block_count < period_count) {
-			comp_dbg(dev, "unsupported period count %d",
+			LOG_DBG_COMP(dev, "unsupported period count %d",
 				 period_count);
 			buf_size = period_count * period_bytes;
 			do {
@@ -1013,7 +1013,7 @@ static int dai_set_sg_config(struct dai_data *dd, struct comp_dev *dev, uint32_t
 					period_bytes = buf_size / period_count;
 					break;
 				} else {
-					comp_warn(dev, "alignment error for buf_size = %d, block count = %d",
+					LOG_WRN_COMP(dev, "alignment error for buf_size = %d, block count = %d",
 						  buf_size, max_block_count);
 				}
 			} while (--max_block_count > 0);
@@ -1026,7 +1026,7 @@ static int dai_set_sg_config(struct dai_data *dd, struct comp_dev *dev, uint32_t
 				   (uintptr_t)audio_stream_get_addr(&dd->dma_buffer->stream),
 				   fifo);
 		if (err < 0) {
-			comp_err(dev, "sg alloc failed period_count %d period_bytes %d err = %d",
+			LOG_ERR_COMP(dev, "sg alloc failed period_count %d period_bytes %d err = %d",
 				 period_count, period_bytes, err);
 			return err;
 		}
@@ -1043,13 +1043,13 @@ static int dai_set_dma_config(struct dai_data *dd, struct comp_dev *dev)
 	struct dma_block_config *prev = NULL;
 	int i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	dma_cfg = sof_heap_alloc(dd->alloc_ctx.heap,
 				 SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT | SOF_MEM_FLAG_DMA,
 				 sizeof(struct dma_config), 0);
 	if (!dma_cfg) {
-		comp_err(dev, "dma_cfg allocation failed");
+		LOG_ERR_COMP(dev, "dma_cfg allocation failed");
 		return -ENOMEM;
 	}
 
@@ -1081,7 +1081,7 @@ static int dai_set_dma_config(struct dai_data *dd, struct comp_dev *dev)
 				       sizeof(struct dma_block_config) * dma_cfg->block_count, 0);
 	if (!dma_block_cfg) {
 		sof_heap_free(dd->alloc_ctx.heap, dma_cfg);
-		comp_err(dev, "dma_block_config allocation failed");
+		LOG_ERR_COMP(dev, "dma_block_config allocation failed");
 		return -ENOMEM;
 	}
 
@@ -1129,7 +1129,7 @@ static int dai_set_dma_buffer(struct dai_data *dd, struct comp_dev *dev,
 	uint32_t align = 0;
 	int err;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (dev->direction == SOF_IPC_STREAM_PLAYBACK)
 		dd->local_buffer = comp_dev_get_first_data_producer(dev);
@@ -1138,27 +1138,27 @@ static int dai_set_dma_buffer(struct dai_data *dd, struct comp_dev *dev,
 
 	/* check if already configured */
 	if (dev->state == COMP_STATE_PREPARE) {
-		comp_info(dev, "component has been already configured.");
+		LOG_INF_COMP(dev, "component has been already configured.");
 		return 0;
 	}
 
 	/* can set params on only init state */
 	if (dev->state != COMP_STATE_READY) {
-		comp_err(dev, "comp state %d, expected COMP_STATE_READY.",
+		LOG_ERR_COMP(dev, "comp state %d, expected COMP_STATE_READY.",
 			 dev->state);
 		return -EINVAL;
 	}
 
 	err = sof_dma_get_attribute(dd->dma, DMA_ATTR_BUFFER_ADDRESS_ALIGNMENT, &addr_align);
 	if (err < 0) {
-		comp_err(dev, "can't get dma buffer addr align, err = %d",
+		LOG_ERR_COMP(dev, "can't get dma buffer addr align, err = %d",
 			 err);
 		return err;
 	}
 
 	err = sof_dma_get_attribute(dd->dma, DMA_ATTR_BUFFER_SIZE_ALIGNMENT, &align);
 	if (err < 0 || !align) {
-		comp_err(dev, "no valid dma align, err = %d, align = %u",
+		LOG_ERR_COMP(dev, "no valid dma align, err = %d, align = %u",
 			 err, align);
 		return -EINVAL;
 	}
@@ -1169,7 +1169,7 @@ static int dai_set_dma_buffer(struct dai_data *dd, struct comp_dev *dev,
 	/* calculate period size */
 	period_bytes = dev->frames * frame_size;
 	if (!period_bytes) {
-		comp_err(dev, "invalid period_bytes.");
+		LOG_ERR_COMP(dev, "invalid period_bytes.");
 		return -EINVAL;
 	}
 
@@ -1196,7 +1196,7 @@ static int dai_set_dma_buffer(struct dai_data *dd, struct comp_dev *dev,
 #endif /* CONFIG_IPC_MAJOR_4 */
 
 	if (!period_count) {
-		comp_err(dev, "no valid dma buffer period count");
+		LOG_ERR_COMP(dev, "no valid dma buffer period count");
 		return -EINVAL;
 	}
 	buffer_size = ALIGN_UP(period_count * period_bytes, align);
@@ -1210,7 +1210,7 @@ static int dai_set_dma_buffer(struct dai_data *dd, struct comp_dev *dev,
 					    addr_align);
 
 		if (err < 0) {
-			comp_err(dev, "buffer_size = %u failed", buffer_size);
+			LOG_ERR_COMP(dev, "buffer_size = %u failed", buffer_size);
 			return err;
 		}
 	} else {
@@ -1218,7 +1218,7 @@ static int dai_set_dma_buffer(struct dai_data *dd, struct comp_dev *dev,
 						    SOF_MEM_FLAG_USER | SOF_MEM_FLAG_DMA,
 						    addr_align, BUFFER_USAGE_NOT_SHARED);
 		if (!dd->dma_buffer) {
-			comp_err(dev, "failed to alloc dma buffer");
+			LOG_ERR_COMP(dev, "failed to alloc dma buffer");
 			return -ENOMEM;
 		}
 
@@ -1247,12 +1247,12 @@ int dai_common_params(struct dai_data *dd, struct comp_dev *dev,
 	uint32_t period_count = 0;
 	int err = 0;
 
-	comp_dbg(dev, "dai_zephyr_params()");
+	LOG_DBG_COMP(dev, "dai_zephyr_params()");
 
 	/* configure dai_data first */
 	err = ipc_dai_data_config(dd, dev);
 	if (err < 0) {
-		comp_err(dev, "ipc dai data config failed.");
+		LOG_ERR_COMP(dev, "ipc dai data config failed.");
 		return err;
 	}
 
@@ -1263,37 +1263,37 @@ int dai_common_params(struct dai_data *dd, struct comp_dev *dev,
 	memset(&hw_params, 0, sizeof(hw_params));
 	err = dai_common_get_hw_params(dd, dev, &hw_params, params.direction);
 	if (err < 0) {
-		comp_err(dev, "dai_common_get_hw_params() failed: %d", err);
+		LOG_ERR_COMP(dev, "dai_common_get_hw_params() failed: %d", err);
 		return err;
 	}
 
 	if (hw_params.channels != 0 && hw_params.channels != params.channels) {
 		params.channels = hw_params.channels;
-		comp_info(dev, "Replacing %d base config channels with %d hw params channels.",
+		LOG_INF_COMP(dev, "Replacing %d base config channels with %d hw params channels.",
 			  base_cfg_params->channels, params.channels);
 	}
 
 	err = dai_verify_params(dd, dev, &params);
 	if (err < 0) {
-		comp_err(dev, "pcm params verification failed.");
+		LOG_ERR_COMP(dev, "pcm params verification failed.");
 		return -EINVAL;
 	}
 
 	err = dai_set_dma_buffer(dd, dev, &params, &period_bytes, &period_count);
 	if (err < 0) {
-		comp_err(dev, "alloc dma buffer failed.");
+		LOG_ERR_COMP(dev, "alloc dma buffer failed.");
 		goto out;
 	}
 
 	err = dai_set_sg_config(dd, dev, period_bytes, period_count);
 	if (err < 0) {
-		comp_err(dev, "set sg config failed.");
+		LOG_ERR_COMP(dev, "set sg config failed.");
 		goto out;
 	}
 
 	err = dai_set_dma_config(dd, dev);
 	if (err < 0) {
-		comp_err(dev, "set dma config failed.");
+		LOG_ERR_COMP(dev, "set dma config failed.");
 		goto out;
 	}
 
@@ -1318,7 +1318,7 @@ static int dai_params(struct comp_dev *dev, struct sof_ipc_stream_params *params
 {
 	struct dai_data *dd = comp_get_drvdata(dev);
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	return dai_common_params(dd, dev, params);
 }
@@ -1329,38 +1329,38 @@ int dai_common_config_prepare(struct dai_data *dd, struct comp_dev *dev)
 
 	/* cannot configure DAI while active */
 	if (dev->state == COMP_STATE_ACTIVE) {
-		comp_info(dev, "Component is in active state.");
+		LOG_INF_COMP(dev, "Component is in active state.");
 		return 0;
 	}
 
 	if (!dd->dai_spec_config) {
-		comp_err(dev, "dai specific config is not set yet!");
+		LOG_ERR_COMP(dev, "dai specific config is not set yet!");
 		return -EINVAL;
 	}
 
 	if (dd->chan_index >= 0) {
-		comp_info(dev, "dma channel index %d already configured",
+		LOG_INF_COMP(dev, "dma channel index %d already configured",
 			  dd->chan_index);
 		return 0;
 	}
 
 	channel = dai_config_dma_channel(dd, dev, dd->dai_spec_config);
-	comp_dbg(dev, "channel = %d", channel);
+	LOG_DBG_COMP(dev, "channel = %d", channel);
 
 	/* do nothing for asking for channel free, for compatibility. */
 	if (channel == SOF_DMA_CHAN_INVALID) {
-		comp_err(dev, "dai_config is not set yet!");
+		LOG_ERR_COMP(dev, "dai_config is not set yet!");
 		return -EINVAL;
 	}
 
 	/* get DMA channel */
 	dd->chan_index = sof_dma_request_channel(dd->dma, channel);
 	if (dd->chan_index < 0) {
-		comp_err(dev, "dma_request_channel() failed ch %d ret %d", channel, dd->chan_index);
+		LOG_ERR_COMP(dev, "dma_request_channel() failed ch %d ret %d", channel, dd->chan_index);
 		return dd->chan_index;
 	}
 
-	comp_dbg(dev, "new configured dma channel index %d",
+	LOG_DBG_COMP(dev, "new configured dma channel index %d",
 		 dd->chan_index);
 
 #ifdef CONFIG_UAOL_INTEL_ADSP
@@ -1378,13 +1378,13 @@ int dai_common_prepare(struct dai_data *dd, struct comp_dev *dev)
 	dd->total_data_processed = 0;
 
 	if (dd->chan_index < 0) {
-		comp_err(dev, "Missing dd->chan_index.");
+		LOG_ERR_COMP(dev, "Missing dd->chan_index.");
 		comp_set_state(dev, COMP_TRIGGER_RESET);
 		return -EINVAL;
 	}
 
 	if (!dd->config.elem_array.elems) {
-		comp_err(dev, "Missing dd->config.elem_array.elems.");
+		LOG_ERR_COMP(dev, "Missing dd->config.elem_array.elems.");
 		comp_set_state(dev, COMP_TRIGGER_RESET);
 		return -EINVAL;
 	}
@@ -1418,7 +1418,7 @@ static int dai_prepare(struct comp_dev *dev)
 	struct dai_data *dd = comp_get_drvdata(dev);
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = dai_common_config_prepare(dd, dev);
 	if (ret < 0)
@@ -1471,7 +1471,7 @@ static int dai_reset(struct comp_dev *dev)
 {
 	struct dai_data *dd = comp_get_drvdata(dev);
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	dai_common_reset(dd, dev);
 
@@ -1485,7 +1485,7 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 {
 	int ret = 0;
 
-	comp_dbg(dev, "command = %u", cmd);
+	LOG_DBG_COMP(dev, "command = %u", cmd);
 
 #ifdef CONFIG_IPC_MAJOR_3
 	if (dev->state == comp_get_requested_state(cmd))
@@ -1494,7 +1494,7 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 
 	switch (cmd) {
 	case COMP_TRIGGER_START:
-		comp_dbg(dev, "START");
+		LOG_DBG_COMP(dev, "START");
 
 		/* only start the DAI if we are not XRUN handling */
 		if (dd->xrun == 0) {
@@ -1566,13 +1566,13 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 		dd->wallclock = sof_cycle_get_64();
 		break;
 	case COMP_TRIGGER_XRUN:
-		comp_info(dev, "XRUN");
+		LOG_INF_COMP(dev, "XRUN");
 		dd->xrun = 1;
 		telemetry_update_dai_hot(dd, dev);
 
 		__fallthrough;
 	case COMP_TRIGGER_STOP:
-		comp_dbg(dev, "STOP");
+		LOG_DBG_COMP(dev, "STOP");
 /*
  * Some platforms cannot just simple disable
  * DMA channel during the transfer,
@@ -1588,13 +1588,13 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 		dai_trigger_op(dd->dai, cmd, dev->direction);
 		ret = dai_dma_stop(dd);
 		if (ret) {
-			comp_warn(dev, "dma was stopped earlier");
+			LOG_WRN_COMP(dev, "dma was stopped earlier");
 			ret = 0;
 		}
 #endif
 		break;
 	case COMP_TRIGGER_PAUSE:
-		comp_dbg(dev, "PAUSE");
+		LOG_DBG_COMP(dev, "PAUSE");
 #if CONFIG_COMP_DAI_STOP_TRIGGER_ORDER_REVERSE
 		ret = dai_dma_suspend(dd);
 		dai_trigger_op(dd->dai, cmd, dev->direction);
@@ -1637,7 +1637,7 @@ int dai_common_trigger(struct dai_data *dd, struct comp_dev *dev, int cmd)
 
 	/* DAI not in a group, use normal trigger */
 	if (!group) {
-		comp_dbg(dev, "non-atomic trigger");
+		LOG_DBG_COMP(dev, "non-atomic trigger");
 		return dai_comp_trigger_internal(dd, dev, cmd);
 	}
 
@@ -1647,13 +1647,13 @@ int dai_common_trigger(struct dai_data *dd, struct comp_dev *dev, int cmd)
 		/* First DAI to receive the trigger command,
 		 * prepare for atomic trigger
 		 */
-		comp_dbg(dev, "begin atomic trigger for group %d",
+		LOG_DBG_COMP(dev, "begin atomic trigger for group %d",
 			 group->group_id);
 		group->trigger_cmd = cmd;
 		group->trigger_counter = group->num_dais;
 	} else if (group->trigger_cmd != cmd) {
 		/* Already processing a different trigger command */
-		comp_err(dev, "already processing atomic trigger");
+		LOG_ERR_COMP(dev, "already processing atomic trigger");
 		return -EAGAIN;
 	}
 
@@ -1662,7 +1662,7 @@ int dai_common_trigger(struct dai_data *dd, struct comp_dev *dev, int cmd)
 	 * DAI counts too, so a group of one DAI triggers at once.
 	 */
 	group->trigger_counter--;
-	comp_dbg(dev, "trigger counter %d, group %d",
+	LOG_DBG_COMP(dev, "trigger counter %d, group %d",
 		 group->trigger_counter, group->group_id);
 
 	if (group->trigger_counter)
@@ -1718,10 +1718,10 @@ static int dai_get_status(struct comp_dev *dev, struct dai_data *dd, struct dma_
 static void dai_report_reload_xrun(struct dai_data *dd, struct comp_dev *dev, uint32_t bytes)
 {
 	if (dev->direction == SOF_IPC_STREAM_PLAYBACK) {
-		comp_err(dev, "underrun due to no data available");
+		LOG_ERR_COMP(dev, "underrun due to no data available");
 		comp_underrun(dev, dd->local_buffer, bytes);
 	} else {
-		comp_err(dev, "overrun due to no space available");
+		LOG_ERR_COMP(dev, "overrun due to no space available");
 		comp_overrun(dev, dd->local_buffer, bytes);
 	}
 }
@@ -1758,10 +1758,10 @@ int dai_zephyr_multi_endpoint_copy(struct dai_data **dd, struct comp_dev *dev,
 		case -EPIPE:
 			/* DMA status can return -EPIPE and current status content if xrun occurs */
 			if (direction == SOF_IPC_STREAM_PLAYBACK)
-				comp_dbg(dev, "dma_get_status() underrun occurred, endpoint: %d ret = %u",
+				LOG_DBG_COMP(dev, "dma_get_status() underrun occurred, endpoint: %d ret = %u",
 					 i, ret);
 			else
-				comp_dbg(dev, "dma_get_status() overrun occurred, enpdoint: %d ret = %u",
+				LOG_DBG_COMP(dev, "dma_get_status() overrun occurred, enpdoint: %d ret = %u",
 					 i, ret);
 			break;
 		default:
@@ -1791,13 +1791,13 @@ int dai_zephyr_multi_endpoint_copy(struct dai_data **dd, struct comp_dev *dev,
 	 */
 	if (!(dd[0]->ipc_config.feature_mask & BIT(IPC4_COPIER_FAST_MODE)))
 		frames = MIN(frames, dev->frames);
-	comp_dbg(dev, "dir: %d copy frames= 0x%x",
+	LOG_DBG_COMP(dev, "dir: %d copy frames= 0x%x",
 		 dev->direction, frames);
 
 	/* return if nothing to copy */
 	if (!frames) {
 #if CONFIG_DAI_VERBOSE_GLITCH_WARNINGS
-		comp_warn(dev, "nothing to copy, src_frames: %u, sink_frames: %u",
+		LOG_WRN_COMP(dev, "nothing to copy, src_frames: %u, sink_frames: %u",
 			  src_frames, sink_frames);
 #endif
 
@@ -1824,7 +1824,7 @@ int dai_zephyr_multi_endpoint_copy(struct dai_data **dd, struct comp_dev *dev,
 		/* trigger optional DAI_TRIGGER_COPY which prepares dai to copy */
 		ret = dai_trigger(dd[i]->dai->dev, direction, DAI_TRIGGER_COPY);
 		if (ret < 0)
-			comp_warn(dev, "dai trigger copy failed");
+			LOG_WRN_COMP(dev, "dai trigger copy failed");
 
 		status = dai_dma_multi_endpoint_cb(dd[i], dev, frames, multi_endpoint_buffer);
 		if (status == SOF_DMA_CB_STATUS_END)
@@ -1866,7 +1866,7 @@ static void set_new_local_buffer(struct dai_data *dd, struct comp_dev *dev)
 	dd->process = pcm_get_conversion_function(local_fmt, dma_fmt);
 
 	if (!dd->process) {
-		comp_err(dev, "converter function NULL: local fmt %d dma fmt %d\n",
+		LOG_ERR_COMP(dev, "converter function NULL: local fmt %d dma fmt %d\n",
 			 local_fmt, dma_fmt);
 		dd->local_buffer = NULL;
 	}
@@ -1892,10 +1892,10 @@ int dai_common_copy(struct dai_data *dd, struct comp_dev *dev, pcm_converter_fun
 	case -EPIPE:
 		/* DMA status can return -EPIPE and current status content if xrun occurs */
 		if (dev->direction == SOF_IPC_STREAM_PLAYBACK)
-			comp_dbg(dev, "dma_get_status() underrun occurred, ret = %d",
+			LOG_DBG_COMP(dev, "dma_get_status() underrun occurred, ret = %d",
 				 ret);
 		else
-			comp_dbg(dev, "dma_get_status() overrun occurred, ret = %d",
+			LOG_DBG_COMP(dev, "dma_get_status() overrun occurred, ret = %d",
 				 ret);
 		break;
 	default:
@@ -1922,7 +1922,7 @@ int dai_common_copy(struct dai_data *dd, struct comp_dev *dev, pcm_converter_fun
 		set_new_local_buffer(dd, dev);
 
 		if (!dd->local_buffer) {
-			comp_warn(dev, "local buffer unbound, cannot copy");
+			LOG_WRN_COMP(dev, "local buffer unbound, cannot copy");
 			return 0;
 		}
 	}
@@ -2004,25 +2004,25 @@ int dai_common_copy(struct dai_data *dd, struct comp_dev *dev, pcm_converter_fun
 
 	copy_bytes = frames * audio_stream_frame_bytes(&dd->dma_buffer->stream);
 
-	comp_dbg(dev, "dir: %d copy_bytes= 0x%x",
+	LOG_DBG_COMP(dev, "dir: %d copy_bytes= 0x%x",
 		 dev->direction, copy_bytes);
 
 #if CONFIG_DAI_VERBOSE_GLITCH_WARNINGS
 	/* Check possibility of glitch occurrence */
 	if (dev->direction == SOF_IPC_STREAM_PLAYBACK &&
 	    copy_bytes + avail_bytes < dd->period_bytes)
-		comp_warn(dev, "Copy_bytes %d + avail bytes %d < period bytes %d, possible glitch",
+		LOG_WRN_COMP(dev, "Copy_bytes %d + avail bytes %d < period bytes %d, possible glitch",
 			  copy_bytes, avail_bytes, dd->period_bytes);
 	else if (dev->direction == SOF_IPC_STREAM_CAPTURE &&
 		 copy_bytes + free_bytes < dd->period_bytes)
-		comp_warn(dev, "Copy_bytes %d + free bytes %d < period bytes %d, possible glitch",
+		LOG_WRN_COMP(dev, "Copy_bytes %d + free bytes %d < period bytes %d, possible glitch",
 			  copy_bytes, free_bytes, dd->period_bytes);
 #endif
 
 	/* return if nothing to copy */
 	if (!copy_bytes) {
 #if CONFIG_DAI_VERBOSE_GLITCH_WARNINGS
-		comp_warn(dev, "nothing to copy, src_frames: %u, sink_frames: %u",
+		LOG_WRN_COMP(dev, "nothing to copy, src_frames: %u, sink_frames: %u",
 			  src_frames, sink_frames);
 #endif
 		sof_dma_reload(dd->dma, dd->chan_index, 0);
@@ -2032,7 +2032,7 @@ int dai_common_copy(struct dai_data *dd, struct comp_dev *dev, pcm_converter_fun
 	/* trigger optional DAI_TRIGGER_COPY which prepares dai to copy */
 	ret = dai_trigger(dd->dai->dev, dev->direction, DAI_TRIGGER_COPY);
 	if (ret < 0)
-		comp_warn(dev, "dai trigger copy failed");
+		LOG_WRN_COMP(dev, "dai trigger copy failed");
 
 	if (dai_dma_cb(dd, dev, copy_bytes, converter) == SOF_DMA_CB_STATUS_END)
 		dai_dma_stop(dd);
@@ -2079,9 +2079,9 @@ int dai_common_ts_config_op(struct dai_data *dd, struct comp_dev *dev)
 	struct ipc_config_dai *dai = &dd->ipc_config;
 	struct dai_ts_cfg *cfg = &dd->ts_config;
 
-	comp_dbg(dev, "dai_ts_config()");
+	LOG_DBG_COMP(dev, "dai_ts_config()");
 	if (dd->chan_index < 0) {
-		comp_err(dev, "No DMA channel information");
+		LOG_ERR_COMP(dev, "No DMA channel information");
 		return -EINVAL;
 	}
 
@@ -2096,7 +2096,7 @@ int dai_common_ts_config_op(struct dai_data *dd, struct comp_dev *dev)
 		cfg->type = DAI_INTEL_DMIC;
 		break;
 	default:
-		comp_err(dev, "not supported dai type");
+		LOG_ERR_COMP(dev, "not supported dai type");
 		return -EINVAL;
 	}
 
@@ -2125,7 +2125,7 @@ static int dai_ts_start_op(struct comp_dev *dev)
 {
 	struct dai_data *dd = comp_get_drvdata(dev);
 
-	comp_dbg(dev, "dai_ts_start()");
+	LOG_DBG_COMP(dev, "dai_ts_start()");
 	return dai_common_ts_start(dd, dev);
 }
 
@@ -2140,7 +2140,7 @@ static int dai_ts_get_op(struct comp_dev *dev, struct dai_ts_data *tsd)
 {
 	struct dai_data *dd = comp_get_drvdata(dev);
 
-	comp_dbg(dev, "dai_ts_get()");
+	LOG_DBG_COMP(dev, "dai_ts_get()");
 
 	return dai_common_ts_get(dd, dev, tsd);
 }
@@ -2154,7 +2154,7 @@ static int dai_ts_stop_op(struct comp_dev *dev)
 {
 	struct dai_data *dd = comp_get_drvdata(dev);
 
-	comp_dbg(dev, "dai_ts_stop()");
+	LOG_DBG_COMP(dev, "dai_ts_stop()");
 
 	return dai_common_ts_stop(dd, dev);
 }
@@ -2205,7 +2205,7 @@ __cold int dai_zephyr_unbind(struct dai_data *dd, struct comp_dev *dev,
 
 	if (dd && dd->local_buffer) {
 		if (buf_get_id(dd->local_buffer) == buf_id) {
-			comp_dbg(dev, "local_buffer %x unbound", buf_id);
+			LOG_DBG_COMP(dev, "local_buffer %x unbound", buf_id);
 			dd->local_buffer = NULL;
 		}
 	}
@@ -2215,7 +2215,6 @@ __cold int dai_zephyr_unbind(struct dai_data *dd, struct comp_dev *dev,
 #endif /* CONFIG_IPC_MAJOR_4 */
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(dai_comp_tr, SOF_UUID(dai_uuid), LOG_LEVEL_INFO);
 
 static const struct comp_driver comp_dai = {
 	.type	= SOF_COMP_DAI,
