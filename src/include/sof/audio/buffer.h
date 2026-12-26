@@ -230,6 +230,15 @@ static inline void comp_buffer_reset_sink_list(struct comp_buffer *buffer)
 }
 
 /**
+ * \brief Transaction descriptor (deprecated; retained for sof-utils API compatibility).
+ */
+struct buffer_cb_transact {
+	struct comp_buffer *buffer;		/**< Buffer being transacted */
+	uint32_t transaction_amount;		/**< Number of bytes transacted */
+	void *transaction_begin_address;	/**< Starting address of transaction */
+};
+
+/**
  * \brief Retrieve enclosing comp_buffer from a list node depending on traversal direction.
  * \param[in] ptr List item pointer.
  * \param[in] dir Pipeline traversal direction (PPL_DIR_DOWNSTREAM or PPL_DIR_UPSTREAM).

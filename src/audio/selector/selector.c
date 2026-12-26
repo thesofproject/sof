@@ -743,7 +743,9 @@ static int selector_init(struct processing_module *mod)
 }
 
 static void set_selector_params(struct processing_module *mod,
-				struct sof_ipc_stream_params *params)
+				struct sof_ipc_stream_params *params,
+				struct sof_source **sources, int num_of_sources,
+				struct sof_sink **sinks, int num_of_sinks)
 {
 	struct comp_dev *dev = mod->dev;
 	struct comp_data *cd = module_get_private_data(mod);
@@ -768,8 +770,8 @@ static void set_selector_params(struct processing_module *mod,
 		params->chmap[i] = (out_fmt->ch_map >> i * 4) & 0xf;
 
 	/* update each sink format */
-	for (i = 0; i < mod->num_of_sinks; i++) {
-		struct sof_sink *sink = mod->sinks[i];
+	for (i = 0; i < num_of_sinks; i++) {
+		struct sof_sink *sink = sinks[i];
 
 		ipc4_update_sink_format(sink, out_fmt);
 		sink_set_channels(sink, cd->config.out_channels_count);
@@ -782,9 +784,9 @@ static void set_selector_params(struct processing_module *mod,
 	 * for a short time when the second pipeline already started
 	 * and the first one is not ready yet along with sink buffers params
 	 */
-	if (mod->num_of_sources > 0 &&
-	    source_get_state(mod->sources[0]) == AUDIOBUF_STATE_INITIAL)
-		ipc4_update_source_format(mod->sources[0], &mod->priv.cfg.base_cfg.audio_fmt);
+	if (num_of_sources > 0 &&
+	    source_get_state(sources[0]) == AUDIOBUF_STATE_INITIAL)
+		ipc4_update_source_format(sources[0], &mod->priv.cfg.base_cfg.audio_fmt);
 }
 
 static int selector_verify_params(struct processing_module *mod,
@@ -852,14 +854,16 @@ static int selector_free(struct processing_module *mod)
  *
  * All done in prepare since we need to know source and sink component params.
  */
-static int selector_params(struct processing_module *mod)
+static int selector_params(struct processing_module *mod,
+			   struct sof_source **sources, int num_of_sources,
+			   struct sof_sink **sinks, int num_of_sinks)
 {
 	struct sof_ipc_stream_params *params = mod->stream_params;
 	int err;
 
 	comp_dbg(mod->dev, "entry");
 
-	set_selector_params(mod, params);
+	set_selector_params(mod, params, sources, num_of_sources, sinks, num_of_sinks);
 
 	err = selector_verify_params(mod, params);
 	if (err < 0) {
@@ -1123,7 +1127,7 @@ static int selector_prepare(struct processing_module *mod,
 		return -ENOTCONN;
 	}
 
-	ret = selector_params(mod);
+	ret = selector_params(mod, sources, num_of_sources, sinks, num_of_sinks);
 	if (ret < 0)
 		return ret;
 
