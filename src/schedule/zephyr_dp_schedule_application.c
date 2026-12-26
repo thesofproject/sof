@@ -30,7 +30,6 @@
 #include <sof/schedule/zephyr_dp_schedule.h>
 
 LOG_MODULE_DECLARE(dp_schedule, CONFIG_SOF_LOG_LEVEL);
-extern struct tr_ctx dp_tr;
 
 /* The DP thread creation and the scheduler_dp_internal_free() system call, which run
  * in kernel mode, are in src/kernel/schedule/zephyr_dp_schedule_application-kernel.c
@@ -190,7 +189,7 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 	int ret;
 
 	if (!pmod) {
-		tr_err(&dp_tr, "no thread module");
+		LOG_ERR("no thread module");
 		return -EINVAL;
 	}
 
@@ -207,7 +206,7 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 		 * so the kernel takes the DP task objects from its own record.
 		 */
 		if (scheduler_dp_task_ipc_params(pmod, &event, &flat, &config_data, &core)) {
-			tr_err(&dp_tr, "no DP task for module");
+			LOG_ERR("no DP task for module");
 			return -EINVAL;
 		}
 	}
@@ -216,7 +215,7 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 		/* Wait for the DP thread to start */
 		ret = k_sem_take(&dp_sync[core], DP_THREAD_IPC_TIMEOUT);
 		if (ret < 0) {
-			tr_err(&dp_tr, "Failed waiting for DP thread to start: %d", ret);
+			LOG_ERR("Failed waiting for DP thread to start: %d", ret);
 			return ret;
 		}
 	}
@@ -238,7 +237,7 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 	/* Wait for completion */
 	ret = k_sem_take(&dp_sync[core], DP_THREAD_IPC_TIMEOUT);
 	if (ret < 0) {
-		tr_err(&dp_tr, "Failed waiting for DP thread: %d", ret);
+		LOG_ERR("Failed waiting for DP thread: %d", ret);
 		return ret;
 	}
 
@@ -380,7 +379,7 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 
 	/* The IPC thread is waiting for the thread to be started, it can proceed now. */
 	k_sem_give(&dp_sync[task->core]);
-	comp_info(pmod->dev, "userspace thread started");
+	LOG_INF_COMP(pmod->dev, "userspace thread started");
 
 	do {
 		uint32_t mask = k_event_wait_safe(task_pdata->event,
@@ -389,7 +388,7 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 
 		if (mask & DP_TASK_EVENT_IPC) {
 			/* handle IPC */
-			tr_dbg(&dp_tr, "got IPC wake up for %p state %d", pmod, task->state);
+			LOG_DBG("got IPC wake up for %p state %d", pmod, task->state);
 			ipc_thread_unflatten_run(pmod, task_pdata->flat);
 			/* the IPCs allocate and free most of the module memory */
 			if (SCHEDULER_DP_TEL_SAMPLE)

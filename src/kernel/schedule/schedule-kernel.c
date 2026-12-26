@@ -23,7 +23,6 @@
 
 LOG_MODULE_DECLARE(schedule, CONFIG_SOF_LOG_LEVEL);
 
-extern struct tr_ctx sch_tr;
 
 /* Kernel part of the generic scheduler: scheduler registration. The rest is in
  * src/schedule/schedule.c
@@ -60,7 +59,7 @@ __cold static void scheduler_register(struct schedule_data *scheduler)
 		/* init schedulers list */
 		*sch = scheduler_alloc(heap, sizeof(**sch));
 		if (!*sch) {
-			tr_err(&sch_tr, "allocation failed");
+			LOG_ERR("allocation failed");
 			return;
 		}
 		memset(*sch, 0, sizeof(**sch));
@@ -89,7 +88,7 @@ __cold void scheduler_init(int type, const struct scheduler_ops *ops, void *data
 
 	sch = scheduler_alloc(heap, sizeof(*sch));
 	if (!sch) {
-		tr_err(&sch_tr, "allocation failed");
+		LOG_ERR("allocation failed");
 		k_panic();
 	}
 	memset(sch, 0, sizeof(*sch));

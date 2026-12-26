@@ -131,7 +131,7 @@ static int zephyr_domain_register(struct ll_schedule_domain *domain,
 	k_tid_t thread;
 	k_spinlock_key_t key;
 
-	tr_dbg(&ll_tr, "entry");
+	LOG_DBG("entry");
 
 	/* domain work only needs registered once on each core */
 	if (dt->handler)
@@ -172,7 +172,7 @@ static int zephyr_domain_register(struct ll_schedule_domain *domain,
 
 	k_spin_unlock(&domain->lock, key);
 
-	tr_info(&ll_tr, "domain->type %d domain->clk %d domain->ticks_per_ms %d period %d",
+	LOG_INF("domain->type %d domain->clk %d domain->ticks_per_ms %d period %d",
 		domain->type, domain->clk, domain->ticks_per_ms, (uint32_t)LL_TIMER_PERIOD_US);
 
 	return 0;
@@ -185,7 +185,7 @@ static int zephyr_domain_unregister(struct ll_schedule_domain *domain,
 	int core = cpu_get_id();
 	k_spinlock_key_t key;
 
-	tr_dbg(&ll_tr, "entry");
+	LOG_DBG("entry");
 
 	/* tasks still registered on this core */
 	if (num_tasks)
@@ -202,7 +202,7 @@ static int zephyr_domain_unregister(struct ll_schedule_domain *domain,
 
 	k_spin_unlock(&domain->lock, key);
 
-	tr_info(&ll_tr, "domain->type %d domain->clk %d",
+	LOG_INF("domain->type %d domain->clk %d",
 		domain->type, domain->clk);
 
 	/*
@@ -211,7 +211,7 @@ static int zephyr_domain_unregister(struct ll_schedule_domain *domain,
 	 */
 	k_thread_abort(zephyr_domain->domain_thread[core].ll_thread);
 
-	tr_dbg(&ll_tr, "exit");
+	LOG_DBG("exit");
 
 	return 0;
 }
@@ -247,7 +247,7 @@ struct k_thread *zephyr_domain_thread_create(unsigned int core)
 	struct k_sem *sem;
 	k_tid_t thread;
 
-	tr_dbg(&ll_tr, "entry");
+	LOG_DBG("entry");
 
 	if (core >= CONFIG_CORE_COUNT || !zephyr_domain)
 		return NULL;
@@ -263,7 +263,7 @@ struct k_thread *zephyr_domain_thread_create(unsigned int core)
 	/* keep the handle in a local, dt is user-writable */
 	sem = k_object_alloc(K_OBJ_SEM);
 	if (!sem) {
-		tr_err(&ll_tr, "Failed to allocate semaphore for core %d", core);
+		LOG_ERR("Failed to allocate semaphore for core %d", core);
 		return NULL;
 	}
 
@@ -280,7 +280,7 @@ struct k_thread *zephyr_domain_thread_create(unsigned int core)
 	 */
 	thread = k_object_alloc(K_OBJ_THREAD);
 	if (!thread) {
-		tr_err(&ll_tr, "Failed to allocate thread object for core %d", core);
+		LOG_ERR("Failed to allocate thread object for core %d", core);
 		k_object_free(sem);
 		dt->sem = NULL;
 		return NULL;
@@ -308,7 +308,7 @@ struct k_thread *zephyr_domain_thread_create(unsigned int core)
 	user_grant_dai_access_all(thread);
 	user_grant_dma_access_all(thread);
 	user_grant_uaol_access_all(thread);
-	tr_dbg(&ll_tr, "granted LL access to thread %p (core %d)", thread, core);
+	LOG_DBG("granted LL access to thread %p (core %d)", thread, core);
 
 	k_thread_start(thread);
 
@@ -324,7 +324,7 @@ struct k_thread *zephyr_domain_thread_create(unsigned int core)
 
 	k_mutex_unlock(zephyr_domain_klock);
 
-	tr_info(&ll_tr, "LL thread of core %u created, period %u us", core,
+	LOG_INF("LL thread of core %u created, period %u us", core,
 		(uint32_t)LL_TIMER_PERIOD_US);
 
 	return thread;
@@ -346,7 +346,7 @@ void zephyr_domain_thread_destroy(unsigned int core, uint32_t num_tasks)
 	struct zephyr_domain *zephyr_domain = zephyr_domain_kptr;
 	struct zephyr_domain_thread *dt;
 
-	tr_dbg(&ll_tr, "thread_free entry, core %u, num_tasks %u", core, num_tasks);
+	LOG_DBG("thread_free entry, core %u, num_tasks %u", core, num_tasks);
 
 	if (core >= CONFIG_CORE_COUNT || !zephyr_domain)
 		return;
@@ -386,7 +386,7 @@ void zephyr_domain_thread_destroy(unsigned int core, uint32_t num_tasks)
 		dt->sem = NULL;
 	}
 
-	tr_info(&ll_tr, "thread_free done, core %u", core);
+	LOG_INF("thread_free done, core %u", core);
 }
 #endif /* CONFIG_SOF_BOOT_TEST_STANDALONE */
 
@@ -432,7 +432,7 @@ struct ll_schedule_domain *zephyr_domain_init(int clk)
 	domain = domain_init(SOF_SCHEDULE_LL_TIMER, clk, false,
 			     &zephyr_domain_ops);
 	if (!domain) {
-		tr_err(&ll_tr, "domain init failed");
+		LOG_ERR("domain init failed");
 		return NULL;
 	}
 
@@ -446,7 +446,7 @@ struct ll_schedule_domain *zephyr_domain_init(int clk)
 				sizeof(*zephyr_domain));
 #endif
 	if (!zephyr_domain) {
-		tr_err(&ll_tr, "domain allocation failed");
+		LOG_ERR("domain allocation failed");
 		k_panic();
 		return NULL;
 	}
@@ -457,7 +457,7 @@ struct ll_schedule_domain *zephyr_domain_init(int clk)
 	/* Allocate timer dynamically for userspace access */
 	zephyr_domain_ktimer = k_object_alloc(K_OBJ_TIMER);
 	if (!zephyr_domain_ktimer) {
-		tr_err(&ll_tr, "timer allocation failed");
+		LOG_ERR("timer allocation failed");
 		k_panic();
 		return NULL;
 	}

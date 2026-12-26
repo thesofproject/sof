@@ -92,7 +92,7 @@ static int zephyr_ll_task_sem_alloc_pdata(struct task *task, struct zephyr_ll_pd
 	k_spin_unlock(&zephyr_ll_task_sem_lock, key);
 
 	if (i == CONFIG_SOF_ZEPHYR_LL_TASK_SEMS) {
-		tr_err(&ll_tr, "no LL task semaphore left");
+		LOG_ERR("no LL task semaphore left");
 		return -ENOMEM;
 	}
 
@@ -325,13 +325,13 @@ struct k_thread *zephyr_ll_thread_init(unsigned int core)
 	 */
 	thread = zephyr_domain_thread_create(core);
 	if (!thread) {
-		tr_err(&ll_tr, "cannot create the LL thread of core %u", core);
+		LOG_ERR("cannot create the LL thread of core %u", core);
 		return NULL;
 	}
 
 	k_thread_access_grant(thread, zephyr_ll_klocks[core]);
 
-	tr_dbg(&ll_tr, "granted access to lock %p for thread %p", zephyr_ll_klocks[core],
+	LOG_DBG("granted access to lock %p for thread %p", zephyr_ll_klocks[core],
 	       thread);
 
 	return thread;
@@ -394,7 +394,7 @@ static void zephyr_ll_scheduler_free(void *data)
 	zephyr_ll_assert_core(sch);
 
 	if (n_tasks)
-		tr_err(&ll_tr, "%u tasks are still active!", n_tasks);
+		LOG_ERR("%u tasks are still active!", n_tasks);
 
 #if CONFIG_SOF_USERSPACE_LL
 	/* sch is user-writable, use the kernel-only state of the calling core */
@@ -432,7 +432,7 @@ __cold int zephyr_ll_scheduler_init(struct ll_schedule_domain *domain)
 
 	assert_can_be_cold();
 
-	tr_dbg(&ll_tr, "init on core %d", core);
+	LOG_DBG("init on core %d", core);
 
 	/* initialize per-core scheduler private data */
 #if CONFIG_SOF_USERSPACE_LL
@@ -442,7 +442,7 @@ __cold int zephyr_ll_scheduler_init(struct ll_schedule_domain *domain)
 			     sizeof(*sch), 0);
 #endif
 	if (!sch) {
-		tr_err(&ll_tr, "allocation failed");
+		LOG_ERR("allocation failed");
 		return -ENOMEM;
 	}
 
@@ -457,7 +457,7 @@ __cold int zephyr_ll_scheduler_init(struct ll_schedule_domain *domain)
 	/* Allocate mutex dynamically for userspace access */
 	sch->lock = k_object_alloc(K_OBJ_MUTEX);
 	if (!sch->lock) {
-		tr_err(&ll_tr, "mutex allocation failed");
+		LOG_ERR("mutex allocation failed");
 		zephyr_ll_free(sch);
 		return -ENOMEM;
 	}
@@ -467,7 +467,7 @@ __cold int zephyr_ll_scheduler_init(struct ll_schedule_domain *domain)
 	zephyr_ll_ksch[core] = sch;
 	k_mutex_init(sch->lock);
 
-	tr_dbg(&ll_tr, "ll-scheduler init done, sch %p sch->lock %p", sch, sch->lock);
+	LOG_DBG("ll-scheduler init done, sch %p sch->lock %p", sch, sch->lock);
 #endif
 
 	scheduler_init(domain->type, &zephyr_ll_ops, sch);
