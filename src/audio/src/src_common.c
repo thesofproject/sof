@@ -13,6 +13,7 @@
 #include <sof/audio/audio_stream.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
 #include <sof/audio/sink_source_utils.h>
@@ -424,9 +425,9 @@ static int src_verify_params(struct processing_module *mod)
 
 	/* update downstream (playback) or upstream (capture) buffer parameters
 	 */
-	ret = comp_verify_params(dev, BUFF_PARAMS_RATE, params);
+	ret = module_verify_params(mod, BUFF_PARAMS_RATE, params);
 	if (ret < 0)
-		comp_err(dev, "comp_verify_params() failed.");
+		comp_err(dev, "module_verify_params() failed.");
 
 	return ret;
 }
@@ -493,6 +494,7 @@ int src_params_general(struct processing_module *mod,
 	size_t delay_lines_size;
 	size_t old_total;
 	int32_t *buffer_start;
+	uint32_t frames;
 	int n;
 	int err;
 
@@ -512,15 +514,16 @@ int src_params_general(struct processing_module *mod,
 
 	comp_info(dev, "source_rate = %u, sink_rate = %u",
 		  cd->source_rate, cd->sink_rate);
-	comp_dbg(dev, "sample_container_bytes = %zu, channels = %u, dev->frames = %u",
-		 cd->sample_container_bytes, cd->channels_count, dev->frames);
+	frames = module_get_period_frames(mod);
+	comp_dbg(dev, "sample_container_bytes = %zu, channels = %u, frames = %u",
+		 cd->sample_container_bytes, cd->channels_count, frames);
 	if (!cd->sink_rate) {
 		comp_err(dev, "zero sink rate");
 		return  -EINVAL;
 	}
 
-	cd->source_frames = dev->frames * cd->source_rate / cd->sink_rate;
-	cd->sink_frames = dev->frames;
+	cd->source_frames = frames * cd->source_rate / cd->sink_rate;
+	cd->sink_frames = frames;
 
 	old_total = cd->param.total;
 

@@ -9,6 +9,7 @@
 #include "eq_iir.h"
 #include <sof/audio/component.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/data_blob.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/format.h>
@@ -132,7 +133,7 @@ static int eq_iir_params(struct processing_module *mod)
 	for (i = 0; i < SOF_IPC_MAX_CHANNELS; i++)
 		comp_params.chmap[i] = (mod->priv.cfg.base_cfg.audio_fmt.ch_map >> i * 4) & 0xf;
 
-	component_set_nearest_period_frames(dev, comp_params.rate);
+	module_set_period_frames(mod, comp_params.rate);
 
 	/* The caller has verified, that sink and source buffers are connected */
 	sinkb = comp_dev_get_first_data_consumer(dev);
@@ -148,13 +149,6 @@ void eq_iir_set_passthrough_func(struct comp_data *cd,
 
 int eq_iir_prepare_sub(struct processing_module *mod)
 {
-	struct comp_dev *dev = mod->dev;
-	int ret = 0;
-
-	ret = eq_iir_params(mod);
-	if (ret < 0)
-		comp_set_state(dev, COMP_TRIGGER_RESET);
-
-	return ret;
+	return eq_iir_params(mod);
 }
 

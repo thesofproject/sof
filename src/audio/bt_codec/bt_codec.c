@@ -9,6 +9,7 @@
 //   - bt_sb4  (Experimental 4-band 24-tap tree-QMF subband ADPCM)
 
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>
@@ -124,7 +125,6 @@ static void bt_codec_params(struct processing_module *mod,
 			    struct sof_source *source, struct sof_sink *sink)
 {
 	struct sof_ipc_stream_params *params = mod->stream_params;
-	struct comp_dev *dev = mod->dev;
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
 
@@ -136,7 +136,7 @@ static void bt_codec_params(struct processing_module *mod,
 		ipc4_update_sink_format(sink, &mod->priv.cfg.base_cfg.audio_fmt);
 	}
 
-	component_set_nearest_period_frames(dev, sink_get_rate(sink));
+	module_set_period_frames(mod, sink_get_rate(sink));
 }
 
 static int bt_codec_prepare(struct processing_module *mod,

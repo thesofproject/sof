@@ -6,6 +6,7 @@
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
@@ -694,9 +695,9 @@ static int mixin_params(struct processing_module *mod)
 		sink_set_valid_fmt(mod->sinks[i], valid_fmt);
 	}
 
-	ret = comp_verify_params(dev, 0, params);
+	ret = module_verify_params(mod, 0, params);
 	if (ret < 0) {
-		comp_err(dev, "comp_verify_params() failed!");
+		comp_err(dev, "module_verify_params() failed!");
 		return -EINVAL;
 	}
 
@@ -777,9 +778,9 @@ static int mixout_params(struct processing_module *mod)
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
 
-	ret = comp_verify_params(dev, 0, params);
+	ret = module_verify_params(mod, 0, params);
 	if (ret < 0) {
-		comp_err(dev, "comp_verify_params() failed!");
+		comp_err(dev, "module_verify_params() failed!");
 		return -EINVAL;
 	}
 

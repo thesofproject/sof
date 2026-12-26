@@ -535,6 +535,34 @@ err:
 }
 
 #if CONFIG_ZEPHYR_DP_SCHEDULER
+#if CONFIG_SOF_USERSPACE_APPLICATION
+/*
+ * Set the period and period frames that the prepare operation of a DP module
+ * set, see sof/audio/module_adapter/module/period.h. The module domain can
+ * write them, so take each value once and check it.
+ */
+static int module_adapter_dp_set_period(struct comp_dev *dev, struct processing_module *mod)
+{
+	if (mod->dp_period_set)
+		dev->period = mod->dp_period;
+
+	if (mod->dp_frames_set) {
+		uint32_t rate = mod->dp_frames_rate;
+		uint64_t frames = comp_nearest_period_frames(rate, dev->period);
+
+		if (frames > UINT32_MAX) {
+			comp_err(dev, "invalid period frames, rate %u period %u us",
+				 rate, dev->period);
+			return -EINVAL;
+		}
+
+		dev->frames = frames;
+	}
+
+	return 0;
+}
+#endif
+
 static void module_adapter_calculate_dp_period(struct comp_dev *dev)
 {
 	struct processing_module *mod = comp_mod(dev);
@@ -601,6 +629,10 @@ int module_adapter_prepare(struct comp_dev *dev)
 		}
 	}
 #endif
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	mod->dp_period_set = false;
+	mod->dp_frames_set = false;
+#endif
 	/* Prepare module */
 	ret = module_adapter_sink_src_prepare(dev);
 	if (ret) {
@@ -608,6 +640,12 @@ int module_adapter_prepare(struct comp_dev *dev)
 			comp_err(dev, "error %d: module prepare failed", ret);
 		return ret;
 	}
+
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	ret = module_adapter_dp_set_period(dev, mod);
+	if (ret)
+		return ret;
+#endif
 
 #if CONFIG_ZEPHYR_DP_SCHEDULER
 	/* set the period for the DP module unless it has already been calculated by the
@@ -862,17 +900,35 @@ int module_adapter_trigger(struct comp_dev *dev, int cmd)
 #endif
 
 	if (interface->trigger) {
+		uint16_t state = dev->state;
+		int ret;
+
 #if CONFIG_SOF_USERSPACE_APPLICATION
 		if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
-			/* Process DP module's trigger */
+			/* run the DP module's trigger in its thread */
 			union scheduler_dp_thread_ipc_param param = {
 				.pipeline_state.trigger_cmd = cmd,
 			};
-			return scheduler_dp_thread_ipc(mod, SOF_IPC4_GLB_SET_PIPELINE_STATE,
-						       &param);
+
+			ret = scheduler_dp_thread_ipc(mod, SCHEDULER_DP_THREAD_TRIGGER, &param);
+		} else {
+			ret = interface->trigger(mod, cmd);
 		}
+#else
+		ret = interface->trigger(mod, cmd);
 #endif
-		return interface->trigger(mod, cmd);
+		if (ret)
+			return ret;
+
+		/*
+		 * The module adapter sets the component state, not the module,
+		 * whose code may run in another domain. A module that still sets
+		 * it itself keeps its result.
+		 */
+		if (dev->state != state)
+			return 0;
+
+		return comp_set_state(dev, cmd);
 	}
 
 	return module_adapter_set_state(mod, dev, cmd);

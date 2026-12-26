@@ -8,6 +8,7 @@
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
@@ -273,7 +274,7 @@ static int volume_set_volume(struct processing_module *mod, const uint8_t *data,
 	cd->is_passthrough = false;
 	volume_set_ramp_channel_counter(cd, channels_count);
 	cd->scale_vol = vol_get_processing_function(dev, cd);
-	volume_prepare_ramp(dev, cd);
+	volume_prepare_ramp(mod, cd);
 	return 0;
 }
 
@@ -358,7 +359,7 @@ static int volume_set_switch(struct processing_module *mod, const uint8_t *data,
 	cd->is_passthrough = false;
 	volume_set_ramp_channel_counter(cd, channels_count);
 	cd->scale_vol = vol_get_processing_function(dev, cd);
-	volume_prepare_ramp(dev, cd);
+	volume_prepare_ramp(mod, cd);
 	return 0;
 }
 
@@ -436,7 +437,7 @@ static int volume_params(struct processing_module *mod)
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
 
-	component_set_nearest_period_frames(dev, params->rate);
+	module_set_period_frames(mod, params->rate);
 
 	/*
 	 * volume component will only ever have 1 sink buffer, the caller has

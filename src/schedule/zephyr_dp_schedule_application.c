@@ -92,6 +92,15 @@ static int ipc_thread_flatten(unsigned int cmd, const union scheduler_dp_thread_
 		flat->get_config.data_offset_size = param->get_config.data_offset_size;
 		flat->get_config.fragment_size = param->get_config.fragment_size;
 		flat->get_config.data = NULL/*param->get_config.data*/;
+		break;
+	case SOF_IPC4_MOD_CONFIG_SET:
+		flat->config_param = param->config_param;
+		break;
+	case SOF_IPC4_MOD_CONFIG_GET:
+		break;
+	case SCHEDULER_DP_THREAD_TRIGGER:
+		flat->pipeline_state.trigger_cmd = param->pipeline_state.trigger_cmd;
+		break;
 	}
 
 	return 0;
@@ -174,6 +183,18 @@ static void ipc_thread_unflatten_run(struct processing_module *pmod, struct ipc4
 						   flat->get_config.fragment_size);
 		if (!flat->ret)
 			flat->get_config.data = task_mem->pdata.ipc_config_data;
+		break;
+	case SOF_IPC4_MOD_CONFIG_SET:
+		flat->ret = ops->set_config_param ?
+			ops->set_config_param(pmod, flat->config_param) : -ENOEXEC;
+		break;
+	case SOF_IPC4_MOD_CONFIG_GET:
+		flat->ret = ops->get_config_param ?
+			ops->get_config_param(pmod, &flat->config_param) : -ENOEXEC;
+		break;
+	case SCHEDULER_DP_THREAD_TRIGGER:
+		flat->ret = ops->trigger ? ops->trigger(pmod, flat->pipeline_state.trigger_cmd) : 0;
+		break;
 	}
 }
 
@@ -243,6 +264,10 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 	}
 
 	ret = flat->ret;
+	/* the value is in memory that the DP thread can write, it is only data */
+	if (!ret && cmd == SOF_IPC4_MOD_CONFIG_GET)
+		param->config_param = flat->config_param;
+
 	if (!ret && cmd == SOF_IPC4_MOD_LARGE_CONFIG_GET) {
 		/*
 		 * A single case of returning data. The kernel only copies from

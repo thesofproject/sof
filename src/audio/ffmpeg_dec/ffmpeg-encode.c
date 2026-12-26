@@ -13,6 +13,7 @@
 
 #include <sof/audio/codec_info.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/source_api.h>
 #include <sof/audio/sink_api.h>
 #include <ipc/compress_params.h>
@@ -313,7 +314,7 @@ int ffmpeg_enc_mod_prepare(struct processing_module *mod,
 		memset(e->decim_hist, 0, sizeof(e->decim_hist));
 	}
 
-	dev->period = 96000; /* us */
+	module_set_period(mod, 96000); /* us */
 
 	comp_info(dev, "ffmpeg_enc prepare: %d src / %d sink (open deferred to DP)",
 		  num_of_sources, num_of_sinks);

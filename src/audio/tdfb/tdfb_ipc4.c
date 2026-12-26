@@ -9,6 +9,7 @@
 
 #include <sof/audio/module_adapter/module/module_interface.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/trace/trace.h>
 #include <sof/ipc/msg.h>
 #include <errno.h>
@@ -198,7 +199,7 @@ int tdfb_params(struct processing_module *mod, struct sof_source *source,
 	}
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
-	component_set_nearest_period_frames(dev, params->rate);
+	module_set_period_frames(mod, params->rate);
 
 	ipc4_update_source_format(source, &mod->priv.cfg.input_pins[0].audio_fmt);
 	ipc4_update_sink_format(sink, &mod->priv.cfg.output_pins[0].audio_fmt);

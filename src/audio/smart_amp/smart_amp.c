@@ -12,6 +12,7 @@
 
 #include <rtos/init.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/trace/trace.h>
 #include <sof/ipc/msg.h>
 #include <sof/ut.h>
@@ -470,7 +471,7 @@ static void smart_amp_ipc4_params(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
-	component_set_nearest_period_frames(dev, params->rate);
+	module_set_period_frames(mod, params->rate);
 
 	sourceb = list_first_item(&dev->bsource_list, struct comp_buffer, sink_list);
 	ipc4_update_buffer_format(sourceb, &mod->priv.cfg.base_cfg.audio_fmt);
@@ -484,12 +485,10 @@ static int smart_amp_trigger(struct processing_module *mod, int cmd)
 {
 	struct smart_amp_data *sad = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
-	int ret = 0;
 
 	comp_dbg(dev, "command = %u", cmd);
 
-	ret = comp_set_state(dev, cmd);
-
+	/* the module adapter sets the component state */
 	switch (cmd) {
 	case COMP_TRIGGER_START:
 	case COMP_TRIGGER_RELEASE:
@@ -504,7 +503,7 @@ static int smart_amp_trigger(struct processing_module *mod, int cmd)
 		break;
 	}
 
-	return ret;
+	return 0;
 }
 
 static int smart_amp_ff_process(struct processing_module *mod,

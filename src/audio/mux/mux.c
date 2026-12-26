@@ -341,7 +341,8 @@ static int demux_trigger(struct processing_module *mod, int cmd)
 		}
 	}
 
-	return module_adapter_set_state(mod, mod->dev, cmd);
+	/* the module adapter sets the component state */
+	return 0;
 }
 #endif
 

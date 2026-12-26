@@ -180,7 +180,6 @@ static int aria_prepare(struct processing_module *mod,
 			struct sof_sink **sinks, int num_of_sinks)
 {
 	const struct ipc4_audio_format *audio_fmt = &mod->priv.cfg.base_cfg.audio_fmt;
-	int ret;
 	struct comp_dev *dev = mod->dev;
 	struct aria_data *cd = module_get_private_data(mod);
 	struct comp_buffer *src_buf, *snk_buf;
@@ -224,13 +223,6 @@ static int aria_prepare(struct processing_module *mod,
 		comp_info(dev, "Component is in active state.");
 		return 0;
 	}
-
-	ret = comp_set_state(dev, COMP_TRIGGER_PREPARE);
-	if (ret < 0)
-		return ret;
-
-	if (ret == COMP_STATUS_STATE_ALREADY_SET)
-		return PPL_STATUS_PATH_STOP;
 
 	cd->aria_get_data = aria_algo_get_data_func(mod);
 
