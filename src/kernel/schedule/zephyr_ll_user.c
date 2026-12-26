@@ -14,15 +14,17 @@
 #include <sof/common.h>
 #include <sof/schedule/ll_schedule_domain.h>
 
+#include <string.h>
+
 LOG_MODULE_DECLARE(ll_schedule, CONFIG_SOF_LOG_LEVEL);
 
 /*
  * Layout of the LL user memory region, each part page aligned:
  *
- *   | kernel RO area | fast_get area | kernel RW area | LL user heap |
+ *   | kernel RO area | fast_get area | kernel RW area | DP area | LL user heap |
  *
- * The heap and the kernel RW area are mapped read-write into the LL memory
- * domain, the kernel RO area read-only. Kernel code allocates objects that
+ * The heap, the kernel RW area and the DP area are mapped read-write into the
+ * LL memory domain, the kernel RO area read-only. Kernel code allocates objects that
  * LL user threads must access from the kernel areas, see
  * zephyr_ll_karea_alloc(). The allocator state of those areas is kept in
  * ll_mem_resources, which is kernel-only. The heap allocator runs in user
@@ -33,13 +35,21 @@ LOG_MODULE_DECLARE(ll_schedule, CONFIG_SOF_LOG_LEVEL);
  * zephyr_ll_fg_alloc(). Only its cached alias is mapped into the LL memory
  * domain, read-only, so kernel code can write copies through the uncached
  * alias also in system calls from LL threads.
+ *
+ * The DP area holds the components of the DP modules, a page each, see
+ * zephyr_ll_dp_page_alloc(). A DP module maps its page read-only.
  */
 #define LL_REGION_SIZE		CONFIG_SOF_ZEPHYR_SYS_USER_HEAP_SIZE
 #define LL_KAREA_RO_SIZE	CONFIG_SOF_ZEPHYR_LL_KAREA_RO_SIZE
 #define LL_KAREA_RW_SIZE	CONFIG_SOF_ZEPHYR_LL_KAREA_RW_SIZE
 #define LL_FG_SIZE		CONFIG_SOF_ZEPHYR_LL_FG_AREA_SIZE
+#define LL_DP_SIZE		CONFIG_SOF_ZEPHYR_LL_DP_AREA_SIZE
 #define LL_HEAP_SIZE		(LL_REGION_SIZE - LL_KAREA_RO_SIZE - LL_FG_SIZE - \
-				 LL_KAREA_RW_SIZE)
+				 LL_KAREA_RW_SIZE - LL_DP_SIZE)
+
+/* DP area allocation unit: a page, mapped on its own into a DP memory domain */
+#define LL_DP_PAGE_SIZE		CONFIG_MM_DRV_PAGE_SIZE
+#define LL_DP_PAGES		(LL_DP_SIZE / LL_DP_PAGE_SIZE)
 
 /* fast_get area allocation unit, a multiple of the cache line size */
 #define LL_FG_BLOCK_SIZE	256
@@ -49,8 +59,9 @@ BUILD_ASSERT(LL_REGION_SIZE % CONFIG_MM_DRV_PAGE_SIZE == 0);
 BUILD_ASSERT(LL_KAREA_RO_SIZE % CONFIG_MM_DRV_PAGE_SIZE == 0);
 BUILD_ASSERT(LL_KAREA_RW_SIZE % CONFIG_MM_DRV_PAGE_SIZE == 0);
 BUILD_ASSERT(LL_FG_SIZE % CONFIG_MM_DRV_PAGE_SIZE == 0);
+BUILD_ASSERT(LL_DP_SIZE % CONFIG_MM_DRV_PAGE_SIZE == 0);
 BUILD_ASSERT(LL_FG_BLOCK_SIZE % PLATFORM_DCACHE_ALIGN == 0);
-BUILD_ASSERT(LL_KAREA_RO_SIZE + LL_FG_SIZE + LL_KAREA_RW_SIZE < LL_REGION_SIZE,
+BUILD_ASSERT(LL_KAREA_RO_SIZE + LL_FG_SIZE + LL_KAREA_RW_SIZE + LL_DP_SIZE < LL_REGION_SIZE,
 	     "kernel areas do not leave room for the LL user heap");
 BUILD_ASSERT(!LL_FG_SIZE || IS_ENABLED(CONFIG_CACHE_HAS_MIRRORED_MEMORY_REGIONS),
 	     "the kernel writes the fast_get area through the uncached alias");
@@ -58,6 +69,11 @@ BUILD_ASSERT(!LL_FG_SIZE || IS_ENABLED(CONFIG_CACHE_HAS_MIRRORED_MEMORY_REGIONS)
 #if LL_FG_SIZE
 /* allocation bitmap of the fast_get area, a bit per block */
 SYS_BITARRAY_DEFINE_STATIC(ll_fg_blocks, LL_FG_BLOCKS);
+#endif
+
+#if LL_DP_SIZE
+/* allocation bitmap of the DP area, a bit per page */
+SYS_BITARRAY_DEFINE_STATIC(ll_dp_pages, LL_DP_PAGES);
 #endif
 
 /* A kernel-managed area, addresses are the uncached alias */
@@ -83,6 +99,7 @@ struct zephyr_ll_mem_resources {
 	struct k_heap heap;
 	struct zephyr_ll_karea_state karea[ZEPHYR_LL_KAREA_COUNT]; /**< Kernel-managed areas */
 	uint8_t *fg_base; /**< fast_get area, uncached alias */
+	uint8_t *dp_base; /**< DP area, uncached alias */
 };
 
 static struct zephyr_ll_mem_resources ll_mem_resources;
@@ -139,8 +156,9 @@ static void ll_region_init(void)
 	ll_mem_resources.fg_base = mem + LL_KAREA_RO_SIZE;
 	rw->base = ll_mem_resources.fg_base + LL_FG_SIZE;
 	rw->size = LL_KAREA_RW_SIZE;
+	ll_mem_resources.dp_base = rw->base + LL_KAREA_RW_SIZE;
 
-	mem = rw->base + LL_KAREA_RW_SIZE;
+	mem = ll_mem_resources.dp_base + LL_DP_SIZE;
 	/* the only time the kernel writes the heap metadata */
 	zephyr_ll_user_heap_init(mem, LL_HEAP_SIZE);
 
@@ -156,12 +174,13 @@ static void ll_region_init(void)
 				     K_MEM_PARTITION_P_RO_U_RO);
 	}
 
-	/* the kernel RW area and the heap are adjacent, map them together */
-	ll_region_map(rw->base, rw->size + LL_HEAP_SIZE, K_MEM_PARTITION_P_RW_U_RW);
+	/* the kernel RW area, the DP area and the heap are adjacent, map them together */
+	ll_region_map(rw->base, rw->size + LL_DP_SIZE + LL_HEAP_SIZE, K_MEM_PARTITION_P_RW_U_RW);
 
-	LOG_INF("LL region: RO area %p %#zx, fast_get area %p %#zx, RW area %p %#zx, heap %p %#zx",
+	LOG_INF("LL region: RO area %p %#zx, fast_get area %p %#zx, RW area %p %#zx, DP area %p %#zx, heap %p %#zx",
 		(void *)ro->base, ro->size, (void *)ll_mem_resources.fg_base,
-		(size_t)LL_FG_SIZE, (void *)rw->base, rw->size, (void *)mem,
+		(size_t)LL_FG_SIZE, (void *)rw->base, rw->size,
+		(void *)ll_mem_resources.dp_base, (size_t)LL_DP_SIZE, (void *)mem,
 		(size_t)LL_HEAP_SIZE);
 }
 
@@ -304,6 +323,71 @@ size_t zephyr_ll_fg_used(void)
 	return 0;
 }
 #endif
+
+bool zephyr_ll_dp_page_contains(const void *ptr)
+{
+	uintptr_t start;
+
+	start = (uintptr_t)sys_cache_uncached_ptr_get((__sparse_force void __sparse_cache *)ptr);
+	start -= (uintptr_t)ll_mem_resources.dp_base;
+
+	/* offsets below the base wrap around and fail the size check */
+	return LL_DP_SIZE && start < LL_DP_SIZE;
+}
+
+#if LL_DP_SIZE
+void *zephyr_ll_dp_page_alloc(void)
+{
+	size_t offset;
+	uint8_t *page;
+
+	__ASSERT(!k_is_user_context(), "kernel context only");
+
+	if (sys_bitarray_alloc(&ll_dp_pages, 1, &offset)) {
+		LOG_ERR("DP area full: %u pages", (unsigned int)LL_DP_PAGES);
+		return NULL;
+	}
+
+	page = ll_mem_resources.dp_base + offset * LL_DP_PAGE_SIZE;
+	memset(page, 0, LL_DP_PAGE_SIZE);
+
+	return page;
+}
+
+void zephyr_ll_dp_page_free(void *ptr)
+{
+	uintptr_t start;
+	int ret = -EINVAL;
+
+	__ASSERT(!k_is_user_context(), "kernel context only");
+
+	if (!ptr)
+		return;
+
+	start = (uintptr_t)sys_cache_uncached_ptr_get((__sparse_force void __sparse_cache *)ptr);
+	start -= (uintptr_t)ll_mem_resources.dp_base;
+
+	/* offsets below the base wrap around and fail the size check */
+	if (start < LL_DP_SIZE && !(start % LL_DP_PAGE_SIZE))
+		ret = sys_bitarray_free(&ll_dp_pages, 1, start / LL_DP_PAGE_SIZE);
+	if (ret)
+		LOG_ERR("bad DP area free at %p: %d", ptr, ret);
+}
+#else
+void *zephyr_ll_dp_page_alloc(void)
+{
+	return NULL;
+}
+
+void zephyr_ll_dp_page_free(void *ptr)
+{
+}
+#endif
+
+size_t zephyr_ll_dp_page_size(void)
+{
+	return LL_DP_SIZE ? LL_DP_PAGE_SIZE : 0;
+}
 
 void zephyr_ll_user_resources_init(void)
 {
