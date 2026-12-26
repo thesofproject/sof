@@ -132,6 +132,7 @@ static void ring_buffer_reset(struct sof_audio_buffer *audio_buffer)
 
 	ring_buffer->_write_offset = 0;
 	ring_buffer->_read_offset = 0;
+	ring_buffer->ll_cycle_avail = 0;
 
 	ring_buffer_invalidate_shared(ring_buffer, ring_buffer->_data_buffer,
 				      ring_buffer->data_buffer_size);
@@ -165,20 +166,20 @@ size_t ring_buffer_inc_offset(struct ring_buffer *ring_buffer, size_t offset, si
 static inline
 size_t _ring_buffer_get_data_available(struct ring_buffer *ring_buffer)
 {
-	int32_t avail_data =  ring_buffer->_write_offset - ring_buffer->_read_offset;
-	/* wrap around ? 2*size because of "double area" */
-	if (avail_data < 0)
-		avail_data = 2 * ring_buffer->data_buffer_size + avail_data;
-
-	return avail_data;
+	return ring_buffer_data_available(ring_buffer);
 }
 
 static size_t ring_buffer_get_data_available(struct sof_source *source)
 {
 	struct ring_buffer *ring_buffer = ring_buffer_from_source(source);
+	size_t avail;
 
 	CORE_CHECK_STRUCT(&ring_buffer->audio_buffer);
-	return _ring_buffer_get_data_available(ring_buffer);
+	avail = _ring_buffer_get_data_available(ring_buffer);
+	if (ring_buffer->ll_paced && avail > ring_buffer->ll_cycle_avail)
+		return ring_buffer->ll_cycle_avail;
+
+	return avail;
 }
 
 static size_t ring_buffer_get_free_size(struct sof_sink *sink)
@@ -261,6 +262,12 @@ static int ring_buffer_release_data(struct sof_source *source, size_t free_size)
 		ring_buffer->_read_offset = ring_buffer_inc_offset(ring_buffer,
 								   ring_buffer->_read_offset,
 								   free_size);
+		if (ring_buffer->ll_paced) {
+			if (free_size >= ring_buffer->ll_cycle_avail)
+				ring_buffer->ll_cycle_avail = 0;
+			else
+				ring_buffer->ll_cycle_avail -= free_size;
+		}
 	}
 
 	return 0;
@@ -345,6 +352,24 @@ static const struct source_ops ring_buffer_source_ops = {
 	.set_alignment_constants = audio_buffer_source_set_alignment_constants,
 };
 
+static uint32_t ring_buffer_sink_get_lft(struct sof_sink *sink)
+{
+	struct ring_buffer *ring_buffer = ring_buffer_from_sink(sink);
+	size_t bytes_per_sec = sink_get_frame_bytes(sink) * sink_get_rate(sink);
+	size_t bytes_per_ms = bytes_per_sec / 1000;
+
+	CORE_CHECK_STRUCT(&ring_buffer->audio_buffer);
+
+	/* round up for frequencies like 44100 */
+	if (bytes_per_ms * 1000 != bytes_per_sec)
+		bytes_per_ms++;
+	if (!bytes_per_ms)
+		return UINT32_MAX;
+
+	/* Always use true queued bytes so direct DP -> LL consumer pacing does not skew LFT. */
+	return 1000 * _ring_buffer_get_data_available(ring_buffer) / bytes_per_ms;
+}
+
 static const struct sink_ops ring_buffer_sink_ops = {
 	.get_free_size = ring_buffer_get_free_size,
 	.get_buffer = ring_buffer_get_buffer,
@@ -354,7 +379,7 @@ static const struct sink_ops ring_buffer_sink_ops = {
 	.audio_set_ipc_params = audio_buffer_sink_set_ipc_params,
 	.on_audio_format_set = audio_buffer_sink_on_audio_format_set,
 	.set_alignment_constants = audio_buffer_sink_set_alignment_constants,
-	.get_lft = audio_buffer_sink_get_lft,
+	.get_lft = ring_buffer_sink_get_lft,
 };
 
 static const struct audio_buffer_ops audio_buffer_ops = {

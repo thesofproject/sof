@@ -124,7 +124,76 @@ struct ring_buffer {
 	uint8_t __sparse_cache *_data_buffer;	/**< Pointer to circular data buffer memory */
 	size_t _write_offset;		/**< Producer write offset in bytes */
 	size_t _read_offset;		/**< Consumer read offset in bytes */
+
+	/**
+	 * Direct DP -> LL pacing: when true, consumer-visible available bytes
+	 * are capped to ll_cycle_avail (refreshed once per LL tick once
+	 * dp_startup_delay clears). Producer free space and LFT deadlines
+	 * always use the true ring occupancy.
+	 */
+	bool ll_paced;
+	size_t ll_cycle_avail;
 };
+
+/**
+ * \brief Compute true unread bytes currently queued in a ring_buffer.
+ * \param[in] ring_buffer Ring buffer to inspect.
+ * \return True queued byte count ignoring any LL consumer pacing cap.
+ */
+static inline size_t ring_buffer_data_available(const struct ring_buffer *ring_buffer)
+{
+	int32_t avail_data = ring_buffer->_write_offset - ring_buffer->_read_offset;
+
+	/* wrap around ? 2*size because of "double area" */
+	if (avail_data < 0)
+		avail_data += 2 * ring_buffer->data_buffer_size;
+
+	return avail_data;
+}
+
+/**
+ * \brief Enable per-LL-cycle pacing for a direct DP -> LL ring_buffer.
+ * \param[in,out] ring_buffer Ring buffer bound directly between a DP producer and LL consumer.
+ */
+static inline void ring_buffer_enable_ll_pacing(struct ring_buffer *ring_buffer)
+{
+	ring_buffer->ll_paced = true;
+	ring_buffer->ll_cycle_avail = 0;
+}
+
+/**
+ * \brief Refresh the per-LL-cycle consumer byte budget on a direct DP -> LL ring_buffer.
+ * \param[in,out] ring_buffer Ring buffer to update.
+ * \param[in] limit Maximum newly produced bytes to expose this LL tick (0 holds data).
+ */
+static inline void ring_buffer_ll_cycle_allow(struct ring_buffer *ring_buffer, size_t limit)
+{
+	size_t true_avail;
+	size_t unexposed;
+	size_t add;
+	size_t max_budget;
+
+	if (!ring_buffer->ll_paced)
+		return;
+
+	if (!limit) {
+		ring_buffer->ll_cycle_avail = 0;
+		return;
+	}
+
+	/*
+	 * Expose up to `limit` (1x downstream IBS) newly produced bytes per LL
+	 * tick, capped at 2x `limit` to match the legacy 2*IBS shadow buffer
+	 * (supporting fractional-rate periods such as 44.1 kHz without banking
+	 * phantom budget while empty or releasing unbounded multi-period DP bursts).
+	 */
+	true_avail = ring_buffer_data_available(ring_buffer);
+	unexposed = true_avail > ring_buffer->ll_cycle_avail ?
+		    true_avail - ring_buffer->ll_cycle_avail : 0;
+	add = MIN(unexposed, limit);
+	max_budget = limit > SIZE_MAX / 2 ? SIZE_MAX : 2 * limit;
+	ring_buffer->ll_cycle_avail = MIN(ring_buffer->ll_cycle_avail + add, max_budget);
+}
 
 /**
  * \brief Create and allocate a lockless async circular ring buffer from an explicit alloc context.

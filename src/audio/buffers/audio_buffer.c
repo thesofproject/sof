@@ -15,6 +15,9 @@
 #include <sof/audio/component.h>
 #include <module/module/base.h>
 #include <sof/audio/audio_buffer.h>
+#if CONFIG_PIPELINE_2_0
+#include <sof/audio/ring_buffer.h>
+#endif
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
 #include <sof/audio/sink_source_utils.h>
@@ -24,16 +27,11 @@
 int audio_buffer_attach_secondary_buffer(struct sof_audio_buffer *buffer, bool at_input,
 					 struct sof_audio_buffer *secondary_buffer)
 {
-#ifdef CONFIG_DP_TO_DP_BIND
-	/* check per-side: allow attaching on both sides (needed for DP-to-DP) */
+	/* check per-side: allow attaching the same secondary buffer on both sides */
 	if (at_input && buffer->secondary_buffer_sink)
 		return -EINVAL;
 	if (!at_input && buffer->secondary_buffer_source)
 		return -EINVAL;
-#else
-	if (buffer->secondary_buffer_sink || buffer->secondary_buffer_source)
-		return -EINVAL;
-#endif
 
 	/* secondary buffer must share audio params with the primary buffer */
 	secondary_buffer->audio_stream_params = buffer->audio_stream_params;
@@ -56,18 +54,24 @@ int audio_buffer_sync_secondary_buffer(struct sof_audio_buffer *buffer, size_t l
 	struct sof_source *data_src;
 	struct sof_sink *data_dst;
 
-#ifdef CONFIG_DP_TO_DP_BIND
 	if (buffer->secondary_buffer_sink &&
 	    buffer->secondary_buffer_sink == buffer->secondary_buffer_source) {
 		/*
-		 * DP-to-DP case: a single shared ring_buffer is attached on both sides.
-		 * The source DP writes directly to the ring_buffer sink API, and the
-		 * sink DP reads directly from the ring_buffer source API.
-		 * No copying is needed during the LL cycle.
+		 * Direct shared ring_buffer (DP-to-DP or direct LL <-> DP):
+		 * the producer writes directly to the ring_buffer sink API and
+		 * the consumer reads directly from the ring_buffer source API.
+		 * No copying is needed during the LL cycle; for direct DP -> LL
+		 * edges, simply refresh the consumer's per-LL-cycle byte budget.
 		 */
+		if (buffer->secondary_buffer_sink->buffer_type == BUFFER_TYPE_RING_BUFFER) {
+			struct ring_buffer *rb =
+				container_of(buffer->secondary_buffer_sink,
+					     struct ring_buffer, audio_buffer);
+
+			ring_buffer_ll_cycle_allow(rb, limit);
+		}
 		return 0;
 	}
-#endif
 
 	if (buffer->secondary_buffer_sink) {
 		/*
@@ -124,12 +128,8 @@ void audio_buffer_free(struct sof_audio_buffer *buffer)
 	}
 #if CONFIG_PIPELINE_2_0
 	audio_buffer_free(buffer->secondary_buffer_sink);
-#ifdef CONFIG_DP_TO_DP_BIND
 	if (buffer->secondary_buffer_source != buffer->secondary_buffer_sink)
 		audio_buffer_free(buffer->secondary_buffer_source);
-#else
-	audio_buffer_free(buffer->secondary_buffer_source);
-#endif
 #endif /* CONFIG_PIPELINE_2_0 */
 	/* "virtual destructor": free the buffer internals and buffer memory */
 	buffer->ops->free(buffer);

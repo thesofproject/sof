@@ -184,6 +184,8 @@ static int aria_prepare(struct processing_module *mod,
 	struct aria_data *cd = module_get_private_data(mod);
 	struct comp_buffer *src_buf, *snk_buf;
 	size_t frame_bytes;
+	size_t src_buf_size;
+	size_t snk_buf_size;
 
 	LOG_INF_COMP(dev, "entry");
 
@@ -211,11 +213,33 @@ static int aria_prepare(struct processing_module *mod,
 	frame_bytes = source_get_frame_bytes(sources[0]);
 	src_buf = comp_dev_get_first_data_producer(dev);
 	snk_buf = comp_dev_get_first_data_consumer(dev);
-	if (!src_buf || !snk_buf || !frame_bytes ||
-	    audio_stream_get_size(&src_buf->stream) % frame_bytes ||
-	    audio_stream_get_size(&snk_buf->stream) % frame_bytes) {
+	if (!src_buf || !snk_buf || !frame_bytes) {
 		LOG_ERR_COMP(dev, "source and sink buffers must hold whole %zu byte frames",
-			 frame_bytes);
+			     frame_bytes);
+		return -EINVAL;
+	}
+
+	src_buf_size = audio_stream_get_size(&src_buf->stream);
+	if (!src_buf_size) {
+		const void *ptr, *start;
+
+		if (source_get_data(sources[0], 0, &ptr, &start, &src_buf_size) == 0)
+			source_release_data(sources[0], 0);
+	}
+
+	snk_buf_size = audio_stream_get_size(&snk_buf->stream);
+	if (!snk_buf_size) {
+		void *ptr, *start;
+
+		if (sink_get_buffer(sinks[0], 0, &ptr, &start, &snk_buf_size) == 0)
+			sink_commit_buffer(sinks[0], 0);
+	}
+
+	if (!src_buf_size || !snk_buf_size ||
+	    src_buf_size % frame_bytes ||
+	    snk_buf_size % frame_bytes) {
+		LOG_ERR_COMP(dev, "source and sink buffers must hold whole %zu byte frames",
+			     frame_bytes);
 		return -EINVAL;
 	}
 
