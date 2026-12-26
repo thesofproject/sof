@@ -13,7 +13,8 @@
 #ifndef __SOF_AUDIO_MODULE_GENERIC__
 #define __SOF_AUDIO_MODULE_GENERIC__
 
-#include <rtos/mutex.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/mutex.h>
 #include <sof/objpool.h>
 #include <sof/ut.h>
 #include <sof/audio/component.h>

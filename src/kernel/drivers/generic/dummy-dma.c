@@ -27,14 +27,14 @@
 
 #include <zephyr/sys/atomic.h>
 #include <sof/audio/component.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/notifier.h>
 #include <sof/lib/uuid.h>
 #include <sof/kernel/platform.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/string.h>
 #include <zephyr/logging/log.h>
 #include <sys/types.h>

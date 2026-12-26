@@ -14,7 +14,7 @@
 #include <rtos/interrupt.h>
 #include <sof/ipc/msg.h>
 #include <rtos/interrupt.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <rtos/init.h>

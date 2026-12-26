@@ -9,7 +9,7 @@
 #include <rtos/interrupt.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/kernel/drivers/mu.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <sof/fw-ready-metadata.h>
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>

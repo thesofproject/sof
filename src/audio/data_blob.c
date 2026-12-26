@@ -7,7 +7,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <rtos/sof.h>
 #include <rtos/alloc.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <ipc/topology.h>
 #include <ipc/control.h>
 #include <sof/audio/component.h>

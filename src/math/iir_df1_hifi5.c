@@ -12,7 +12,7 @@
 #include <user/eq.h>
 #include <sof/common.h>
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 
 #if SOF_USE_MIN_HIFI(5, FILTER)
 

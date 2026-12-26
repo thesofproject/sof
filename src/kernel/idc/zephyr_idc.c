@@ -30,7 +30,7 @@
 #include <sof/ipc/common.h>
 #include <sof/schedule/edf_schedule.h>
 #include <rtos/alloc.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <ipc/topology.h>
 #include <zephyr/logging/log.h>
 #include <sof/lib/uuid.h>

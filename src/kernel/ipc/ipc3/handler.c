@@ -32,7 +32,7 @@
 #include <sof/list.h>
 #include <sof/kernel/platform.h>
 #include <rtos/string.h>
-#include <rtos/string_macro.h>
+#include <zephyr/toolchain/common.h>
 #include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/dai.h>

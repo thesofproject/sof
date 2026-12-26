@@ -13,7 +13,7 @@
 #include <sof/lib/dma.h>
 #include <sof/lib/memory.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 
 extern struct dma_ops acp_dma_ops;
 extern struct dma_ops acp_dmic_dma_ops;

@@ -38,7 +38,7 @@ This will also mean
 will become
 
 ```c
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 ```
 
 and will allow easier visualisation of where and why RTOS headers are being used.

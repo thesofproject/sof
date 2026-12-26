@@ -12,7 +12,7 @@
 #include <sof/ipc/msg.h>
 #include <sof/list.h>
 #include <sof/lib/mailbox.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/string.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>

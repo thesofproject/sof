@@ -18,7 +18,7 @@
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
 #include <sof/schedule/ll_schedule_domain.h> /* zephyr_ll_karea_alloc() */
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <user/trace.h>

@@ -13,7 +13,6 @@
 #include <sof/ut.h>
 
 #ifndef __ZEPHYR__
-#include <rtos/mutex.h>
 #endif
 
 static const struct comp_driver comp_smart_amp;

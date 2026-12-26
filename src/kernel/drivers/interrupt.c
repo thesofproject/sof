@@ -13,7 +13,7 @@
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <errno.h>

@@ -7,7 +7,7 @@
 //         Keyon Jie <yang.jie@linux.intel.com>
 //         Shriram Shastry <malladi.sastry@linux.intel.com>
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/audio/format.h>
 #include <sof/math/trig.h>
 #include <sof/math/cordic.h>

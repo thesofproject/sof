@@ -42,7 +42,7 @@
 #include <sof/schedule/twb_schedule.h>
 #include <sof/schedule/schedule.h>
 #include <rtos/task.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <ipc/header.h>
 #include <sof/ipc/msg.h>
 #include <ipc4/notification.h>

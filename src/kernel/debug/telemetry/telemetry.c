@@ -22,7 +22,7 @@
 #include <sof/list.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <rtos/cache.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 
 #include "../../../audio/copier/host_copier.h"
 

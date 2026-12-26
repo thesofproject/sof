@@ -12,7 +12,7 @@
 #include <sof/audio/data_blob.h>
 #include <module/module/base.h>
 #include <zephyr/logging/log.h>
-#include <rtos/string_macro.h>
+#include <zephyr/toolchain/common.h>
 #include <sof/lib/uuid.h>
 #include <sof/common.h>
 #include <ipc/topology.h>

@@ -2,7 +2,7 @@
 //
 // Copyright(c) 2024 Intel Corporation.
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/logging/log.h>
 #include <user/trace.h>

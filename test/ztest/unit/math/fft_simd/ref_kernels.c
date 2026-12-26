@@ -11,7 +11,7 @@
 #include <sof/audio/format.h>
 #include <sof/math/fft.h>
 #include <sof/math/exp_fcn.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 
 #undef FFT_ARM
 #undef FFT_RISCV

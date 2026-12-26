@@ -18,7 +18,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <sof/list.h>
 #include <rtos/cache.h>
 #include <sof/lib/cpu.h>

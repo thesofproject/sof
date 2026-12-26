@@ -8,7 +8,7 @@
 #include <soc.h>
 #include <adsp_debug_window.h>
 #include <sof/common.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <zephyr/logging/log.h>
 
 #include <user/debug_stream_text_msg.h>

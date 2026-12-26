@@ -21,8 +21,8 @@
 #include <sof/lib/vregion.h>
 #include <sof/list.h>
 #include <sof/schedule/dp_schedule.h>
-#include <rtos/spinlock.h>
-#include <rtos/symbol.h>
+#include <zephyr/spinlock.h>
+#include <zephyr/llext/symbol.h>
 #include <ipc/topology.h>
 #include <errno.h>
 #include <stddef.h>

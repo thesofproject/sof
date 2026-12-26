@@ -14,7 +14,7 @@
 #include <user/fir.h>
 #include <xtensa/config/defs.h>
 #include <xtensa/tie/xt_hifi2.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>

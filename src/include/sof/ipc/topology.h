@@ -16,7 +16,7 @@
 #include <sof/list.h>
 #include <rtos/task.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
 #include <sof/ipc/common.h>
 #include <stdbool.h>

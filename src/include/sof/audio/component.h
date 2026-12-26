@@ -20,7 +20,8 @@
 #include <sof/audio/format.h>
 #include <sof/audio/pipeline.h>
 #include <sof/debug/telemetry/telemetry.h>
-#include <rtos/mutex.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/mutex.h>
 #include <rtos/userspace_data.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>

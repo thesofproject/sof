@@ -20,7 +20,7 @@
 #include <sof/lib/pm_runtime.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/component_ext.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <rtos/wait.h>
 #include <rtos/clk.h>
 #if CONFIG_IPC_MAJOR_4

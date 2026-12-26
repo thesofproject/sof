@@ -106,7 +106,7 @@
 
 #if !defined(__ASSEMBLER__)
 
-#include <rtos/string_macro.h>
+#include <zephyr/toolchain/common.h>
 #include <sof/compiler_attributes.h>
 #include <stddef.h>
 

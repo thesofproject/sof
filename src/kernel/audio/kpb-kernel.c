@@ -15,7 +15,7 @@
  * locking against the KPB processing.
  */
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/audio/component.h>
 #include <sof/audio/kpb.h>
 #include <sof/lib/cpu.h>

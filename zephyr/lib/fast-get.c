@@ -22,8 +22,8 @@
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <rtos/kernel.h>
-#include <rtos/spinlock.h>
-#include <rtos/symbol.h>
+#include <zephyr/spinlock.h>
+#include <zephyr/llext/symbol.h>
 #include <ipc/topology.h>
 
 #include <zephyr/logging/log.h>

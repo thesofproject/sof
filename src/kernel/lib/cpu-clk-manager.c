@@ -4,7 +4,7 @@
 //
 // Author: Krzysztof Frydryk <frydryk.krzysztof@intel.com>
 
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/sof.h>
 #include <stdint.h>
 #include <sof/lib/cpu-clk-manager.h>

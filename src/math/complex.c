@@ -5,7 +5,7 @@
 // Author: Seppo Ingalsuo <seppo.ingalsuo@linux.intel.com>
 //
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/audio/format.h>
 #include <sof/math/icomplex32.h>
 #include <sof/math/sqrt.h>

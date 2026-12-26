@@ -18,7 +18,7 @@
 #include <sof/list.h>
 #include <rtos/task.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <ipc/topology.h>
 #include <zephyr/logging/log.h>
 #include <errno.h>

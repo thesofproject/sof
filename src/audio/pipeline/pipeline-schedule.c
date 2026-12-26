@@ -16,7 +16,7 @@
 #include <sof/schedule/schedule.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <rtos/task.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/string.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>

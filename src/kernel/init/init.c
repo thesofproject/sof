@@ -25,8 +25,8 @@
 #include <rtos/sof.h>
 #include <zephyr/logging/log.h>
 #include <sof/kernel/rtos/idc.h>
-#include <rtos/string_macro.h>
-#include <rtos/symbol.h>
+#include <zephyr/toolchain/common.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/schedule/schedule.h>
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/dp_schedule.h>

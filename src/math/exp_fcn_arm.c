@@ -5,7 +5,7 @@
 #include <sof/audio/format.h>
 #include <sof/math/exp_fcn.h>
 #include <sof/math/numbers.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/common.h>
 #include <stdint.h>
 

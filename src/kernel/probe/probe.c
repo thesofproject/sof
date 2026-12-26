@@ -18,11 +18,11 @@
 #include <sof/lib/uuid.h>
 #include <sof/ipc/topology.h>
 #include <sof/kernel/ipc/driver.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/schedule.h>
 #include <rtos/task.h>
-#include <rtos/string_macro.h>
+#include <zephyr/toolchain/common.h>
 #include <ipc4/gateway.h>
 #if CONFIG_IPC_MAJOR_4
 #include <sof/audio/module_adapter/module/generic.h>

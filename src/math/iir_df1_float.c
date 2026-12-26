@@ -11,7 +11,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 
 size_t iir_delay_size_df1_float(struct sof_eq_iir_header *config)
 {

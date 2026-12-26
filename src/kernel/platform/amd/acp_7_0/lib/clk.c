@@ -17,7 +17,7 @@
 #include <rtos/bit.h>
 #include <sof/kernel/drivers/acp_dai_dma.h>
 #include <rtos/interrupt.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
@@ -26,7 +26,7 @@
 #include <sof/lib/pm_runtime.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/schedule.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <sof/math/numbers.h>
 #include <zephyr/logging/log.h>
 #include <ipc/topology.h>

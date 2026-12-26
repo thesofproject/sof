@@ -11,7 +11,7 @@
 #include <sof/math/iir_df1.h>
 #include <user/eq.h>
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 
 #if SOF_USE_HIFI(NONE, FILTER)
 

@@ -18,7 +18,7 @@
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/schedule/ll_schedule_domain.h> /* for zephyr_ll_user_heap() */
 #include <zephyr/logging/log.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <rtos/wait.h>
 
 #define SHARED_BUFFER_HEAP_MEM_SIZE	0

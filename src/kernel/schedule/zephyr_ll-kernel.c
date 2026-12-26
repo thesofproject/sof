@@ -5,8 +5,8 @@
 // Author: Guennadi Liakhovetski <guennadi.liakhovetski@linux.intel.com>
 
 #include <sof/list.h>
-#include <rtos/spinlock.h>
-#include <rtos/symbol.h>
+#include <zephyr/spinlock.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/audio/component.h>
 #include <rtos/interrupt.h>
 #include <sof/lib/memory.h>

@@ -22,7 +22,7 @@
 #include <sof/ut.h>
 #include <sof/schedule/dp_schedule.h>
 #include <module/module/interface.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <ipc4/base_fw.h>
 #include <limits.h>
 #include <stdint.h>

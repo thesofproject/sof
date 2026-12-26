@@ -23,7 +23,7 @@
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/schedule.h>
 #include <rtos/task.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <ipc/header.h>
 #include <ipc/topology.h>
 #include <errno.h>

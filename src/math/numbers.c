@@ -12,7 +12,7 @@
 
 #include <sof/audio/format.h>
 #include <sof/math/numbers.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <stdint.h>
 
 /* see numbers.h */

@@ -21,7 +21,7 @@
 #include <sof/lib/dma.h>
 #include <sof/list.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
 #include <sof/ipc/topology.h>
 #include <sof/audio/pcm_converter.h>

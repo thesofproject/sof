@@ -22,8 +22,8 @@
 #include <sof/list.h>
 #include <sof/schedule/ll_schedule.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
-#include <rtos/symbol.h>
+#include <zephyr/spinlock.h>
+#include <zephyr/llext/symbol.h>
 #include <ipc/dai.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>

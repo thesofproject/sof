@@ -6,7 +6,7 @@
 //
 //
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/math/sqrt.h>
 
 #define SQRT_WRAP_SCHAR_BITS 0xFF

@@ -182,8 +182,6 @@
  *   <td><b>RTOS Abstraction Layer (RAL)</b></td>
  *   <td>@ref rtos_api</td>
  *   <td>
- *     - @ref zephyr/include/rtos/spinlock.h "rtos/spinlock.h"<br/>
- *     - @ref zephyr/include/rtos/mutex.h "rtos/mutex.h"<br/>
  *     - @ref zephyr/include/rtos/wait.h "rtos/wait.h"<br/>
  *     - @ref zephyr/include/rtos/clk.h "rtos/clk.h"<br/>
  *     - @ref zephyr/include/rtos/cache.h "rtos/cache.h"<br/>

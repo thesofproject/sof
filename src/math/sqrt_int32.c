@@ -6,7 +6,7 @@
 //
 
 #include <sof/math/sqrt.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <stdint.h>
 
 /* Lookup table for square root for initial value in iteration,

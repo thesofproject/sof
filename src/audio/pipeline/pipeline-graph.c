@@ -16,13 +16,13 @@
 #include <sof/schedule/ll_schedule.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/vregion.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <rtos/alloc.h>
 #include <sof/lib/uuid.h>
 #include <sof/compiler_attributes.h>
 #include <sof/list.h>
 #include <sof/lib/mailbox.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/string.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>

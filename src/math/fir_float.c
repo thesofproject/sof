@@ -9,7 +9,7 @@
 #include <sof/math/fir_config.h>
 #include <sof/math/fir_float.h>
 #include <sof/math/numbers.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>

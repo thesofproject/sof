@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <errno.h>
 #include <assert.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 
 /*
  * Stubs that are needed for linkage of some applications or libraries

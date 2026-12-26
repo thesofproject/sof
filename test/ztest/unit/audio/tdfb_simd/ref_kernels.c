@@ -10,7 +10,7 @@
 #include <sof/common.h>
 #include <sof/audio/audio_stream.h>
 #include <sof/math/fir_generic.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include "tdfb.h"
 #include "tdfb_comp.h"
 

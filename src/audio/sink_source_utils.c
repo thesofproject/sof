@@ -9,7 +9,7 @@
 #include <sof/common.h>
 #include <rtos/panic.h>
 #include <rtos/string.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/math/numbers.h>
 #include <limits.h>
 

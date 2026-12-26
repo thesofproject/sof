@@ -11,7 +11,7 @@
 #define DAX_H
 
 #include <zephyr/sys/atomic.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <dax_inf.h>
 
