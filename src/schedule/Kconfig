@@ -105,13 +105,13 @@ config ZEPHYR_DP_SCHEDULER_MIN_STACK_SIZE
 config DP_TO_DP_BIND
 	bool "Support DP to DP component binding"
 	default y
-	depends on ZEPHYR_DP_SCHEDULER && !SOF_USERSPACE_APPLICATION
+	depends on ZEPHYR_DP_SCHEDULER
 	help
 	  Enable binding between two Data Processing (DP) scheduled components.
 	  This allows connecting DP modules together (e.g. DP source to DP sink)
-	  via a shared secondary ring buffer. Disabled when
-	  SOF_USERSPACE_APPLICATION is enabled because each user-mode DP module
-	  runs in its own isolated memory domain.
+	  via a shared secondary ring buffer. When SOF_USERSPACE_APPLICATION is
+	  enabled, the shared ring buffer is placed in a dedicated virtual
+	  region mapped into both DP modules' memory domains.
 
 config CROSS_CORE_STREAM
 	bool "Enable cross-core connected pipelines"
