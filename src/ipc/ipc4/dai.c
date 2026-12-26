@@ -34,7 +34,7 @@
 #include "../audio/copier/copier.h"
 #include "../audio/copier/dai_copier.h"
 
-LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_DECLARE(ipc_user, CONFIG_SOF_LOG_LEVEL);
 
 static APP_SYSUSER_BSS SYS_MUTEX_DEFINE(llp_reading_slots_lock);
 

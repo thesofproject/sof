@@ -33,7 +33,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_REGISTER(ipc_user, CONFIG_SOF_LOG_LEVEL);
 
 __cold static bool valid_ipc_buffer_desc(const struct sof_ipc_buffer *desc)
 {

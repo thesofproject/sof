@@ -55,7 +55,7 @@
  * src/kernel/ipc/ipc4/handler-user-kernel.c
  */
 
-LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_DECLARE(ipc_user, CONFIG_SOF_LOG_LEVEL);
 
 static inline const struct ipc4_pipeline_set_state_data *ipc4_get_pipeline_data(void)
 {

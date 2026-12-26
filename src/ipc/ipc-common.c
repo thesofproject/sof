@@ -46,7 +46,7 @@
 
 /* The IPC code that runs in kernel mode is in src/kernel/ipc/ipc-common-kernel.c */
 
-LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_DECLARE(ipc_user, CONFIG_SOF_LOG_LEVEL);
 
 struct ipc_msg *ipc_msg_w_ext_init(struct k_heap *heap, uint32_t header,
 				   uint32_t extension, uint32_t size)
