@@ -47,7 +47,7 @@ static void secondary_init(void *arg)
 }
 
 #if CONFIG_ZEPHYR_NATIVE_DRIVERS
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <rtos/wait.h>
 
 LOG_MODULE_DECLARE(zephyr, CONFIG_SOF_LOG_LEVEL);

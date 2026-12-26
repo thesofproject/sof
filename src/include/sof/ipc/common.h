@@ -35,13 +35,10 @@ struct ipc4_message_request;
 #define IPC_TAIL_IS_SIZE_INVALID(object)					\
 	((object).comp.hdr.size + (object).comp.ext_data_length < sizeof(object))
 
-/* ipc trace context, used by multiple units */
-extern struct tr_ctx ipc_tr;
-
 /* convenience error trace for mismatched internal structures */
 #define IPC_SIZE_ERROR_TRACE(ctx, object)		\
-	tr_err(ctx, "ipc: size %d expected %zu",	\
-	       (object).hdr.size, sizeof(object))
+	LOG_ERR("ipc: size %d expected %zu",		\
+		(object).hdr.size, sizeof(object))
 
 /* Returns pipeline source component */
 #define ipc_get_ppl_src_comp(ipc, ppl_id) \

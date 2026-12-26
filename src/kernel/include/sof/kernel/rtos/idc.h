@@ -15,7 +15,7 @@
 #define __ZEPHYR_RTOS_IDC_H__
 
 #include <rtos/task.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <stdint.h>
 #include <rtos/cache.h>

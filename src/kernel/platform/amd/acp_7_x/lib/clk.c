@@ -31,7 +31,7 @@
 #include <sof/schedule/schedule.h>
 #include <rtos/spinlock.h>
 #include <sof/math/numbers.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <user/trace.h>
 #include <errno.h>

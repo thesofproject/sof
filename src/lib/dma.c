@@ -16,7 +16,7 @@
 #include <rtos/cache.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/uuid.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <user/trace.h>
 #include <errno.h>

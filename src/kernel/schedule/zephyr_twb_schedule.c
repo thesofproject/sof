@@ -13,7 +13,7 @@
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/twb_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <rtos/wait.h>
 #include <rtos/interrupt.h>
 #include <zephyr/init.h>

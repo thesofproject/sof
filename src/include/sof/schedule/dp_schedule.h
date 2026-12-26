@@ -30,7 +30,7 @@
 #define __SOF_SCHEDULE_DP_SCHEDULE_H__
 
 #include <rtos/task.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <errno.h>
 #include <stdint.h>

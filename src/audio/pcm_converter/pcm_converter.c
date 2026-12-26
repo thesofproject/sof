@@ -13,6 +13,7 @@
 #include <sof/compiler_attributes.h>
 #include <sof/audio/audio_stream.h>
 #include <sof/audio/pcm_converter.h>
+#include <sof/common.h>
 #include <rtos/panic.h>
 
 int pcm_convert_as_linear(const struct cir_buf_source *source, size_t s_size_in,

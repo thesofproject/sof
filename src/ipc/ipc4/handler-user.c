@@ -21,7 +21,7 @@
 #include <sof/lib/mailbox.h>
 #include <sof/math/numbers.h>
 #include <sof/tlv.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc4/error_status.h>
 #include <ipc/header.h>
 #include <ipc4/module.h>

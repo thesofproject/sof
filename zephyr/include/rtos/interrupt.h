@@ -18,7 +18,7 @@
 #include <zephyr/kernel.h>
 #include <stdint.h>
 
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 
 
 static inline int interrupt_register(uint32_t irq, void(*handler)(void *arg), void *arg)

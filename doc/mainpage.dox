@@ -216,7 +216,6 @@
  *   <td>@ref probe_api</td>
  *   <td>
  *     - @ref src/include/sof/probe/probe.h "sof/probe/probe.h"<br/>
- *     - @ref src/include/sof/trace/trace.h "sof/trace/trace.h"<br/>
  *     - @ref src/include/sof/debug/telemetry/telemetry.h "sof/debug/telemetry/telemetry.h"<br/>
  *     - @ref src/include/sof/debug/telemetry/performance_monitor.h "performance_monitor.h"
  *   </td>

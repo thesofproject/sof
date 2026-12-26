@@ -7,7 +7,7 @@
 #include <sof/compiler_attributes.h>
 #include <sof/samples/audio/smart_amp_test.h>
 #include <sof/audio/ipc-config.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ipc/msg.h>
 #include <rtos/init.h>
 #include <sof/ut.h>
@@ -23,8 +23,6 @@ LOG_MODULE_REGISTER(smart_amp_test, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(smart_amp_test);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(smart_amp_test_comp_tr, SOF_UUID(smart_amp_test_uuid),
-	       LOG_LEVEL_INFO);
 
 typedef int(*smart_amp_proc)(struct comp_dev *dev,
 			     const struct audio_stream *source,

@@ -9,7 +9,7 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/uuid.h>
 #include <rtos/spinlock.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <ipc/dai.h>
 #include <user/trace.h>
