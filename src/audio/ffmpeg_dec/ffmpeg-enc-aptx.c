@@ -34,7 +34,7 @@ static int ffmpeg_enc_aptx_validate_params(struct processing_module *mod,
 	    codec_params->format != SND_AUDIOSTREAMFORMAT_RAW &&
 	    codec_params->format != 2 &&
 	    codec_params->format != 10) {
-		comp_err(dev, "unsupported aptX stream format 0x%x",
+		LOG_ERR_COMP(dev, "unsupported aptX stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;
 	}
@@ -56,7 +56,7 @@ static int ffmpeg_enc_aptx_init(struct processing_module *mod, struct ffmpeg_enc
 		   AV_CODEC_ID_APTX_HD : AV_CODEC_ID_APTX;
 	aptx->codec = avcodec_find_encoder(codec_id);
 	if (!aptx->codec) {
-		comp_err(dev, "libavcodec %s encoder not found", e->codec_ops->name);
+		LOG_ERR_COMP(dev, "libavcodec %s encoder not found", e->codec_ops->name);
 		mod_free(mod, aptx);
 		return -ENODEV;
 	}
@@ -87,7 +87,7 @@ static int ffmpeg_enc_aptx_configure(struct processing_module *mod, struct ffmpe
 	int ret;
 
 	if (cd->out_channels != 2) {
-		comp_err(dev, "aptX requires 2 (stereo) channels, got %u", cd->out_channels);
+		LOG_ERR_COMP(dev, "aptX requires 2 (stereo) channels, got %u", cd->out_channels);
 		return -EINVAL;
 	}
 
@@ -106,7 +106,7 @@ static int ffmpeg_enc_aptx_configure(struct processing_module *mod, struct ffmpe
 
 	ret = avcodec_open2(aptx->avctx, aptx->codec, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_open2 (aptX encoder) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_open2 (aptX encoder) failed %d", ret);
 		return -EIO;
 	}
 
@@ -138,7 +138,7 @@ static int ffmpeg_enc_aptx_encode_frame(struct processing_module *mod, struct ff
 	ret = avcodec_send_frame(aptx->avctx, aptx->frame);
 	av_frame_unref(aptx->frame);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_send_frame (aptX) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_send_frame (aptX) failed %d", ret);
 		return -EIO;
 	}
 
@@ -147,7 +147,7 @@ static int ffmpeg_enc_aptx_encode_frame(struct processing_module *mod, struct ff
 		if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
 			break;
 		if (ret < 0) {
-			comp_err(dev, "avcodec_receive_packet (aptX) failed %d", ret);
+			LOG_ERR_COMP(dev, "avcodec_receive_packet (aptX) failed %d", ret);
 			return -EIO;
 		}
 		if (aptx->pkt->size > 0)

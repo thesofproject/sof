@@ -96,7 +96,7 @@ static int ffmpeg_dec_flac_skip_container(struct processing_module *mod,
 
 			if (!cd->extradata_size) {
 				ffmpeg_dec_store_extradata(mod, &cd->in_buf[4], 34);
-				comp_info(dev, "dynamically extracted 34-byte FLAC STREAMINFO");
+				LOG_INF_COMP(dev, "dynamically extracted 34-byte FLAC STREAMINFO");
 			}
 			source_drop_data(src, 38);
 			if (is_last) {
@@ -134,7 +134,7 @@ static int ffmpeg_dec_flac_skip_container(struct processing_module *mod,
 
 	/* Step 4: Check for the 4-byte "fLaC" container marker */
 	if (memcmp(cd->in_buf, "fLaC", 4) == 0) {
-		comp_info(dev, "FLAC marker detected, consuming container header");
+		LOG_INF_COMP(dev, "FLAC marker detected, consuming container header");
 		source_drop_data(src, 4);
 		cd->flac_parsing_meta = true;
 		return ffmpeg_dec_flac_skip_container(mod, src);

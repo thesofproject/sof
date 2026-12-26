@@ -41,7 +41,7 @@ __cold static int stft_process_init(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_alloc(mod, sizeof(*cd));
 	if (!cd)
@@ -132,19 +132,19 @@ static int stft_process_prepare(struct processing_module *mod,
 	enum sof_ipc_frame source_format;
 	int ret;
 
-	comp_dbg(dev, "prepare");
+	LOG_DBG_COMP(dev, "prepare");
 
 	/* The processing example in this component supports one input and one
 	 * output. Generally there can be more.
 	 */
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "Only one source and one sink is supported.");
+		LOG_ERR_COMP(dev, "Only one source and one sink is supported.");
 		return -EINVAL;
 	}
 
 	/* Initialize STFT, max_frames is set to dev->frames + 4 */
 	if (!cd->config) {
-		comp_err(dev, "Can't prepare without bytes control configuration.");
+		LOG_ERR_COMP(dev, "Can't prepare without bytes control configuration.");
 		return -EINVAL;
 	}
 
@@ -157,13 +157,13 @@ static int stft_process_prepare(struct processing_module *mod,
 	ret = stft_process_setup(mod, cd->max_frames, source_get_rate(sources[0]),
 				 source_get_channels(sources[0]));
 	if (ret < 0) {
-		comp_err(dev, "setup failed.");
+		LOG_ERR_COMP(dev, "setup failed.");
 		return ret;
 	}
 
 	cd->stft_process_func = stft_process_find_proc_func(source_format);
 	if (!cd->stft_process_func) {
-		comp_err(dev, "No processing function found for format %d.",
+		LOG_ERR_COMP(dev, "No processing function found for format %d.",
 			 source_format);
 		return -EINVAL;
 	}
@@ -184,7 +184,7 @@ static int stft_process_reset(struct processing_module *mod)
 {
 	struct stft_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "reset");
+	LOG_DBG_COMP(mod->dev, "reset");
 
 	stft_process_free_buffers(mod);
 	memset(cd, 0, sizeof(*cd));
@@ -208,7 +208,7 @@ __cold static int stft_process_free(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_dbg(mod->dev, "free");
+	LOG_DBG_COMP(mod->dev, "free");
 	mod_free(mod, cd);
 
 #if STFT_DEBUG
@@ -248,7 +248,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(stft_process_tr, SOF_UUID(stft_process_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(stft_process_interface, stft_process_uuid, stft_process_tr);
 SOF_MODULE_INIT(stft_process, sys_comp_module_stft_process_interface_init);
 

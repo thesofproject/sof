@@ -24,7 +24,7 @@
 #include <sof/math/iir_df1.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>

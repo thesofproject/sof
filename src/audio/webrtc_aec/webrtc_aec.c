@@ -428,7 +428,7 @@ static int webrtc_aec_config_check(struct processing_module *mod,
 		r = &webrtc_aec_config_ranges[i];
 		val = *(const int32_t *)((const uint8_t *)cfg + r->offset);
 		if (val < r->min || val > r->max) {
-			comp_err(mod->dev, "webrtc_aec: config %s %d not in %d - %d",
+			LOG_ERR_COMP(mod->dev, "webrtc_aec: config %s %d not in %d - %d",
 				 r->name, val, r->min, r->max);
 			return -EINVAL;
 		}
@@ -436,14 +436,14 @@ static int webrtc_aec_config_check(struct processing_module *mod,
 
 	if (cfg->aecm_filter_len_ms != 32 && cfg->aecm_filter_len_ms != 64 &&
 	    cfg->aecm_filter_len_ms != 128) {
-		comp_err(mod->dev, "webrtc_aec: config aecm_filter_len_ms %d not 32, 64 or 128",
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: config aecm_filter_len_ms %d not 32, 64 or 128",
 			 cfg->aecm_filter_len_ms);
 		return -EINVAL;
 	}
 
 	if (!IS_ENABLED(CONFIG_COMP_WEBRTC_AEC_STUB) && cfg->backend != WEBRTC_AEC_ID_AUTO &&
 	    !webrtc_aec_backend_by_id(cfg->backend)) {
-		comp_err(mod->dev, "webrtc_aec: config backend %d is not built",
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: config backend %d is not built",
 			 cfg->backend);
 		return -EINVAL;
 	}
@@ -469,7 +469,7 @@ static int webrtc_aec_config_set(struct processing_module *mod, const uint8_t *d
 	int ret;
 
 	if (!size || size > sizeof(cfg) || size % sizeof(int32_t)) {
-		comp_err(mod->dev, "webrtc_aec: invalid config size %zu, max %zu",
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: invalid config size %zu, max %zu",
 			 size, sizeof(cfg));
 		return -EINVAL;
 	}
@@ -481,7 +481,7 @@ static int webrtc_aec_config_set(struct processing_module *mod, const uint8_t *d
 		return ret;
 
 	cd->config = cfg;
-	comp_info(mod->dev, "webrtc_aec: config backend %d supp %d mic_delay %d, %s",
+	LOG_INF_COMP(mod->dev, "webrtc_aec: config backend %d supp %d mic_delay %d, %s",
 		  cfg.backend, cfg.suppression, cfg.mic_delay_ms,
 		  cd->configured ? "used at next stream start" : "updated");
 	return 0;
@@ -520,7 +520,7 @@ __cold static int webrtc_aec_init(struct processing_module *mod)
 	struct webrtc_aec_comp_data *cd;
 
 	assert_can_be_cold();
-	comp_info(dev, "webrtc_aec: init");
+	LOG_INF_COMP(dev, "webrtc_aec: init");
 
 	/* Buffers and backend state are allocated in prepare() for the formats. */
 	cd = mod_zalloc(mod, sizeof(*cd));
@@ -670,12 +670,12 @@ static int webrtc_aec_bufs_alloc(struct processing_module *mod, int period_frame
 	size = webrtc_aec_bufs_layout(cd, NULL);
 	cd->bufs = mod_zalloc(mod, size);
 	if (!cd->bufs) {
-		comp_err(mod->dev, "webrtc_aec: failed to allocate %zu bytes of buffers", size);
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: failed to allocate %zu bytes of buffers", size);
 		return -ENOMEM;
 	}
 
 	webrtc_aec_bufs_layout(cd, cd->bufs);
-	comp_info(mod->dev, "webrtc_aec: allocated %zu bytes of buffers", size);
+	LOG_INF_COMP(mod->dev, "webrtc_aec: allocated %zu bytes of buffers", size);
 	return 0;
 }
 
@@ -737,7 +737,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 	cd->downmix_ref = cd->config.downmix_ref;
 
 	if ((num_of_sources != 1 && num_of_sources != 2) || num_of_sinks != 1) {
-		comp_err(dev, "webrtc_aec: need 1 or 2 sources and 1 sink (got %d/%d)",
+		LOG_ERR_COMP(dev, "webrtc_aec: need 1 or 2 sources and 1 sink (got %d/%d)",
 			 num_of_sources, num_of_sinks);
 		return -EINVAL;
 	}
@@ -751,7 +751,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 	if (cd->ref_src >= 0) {
 		/* Pin 1 may come from a separate render pipeline; apply its IPC4 pin format. */
 		if (!mod->priv.cfg.input_pins || mod->priv.cfg.nb_input_pins < 2) {
-			comp_err(dev, "webrtc_aec: no reference pin format");
+			LOG_ERR_COMP(dev, "webrtc_aec: no reference pin format");
 			return -EINVAL;
 		}
 		ipc4_update_source_format(sources[cd->ref_src],
@@ -760,7 +760,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 		ref_rate = source_get_rate(sources[cd->ref_src]);
 		cd->ref_channels = source_get_channels(sources[cd->ref_src]);
 		if (mic_rate != ref_rate) {
-			comp_err(dev, "webrtc_aec: mic_rate %d != ref_rate %d", mic_rate, ref_rate);
+			LOG_ERR_COMP(dev, "webrtc_aec: mic_rate %d != ref_rate %d", mic_rate, ref_rate);
 			return -EINVAL;
 		}
 	} else {
@@ -770,7 +770,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 	}
 
 	if (cd->mic_in_channels <= 0 || cd->mic_in_channels > WEBRTC_AEC_CHANNELS_MAX) {
-		comp_err(dev, "webrtc_aec: invalid mic_channels %d (max %d)",
+		LOG_ERR_COMP(dev, "webrtc_aec: invalid mic_channels %d (max %d)",
 			 cd->mic_in_channels, WEBRTC_AEC_CHANNELS_MAX);
 		return -EINVAL;
 	}
@@ -784,12 +784,12 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 	cd->downmix_mic = cd->mic_in_channels > 1 && sink_get_channels(sinks[0]) == 1;
 	cd->mic_channels = cd->downmix_mic ? 1 : cd->mic_in_channels;
 	if (sink_get_channels(sinks[0]) != cd->mic_channels) {
-		comp_err(dev, "webrtc_aec: output channels %d do not match mic channels %d (input %d)",
+		LOG_ERR_COMP(dev, "webrtc_aec: output channels %d do not match mic channels %d (input %d)",
 			 sink_get_channels(sinks[0]), cd->mic_channels, cd->mic_in_channels);
 		return -EINVAL;
 	}
 	if (cd->ref_channels <= 0 || cd->ref_channels > WEBRTC_AEC_CHANNELS_MAX) {
-		comp_err(dev, "webrtc_aec: invalid ref_channels %d (max %d)",
+		LOG_ERR_COMP(dev, "webrtc_aec: invalid ref_channels %d (max %d)",
 			 cd->ref_channels, WEBRTC_AEC_CHANNELS_MAX);
 		return -EINVAL;
 	}
@@ -814,7 +814,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 		cd->resamp_mode = WEBRTC_AEC_RESAMP_NONE;
 		cd->frame_samples = (cd->proc_rate * 10) / 1000;
 	} else {
-		comp_err(dev, "webrtc_aec: unsupported pipeline rate %d (must be 48000, 32000, 16000, or 8000)",
+		LOG_ERR_COMP(dev, "webrtc_aec: unsupported pipeline rate %d (must be 48000, 32000, 16000, or 8000)",
 			 cd->rate);
 		return -EINVAL;
 	}
@@ -823,7 +823,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 	if ((mic_fmt != SOF_IPC_FRAME_S16_LE && mic_fmt != SOF_IPC_FRAME_S32_LE) ||
 	    (ref_fmt != SOF_IPC_FRAME_S16_LE && ref_fmt != SOF_IPC_FRAME_S32_LE) ||
 	    (out_fmt != SOF_IPC_FRAME_S16_LE && out_fmt != SOF_IPC_FRAME_S32_LE)) {
-		comp_err(dev, "webrtc_aec: unsupported format mic=%d ref=%d out=%d",
+		LOG_ERR_COMP(dev, "webrtc_aec: unsupported format mic=%d ref=%d out=%d",
 			 mic_fmt, ref_fmt, out_fmt);
 		return -EINVAL;
 	}
@@ -837,12 +837,12 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 	cd->out_frame_bytes = sink_get_frame_bytes(sinks[0]);
 
 	if (cd->frame_samples > WEBRTC_AEC_FRAME_SAMPLES_MAX) {
-		comp_err(dev, "webrtc_aec: frame_samples %d exceeds max %d",
+		LOG_ERR_COMP(dev, "webrtc_aec: frame_samples %d exceeds max %d",
 			 cd->frame_samples, WEBRTC_AEC_FRAME_SAMPLES_MAX);
 		return -EINVAL;
 	}
 
-	comp_info(dev, "webrtc_aec: mic_src=%d ref_src=%d rate=%d/%d mic_ch=%d (eff_mic=%d) ref_ch=%d (eff_ref=%d) frame=%d %s/%s->%s resamp=%d",
+	LOG_INF_COMP(dev, "webrtc_aec: mic_src=%d ref_src=%d rate=%d/%d mic_ch=%d (eff_mic=%d) ref_ch=%d (eff_ref=%d) frame=%d %s/%s->%s resamp=%d",
 		  cd->mic_src, cd->ref_src, cd->rate, cd->proc_rate,
 		  cd->mic_in_channels, cd->mic_channels, cd->ref_channels, cd->effective_ref_ch,
 		  cd->frame_samples, cd->mic_is_s32 ? "S32" : "S16",
@@ -851,7 +851,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 
 	cd->backend = webrtc_aec_select_backend(cd);
 	cd->delay_ms = webrtc_aec_config_delay(&cd->config, cd->backend->id);
-	comp_info(dev, "webrtc_aec: backend '%s' for %d reference channels",
+	LOG_INF_COMP(dev, "webrtc_aec: backend '%s' for %d reference channels",
 		  cd->backend->name, cd->effective_ref_ch);
 
 	ret = webrtc_aec_bufs_alloc(mod, webrtc_aec_period_frames(sources[cd->mic_src], sinks[0],
@@ -868,7 +868,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 	cd->mem.alloc_bytes = 0;
 	ret = cd->backend->init ? cd->backend->init(mod) : 0;
 	if (ret) {
-		comp_err(dev, "webrtc_aec: backend init failed %d", ret);
+		LOG_ERR_COMP(dev, "webrtc_aec: backend init failed %d", ret);
 		goto err;
 	}
 
@@ -878,7 +878,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 					     cd->config.suppression,
 					     cd->mic_channels, cd->effective_ref_ch);
 		if (ret) {
-			comp_err(dev, "webrtc_aec: backend configure failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_aec: backend configure failed %d", ret);
 			goto err;
 		}
 	}
@@ -887,7 +887,7 @@ __cold static int webrtc_aec_prepare(struct processing_module *mod,
 		cd->backend->set_delay(mod, cd->delay_ms);
 
 	webrtc_aec_mem_exit(prev);
-	comp_info(dev, "webrtc_aec: backend allocated %zu bytes", cd->mem.alloc_bytes);
+	LOG_INF_COMP(dev, "webrtc_aec: backend allocated %zu bytes", cd->mem.alloc_bytes);
 
 	/*
 	 * Prime output FIFO with one zeroed 10 ms frame so asymmetric sub-10 ms
@@ -1148,7 +1148,7 @@ static int webrtc_aec_process(struct processing_module *mod,
 		if (ref_ch != cd->ref_channels ||
 		    (ref_fmt != SOF_IPC_FRAME_S16_LE && ref_fmt != SOF_IPC_FRAME_S32_LE)) {
 			if (!cd->ref_mismatch_warned) {
-				comp_warn(mod->dev,
+				LOG_WRN_COMP(mod->dev,
 					  "webrtc_aec: ref mismatch ch=%d (exp %d) fmt=%d, dropping",
 					  ref_ch, cd->ref_channels, ref_fmt);
 				cd->ref_mismatch_warned = true;
@@ -1225,7 +1225,7 @@ static int webrtc_aec_process(struct processing_module *mod,
  */
 static int webrtc_aec_reset(struct processing_module *mod)
 {
-	comp_dbg(mod->dev, "webrtc_aec: reset");
+	LOG_DBG_COMP(mod->dev, "webrtc_aec: reset");
 	webrtc_aec_release(mod);
 	return 0;
 }
@@ -1235,7 +1235,7 @@ __cold static int webrtc_aec_free(struct processing_module *mod)
 	struct webrtc_aec_comp_data *cd = module_get_private_data(mod);
 
 	assert_can_be_cold();
-	comp_dbg(mod->dev, "webrtc_aec: free");
+	LOG_DBG_COMP(mod->dev, "webrtc_aec: free");
 
 	if (cd) {
 		webrtc_aec_release(mod);
@@ -1254,14 +1254,14 @@ static int webrtc_aec_apply_ctl(struct processing_module *mod,
 	switch (id) {
 	case WEBRTC_AEC_CTL_ID_ENABLE:
 		cd->enabled = (value != 0);
-		comp_info(dev, "webrtc_aec: switch enable = %d", cd->enabled);
+		LOG_INF_COMP(dev, "webrtc_aec: switch enable = %d", cd->enabled);
 		return 0;
 	case WEBRTC_AEC_CTL_ID_HIGH_SUPPRESSION: {
 		struct webrtc_aec_mem *prev;
 		int ret = 0;
 
 		cd->high_suppression = (value != 0);
-		comp_info(dev, "webrtc_aec: high suppression = %d", cd->high_suppression);
+		LOG_INF_COMP(dev, "webrtc_aec: high suppression = %d", cd->high_suppression);
 		if (cd->backend && cd->backend->set_suppression) {
 			prev = webrtc_aec_mem_enter(&cd->mem);
 			ret = cd->backend->set_suppression(mod, cd->high_suppression);
@@ -1270,7 +1270,7 @@ static int webrtc_aec_apply_ctl(struct processing_module *mod,
 		return ret;
 	}
 	default:
-		comp_err(dev, "webrtc_aec: unknown control id %u", id);
+		LOG_ERR_COMP(dev, "webrtc_aec: unknown control id %u", id);
 		return -EINVAL;
 	}
 }
@@ -1286,7 +1286,7 @@ static int webrtc_aec_set_config(struct processing_module *mod, uint32_t param_i
 	if (param_id == WEBRTC_AEC_CONFIG_PARAM_ID) {
 		/* The blob is small, it comes in a single fragment */
 		if (pos != MODULE_CFG_FRAGMENT_SINGLE) {
-			comp_err(dev, "webrtc_aec: fragmented config is not supported");
+			LOG_ERR_COMP(dev, "webrtc_aec: fragmented config is not supported");
 			return -EINVAL;
 		}
 
@@ -1300,19 +1300,19 @@ static int webrtc_aec_set_config(struct processing_module *mod, uint32_t param_i
 		if (pos != MODULE_CFG_FRAGMENT_SINGLE ||
 		    fragment_size < sizeof(struct sof_ipc4_control_msg_payload) +
 		    sizeof(struct sof_ipc4_ctrl_value_chan)) {
-			comp_err(dev, "webrtc_aec: invalid payload size %zu", fragment_size);
+			LOG_ERR_COMP(dev, "webrtc_aec: invalid payload size %zu", fragment_size);
 			return -EINVAL;
 		}
 
 		if (ctl->num_elems != WEBRTC_AEC_CTL_NUM_ELEMS) {
-			comp_err(dev, "webrtc_aec: invalid num_elems %d", ctl->num_elems);
+			LOG_ERR_COMP(dev, "webrtc_aec: invalid num_elems %d", ctl->num_elems);
 			return -EINVAL;
 		}
 
 		return webrtc_aec_apply_ctl(mod, cd, ctl->id, ctl->chanv[0].value);
 	}
 
-	comp_err(dev, "webrtc_aec: unsupported param_id 0x%x", param_id);
+	LOG_ERR_COMP(dev, "webrtc_aec: unsupported param_id 0x%x", param_id);
 	return -EINVAL;
 }
 
@@ -1429,7 +1429,6 @@ SOF_LLEXT_BUILDINFO;
 
 #else
 
-DECLARE_TR_CTX(webrtc_aec_tr, SOF_UUID(webrtc_aec_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(webrtc_aec_interface, webrtc_aec_uuid, webrtc_aec_tr);
 SOF_MODULE_INIT(webrtc_aec, sys_comp_module_webrtc_aec_interface_init);
 

@@ -5,10 +5,10 @@
 // Author: Pin-chih Lin <johnylin@google.com>
 
 #include <sof/audio/component.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ipc/msg.h>
 
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <sof/common.h>
 #include <stdint.h>
@@ -35,7 +35,7 @@ static const uint16_t supported_fmts[] = {
 
 static int passthru_mod_init(struct smart_amp_mod_data_base *mod)
 {
-	comp_info(mod->dev, "[PassThru Amp] init");
+	LOG_INF_COMP(mod->dev, "[PassThru Amp] init");
 	return 0;
 }
 
@@ -64,7 +64,7 @@ static int passthru_mod_set_fmt(struct smart_amp_mod_data_base *mod, uint16_t mo
 {
 	struct passthru_mod_data *pmd = (struct passthru_mod_data *)mod;
 
-	comp_info(mod->dev, "[PassThru Amp] set fmt:%u", mod_fmt);
+	LOG_INF_COMP(mod->dev, "[PassThru Amp] set fmt:%u", mod_fmt);
 	pmd->ff_fmt = mod_fmt;
 	pmd->fb_fmt = mod_fmt;
 	return 0;
@@ -80,7 +80,7 @@ static int passthru_mod_ff_proc(struct smart_amp_mod_data_base *mod,
 	uint32_t szsample = (is_16bit ? 2 : 4);
 	uint32_t size = frames * in->channels * szsample;
 
-	comp_dbg(mod->dev, "[PassThru Amp] bypass %u frames", frames);
+	LOG_DBG_COMP(mod->dev, "[PassThru Amp] bypass %u frames", frames);
 
 	/* passthrough all frames */
 	memcpy_s(out->buf.data, out->buf.size, in->buf.data, size);
@@ -113,7 +113,7 @@ static int passthru_mod_set_config(struct smart_amp_mod_data_base *mod,
 
 static int passthru_mod_reset(struct smart_amp_mod_data_base *mod)
 {
-	comp_info(mod->dev, "[PassThru Amp] reset");
+	LOG_INF_COMP(mod->dev, "[PassThru Amp] reset");
 	return 0;
 }
 

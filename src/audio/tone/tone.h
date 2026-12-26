@@ -18,7 +18,7 @@
 #include <sof/list.h>
 #include <sof/math/trig.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
@@ -45,7 +45,6 @@
 #define TONE_MODE_PASSTHROUGH	1
 #define TONE_MODE_SILENCE	2
 
-extern struct tr_ctx tone_tr;
 extern const struct sof_uuid tone;
 
 /* 2*pi/Fs lookup tables in Q1.31 for each Fs */

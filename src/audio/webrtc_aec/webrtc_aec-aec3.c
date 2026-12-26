@@ -62,7 +62,7 @@ static int webrtc_aec3_backend_init(struct processing_module *mod)
 		return -ENOMEM;
 
 	cd->backend_data = rd;
-	comp_info(mod->dev, "webrtc_aec: Modern AEC3 (C++17) backend initialised");
+	LOG_INF_COMP(mod->dev, "webrtc_aec: Modern AEC3 (C++17) backend initialised");
 	return 0;
 }
 
@@ -133,10 +133,10 @@ static int webrtc_aec3_backend_create(struct processing_module *mod,
 	rd->aec3 = webrtc_aec3_create_cfg(&rd->cfg);
 	webrtc_aec_arena_close(&cd->mem);
 	if (arena->overflow)
-		comp_warn(mod->dev, "webrtc_aec: AEC3 arena overflow, %zu bytes from heap, increase arena to %zu bytes",
+		LOG_WRN_COMP(mod->dev, "webrtc_aec: AEC3 arena overflow, %zu bytes from heap, increase arena to %zu bytes",
 			  arena->overflow, arena->used + arena->overflow);
 	else
-		comp_info(mod->dev, "webrtc_aec: AEC3 arena used %zu of %zu bytes",
+		LOG_INF_COMP(mod->dev, "webrtc_aec: AEC3 arena used %zu of %zu bytes",
 			  arena->used, arena_size);
 	return rd->aec3 ? 0 : -ENOMEM;
 }
@@ -190,20 +190,20 @@ static int webrtc_aec3_backend_configure(struct processing_module *mod, int samp
 
 	ret = webrtc_aec3_bufs_alloc(mod, rd, cfg.num_capture_channels, cfg.num_render_channels);
 	if (ret < 0) {
-		comp_err(mod->dev, "webrtc_aec: AEC3 frame buffer allocation failed");
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: AEC3 frame buffer allocation failed");
 		return ret;
 	}
 
 	ret = webrtc_aec3_backend_create(mod, rd);
 	if (ret < 0) {
-		comp_err(mod->dev, "webrtc_aec: AEC3 creation failed rate=%d mic=%d ref=%d",
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: AEC3 creation failed rate=%d mic=%d ref=%d",
 			 sample_rate_hz, cfg.num_capture_channels, cfg.num_render_channels);
 		return ret;
 	}
 
 	rd->num_mic_channels = cfg.num_capture_channels;
 	rd->num_ref_channels = cfg.num_render_channels;
-	comp_info(mod->dev, "webrtc_aec: AEC3 configured rate=%d mic=%d ref=%d blocks=%d coarse=%d ext_delay=%d stereo_det=%d linear=%d adapt=%d%% mic_delay=%d ms",
+	LOG_INF_COMP(mod->dev, "webrtc_aec: AEC3 configured rate=%d mic=%d ref=%d blocks=%d coarse=%d ext_delay=%d stereo_det=%d linear=%d adapt=%d%% mic_delay=%d ms",
 		  sample_rate_hz, rd->num_mic_channels, rd->num_ref_channels,
 		  cfg.filter_length_blocks, cfg.coarse_filter_length_blocks,
 		  cfg.use_external_delay_estimator, cfg.detect_stereo_content,
@@ -222,7 +222,7 @@ static int webrtc_aec3_backend_set_suppression(struct processing_module *mod, bo
 
 	rd->cfg.high_suppression = high_suppression;
 	webrtc_aec3_set_suppression(rd->aec3, high_suppression);
-	comp_info(mod->dev, "webrtc_aec: updated AEC3 suppression high=%d", high_suppression);
+	LOG_INF_COMP(mod->dev, "webrtc_aec: updated AEC3 suppression high=%d", high_suppression);
 	return 0;
 }
 
@@ -309,7 +309,7 @@ static void webrtc_aec3_erle(struct processing_module *mod,
 		float out = rd->erle_out_e > 1.0f ? rd->erle_out_e : 1.0f;
 
 		norm = WEBRTC_AEC3_FS_ENERGY * rd->erle_active * frame_samples;
-		comp_info(mod->dev,
+		LOG_INF_COMP(mod->dev,
 			  "webrtc_aec: ERLE %d dB mic %d ref %d dBFS active %d%%",
 			  webrtc_aec3_db_round(10.0f * log10f(mic / out)),
 			  webrtc_aec3_db_round(10.0f * log10f(mic / norm)),
@@ -378,7 +378,7 @@ static int webrtc_aec3_backend_process_frame(struct processing_module *mod,
 	t1 = k_cycle_get_32();
 #endif
 	if (ret) {
-		comp_err(mod->dev, "webrtc_aec: AEC3 BufferFarend failed %d", ret);
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: AEC3 BufferFarend failed %d", ret);
 		return ret;
 	}
 
@@ -388,7 +388,7 @@ static int webrtc_aec3_backend_process_frame(struct processing_module *mod,
 	t2 = k_cycle_get_32();
 #endif
 	if (ret) {
-		comp_err(mod->dev, "webrtc_aec: AEC3 Process failed %d", ret);
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: AEC3 Process failed %d", ret);
 		return ret;
 	}
 
@@ -401,12 +401,12 @@ static int webrtc_aec3_backend_process_frame(struct processing_module *mod,
 		int erl = 0, erle = 0, delay = 0;
 
 		webrtc_aec3_get_metrics(rd->aec3, &erl, &erle, &delay);
-		comp_info(mod->dev, "webrtc_aec3 metrics: delay=%d ms erl=%d dB erle=%d dB max=%u kcyc",
+		LOG_INF_COMP(mod->dev, "webrtc_aec3 metrics: delay=%d ms erl=%d dB erle=%d dB max=%u kcyc",
 			  delay, erl, erle, rd->aec3_max_cyc / 1000);
 		rd->aec3_max_cyc = 0;
 	}
 	if (rd->aec3_frames % 20 == 0) {
-		comp_info(mod->dev, "webrtc_aec3 (%dx%d) perf: f=%u ref=%u kcyc mic=%u kcyc tot=%u kcyc",
+		LOG_INF_COMP(mod->dev, "webrtc_aec3 (%dx%d) perf: f=%u ref=%u kcyc mic=%u kcyc tot=%u kcyc",
 			  num_ref_channels, num_mic_channels, rd->aec3_frames,
 			  (uint32_t)(rd->aec3_ref_cyc / (rd->aec3_frames * 1000)),
 			  (uint32_t)(rd->aec3_mic_cyc / (rd->aec3_frames * 1000)),

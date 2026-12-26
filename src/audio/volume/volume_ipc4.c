@@ -20,7 +20,7 @@
 #include <sof/list.h>
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
@@ -118,12 +118,12 @@ int volume_init(struct processing_module *mod)
 	uint32_t instance_id = IPC4_INST_ID(dev_comp_id(dev));
 
 	if (instance_id >= IPC4_MAX_PEAK_VOL_REG_SLOTS) {
-		comp_err(dev, "instance_id %u out of array bounds.", instance_id);
+		LOG_ERR_COMP(dev, "instance_id %u out of array bounds.", instance_id);
 		return -EINVAL;
 	}
 	channels_count = mod->priv.cfg.base_cfg.audio_fmt.channels_count;
 	if (channels_count > SOF_IPC_MAX_CHANNELS || !channels_count) {
-		comp_err(dev, "Invalid channels count %u", channels_count);
+		LOG_ERR_COMP(dev, "Invalid channels count %u", channels_count);
 		return -EINVAL;
 	}
 
@@ -131,7 +131,7 @@ int volume_init(struct processing_module *mod)
 	 * to detect the all-channels form.
 	 */
 	if (cfg->size < sizeof(*vol) + sizeof(vol->config[0])) {
-		comp_err(dev, "Invalid init payload size %zu", cfg->size);
+		LOG_ERR_COMP(dev, "Invalid init payload size %zu", cfg->size);
 		return -EINVAL;
 	}
 
@@ -142,7 +142,7 @@ int volume_init(struct processing_module *mod)
 	all_channels = vol->config[0].channel_id == IPC4_ALL_CHANNELS_MASK;
 	if (!all_channels &&
 	    cfg->size < sizeof(*vol) + channels_count * sizeof(vol->config[0])) {
-		comp_err(dev, "Invalid init payload size %zu for %u channels",
+		LOG_ERR_COMP(dev, "Invalid init payload size %zu for %u channels",
 			 cfg->size, channels_count);
 		return -EINVAL;
 	}
@@ -158,7 +158,7 @@ int volume_init(struct processing_module *mod)
 	cd->vol = mod_alloc_align(mod, vol_size, SOF_FRAME_BYTE_ALIGN);
 	if (!cd->vol) {
 		mod_free(mod, cd);
-		comp_err(dev, "Failed to allocate %d", vol_size);
+		LOG_ERR_COMP(dev, "Failed to allocate %d", vol_size);
 		return -ENOMEM;
 	}
 
@@ -169,7 +169,7 @@ int volume_init(struct processing_module *mod)
 	if (!cd->peak_vol) {
 		mod_free(mod, cd->vol);
 		mod_free(mod, cd);
-		comp_err(dev, "Failed to allocate %d for peak_vol", vol_size);
+		LOG_ERR_COMP(dev, "Failed to allocate %d for peak_vol", vol_size);
 		return -ENOMEM;
 	}
 
@@ -224,7 +224,7 @@ static int volume_set_volume(struct processing_module *mod, const uint8_t *data,
 	uint32_t i, channels_count;
 
 	if (data_size < sizeof(cdata)) {
-		comp_err(dev, "error: data_size %d should be bigger than %d", data_size,
+		LOG_ERR_COMP(dev, "error: data_size %d should be bigger than %d", data_size,
 			 sizeof(cdata));
 		return -EINVAL;
 	}
@@ -234,13 +234,13 @@ static int volume_set_volume(struct processing_module *mod, const uint8_t *data,
 
 	if (cdata.channel_id != IPC4_ALL_CHANNELS_MASK &&
 	    cdata.channel_id >= SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "Invalid channel_id %u", cdata.channel_id);
+		LOG_ERR_COMP(dev, "Invalid channel_id %u", cdata.channel_id);
 		return -EINVAL;
 	}
 
 	channels_count = mod->priv.cfg.base_cfg.audio_fmt.channels_count;
 	if (channels_count > SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "Invalid channels count %u", channels_count);
+		LOG_ERR_COMP(dev, "Invalid channels count %u", channels_count);
 		return -EINVAL;
 	}
 
@@ -289,13 +289,13 @@ static int volume_set_attenuation(struct processing_module *mod, const uint8_t *
 	 * dereferenced as a uint32_t below so it must be exactly that size
 	 */
 	if (data_size != (int)sizeof(uint32_t)) {
-		comp_err(dev, "attenuation data size %d is incorrect", data_size);
+		LOG_ERR_COMP(dev, "attenuation data size %d is incorrect", data_size);
 		return -EINVAL;
 	}
 
 	attenuation = *(const uint32_t *)data;
 	if (attenuation > 31) {
-		comp_err(dev, "attenuation %d is out of range", attenuation);
+		LOG_ERR_COMP(dev, "attenuation %d is out of range", attenuation);
 		return -EINVAL;
 	}
 
@@ -305,7 +305,7 @@ static int volume_set_attenuation(struct processing_module *mod, const uint8_t *
 				    mod->priv.cfg.base_cfg.audio_fmt.s_type);
 
 	if (frame_fmt < SOF_IPC_FRAME_S24_4LE) {
-		comp_err(dev, "frame_fmt %d isn't supported by attenuation",
+		LOG_ERR_COMP(dev, "frame_fmt %d isn't supported by attenuation",
 			 frame_fmt);
 		return -EINVAL;
 	}
@@ -325,7 +325,7 @@ static int volume_set_switch(struct processing_module *mod, const uint8_t *data,
 	unsigned int i, val;
 
 	if (data_size < sizeof(struct sof_ipc4_control_msg_payload)) {
-		comp_err(dev, "error: data_size %d should be bigger than %d", data_size,
+		LOG_ERR_COMP(dev, "error: data_size %d should be bigger than %d", data_size,
 			 sizeof(struct sof_ipc4_control_msg_payload));
 		return -EINVAL;
 	}
@@ -334,19 +334,19 @@ static int volume_set_switch(struct processing_module *mod, const uint8_t *data,
 
 	channels_count = mod->priv.cfg.base_cfg.audio_fmt.channels_count;
 	if (channels_count > SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "Invalid channels count %u", channels_count);
+		LOG_ERR_COMP(dev, "Invalid channels count %u", channels_count);
 		return -EINVAL;
 	}
 
 	num_elems = ctl->num_elems;
 	if (num_elems > channels_count) {
-		comp_warn(dev, "limit num_elems %d to %d", num_elems, channels_count);
+		LOG_WRN_COMP(dev, "limit num_elems %d to %d", num_elems, channels_count);
 		num_elems = channels_count;
 	}
 
 	for (i = 0; i < num_elems; i++) {
 		val = ctl->chanv[i].value;
-		comp_dbg(dev, "channel %i, value %u", i, val);
+		LOG_DBG_COMP(dev, "channel %i, value %u", i, val);
 
 		if (val)
 			volume_set_chan_unmute(mod, i);
@@ -370,7 +370,7 @@ int volume_set_config(struct processing_module *mod, uint32_t config_id,
 	struct comp_dev *dev = mod->dev;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = module_set_configuration(mod, config_id, pos, data_offset_size, fragment,
 				       fragment_size, response, response_size);
@@ -389,7 +389,7 @@ int volume_set_config(struct processing_module *mod, uint32_t config_id,
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:
 		return volume_set_switch(mod, fragment, fragment_size);
 	default:
-		comp_err(dev, "unsupported param %d", config_id);
+		LOG_ERR_COMP(dev, "unsupported param %d", config_id);
 		return -EINVAL;
 	}
 
@@ -404,7 +404,7 @@ int volume_get_config(struct processing_module *mod,
 	struct ipc4_peak_volume_config *cdata;
 	int i;
 
-	comp_dbg(mod->dev, "volume_get_large_config()");
+	LOG_DBG_COMP(mod->dev, "volume_get_large_config()");
 
 	cdata = (struct ipc4_peak_volume_config *)ASSUME_ALIGNED(fragment, 8);
 
@@ -419,7 +419,7 @@ int volume_get_config(struct processing_module *mod,
 		*data_offset_size = sizeof(*cdata) * cd->channels;
 		break;
 	default:
-		comp_err(mod->dev, "unsupported param %d", config_id);
+		LOG_ERR_COMP(mod->dev, "unsupported param %d", config_id);
 		return -EINVAL;
 	}
 
@@ -432,7 +432,7 @@ static int volume_params(struct processing_module *mod)
 	struct comp_buffer *sinkb, *sourceb;
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
 

@@ -12,7 +12,7 @@
 #include <sof/audio/component.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/data_blob.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <ipc/stream.h>
@@ -27,12 +27,10 @@ LOG_MODULE_DECLARE(muxdemux, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(mux4);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(mux_tr, SOF_UUID(mux4_uuid), LOG_LEVEL_INFO);
 
 SOF_DEFINE_REG_UUID(demux);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(demux_tr, SOF_UUID(demux_uuid), LOG_LEVEL_INFO);
 
 static int build_config(struct processing_module *mod, struct mux_data *cfg)
 {
@@ -48,7 +46,7 @@ static int build_config(struct processing_module *mod, struct mux_data *cfg)
 	 * must equal their sum and fit the 8-bit output mask
 	 */
 	if (base_ch + ref_ch > CONFIG_PLATFORM_MAX_CHANNELS || out_ch != base_ch + ref_ch) {
-		comp_err(dev, "invalid channel count: base %u + reference %u -> output %u (max %d)",
+		LOG_ERR_COMP(dev, "invalid channel count: base %u + reference %u -> output %u (max %d)",
 			 base_ch, ref_ch, out_ch, CONFIG_PLATFORM_MAX_CHANNELS);
 		return -EINVAL;
 	}
@@ -72,7 +70,7 @@ static int build_config(struct processing_module *mod, struct mux_data *cfg)
 
 	/* validation of matrix mixing */
 	if (mux_mix_check(&cd->config)) {
-		comp_err(dev, "mux component is not able to mix channels");
+		LOG_ERR_COMP(dev, "mux component is not able to mix channels");
 		return -EINVAL;
 	}
 	return 0;
@@ -123,7 +121,7 @@ static int set_mux_params(struct processing_module *mod, struct mux_data *cfg)
 			j = IPC4_SINK_QUEUE_ID(buf_get_id(source));
 			/* host-supplied queue ID indexes streams[] */
 			if (j >= MUX_MAX_STREAMS) {
-				comp_err(dev, "invalid source queue ID %d (valid range 0..%d)",
+				LOG_ERR_COMP(dev, "invalid source queue ID %d (valid range 0..%d)",
 					 j, MUX_MAX_STREAMS - 1);
 				return -EINVAL;
 			}
@@ -151,7 +149,7 @@ int mux_params(struct processing_module *mod)
 
 	cfg = comp_get_data_blob(cd->model_handler, &blob_size, NULL);
 	if (!cfg || blob_size != sizeof(*cfg)) {
-		comp_err(mod->dev, "illegal blob size %zu", blob_size);
+		LOG_ERR_COMP(mod->dev, "illegal blob size %zu", blob_size);
 		return -EINVAL;
 	}
 

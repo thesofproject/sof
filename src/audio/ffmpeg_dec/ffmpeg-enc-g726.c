@@ -38,7 +38,7 @@ static int ffmpeg_enc_g726_validate_params(struct processing_module *mod,
 			  codec_params->ch_in : codec_params->ch_out;
 
 	if (req_ch > 1) {
-		comp_err(dev, "G.726 encoder only supports mono (got %u ch)", req_ch);
+		LOG_ERR_COMP(dev, "G.726 encoder only supports mono (got %u ch)", req_ch);
 		return -EINVAL;
 	}
 
@@ -46,13 +46,13 @@ static int ffmpeg_enc_g726_validate_params(struct processing_module *mod,
 	    codec_params->format != SND_AUDIOSTREAMFORMAT_RAW &&
 	    codec_params->format != 2 &&
 	    codec_params->format != 10) {
-		comp_err(dev, "unsupported G.726 stream format 0x%x",
+		LOG_ERR_COMP(dev, "unsupported G.726 stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;
 	}
 
 	if (codec_params->profile > 1) {
-		comp_err(dev, "unsupported G.726 profile %u",
+		LOG_ERR_COMP(dev, "unsupported G.726 profile %u",
 			 codec_params->profile);
 		return -ENOTSUP;
 	}
@@ -75,7 +75,7 @@ static int ffmpeg_enc_g726_init(struct processing_module *mod, struct ffmpeg_enc
 		   AV_CODEC_ID_ADPCM_G726LE : AV_CODEC_ID_ADPCM_G726;
 	g726->codec = avcodec_find_encoder(codec_id);
 	if (!g726->codec) {
-		comp_err(dev, "libavcodec G.726 encoder (profile %u) not found",
+		LOG_ERR_COMP(dev, "libavcodec G.726 encoder (profile %u) not found",
 			 e->req_profile);
 		mod_free(mod, g726);
 		return -ENODEV;
@@ -112,7 +112,7 @@ static int ffmpeg_enc_g726_configure(struct processing_module *mod, struct ffmpe
 	int ret;
 
 	if (e->req_channels > 1) {
-		comp_err(dev, "G.726 encoder only supports mono (got %u ch)",
+		LOG_ERR_COMP(dev, "G.726 encoder only supports mono (got %u ch)",
 			 e->req_channels);
 		return -EINVAL;
 	}
@@ -124,7 +124,7 @@ static int ffmpeg_enc_g726_configure(struct processing_module *mod, struct ffmpe
 	} else if (cd->out_rate == 48000 && enc_rate == 8000) {
 		g726->decimate = 6;
 	} else {
-		comp_err(dev, "G.726 cannot convert %u Hz source to %u Hz",
+		LOG_ERR_COMP(dev, "G.726 cannot convert %u Hz source to %u Hz",
 			 cd->out_rate, enc_rate);
 		return -EINVAL;
 	}
@@ -134,7 +134,7 @@ static int ffmpeg_enc_g726_configure(struct processing_module *mod, struct ffmpe
 	} else {
 		cs = (e->req_bit_rate + enc_rate / 2) / enc_rate;
 		if (cs < 2 || cs > 5 || cs * enc_rate != e->req_bit_rate) {
-			comp_err(dev, "unsupported G.726 encoder bit_rate %u at %u Hz",
+			LOG_ERR_COMP(dev, "unsupported G.726 encoder bit_rate %u at %u Hz",
 				 e->req_bit_rate, enc_rate);
 			return -EINVAL;
 		}
@@ -158,7 +158,7 @@ static int ffmpeg_enc_g726_configure(struct processing_module *mod, struct ffmpe
 
 	ret = avcodec_open2(g726->avctx, g726->codec, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_open2 (G.726 encoder) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_open2 (G.726 encoder) failed %d", ret);
 		return -EIO;
 	}
 
@@ -208,7 +208,7 @@ static int ffmpeg_enc_g726_encode_frame(struct processing_module *mod, struct ff
 	ret = avcodec_send_frame(g726->avctx, g726->frame);
 	av_frame_unref(g726->frame);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_send_frame (G.726) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_send_frame (G.726) failed %d", ret);
 		return -EIO;
 	}
 
@@ -218,7 +218,7 @@ static int ffmpeg_enc_g726_encode_frame(struct processing_module *mod, struct ff
 			break;
 		}
 		if (ret < 0) {
-			comp_err(dev, "avcodec_receive_packet (G.726) failed %d", ret);
+			LOG_ERR_COMP(dev, "avcodec_receive_packet (G.726) failed %d", ret);
 			return -EIO;
 		}
 		if (g726->pkt->size > 0) {

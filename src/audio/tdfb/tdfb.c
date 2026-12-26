@@ -22,7 +22,7 @@
 #include <sof/math/fir_generic.h>
 #include <sof/math/fir_hifi2ep.h>
 #include <sof/math/fir_hifi3.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -51,30 +51,30 @@ static inline int set_func(struct processing_module *mod, enum sof_ipc_frame fmt
 	switch (fmt) {
 #if CONFIG_FORMAT_S16LE
 	case SOF_IPC_FRAME_S16_LE:
-		comp_dbg(mod->dev, "SOF_IPC_FRAME_S16_LE");
+		LOG_DBG_COMP(mod->dev, "SOF_IPC_FRAME_S16_LE");
 		cd->tdfb_func = tdfb_fir_s16;
 		break;
 #endif /* CONFIG_FORMAT_S16LE */
 #if CONFIG_FORMAT_S24LE
 	case SOF_IPC_FRAME_S24_4LE:
-		comp_dbg(mod->dev, "SOF_IPC_FRAME_S24_4LE");
+		LOG_DBG_COMP(mod->dev, "SOF_IPC_FRAME_S24_4LE");
 		cd->tdfb_func = tdfb_fir_s24;
 		break;
 #endif /* CONFIG_FORMAT_S24LE */
 #if CONFIG_FORMAT_S32LE
 	case SOF_IPC_FRAME_S32_LE:
-		comp_dbg(mod->dev, "SOF_IPC_FRAME_S32_LE");
+		LOG_DBG_COMP(mod->dev, "SOF_IPC_FRAME_S32_LE");
 		cd->tdfb_func = tdfb_fir_s32;
 		break;
 #endif /* CONFIG_FORMAT_S32LE */
 #if CONFIG_FORMAT_FLOAT
 	case SOF_IPC_FRAME_FLOAT:
-		comp_dbg(mod->dev, "SOF_IPC_FRAME_FLOAT");
+		LOG_DBG_COMP(mod->dev, "SOF_IPC_FRAME_FLOAT");
 		cd->tdfb_func = tdfb_fir_float;
 		break;
 #endif /* CONFIG_FORMAT_FLOAT */
 	default:
-		comp_err(mod->dev, "invalid frame_fmt");
+		LOG_ERR_COMP(mod->dev, "invalid frame_fmt");
 		return -EINVAL;
 	}
 	return 0;
@@ -229,30 +229,30 @@ static inline int set_pass_func(struct processing_module *mod, enum sof_ipc_fram
 	switch (fmt) {
 #if CONFIG_FORMAT_S16LE
 	case SOF_IPC_FRAME_S16_LE:
-		comp_dbg(mod->dev, "SOF_IPC_FRAME_S16_LE");
+		LOG_DBG_COMP(mod->dev, "SOF_IPC_FRAME_S16_LE");
 		cd->tdfb_func = tdfb_pass_s16;
 		break;
 #endif /* CONFIG_FORMAT_S16LE */
 #if CONFIG_FORMAT_S24LE
 	case SOF_IPC_FRAME_S24_4LE:
-		comp_dbg(mod->dev, "SOF_IPC_FRAME_S24_4LE");
+		LOG_DBG_COMP(mod->dev, "SOF_IPC_FRAME_S24_4LE");
 		cd->tdfb_func = tdfb_pass_s24;
 		break;
 #endif /* CONFIG_FORMAT_S24LE */
 #if CONFIG_FORMAT_S32LE
 	case SOF_IPC_FRAME_S32_LE:
-		comp_dbg(mod->dev, "SOF_IPC_FRAME_S32_LE");
+		LOG_DBG_COMP(mod->dev, "SOF_IPC_FRAME_S32_LE");
 		cd->tdfb_func = tdfb_pass_s32;
 		break;
 #endif /* CONFIG_FORMAT_S32LE */
 #if CONFIG_FORMAT_FLOAT
 	case SOF_IPC_FRAME_FLOAT:
-		comp_dbg(mod->dev, "SOF_IPC_FRAME_FLOAT");
+		LOG_DBG_COMP(mod->dev, "SOF_IPC_FRAME_FLOAT");
 		cd->tdfb_func = tdfb_pass_s32;
 		break;
 #endif /* CONFIG_FORMAT_FLOAT */
 	default:
-		comp_err(mod->dev, "invalid frame_fmt");
+		LOG_ERR_COMP(mod->dev, "invalid frame_fmt");
 		return -EINVAL;
 	}
 	return 0;
@@ -340,35 +340,35 @@ static int tdfb_validate_config(struct comp_dev *dev,
 	int i;
 
 	if ((size_t)config->size != config_size) {
-		comp_err(dev, "blob size %zu / header size %u mismatch",
+		LOG_ERR_COMP(dev, "blob size %zu / header size %u mismatch",
 			 config_size, config->size);
 		return -EINVAL;
 	}
 	if (!config->num_output_channels ||
 	    config->num_output_channels > CONFIG_PLATFORM_MAX_CHANNELS) {
-		comp_err(dev, "invalid num_output_channels %u",
+		LOG_ERR_COMP(dev, "invalid num_output_channels %u",
 			 config->num_output_channels);
 		return -EINVAL;
 	}
 	if (!config->num_filters || config->num_filters > SOF_TDFB_FIR_MAX_COUNT) {
-		comp_err(dev, "invalid num_filters %u", config->num_filters);
+		LOG_ERR_COMP(dev, "invalid num_filters %u", config->num_filters);
 		return -EINVAL;
 	}
 	if (!config->num_angles || config->num_angles > SOF_TDFB_MAX_ANGLES) {
-		comp_err(dev, "invalid num_angles %u", config->num_angles);
+		LOG_ERR_COMP(dev, "invalid num_angles %u", config->num_angles);
 		return -EINVAL;
 	}
 	if (!config->angle_enum_mult) {
-		comp_err(dev, "invalid angle_enum_mult");
+		LOG_ERR_COMP(dev, "invalid angle_enum_mult");
 		return -EINVAL;
 	}
 	if (config->beam_off_defined > 1) {
-		comp_err(dev, "invalid beam_off_defined %u",
+		LOG_ERR_COMP(dev, "invalid beam_off_defined %u",
 			 config->beam_off_defined);
 		return -EINVAL;
 	}
 	if (config->num_mic_locations > SOF_TDFB_MAX_MICROPHONES) {
-		comp_err(dev, "invalid num_mic_locations %u",
+		LOG_ERR_COMP(dev, "invalid num_mic_locations %u",
 			 config->num_mic_locations);
 		return -EINVAL;
 	}
@@ -379,19 +379,19 @@ static int tdfb_validate_config(struct comp_dev *dev,
 	for (i = 0; i < total_filters; i++) {
 		remaining = end - p;
 		if (remaining < sizeof(struct sof_fir_coef_data)) {
-			comp_err(dev, "FIR %d header out of bounds", i);
+			LOG_ERR_COMP(dev, "FIR %d header out of bounds", i);
 			return -EINVAL;
 		}
 		coef_data = (struct sof_fir_coef_data *)p;
 		if (fir_delay_size(coef_data) <= 0) {
-			comp_err(dev, "FIR %d invalid length %d",
+			LOG_ERR_COMP(dev, "FIR %d invalid length %d",
 				 i, coef_data->length);
 			return -EINVAL;
 		}
 		step = sizeof(struct sof_fir_coef_data) +
 			(size_t)coef_data->length * sizeof(int16_t);
 		if (step > remaining) {
-			comp_err(dev, "FIR %d coefs out of bounds", i);
+			LOG_ERR_COMP(dev, "FIR %d coefs out of bounds", i);
 			return -EINVAL;
 		}
 		p += step;
@@ -411,7 +411,7 @@ static int tdfb_validate_config(struct comp_dev *dev,
 		   (size_t)config->num_mic_locations *
 			sizeof(struct sof_tdfb_mic_location);
 	if ((size_t)(end - p) != expected) {
-		comp_err(dev, "blob trailer size mismatch: have %zu, expected %zu",
+		LOG_ERR_COMP(dev, "blob trailer size mismatch: have %zu, expected %zu",
 			 (size_t)(end - p), expected);
 		return -EINVAL;
 	}
@@ -427,7 +427,7 @@ static int tdfb_validate_config(struct comp_dev *dev,
 	for (i = 0; i < config->num_angles; i++) {
 		if (filter_angles[i].filter_index < 0 ||
 		    filter_angles[i].filter_index + config->num_filters > total_filters) {
-			comp_err(dev, "invalid filter_index %d for angle %d",
+			LOG_ERR_COMP(dev, "invalid filter_index %d for angle %d",
 				 filter_angles[i].filter_index, i);
 			return -EINVAL;
 		}
@@ -437,7 +437,7 @@ static int tdfb_validate_config(struct comp_dev *dev,
 	 * stream is bound yet (cached channel counts are zero before prepare).
 	 */
 	if (cd->sink_channels && config->num_output_channels != cd->sink_channels) {
-		comp_err(dev, "blob num_output_channels %u does not match sink %d",
+		LOG_ERR_COMP(dev, "blob num_output_channels %u does not match sink %d",
 			 config->num_output_channels, cd->sink_channels);
 		return -EINVAL;
 	}
@@ -445,14 +445,14 @@ static int tdfb_validate_config(struct comp_dev *dev,
 		max_ch = 0;
 		for (i = 0; i < config->num_filters; i++) {
 			if (input_channel_select[i] < 0) {
-				comp_err(dev, "invalid channel select for filter %d", i);
+				LOG_ERR_COMP(dev, "invalid channel select for filter %d", i);
 				return -EINVAL;
 			}
 			if (input_channel_select[i] > max_ch)
 				max_ch = input_channel_select[i];
 		}
 		if (max_ch + 1 > cd->source_channels) {
-			comp_err(dev, "blob needs %d source channels, stream has %d",
+			LOG_ERR_COMP(dev, "blob needs %d source channels, stream has %d",
 				 max_ch + 1, cd->source_channels);
 			return -EINVAL;
 		}
@@ -465,7 +465,7 @@ static int tdfb_validator(struct comp_dev *dev, void *new_data, uint32_t new_dat
 {
 	if (new_data_size < sizeof(struct sof_tdfb_config) ||
 	    new_data_size > SOF_TDFB_MAX_SIZE) {
-		comp_err(dev, "invalid configuration blob, size %u", new_data_size);
+		LOG_ERR_COMP(dev, "invalid configuration blob, size %u", new_data_size);
 		return -EINVAL;
 	}
 
@@ -531,19 +531,19 @@ static int tdfb_init_coef(struct processing_module *mod)
 
 	idx = cd->filter_angles[min_delta_idx].filter_index;
 	if (cd->beam_on) {
-		comp_info(dev, "angle request %d, found %d, idx %d",
+		LOG_INF_COMP(dev, "angle request %d, found %d, idx %d",
 			  target_az, cd->filter_angles[min_delta_idx].azimuth, idx);
 	} else if (config->beam_off_defined) {
 		cd->output_channel_mix = output_channel_mix_beam_off;
 		idx = config->num_filters * config->num_angles;
-		comp_info(dev, "configure beam off");
+		LOG_INF_COMP(dev, "configure beam off");
 	} else {
-		comp_info(dev, "beam off is not defined, using filter %d, idx %d",
+		LOG_INF_COMP(dev, "beam off is not defined, using filter %d, idx %d",
 			  cd->filter_angles[min_delta_idx].azimuth, idx);
 	}
 
 	if (idx < 0 || idx + (int)config->num_filters > num_filters) {
-		comp_err(dev, "invalid filter_index %d for angle %d",
+		LOG_ERR_COMP(dev, "invalid filter_index %d for angle %d",
 			 idx, cd->filter_angles[min_delta_idx].azimuth);
 		return -EINVAL;
 	}
@@ -574,7 +574,7 @@ static int tdfb_init_coef(struct processing_module *mod)
 			mod_free(mod, cd->fir_coef_f);
 			cd->fir_coef_f = mod_balloc(mod, coef_size_sum);
 			if (!cd->fir_coef_f) {
-				comp_err(dev, "allocation failed for coef size %d",
+				LOG_ERR_COMP(dev, "allocation failed for coef size %d",
 					 coef_size_sum);
 				return -ENOMEM;
 			}
@@ -671,7 +671,7 @@ static int tdfb_setup(struct processing_module *mod, unsigned int source_nch,
 		/* Allocate all FIR channels data in a big chunk and clear it */
 		cd->fir_delay = mod_balloc(mod, delay_size);
 		if (!cd->fir_delay) {
-			comp_err(mod->dev, "delay allocation failed for size %d",
+			LOG_ERR_COMP(mod->dev, "delay allocation failed for size %d",
 				 delay_size);
 			return -ENOMEM;
 		}
@@ -698,7 +698,7 @@ static int tdfb_init(struct processing_module *mod)
 	int ret;
 	int i;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -722,7 +722,7 @@ static int tdfb_init(struct processing_module *mod)
 	/* Handler for configuration data */
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "mod_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "mod_data_blob_handler_new() failed.");
 		ret = -ENOMEM;
 		goto err;
 	}
@@ -763,7 +763,7 @@ static int tdfb_free(struct processing_module *mod)
 {
 	struct tdfb_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	mod_ipc_msg_free(mod, cd->msg);
 	tdfb_free_delaylines(mod);
@@ -814,7 +814,7 @@ static int tdfb_process(struct processing_module *mod,
 	size_t frame_count, bytes;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* Check for changed configuration. The IPC-time validator installed
 	 * in tdfb_init() has already structurally validated the blob, so
@@ -826,7 +826,7 @@ static int tdfb_process(struct processing_module *mod,
 			return -EINVAL;
 		ret = tdfb_setup(mod, in_nch, out_nch, source_get_frm_fmt(source));
 		if (ret < 0) {
-			comp_err(dev, "failed FIR setup");
+			LOG_ERR_COMP(dev, "failed FIR setup");
 			return ret;
 		}
 	}
@@ -836,7 +836,7 @@ static int tdfb_process(struct processing_module *mod,
 		cd->update = false;
 		ret = tdfb_setup(mod, in_nch, out_nch, source_get_frm_fmt(source));
 		if (ret < 0) {
-			comp_err(dev, "failed FIR setup");
+			LOG_ERR_COMP(dev, "failed FIR setup");
 			return ret;
 		}
 	}
@@ -874,13 +874,13 @@ static int tdfb_process(struct processing_module *mod,
 	/* Update sound direction estimate */
 	if (cd->config) {
 		tdfb_direction_estimate(cd, frame_count, in_nch);
-		comp_dbg(dev, "tdfb_dint %u %d %d %d", cd->direction.trigger, cd->direction.level,
+		LOG_DBG_COMP(dev, "tdfb_dint %u %d %d %d", cd->direction.trigger, cd->direction.level,
 			 (int32_t)(cd->direction.level_ambient >> 32), cd->direction.az_slow);
 
 		if (cd->direction_updates && cd->direction_change) {
 			tdfb_send_ipc_notification(mod);
 			cd->direction_change = false;
-			comp_dbg(dev, "tdfb_dupd %d %d",
+			LOG_DBG_COMP(dev, "tdfb_dupd %d %d",
 				 cd->az_value_estimate, cd->direction.az_slow);
 		}
 	}
@@ -910,11 +910,11 @@ static int tdfb_prepare(struct processing_module *mod,
 	int rate;
 	int ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* Find source and sink buffers */
 	if (!num_of_sources || !num_of_sinks) {
-		comp_err(dev, "no source or sink buffer");
+		LOG_ERR_COMP(dev, "no source or sink buffer");
 		return -ENOTCONN;
 	}
 
@@ -923,7 +923,7 @@ static int tdfb_prepare(struct processing_module *mod,
 
 	ret = tdfb_params(mod, source, sink);
 	if (ret) {
-		comp_err(dev, "Failed tdfb_params()");
+		LOG_ERR_COMP(dev, "Failed tdfb_params()");
 		return ret;
 	}
 
@@ -946,12 +946,12 @@ static int tdfb_prepare(struct processing_module *mod,
 		if (source_channels == sink_channels) {
 			cd->tdfb_func = tdfb_pass_same_format;
 		} else {
-			comp_err(dev, "no blob and unequal channel counts: %d -> %d",
+			LOG_ERR_COMP(dev, "no blob and unequal channel counts: %d -> %d",
 				 source_channels, sink_channels);
 			return -EINVAL;
 		}
 		cd->max_frames = INT32_MAX;
-		comp_info(dev, "no blob, set to pass-through");
+		LOG_INF_COMP(dev, "no blob, set to pass-through");
 		return 0;
 	}
 
@@ -969,7 +969,7 @@ static int tdfb_prepare(struct processing_module *mod,
 
 	ret = tdfb_setup(mod, source_channels, sink_channels, frame_fmt);
 	if (ret < 0) {
-		comp_err(dev, "error: tdfb_setup failed.");
+		LOG_ERR_COMP(dev, "error: tdfb_setup failed.");
 		goto out;
 	}
 
@@ -985,15 +985,15 @@ static int tdfb_prepare(struct processing_module *mod,
 	 * processing. Max frames is used in tdfb_direction_init() and copy().
 	 */
 	cd->max_frames = Q_MULTSR_16X16((int32_t)dev->frames, TDFB_MAX_FRAMES_MULT_Q14, 0, 14, 0);
-	comp_dbg(dev, "dev_frames = %d, max_frames = %d", dev->frames, cd->max_frames);
+	LOG_DBG_COMP(dev, "dev_frames = %d, max_frames = %d", dev->frames, cd->max_frames);
 
 	/* Initialize tracking */
 	ret = tdfb_direction_init(mod, rate, source_channels);
 	if (ret < 0)
 		goto out;
-	comp_info(dev, "max_lag = %d, xcorr_size = %zu",
+	LOG_INF_COMP(dev, "max_lag = %d, xcorr_size = %zu",
 		  cd->direction.max_lag, cd->direction.d_size);
-	comp_info(dev, "line_array = %d, a_step = %d, a_offs = %d",
+	LOG_INF_COMP(dev, "line_array = %d, a_step = %d, a_offs = %d",
 		  (int)cd->direction.line_array, cd->config->angle_enum_mult,
 		  cd->config->angle_enum_offs);
 
@@ -1009,7 +1009,7 @@ static int tdfb_reset(struct processing_module *mod)
 	struct tdfb_comp_data *cd = module_get_private_data(mod);
 	int i;
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	cd->source_channels = 0;
 	cd->sink_channels = 0;
@@ -1060,7 +1060,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(tdfb_tr, SOF_UUID(tdfb_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(tdfb_interface, tdfb_uuid, tdfb_tr);
 SOF_MODULE_INIT(tdfb, sys_comp_module_tdfb_interface_init);
 
@@ -1072,14 +1071,14 @@ static int tdfb_static_apply_switch(struct comp_dev *dev, uint32_t channels, int
 	struct processing_module *mod = comp_mod(dev);
 
 	if (!mod) {
-		comp_err(dev, "tdfb_static_apply_switch: NULL processing module");
+		LOG_ERR_COMP(dev, "tdfb_static_apply_switch: NULL processing module");
 		return -EINVAL;
 	}
 
 	struct tdfb_comp_data *cd = module_get_private_data(mod);
 
 	if (!cd) {
-		comp_err(dev, "tdfb_static_apply_switch: NULL private data");
+		LOG_ERR_COMP(dev, "tdfb_static_apply_switch: NULL private data");
 		return -EINVAL;
 	}
 

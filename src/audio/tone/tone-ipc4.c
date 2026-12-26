@@ -24,7 +24,7 @@
 #include <sof/list.h>
 #include <sof/math/trig.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
@@ -92,7 +92,7 @@ static int tone_free(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	mod_free(mod, cd);
 	return 0;
@@ -108,7 +108,7 @@ static int tone_params(struct processing_module *mod)
 
 	sinkb = comp_dev_get_first_data_consumer(dev);
 	if (!sinkb) {
-		comp_err(dev, "no sink buffer found for tone component");
+		LOG_ERR_COMP(dev, "no sink buffer found for tone component");
 		return -ENOTCONN;
 	}
 
@@ -127,7 +127,7 @@ static int tone_params(struct processing_module *mod)
 
 	/* Tone supports S32_LE and FLOAT format */
 	if (frame_fmt != SOF_IPC_FRAME_S32_LE && frame_fmt != SOF_IPC_FRAME_FLOAT) {
-		comp_err(dev, "unsupported frame_fmt = %u", frame_fmt);
+		LOG_ERR_COMP(dev, "unsupported frame_fmt = %u", frame_fmt);
 		return -EINVAL;
 	}
 
@@ -260,7 +260,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(tone_tr, SOF_UUID(tone_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(tone_interface, tone_uuid, tone_tr);
 SOF_MODULE_INIT(tone, sys_comp_module_tone_interface_init);
 

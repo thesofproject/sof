@@ -47,7 +47,7 @@ void sound_dose_report_mel(const struct processing_module *mod)
 	tmp_h = (cd->total_frames_count >> 32) * cd->rate_to_us_coef;
 	cd->feature->stream_time_us = (tmp_l >> 26) + ((tmp_h & ((1LL << 32) - 1)) << 6);
 #if SOUND_DOSE_DEBUG
-	comp_info(mod->dev, "Time %d dBFS %d MEL %d",
+	LOG_INF_COMP(mod->dev, "Time %d dBFS %d MEL %d",
 		  (int32_t)(cd->feature->stream_time_us / 1000000),
 		  cd->dose->dbfs_value, cd->dose->mel_value);
 #endif
@@ -85,7 +85,7 @@ int sound_dose_filters_init(struct processing_module *mod)
 		 * defined above 20 kHz, so high frequency energy is not needed. Also it will
 		 * help keep the module load reasonable.
 		 */
-		comp_err(dev, "error: unsupported sample rate %d", cd->rate);
+		LOG_ERR_COMP(dev, "error: unsupported sample rate %d", cd->rate);
 		return -EINVAL;
 	}
 
@@ -93,13 +93,13 @@ int sound_dose_filters_init(struct processing_module *mod)
 	iir_coef = (struct sof_eq_iir_header *)&iir_config->data[iir_config->channels_in_config];
 	iir_size = iir_delay_size_df1(iir_coef);
 	if (!iir_size) {
-		comp_err(dev, "Invalid iir coef");
+		LOG_ERR_COMP(dev, "Invalid iir coef");
 		return -EINVAL;
 	}
 	alloc_size = cd->channels * iir_size;
 	cd->delay_lines = rzalloc(SOF_MEM_FLAG_USER, alloc_size);
 	if (!cd->delay_lines) {
-		comp_err(dev, "Failed to allocate memory for weighting filters.");
+		LOG_ERR_COMP(dev, "Failed to allocate memory for weighting filters.");
 		return -ENOMEM;
 	}
 
@@ -137,7 +137,7 @@ static int sound_dose_audio_feature_init(struct processing_module *mod)
 
 	cd->abi = rzalloc(SOF_MEM_FLAG_USER, alloc_size);
 	if (!cd->abi) {
-		comp_err(mod->dev, "Failed to allocate audio feature data.");
+		LOG_ERR_COMP(mod->dev, "Failed to allocate audio feature data.");
 		return -ENOMEM;
 	}
 
@@ -169,11 +169,11 @@ __cold static int sound_dose_init(struct processing_module *mod)
 	struct sound_dose_comp_data *cd;
 	int ret;
 
-	comp_info(dev, "Initialize");
+	LOG_INF_COMP(dev, "Initialize");
 
 	cd = rzalloc(SOF_MEM_FLAG_USER, sizeof(*cd));
 	if (!cd) {
-		comp_err(dev, "Failed to allocate component data.");
+		LOG_ERR_COMP(dev, "Failed to allocate component data.");
 		return -ENOMEM;
 	}
 
@@ -222,7 +222,7 @@ static int sound_dose_process(struct processing_module *mod,
 	int frames = source_get_data_frames_available(source);
 	int sink_frames = sink_get_free_frames(sink);
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (cd->gain_update) {
 		/* Convert dB * 100 to Q8.24 */
@@ -269,7 +269,7 @@ static int sound_dose_prepare(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	enum sof_ipc_frame source_format;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* The processing example in this component supports one input and one
 	 * output. Generally there can be more.
@@ -285,7 +285,7 @@ static int sound_dose_prepare(struct processing_module *mod,
 
 	cd->sound_dose_func = sound_dose_find_proc_func(source_format);
 	if (!cd->sound_dose_func) {
-		comp_err(dev, "No processing function found for format %d.",
+		LOG_ERR_COMP(dev, "No processing function found for format %d.",
 			 source_format);
 		return -EINVAL;
 	}
@@ -306,7 +306,7 @@ static int sound_dose_reset(struct processing_module *mod)
 {
 	struct sound_dose_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	sound_dose_setup_init(cd);
 	return 0;
@@ -328,7 +328,7 @@ __cold static int sound_dose_free(struct processing_module *mod)
 	struct sound_dose_comp_data *cd = module_get_private_data(mod);
 
 	assert_can_be_cold();
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	sound_dose_filters_free(cd);
 	mod_ipc_msg_free(mod, cd->msg);
@@ -366,7 +366,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(sound_dose_tr, SOF_UUID(sound_dose_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(sound_dose_interface, sound_dose_uuid, sound_dose_tr);
 SOF_MODULE_INIT(sound_dose, sys_comp_module_sound_dose_interface_init);
 

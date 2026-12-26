@@ -39,7 +39,7 @@ static int ffmpeg_enc_sbc_validate_params(struct processing_module *mod,
 	    codec_params->format != SND_AUDIOSTREAMFORMAT_RAW &&
 	    codec_params->format != 2 &&
 	    codec_params->format != 10) {
-		comp_err(dev, "unsupported SBC stream format 0x%x",
+		LOG_ERR_COMP(dev, "unsupported SBC stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;
 	}
@@ -58,7 +58,7 @@ static int ffmpeg_enc_sbc_init(struct processing_module *mod, struct ffmpeg_enc_
 
 	sbc->codec = avcodec_find_encoder(AV_CODEC_ID_SBC);
 	if (!sbc->codec) {
-		comp_err(dev, "libavcodec SBC encoder not found");
+		LOG_ERR_COMP(dev, "libavcodec SBC encoder not found");
 		mod_free(mod, sbc);
 		return -ENODEV;
 	}
@@ -91,7 +91,7 @@ static int ffmpeg_enc_sbc_configure(struct processing_module *mod, struct ffmpeg
 	int ret;
 
 	if (enc_ch < 1 || enc_ch > 2) {
-		comp_err(dev, "unsupported SBC channel count %u", enc_ch);
+		LOG_ERR_COMP(dev, "unsupported SBC channel count %u", enc_ch);
 		return -EINVAL;
 	}
 
@@ -113,7 +113,7 @@ static int ffmpeg_enc_sbc_configure(struct processing_module *mod, struct ffmpeg
 		if (cd->out_rate == 48000) {
 			sbc->decimate = 3;
 		} else if (cd->out_rate != MSBC_SAMPLE_RATE) {
-			comp_err(dev, "mSBC requires 16 kHz or 48 kHz source rate (got %u)",
+			LOG_ERR_COMP(dev, "mSBC requires 16 kHz or 48 kHz source rate (got %u)",
 				 cd->out_rate);
 			return -EINVAL;
 		}
@@ -122,7 +122,7 @@ static int ffmpeg_enc_sbc_configure(struct processing_module *mod, struct ffmpeg
 		av_channel_layout_default(&sbc->avctx->ch_layout, 1);
 	} else {
 		if (enc_rate != cd->out_rate) {
-			comp_err(dev, "SBC sample rate %u does not match source rate %u",
+			LOG_ERR_COMP(dev, "SBC sample rate %u does not match source rate %u",
 				 enc_rate, cd->out_rate);
 			return -EINVAL;
 		}
@@ -138,7 +138,7 @@ static int ffmpeg_enc_sbc_configure(struct processing_module *mod, struct ffmpeg
 
 	ret = avcodec_open2(sbc->avctx, sbc->codec, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_open2 (SBC encoder) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_open2 (SBC encoder) failed %d", ret);
 		return -EIO;
 	}
 
@@ -184,7 +184,7 @@ static int ffmpeg_enc_sbc_encode_frame(struct processing_module *mod, struct ffm
 	ret = avcodec_send_frame(sbc->avctx, sbc->frame);
 	av_frame_unref(sbc->frame);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_send_frame (SBC) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_send_frame (SBC) failed %d", ret);
 		return -EIO;
 	}
 
@@ -193,7 +193,7 @@ static int ffmpeg_enc_sbc_encode_frame(struct processing_module *mod, struct ffm
 		if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
 			break;
 		if (ret < 0) {
-			comp_err(dev, "avcodec_receive_packet (SBC) failed %d", ret);
+			LOG_ERR_COMP(dev, "avcodec_receive_packet (SBC) failed %d", ret);
 			return -EIO;
 		}
 		if (sbc->pkt->size > 0)

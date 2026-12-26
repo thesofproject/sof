@@ -22,7 +22,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/audio/igo_nr/igo_nr_comp.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <errno.h>
 #include <stddef.h>
@@ -391,24 +391,24 @@ static inline int32_t set_capture_func(struct processing_module *mod, struct sof
 	switch (source_get_frm_fmt(source)) {
 #if CONFIG_FORMAT_S16LE
 	case SOF_IPC_FRAME_S16_LE:
-		comp_info(dev, "SOF_IPC_FRAME_S16_LE");
+		LOG_INF_COMP(dev, "SOF_IPC_FRAME_S16_LE");
 		cd->igo_nr_func = igo_nr_capture_s16;
 		break;
 #endif
 #if CONFIG_FORMAT_S24LE
 	case SOF_IPC_FRAME_S24_4LE:
-		comp_info(dev, "SOF_IPC_FRAME_S24_4LE");
+		LOG_INF_COMP(dev, "SOF_IPC_FRAME_S24_4LE");
 		cd->igo_nr_func = igo_nr_capture_s24;
 		break;
 #endif
 #if CONFIG_FORMAT_S32LE
 	case SOF_IPC_FRAME_S32_LE:
-		comp_info(dev, "SOF_IPC_FRAME_S32_LE");
+		LOG_INF_COMP(dev, "SOF_IPC_FRAME_S32_LE");
 		cd->igo_nr_func = igo_nr_capture_s32;
 		break;
 #endif
 	default:
-		comp_err(dev, "invalid frame_fmt");
+		LOG_ERR_COMP(dev, "invalid frame_fmt");
 		return -EINVAL;
 	}
 	return 0;
@@ -423,11 +423,11 @@ static int igo_nr_init(struct processing_module *mod)
 	size_t bs = cfg->size;
 	int32_t ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* Check first that configuration blob size is sane */
 	if (bs > SOF_IGO_NR_MAX_SIZE) {
-		comp_err(dev, "error: configuration blob size = %u > %d",
+		LOG_ERR_COMP(dev, "error: configuration blob size = %u > %d",
 			 bs, SOF_IGO_NR_MAX_SIZE);
 		return -EINVAL;
 	}
@@ -439,14 +439,14 @@ static int igo_nr_init(struct processing_module *mod)
 	md->private = cd;
 	ret = IgoLibGetInfo(&cd->igo_lib_info);
 	if (ret != IGO_RET_OK) {
-		comp_err(dev, "IgoLibGetInfo() Failed.");
+		LOG_ERR_COMP(dev, "IgoLibGetInfo() Failed.");
 		ret = -EINVAL;
 		goto cd_fail;
 	}
 
 	cd->p_handle = mod_balloc(mod, cd->igo_lib_info.handle_size);
 	if (!cd->p_handle) {
-		comp_err(dev, "igo_handle memory mod_balloc error for size %d",
+		LOG_ERR_COMP(dev, "igo_handle memory mod_balloc error for size %d",
 			 cd->igo_lib_info.handle_size);
 		ret = -ENOMEM;
 		goto cd_fail;
@@ -455,7 +455,7 @@ static int igo_nr_init(struct processing_module *mod)
 	/* Handler for configuration data */
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "mod_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "mod_data_blob_handler_new() failed.");
 		ret = -ENOMEM;
 		goto cd_fail2;
 	}
@@ -463,14 +463,14 @@ static int igo_nr_init(struct processing_module *mod)
 	/* Get configuration data */
 	ret = comp_init_data_blob(cd->model_handler, bs, cfg->data);
 	if (ret < 0) {
-		comp_err(dev, "comp_init_data_blob() failed.");
+		LOG_ERR_COMP(dev, "comp_init_data_blob() failed.");
 		ret = -ENOMEM;
 		goto cd_fail3;
 	}
 
 	/* update downstream (playback) or upstream (capture) buffer parameters */
 	mod->verify_params_flags = BUFF_PARAMS_RATE;
-	comp_info(dev, "igo_nr created");
+	LOG_INF_COMP(dev, "igo_nr created");
 	return 0;
 
 cd_fail3:
@@ -488,7 +488,7 @@ static int igo_nr_free(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	mod_data_blob_handler_free(mod, cd->model_handler);
 
@@ -504,30 +504,30 @@ static int32_t igo_nr_check_params(struct processing_module *mod, struct sof_sou
 	struct comp_data *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* set source/sink_frames/rate */
 	cd->source_rate = source_get_rate(source);
 	cd->sink_rate = sink_get_rate(sink);
 
 	if (source_get_channels(source) != sink_get_channels(sink)) {
-		comp_err(dev, "mismatch source/sink stream channels");
+		LOG_ERR_COMP(dev, "mismatch source/sink stream channels");
 		cd->invalid_param = true;
 	}
 
 	if (!cd->sink_rate) {
-		comp_err(dev, "zero sink rate");
+		LOG_ERR_COMP(dev, "zero sink rate");
 		return -EINVAL;
 	}
 
 	/* The igo_nr supports sample rate 48000 only. */
 	switch (cd->source_rate) {
 	case 48000:
-		comp_info(dev, "sample rate = 48000");
+		LOG_INF_COMP(dev, "sample rate = 48000");
 		cd->invalid_param = false;
 		break;
 	default:
-		comp_err(dev, "invalid sample rate");
+		LOG_ERR_COMP(dev, "invalid sample rate");
 		cd->invalid_param = true;
 	}
 
@@ -540,10 +540,10 @@ static int32_t igo_nr_check_config_validity(struct comp_dev *dev,
 	struct sof_igo_nr_config *p_config = comp_get_data_blob(cd->model_handler, NULL, NULL);
 
 	if (!p_config) {
-		comp_err(dev, "error: invalid cd->model_handler");
+		LOG_ERR_COMP(dev, "error: invalid cd->model_handler");
 		return -EINVAL;
 	} else if (p_config->active_channel_idx >= SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "error: invalid active_channel_idxs");
+		LOG_ERR_COMP(dev, "error: invalid active_channel_idxs");
 		return -EINVAL;
 	} else {
 		return 0;
@@ -577,28 +577,28 @@ static int igo_nr_get_config(struct processing_module *mod,
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
-		comp_info(dev, "SOF_CTRL_CMD_BINARY");
+		LOG_INF_COMP(dev, "SOF_CTRL_CMD_BINARY");
 		return comp_data_blob_get_cmd(cd->model_handler, cdata, fragment_size);
 	case SOF_CTRL_CMD_SWITCH:
 		if (cdata->num_elems > SOF_IPC_MAX_CHANNELS) {
-			comp_err(dev, "num_elems %u out of range", cdata->num_elems);
+			LOG_ERR_COMP(dev, "num_elems %u out of range", cdata->num_elems);
 			return -EINVAL;
 		}
 		for (j = 0; j < cdata->num_elems; j++) {
 			cdata->chanv[j].channel = j;
 			cdata->chanv[j].value = cd->process_enable[j];
-			comp_info(dev, "channel = %u, value = %u",
+			LOG_INF_COMP(dev, "channel = %u, value = %u",
 				  cdata->chanv[j].channel,
 				  cdata->chanv[j].value);
 		}
 		return 0;
 	default:
-		comp_err(dev, "igo_nr_cmd_get_config() error: invalid cdata->cmd %d", cdata->cmd);
+		LOG_ERR_COMP(dev, "igo_nr_cmd_get_config() error: invalid cdata->cmd %d", cdata->cmd);
 		return -EINVAL;
 	}
 
 #elif CONFIG_IPC_MAJOR_4
-	comp_err(dev, "igo_nr_cmd_get_config() error: not supported");
+	LOG_ERR_COMP(dev, "igo_nr_cmd_get_config() error: not supported");
 	return -EINVAL;
 #endif
 }
@@ -619,9 +619,9 @@ static int32_t igo_nr_set_chan(struct processing_module *mod, void *data)
 	for (j = 0; j < cdata->num_elems; j++) {
 		ch = cdata->chanv[j].channel;
 		val = cdata->chanv[j].value;
-		comp_info(dev, "igo_nr_cmd_set_value(), channel = %d, value = %u", ch, val);
+		LOG_INF_COMP(dev, "igo_nr_cmd_set_value(), channel = %d, value = %u", ch, val);
 		if (ch < 0 || ch >= SOF_IPC_MAX_CHANNELS) {
-			comp_err(dev, "igo_nr_cmd_set_value(), illegal channel = %d", ch);
+			LOG_ERR_COMP(dev, "igo_nr_cmd_set_value(), illegal channel = %d", ch);
 			return -EINVAL;
 		}
 
@@ -644,14 +644,14 @@ static int igo_nr_set_config(struct processing_module *mod, uint32_t param_id,
 	struct comp_dev *dev = mod->dev;
 	int ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 #if CONFIG_IPC_MAJOR_3
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
-		comp_info(dev, "igo_nr_cmd_set_config(), SOF_CTRL_CMD_BINARY");
+		LOG_INF_COMP(dev, "igo_nr_cmd_set_config(), SOF_CTRL_CMD_BINARY");
 		ret = comp_data_blob_set(cd->model_handler, pos, data_offset_size,
 					 fragment, fragment_size);
 		if (ret >= 0)
@@ -659,12 +659,12 @@ static int igo_nr_set_config(struct processing_module *mod, uint32_t param_id,
 
 		return ret;
 	case SOF_CTRL_CMD_SWITCH:
-		comp_dbg(dev, "igo_nr_cmd_set_config(), SOF_CTRL_CMD_SWITCH, cdata->comp_id = %u",
+		LOG_DBG_COMP(dev, "igo_nr_cmd_set_config(), SOF_CTRL_CMD_SWITCH, cdata->comp_id = %u",
 			 cdata->comp_id);
 		return igo_nr_set_chan(mod, cdata);
 
 	default:
-		comp_err(dev, "igo_nr_cmd_set_config() error: invalid cdata->cmd");
+		LOG_ERR_COMP(dev, "igo_nr_cmd_set_config() error: invalid cdata->cmd");
 		return -EINVAL;
 	}
 #elif CONFIG_IPC_MAJOR_4
@@ -672,14 +672,14 @@ static int igo_nr_set_config(struct processing_module *mod, uint32_t param_id,
 
 	switch (param_id) {
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:
-		comp_info(dev, "igo_nr_cmd_set_config(), SOF_IPC4_SWITCH_CONTROL_PARAM_ID");
+		LOG_INF_COMP(dev, "igo_nr_cmd_set_config(), SOF_IPC4_SWITCH_CONTROL_PARAM_ID");
 		return igo_nr_set_chan(mod, ctl);
 	case SOF_IPC4_ENUM_CONTROL_PARAM_ID:
-		comp_err(dev, "illegal control.");
+		LOG_ERR_COMP(dev, "illegal control.");
 		return -EINVAL;
 	}
 
-	comp_info(dev, "igo_nr_cmd_set_config(), bytes");
+	LOG_INF_COMP(dev, "igo_nr_cmd_set_config(), bytes");
 	ret = comp_data_blob_set(cd->model_handler, pos, data_offset_size, fragment, fragment_size);
 	if (ret >= 0)
 		ret = igo_nr_check_config_validity(dev, cd);
@@ -693,39 +693,39 @@ static void igo_nr_print_config(struct processing_module *mod)
 	struct comp_data __maybe_unused *cd = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "  igo_params_ver		%d",
+	LOG_DBG_COMP(dev, "  igo_params_ver		%d",
 		 cd->config.igo_params.igo_params_ver);
-	comp_dbg(dev, "  dump_data			%d",
+	LOG_DBG_COMP(dev, "  dump_data			%d",
 		 cd->config.igo_params.dump_data);
-	comp_dbg(dev, "  nr_bypass			%d",
+	LOG_DBG_COMP(dev, "  nr_bypass			%d",
 		 cd->config.igo_params.nr_bypass);
-	comp_dbg(dev, "  nr_mode1_en			%d",
+	LOG_DBG_COMP(dev, "  nr_mode1_en			%d",
 		 cd->config.igo_params.nr_mode1_en);
-	comp_dbg(dev, "  nr_mode3_en			%d",
+	LOG_DBG_COMP(dev, "  nr_mode3_en			%d",
 		 cd->config.igo_params.nr_mode3_en);
-	comp_dbg(dev, "  nr_ul_enable		%d",
+	LOG_DBG_COMP(dev, "  nr_ul_enable		%d",
 		 cd->config.igo_params.nr_ul_enable);
-	comp_dbg(dev, "  agc_gain			%d",
+	LOG_DBG_COMP(dev, "  agc_gain			%d",
 		 cd->config.igo_params.agc_gain);
-	comp_dbg(dev, "  nr_voice_str		%d",
+	LOG_DBG_COMP(dev, "  nr_voice_str		%d",
 		 cd->config.igo_params.nr_voice_str);
-	comp_dbg(dev, "  nr_level			%d",
+	LOG_DBG_COMP(dev, "  nr_level			%d",
 		 cd->config.igo_params.nr_level);
-	comp_dbg(dev, "  nr_mode1_floor		%d",
+	LOG_DBG_COMP(dev, "  nr_mode1_floor		%d",
 		 cd->config.igo_params.nr_mode1_floor);
-	comp_dbg(dev, "  nr_mode1_od			%d",
+	LOG_DBG_COMP(dev, "  nr_mode1_od			%d",
 		 cd->config.igo_params.nr_mode1_od);
-	comp_dbg(dev, "  nr_mode1_pp_param7		%d",
+	LOG_DBG_COMP(dev, "  nr_mode1_pp_param7		%d",
 		 cd->config.igo_params.nr_mode1_pp_param7);
-	comp_dbg(dev, "  nr_mode1_pp_param8		%d",
+	LOG_DBG_COMP(dev, "  nr_mode1_pp_param8		%d",
 		 cd->config.igo_params.nr_mode1_pp_param8);
-	comp_dbg(dev, "  nr_mode1_pp_param10		%d",
+	LOG_DBG_COMP(dev, "  nr_mode1_pp_param10		%d",
 		 cd->config.igo_params.nr_mode1_pp_param10);
-	comp_dbg(dev, "  nr_mode3_floor		%d",
+	LOG_DBG_COMP(dev, "  nr_mode3_floor		%d",
 		 cd->config.igo_params.nr_mode3_floor);
-	comp_dbg(dev, "  nr_mode1_pp_param53		%d",
+	LOG_DBG_COMP(dev, "  nr_mode1_pp_param53		%d",
 		 cd->config.igo_params.nr_mode1_pp_param53);
-	comp_dbg(dev, "  active_channel_idx		%d",
+	LOG_DBG_COMP(dev, "  active_channel_idx		%d",
 		 cd->config.active_channel_idx);
 
 }
@@ -738,7 +738,7 @@ static void igo_nr_set_igo_params(struct processing_module *mod)
 								&config_size, NULL);
 	struct comp_dev *dev = mod->dev;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	if (!p_config)
 		return;
@@ -747,7 +747,7 @@ static void igo_nr_set_igo_params(struct processing_module *mod)
 	 * least that large
 	 */
 	if (config_size < sizeof(cd->config)) {
-		comp_err(dev, "New config too small: %zu < %zu",
+		LOG_ERR_COMP(dev, "New config too small: %zu < %zu",
 			 config_size, sizeof(cd->config));
 		return;
 	}
@@ -756,7 +756,7 @@ static void igo_nr_set_igo_params(struct processing_module *mod)
 	if (igo_nr_check_config_validity(dev, cd) != 0)
 		return;
 
-	comp_info(dev, "New config detected.");
+	LOG_INF_COMP(dev, "New config detected.");
 	cd->config = *p_config;
 	igo_nr_print_config(mod);
 }
@@ -772,12 +772,12 @@ static int igo_nr_process(struct processing_module *mod,
 	struct sof_sink *sink = sinks[0];
 	int ret;
 
-	comp_dbg(dev, "igo_nr_copy()");
+	LOG_DBG_COMP(dev, "igo_nr_copy()");
 
 	/* Process only when frames count is enough. */
 	if (source_get_data_frames_available(source) < IGO_FRAME_SIZE ||
 	    sink_get_free_frames(sink) < IGO_FRAME_SIZE) {
-		comp_warn(dev, "No data to process.");
+		LOG_WRN_COMP(dev, "No data to process.");
 		return 0;
 	}
 
@@ -787,7 +787,7 @@ static int igo_nr_process(struct processing_module *mod,
 
 	ret = cd->igo_nr_func(cd, source, sink, IGO_FRAME_SIZE);
 	if (ret)
-		comp_err(dev, "Failed process.");
+		LOG_ERR_COMP(dev, "Failed process.");
 
 	return ret;
 }
@@ -846,17 +846,17 @@ static int32_t igo_nr_prepare(struct processing_module *mod,
 	struct sof_sink *sink = sinks[0];
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!source || !sink) {
-		comp_err(dev, "no source or sink");
+		LOG_ERR_COMP(dev, "no source or sink");
 		return -ENOTCONN;
 	}
 
 #if CONFIG_IPC_MAJOR_4
 	ret = igo_nr_ipc4_params(mod, source, sink);
 	if (ret) {
-		comp_err(dev, "Failed to set source or and sink parameters.");
+		LOG_ERR_COMP(dev, "Failed to set source or and sink parameters.");
 		return ret;
 	}
 #endif
@@ -871,7 +871,7 @@ static int32_t igo_nr_prepare(struct processing_module *mod,
 
 	igo_nr_lib_init(mod);
 
-	comp_dbg(dev, "post igo_nr_lib_init");
+	LOG_DBG_COMP(dev, "post igo_nr_lib_init");
 	igo_nr_print_config(mod);
 
 	/* Clear in/out buffers */
@@ -896,7 +896,7 @@ static int igo_nr_reset(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	cd->igo_nr_func = NULL;
 
@@ -932,7 +932,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(igo_nr_tr, SOF_UUID(igo_nr_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(igo_nr_interface, igo_nr_uuid, igo_nr_tr);
 SOF_MODULE_INIT(igo_nr, sys_comp_module_igo_nr_interface_init);
 

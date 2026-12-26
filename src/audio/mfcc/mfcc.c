@@ -21,7 +21,7 @@
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/compress_params.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
@@ -97,7 +97,7 @@ static int mfcc_init(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	struct mfcc_comp_data *cd = NULL;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -107,7 +107,7 @@ static int mfcc_init(struct processing_module *mod)
 	md->private = cd;
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "comp_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "comp_data_blob_handler_new() failed.");
 		mod_free(mod, cd);
 		return -ENOMEM;
 	}
@@ -129,7 +129,7 @@ static int mfcc_free(struct processing_module *mod)
 {
 	struct mfcc_comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 	mod_ipc_msg_free(mod, cd->msg);
 	cd->msg = NULL;
 	mod_data_blob_handler_free(mod, cd->model_handler);
@@ -164,7 +164,7 @@ static int mfcc_process(struct processing_module *mod,
 	int frames;
 	int num_ceps;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	/* In compress mode, retry pending output first and avoid producing
 	 * new frames until previous frame has been committed. In legacy
@@ -221,13 +221,13 @@ static int mfcc_prepare(struct processing_module *mod,
 	size_t data_size;
 	int ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* MFCC component will only ever have 1 source and 1 sink buffer */
 	sourceb = comp_dev_get_first_data_producer(dev);
 	sinkb = comp_dev_get_first_data_consumer(dev);
 	if (!sourceb || !sinkb) {
-		comp_err(dev, "no source or sink");
+		LOG_ERR_COMP(dev, "no source or sink");
 		return -ENOTCONN;
 	}
 
@@ -236,7 +236,7 @@ static int mfcc_prepare(struct processing_module *mod,
 
 	/* get sink data format and period bytes */
 	sink_format = audio_stream_get_frm_fmt(&sinkb->stream);
-	comp_info(dev, "source_format = %d, sink_format = %d", source_format, sink_format);
+	LOG_INF_COMP(dev, "source_format = %d, sink_format = %d", source_format, sink_format);
 
 	cd->config = comp_get_data_blob(cd->model_handler, &data_size, NULL);
 
@@ -248,17 +248,17 @@ static int mfcc_prepare(struct processing_module *mod,
 		ret = mfcc_setup(mod, dev->frames + 4, audio_stream_get_rate(&sourceb->stream),
 				 audio_stream_get_channels(&sourceb->stream));
 		if (ret < 0) {
-			comp_err(dev, "setup failed.");
+			LOG_ERR_COMP(dev, "setup failed.");
 			return ret;
 		}
 	} else {
-		comp_err(dev, "configuration is missing.");
+		LOG_ERR_COMP(dev, "configuration is missing.");
 		return -EINVAL;
 	}
 
 	cd->source_func = mfcc_find_source_func(source_format);
 	if (!cd->source_func) {
-		comp_err(dev, "No source func");
+		LOG_ERR_COMP(dev, "No source func");
 		mfcc_free_buffers(mod);
 		return -EINVAL;
 	}
@@ -266,10 +266,10 @@ static int mfcc_prepare(struct processing_module *mod,
 	cd->source_format = source_format;
 
 	if (cd->config->compress_output)
-		comp_info(dev, "compress PCM output mode enabled");
+		LOG_INF_COMP(dev, "compress PCM output mode enabled");
 
 	if (cd->config->enable_dtx && !cd->config->compress_output)
-		comp_warn(dev, "enable_dtx ignored in normal PCM mode, only applies to compress");
+		LOG_WRN_COMP(dev, "enable_dtx ignored in normal PCM mode, only applies to compress");
 
 	/* Initialize VAD switch control notification if enabled */
 	if (cd->config->enable_vad && cd->config->update_controls) {
@@ -301,7 +301,7 @@ static int mfcc_reset(struct processing_module *mod)
 {
 	struct mfcc_comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	/* Free MFCC buffers to prevent leaks on reset->prepare cycles.
 	 * mfcc_free_buffers() NULLs the pointers after free.
@@ -346,7 +346,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(mfcc_tr, SOF_UUID(mfcc_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(mfcc_interface, mfcc_uuid, mfcc_tr);
 
 static __maybe_unused void sys_comp_mfcc_init(void)

@@ -28,7 +28,7 @@ static void ffmpeg_dec_opus_prepare_extradata(struct processing_module *mod)
 	 */
 	if (cd->extradata_size &&
 	    (cd->extradata_size < 8 || memcmp(cd->extradata, "OpusHead", 8) != 0)) {
-		comp_info(mod->dev, "ignoring non-Opus extradata from topology");
+		LOG_INF_COMP(mod->dev, "ignoring non-Opus extradata from topology");
 		cd->extradata_size = 0;
 	}
 }

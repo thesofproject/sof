@@ -12,7 +12,7 @@
 
 #include <rtos/init.h>
 #include <sof/audio/module_adapter/module/generic.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ipc/msg.h>
 #include <sof/ut.h>
 #include <user/smart_amp.h>
@@ -162,7 +162,7 @@ static int smart_amp_alloc_data_buffers(struct comp_dev *dev,
 		goto error;
 	total_size += size;
 
-	comp_dbg(dev, "used data buffer %zu bytes", total_size);
+	LOG_DBG_COMP(dev, "used data buffer %zu bytes", total_size);
 	return 0;
 
 error:
@@ -197,7 +197,7 @@ static int smart_amp_init(struct processing_module *mod)
 	/* allocate inner model data struct */
 	sad->mod_data = mod_data_create(dev);
 	if (!sad->mod_data) {
-		comp_err(dev, "failed to allocate inner model data");
+		LOG_ERR_COMP(dev, "failed to allocate inner model data");
 		ret = -ENOMEM;
 		goto error;
 	}
@@ -205,40 +205,40 @@ static int smart_amp_init(struct processing_module *mod)
 	/* allocate stream buffers for mod */
 	ret = smart_amp_alloc_data_buffers(dev, sad);
 	if (ret) {
-		comp_err(dev, "failed to allocate data buffers, ret:%d", ret);
+		LOG_ERR_COMP(dev, "failed to allocate data buffers, ret:%d", ret);
 		goto error;
 	}
 
 	/* (before init) allocate mem block for mod private data usage */
 	ret = smart_amp_alloc_mod_memblk(sad, MOD_MEMBLK_PRIVATE);
 	if (ret < 0) {
-		comp_err(dev, "failed to allocate mod private, ret:%d", ret);
+		LOG_ERR_COMP(dev, "failed to allocate mod private, ret:%d", ret);
 		goto error;
 	}
-	comp_dbg(dev, "used mod private buffer %d bytes", ret);
+	LOG_DBG_COMP(dev, "used mod private buffer %d bytes", ret);
 
 	/* init model */
 	ret = sad->mod_data->mod_ops->init(sad->mod_data);
 	if (ret) {
-		comp_err(dev, "failed to init inner model, ret:%d", ret);
+		LOG_ERR_COMP(dev, "failed to init inner model, ret:%d", ret);
 		goto error;
 	}
 
 	/* (after init) allocate mem block for mod audio frame data usage */
 	ret = smart_amp_alloc_mod_memblk(sad, MOD_MEMBLK_FRAME);
 	if (ret < 0) {
-		comp_err(dev, "failed to allocate mod buffer, ret:%d", ret);
+		LOG_ERR_COMP(dev, "failed to allocate mod buffer, ret:%d", ret);
 		goto error;
 	}
-	comp_dbg(dev, "used mod data buffer %d bytes", ret);
+	LOG_DBG_COMP(dev, "used mod data buffer %d bytes", ret);
 
 	/* (after init) allocate mem block for mod parameter blob usage */
 	ret = smart_amp_alloc_mod_memblk(sad, MOD_MEMBLK_PARAM);
 	if (ret < 0) {
-		comp_err(dev, "failed to allocate mod config, ret:%d", ret);
+		LOG_ERR_COMP(dev, "failed to allocate mod config, ret:%d", ret);
 		goto error;
 	}
-	comp_dbg(dev, "used mod config buffer %d bytes", ret);
+	LOG_DBG_COMP(dev, "used mod config buffer %d bytes", ret);
 
 	return 0;
 error:
@@ -260,11 +260,11 @@ static int smart_amp_set_config(struct processing_module *mod,
 	      ASSUME_ALIGNED(&cdata->data->data, sizeof(uint32_t));
 	bs = cfg->size;
 
-	comp_dbg(dev, "actual blob size = %zu, expected blob size = %zu",
+	LOG_DBG_COMP(dev, "actual blob size = %zu, expected blob size = %zu",
 		 bs, sizeof(struct sof_smart_amp_config));
 
 	if (bs != sizeof(struct sof_smart_amp_config)) {
-		comp_err(dev, "invalid blob size, actual blob size = %zu, expected blob size = %zu",
+		LOG_ERR_COMP(dev, "invalid blob size, actual blob size = %zu, expected blob size = %zu",
 			 bs, sizeof(struct sof_smart_amp_config));
 		return -EINVAL;
 	}
@@ -286,7 +286,7 @@ static int smart_amp_get_config(struct processing_module *mod,
 	/* Copy back to user space */
 	bs = sad->config.size;
 
-	comp_dbg(dev, "actual blob size = %zu, expected blob size = %zu",
+	LOG_DBG_COMP(dev, "actual blob size = %zu, expected blob size = %zu",
 		 bs, sizeof(struct sof_smart_amp_config));
 
 	/* bs is the host-set config.size and is used as the memcpy source
@@ -324,12 +324,12 @@ static int smart_amp_ctrl_get_bin_data(struct processing_module *mod,
 	case SOF_SMART_AMP_MODEL:
 		ret = smod->mod_ops->get_config(smod, cdata, size);
 		if (ret < 0) {
-			comp_err(dev, "failed to read inner model!");
+			LOG_ERR_COMP(dev, "failed to read inner model!");
 			return ret;
 		}
 		break;
 	default:
-		comp_err(dev, "unknown binary data type");
+		LOG_ERR_COMP(dev, "unknown binary data type");
 		break;
 	}
 
@@ -343,14 +343,14 @@ static int smart_amp_get_configuration(struct processing_module *mod,
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "config_id %u size: %zu", config_id, fragment_size);
+	LOG_DBG_COMP(dev, "config_id %u size: %zu", config_id, fragment_size);
 
 #if CONFIG_IPC_MAJOR_3
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
 		return smart_amp_ctrl_get_bin_data(mod, cdata, fragment_size);
 	default:
-		comp_err(dev, "invalid cdata->cmd");
+		LOG_ERR_COMP(dev, "invalid cdata->cmd");
 	}
 #elif CONFIG_IPC_MAJOR_4
 	return smart_amp_ctrl_get_bin_data(mod, cdata, fragment_size);
@@ -370,7 +370,7 @@ static int smart_amp_ctrl_set_bin_data(struct processing_module *mod,
 	smod = sad->mod_data;
 
 	if (dev->state < COMP_STATE_READY) {
-		comp_err(dev, "driver in init!");
+		LOG_ERR_COMP(dev, "driver in init!");
 		return -EBUSY;
 	}
 
@@ -381,12 +381,12 @@ static int smart_amp_ctrl_set_bin_data(struct processing_module *mod,
 	case SOF_SMART_AMP_MODEL:
 		ret = smod->mod_ops->set_config(smod, cdata);
 		if (ret < 0) {
-			comp_err(dev, "failed to write inner model!");
+			LOG_ERR_COMP(dev, "failed to write inner model!");
 			return ret;
 		}
 		break;
 	default:
-		comp_err(dev, "unknown binary data type");
+		LOG_ERR_COMP(dev, "unknown binary data type");
 		break;
 	}
 
@@ -401,17 +401,17 @@ static int smart_amp_ctrl_set_data(struct processing_module *mod,
 
 	/* Check version from ABI header */
 	if (SOF_ABI_VERSION_INCOMPATIBLE(SOF_ABI_VERSION, cdata->data->abi)) {
-		comp_err(dev, "invalid version");
+		LOG_ERR_COMP(dev, "invalid version");
 		return -EINVAL;
 	}
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
-		comp_dbg(dev, "SOF_CTRL_CMD_BINARY");
+		LOG_DBG_COMP(dev, "SOF_CTRL_CMD_BINARY");
 		ret = smart_amp_ctrl_set_bin_data(mod, cdata);
 		break;
 	default:
-		comp_err(dev, "invalid cdata->cmd");
+		LOG_ERR_COMP(dev, "invalid cdata->cmd");
 		ret = -EINVAL;
 		break;
 	}
@@ -429,15 +429,15 @@ static int smart_amp_set_configuration(struct processing_module *mod,
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 	struct comp_dev *dev = mod->dev;
 
-	comp_info(dev, "config_id %u size %zu", config_id, response_size);
+	LOG_INF_COMP(dev, "config_id %u size %zu", config_id, response_size);
 
 #if CONFIG_IPC_MAJOR_3
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
-		comp_info(dev, "SOF_CTRL_CMD_BINARY");
+		LOG_INF_COMP(dev, "SOF_CTRL_CMD_BINARY");
 		return smart_amp_ctrl_set_data(mod, cdata);
 	default:
-		comp_err(dev, "unknown cmd %d", cdata->cmd);
+		LOG_ERR_COMP(dev, "unknown cmd %d", cdata->cmd);
 	}
 #elif CONFIG_IPC_MAJOR_4
 	return smart_amp_ctrl_set_data(mod, cdata);
@@ -450,7 +450,7 @@ static int smart_amp_free(struct processing_module *mod)
 	struct smart_amp_data *sad = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 	if (!sad)
 		return 0;
 
@@ -486,7 +486,7 @@ static int smart_amp_trigger(struct processing_module *mod, int cmd)
 	struct comp_dev *dev = mod->dev;
 	int ret = 0;
 
-	comp_dbg(dev, "command = %u", cmd);
+	LOG_DBG_COMP(dev, "command = %u", cmd);
 
 	ret = comp_set_state(dev, cmd);
 
@@ -521,7 +521,7 @@ static int smart_amp_ff_process(struct processing_module *mod,
 	sad->out_mod.produced = 0;
 
 	if (frames == 0) {
-		comp_warn(dev, "feed forward frame size zero warning.");
+		LOG_WRN_COMP(dev, "feed forward frame size zero warning.");
 		return 0;
 	}
 
@@ -532,7 +532,7 @@ static int smart_amp_ff_process(struct processing_module *mod,
 	 * channel count cannot overflow the buffer.
 	 */
 	if ((uint64_t)frames * sad->ff_mod.channels > SMART_AMP_FF_BUF_DB_SZ) {
-		comp_err(dev, "feed forward frame size overflow: %u frames, %u ch",
+		LOG_ERR_COMP(dev, "feed forward frame size overflow: %u frames, %u ch",
 			 frames, sad->ff_mod.channels);
 		sad->ff_mod.consumed = frames;
 		return -EINVAL;
@@ -542,7 +542,7 @@ static int smart_amp_ff_process(struct processing_module *mod,
 
 	ret = smod->mod_ops->ff_proc(smod, frames, &sad->ff_mod, &sad->out_mod);
 	if (ret) {
-		comp_err(dev, "feed forward inner model process error");
+		LOG_ERR_COMP(dev, "feed forward inner model process error");
 		return ret;
 	}
 
@@ -563,13 +563,13 @@ static int smart_amp_fb_process(struct processing_module *mod,
 	sad->fb_mod.consumed = 0;
 
 	if (frames == 0) {
-		comp_warn(dev, "feedback frame size zero warning.");
+		LOG_WRN_COMP(dev, "feedback frame size zero warning.");
 		return 0;
 	}
 
 	/* bound total samples (frames * channels) against the buffer size */
 	if ((uint64_t)frames * sad->fb_mod.channels > SMART_AMP_FB_BUF_DB_SZ) {
-		comp_err(dev, "feedback frame size overflow: %u frames, %u ch",
+		LOG_ERR_COMP(dev, "feedback frame size overflow: %u frames, %u ch",
 			 frames, sad->fb_mod.channels);
 		sad->fb_mod.consumed = frames;
 		return -EINVAL;
@@ -579,7 +579,7 @@ static int smart_amp_fb_process(struct processing_module *mod,
 
 	ret = smod->mod_ops->fb_proc(smod, frames, &sad->fb_mod);
 	if (ret) {
-		comp_err(dev, "feedback inner model process error");
+		LOG_ERR_COMP(dev, "feedback inner model process error");
 		return ret;
 	}
 
@@ -601,7 +601,7 @@ static int smart_amp_process(struct processing_module *mod,
 	uint32_t sink_bytes;
 	uint32_t feedback_bytes;
 
-	comp_dbg(dev, "%d sources %d sinks", num_of_sources, num_of_sinks);
+	LOG_DBG_COMP(dev, "%d sources %d sinks", num_of_sources, num_of_sinks);
 
 	/* available bytes and samples calculation */
 	avail_passthrough_frames = audio_stream_avail_frames(&source_buf->stream,
@@ -623,7 +623,7 @@ static int smart_amp_process(struct processing_module *mod,
 			feedback_bytes = avail_feedback_frames *
 				audio_stream_frame_bytes(&feedback_buf->stream);
 
-			comp_dbg(dev, "processing %u feedback frames (avail_passthrough_frames: %u)",
+			LOG_DBG_COMP(dev, "processing %u feedback frames (avail_passthrough_frames: %u)",
 				 avail_feedback_frames, avail_passthrough_frames);
 
 			/* perform buffer writeback after source_buf process */
@@ -632,7 +632,7 @@ static int smart_amp_process(struct processing_module *mod,
 					     avail_feedback_frames,
 					     sad->config.feedback_ch_map);
 
-			comp_dbg(dev, "consumed %u feedback frames",
+			LOG_DBG_COMP(dev, "consumed %u feedback frames",
 				 sad->fb_mod.consumed);
 			if (sad->fb_mod.consumed < avail_feedback_frames) {
 				feedback_bytes = sad->fb_mod.consumed *
@@ -650,7 +650,7 @@ static int smart_amp_process(struct processing_module *mod,
 	smart_amp_ff_process(mod, &source_buf->stream, &sink_buf->stream,
 			     avail_frames, sad->config.source_ch_map);
 
-	comp_dbg(dev, "processing %u feed forward frames (consumed: %u, produced: %u)",
+	LOG_DBG_COMP(dev, "processing %u feed forward frames (consumed: %u, produced: %u)",
 		 avail_frames, sad->ff_mod.consumed, sad->out_mod.produced);
 	if (sad->ff_mod.consumed < avail_frames)
 		source_bytes = sad->ff_mod.consumed * audio_stream_frame_bytes(&source_buf->stream);
@@ -671,7 +671,7 @@ static int smart_amp_reset(struct processing_module *mod)
 	struct smart_amp_mod_data_base *smod = sad->mod_data;
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	sad->ff_get_frame = NULL;
 	sad->fb_get_frame = NULL;
@@ -702,7 +702,7 @@ static int smart_amp_resolve_mod_fmt(struct processing_module *mod, uint32_t lea
 	/* get supported formats from mod */
 	ret = smod->mod_ops->get_supported_fmts(smod, &mod_fmts, &num_mod_fmts);
 	if (ret) {
-		comp_err(dev, "failed to get supported formats");
+		LOG_ERR_COMP(dev, "failed to get supported formats");
 		return ret;
 	}
 
@@ -710,11 +710,11 @@ static int smart_amp_resolve_mod_fmt(struct processing_module *mod, uint32_t lea
 		if (get_sample_bitdepth(mod_fmts[i]) >= least_req_depth &&
 		    is_supported_fmt(mod_fmts[i])) {
 			/* set frame format to inner model */
-			comp_dbg(dev, "set mod format to %u",
+			LOG_DBG_COMP(dev, "set mod format to %u",
 				 mod_fmts[i]);
 			ret = smod->mod_ops->set_fmt(smod, mod_fmts[i]);
 			if (ret) {
-				comp_err(dev,
+				LOG_ERR_COMP(dev,
 					 "failed setting format %u",
 					 mod_fmts[i]);
 				return ret;
@@ -724,7 +724,7 @@ static int smart_amp_resolve_mod_fmt(struct processing_module *mod, uint32_t lea
 		}
 	}
 
-	comp_err(dev, "failed to resolve the frame format for mod");
+	LOG_ERR_COMP(dev, "failed to resolve the frame format for mod");
 	return -EINVAL;
 }
 
@@ -738,7 +738,7 @@ static int smart_amp_prepare(struct processing_module *mod,
 	uint32_t least_req_depth;
 	int ret, i;
 
-	comp_dbg(dev, "%d sources %d sinks", num_of_sources, num_of_sinks);
+	LOG_DBG_COMP(dev, "%d sources %d sinks", num_of_sources, num_of_sinks);
 #if CONFIG_IPC_MAJOR_4
 	smart_amp_ipc4_params(mod);
 #endif
@@ -759,7 +759,7 @@ static int smart_amp_prepare(struct processing_module *mod,
 	/* sink buffer */
 	sad->sink_buf = comp_buffer_get_from_sink(sinks[0]);
 	if (!sad->sink_buf) {
-		comp_err(dev, "no sink buffer");
+		LOG_ERR_COMP(dev, "no sink buffer");
 		return -ENOTCONN;
 	}
 
@@ -801,15 +801,15 @@ static int smart_amp_prepare(struct processing_module *mod,
 	sad->out_mod.frame_fmt = resolved_mod_fmt;
 	sad->ff_get_frame = smart_amp_get_src_func(ff_src_fmt, sad->ff_mod.frame_fmt);
 	sad->ff_set_frame = smart_amp_get_sink_func(ff_src_fmt, sad->out_mod.frame_fmt);
-	comp_dbg(dev, "ff mod buffer channels:%u fmt_conv:%u -> %u",
+	LOG_DBG_COMP(dev, "ff mod buffer channels:%u fmt_conv:%u -> %u",
 		 sad->ff_mod.channels, ff_src_fmt, sad->ff_mod.frame_fmt);
-	comp_dbg(dev, "output mod buffer channels:%u fmt_conv:%u -> %u",
+	LOG_DBG_COMP(dev, "output mod buffer channels:%u fmt_conv:%u -> %u",
 		 sad->out_mod.channels, sad->out_mod.frame_fmt, ff_src_fmt);
 
 	if (sad->feedback_buf) {
 		sad->fb_mod.frame_fmt = resolved_mod_fmt;
 		sad->fb_get_frame = smart_amp_get_src_func(fb_src_fmt, sad->fb_mod.frame_fmt);
-		comp_dbg(dev, "fb mod buffer channels:%u fmt_conv:%u -> %u",
+		LOG_DBG_COMP(dev, "fb mod buffer channels:%u fmt_conv:%u -> %u",
 			 sad->fb_mod.channels, fb_src_fmt, sad->fb_mod.frame_fmt);
 	}
 
@@ -828,6 +828,5 @@ static struct module_interface smart_amp_interface = {
 };
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(smart_amp_comp_tr, SOF_UUID(UUID_SYM), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(smart_amp_interface, UUID_SYM, smart_amp_comp_tr);
 SOF_MODULE_INIT(smart_amp, sys_comp_module_smart_amp_interface_init);

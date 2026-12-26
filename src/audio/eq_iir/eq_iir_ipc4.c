@@ -23,7 +23,7 @@
 #include <sof/math/iir_df1.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -55,7 +55,7 @@ static eq_iir_func eq_iir_find_func(struct processing_module *mod)
 {
 	unsigned int valid_bit_depth = mod->priv.cfg.base_cfg.audio_fmt.valid_bit_depth;
 
-	comp_dbg(mod->dev, "valid_bit_depth %d", valid_bit_depth);
+	LOG_DBG_COMP(mod->dev, "valid_bit_depth %d", valid_bit_depth);
 	switch (valid_bit_depth) {
 #if CONFIG_FORMAT_S16LE
 	case IPC4_DEPTH_16BIT:
@@ -70,7 +70,7 @@ static eq_iir_func eq_iir_find_func(struct processing_module *mod)
 		return eq_iir_s32_default;
 #endif /* CONFIG_FORMAT_S32LE */
 	default:
-		comp_err(mod->dev, "set_fir_func(), invalid valid_bith_depth");
+		LOG_ERR_COMP(mod->dev, "set_fir_func(), invalid valid_bith_depth");
 	}
 	return NULL;
 }
@@ -89,10 +89,10 @@ int eq_iir_new_blob(struct processing_module *mod, enum sof_ipc_frame source_for
 		ret = eq_iir_setup(mod, channels);
 
 	if (ret < 0) {
-		comp_err(mod->dev, "failed IIR setup");
+		LOG_ERR_COMP(mod->dev, "failed IIR setup");
 		return ret;
 	} else if (cd->iir_delay_size) {
-		comp_dbg(mod->dev, "active");
+		LOG_DBG_COMP(mod->dev, "active");
 #if CONFIG_FORMAT_FLOAT
 		if (source_format == SOF_IPC_FRAME_FLOAT)
 			cd->eq_iir_func = eq_iir_float_default;
@@ -100,7 +100,7 @@ int eq_iir_new_blob(struct processing_module *mod, enum sof_ipc_frame source_for
 #endif
 			cd->eq_iir_func = eq_iir_find_func(mod);
 	} else {
-		comp_dbg(mod->dev, "pass-through");
+		LOG_DBG_COMP(mod->dev, "pass-through");
 		cd->eq_iir_func = eq_iir_pass;
 	}
 
@@ -116,7 +116,7 @@ static int eq_iir_params(struct processing_module *mod)
 	enum sof_ipc_frame valid_fmt, frame_fmt;
 	int i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 	comp_params = *params;
 	comp_params.channels = mod->priv.cfg.base_cfg.audio_fmt.channels_count;
 	comp_params.rate = mod->priv.cfg.base_cfg.audio_fmt.sampling_frequency;

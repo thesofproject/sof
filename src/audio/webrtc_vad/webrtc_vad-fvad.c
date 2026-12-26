@@ -43,12 +43,12 @@ static int webrtc_vad_fvad_init(struct processing_module *mod)
 	webrtc_vad_set_active_mod(mod);
 	fvad = fvad_new();
 	if (!fvad) {
-		comp_err(mod->dev, "webrtc_vad: fvad_new() failed");
+		LOG_ERR_COMP(mod->dev, "webrtc_vad: fvad_new() failed");
 		return -ENOMEM;
 	}
 
 	cd->backend_data = fvad;
-	comp_info(mod->dev, "webrtc_vad: libfvad backend initialised");
+	LOG_INF_COMP(mod->dev, "webrtc_vad: libfvad backend initialised");
 	return 0;
 }
 
@@ -61,19 +61,19 @@ static int webrtc_vad_fvad_configure(struct processing_module *mod,
 
 	ret = fvad_set_sample_rate(fvad, sample_rate_hz);
 	if (ret < 0) {
-		comp_err(mod->dev, "webrtc_vad: fvad_set_sample_rate(%d) failed %d",
+		LOG_ERR_COMP(mod->dev, "webrtc_vad: fvad_set_sample_rate(%d) failed %d",
 			 sample_rate_hz, ret);
 		return -EINVAL;
 	}
 
 	ret = fvad_set_mode(fvad, mode);
 	if (ret < 0) {
-		comp_err(mod->dev, "webrtc_vad: fvad_set_mode(%d) failed %d",
+		LOG_ERR_COMP(mod->dev, "webrtc_vad: fvad_set_mode(%d) failed %d",
 			 mode, ret);
 		return -EINVAL;
 	}
 
-	comp_info(mod->dev, "webrtc_vad: libfvad rate=%d mode=%d",
+	LOG_INF_COMP(mod->dev, "webrtc_vad: libfvad rate=%d mode=%d",
 		  sample_rate_hz, mode);
 	return 0;
 }
@@ -88,7 +88,7 @@ static int webrtc_vad_fvad_classify(struct processing_module *mod,
 	/* fvad_process returns 1 (speech), 0 (non-speech), or <0 on error. */
 	decision = fvad_process(fvad, samples, num_samples);
 	if (decision < 0) {
-		comp_err(mod->dev, "webrtc_vad: fvad_process error %d", decision);
+		LOG_ERR_COMP(mod->dev, "webrtc_vad: fvad_process error %d", decision);
 		return -EIO;
 	}
 
