@@ -2,6 +2,7 @@
 //
 // Copyright(c) 2026 Intel Corporation.
 
+#include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
 
 #include <rtos/alloc.h>
@@ -19,6 +20,13 @@
 #include <string.h>
 
 #define TEST_CHUNK_SIZE 64
+#define PIPELINE_CHUNK_BYTES 192 /* 1 ms at 48 kHz, 2 ch, S16_LE */
+#define PIPELINE_CHUNK_SAMPLES (PIPELINE_CHUNK_BYTES / sizeof(int16_t))
+#define PIPELINE_TOTAL_CHUNKS 64
+#define DP_THREAD_STACK_SIZE 4096
+
+K_THREAD_STACK_DEFINE(dp1_thread_stack, DP_THREAD_STACK_SIZE);
+K_THREAD_STACK_DEFINE(dp2_thread_stack, DP_THREAD_STACK_SIZE);
 
 struct test_dp_endpoint {
 	struct comp_driver drv;
@@ -295,6 +303,287 @@ ZTEST(dp_buffer_suite, test_audio_buffer_sink_get_lft_guard)
 	zassert_equal(sink_get_last_feeding_time(snk), 2000);
 
 	buffer_free(buf);
+}
+
+/**
+ * @brief Verify ring_buffer_create_ctx() with explicit/NULL alloc ctx and zero-size rejection
+ */
+ZTEST(dp_buffer_suite, test_ring_buffer_create_ctx_lifecycle)
+{
+	struct mod_alloc_ctx alloc = { 0 };
+	struct ring_buffer *rb;
+
+	/* Zero min_available and min_free_space must fail cleanly without leaking */
+	zassert_is_null(ring_buffer_create_ctx(&alloc, 0, 0, 0, BUFFER_USAGE_NOT_SHARED, 5));
+
+	/* Explicit alloc context */
+	rb = ring_buffer_create_ctx(&alloc, 0, TEST_CHUNK_SIZE, TEST_CHUNK_SIZE,
+				    BUFFER_USAGE_SHARED, 6);
+	zassert_not_null(rb);
+	zassert_true(audio_buffer_is_shared(&rb->audio_buffer));
+	zassert_equal_ptr(rb->audio_buffer.alloc, &alloc);
+	audio_buffer_free(&rb->audio_buffer);
+
+	/* NULL alloc context fallback */
+	rb = ring_buffer_create_ctx(NULL, 0, TEST_CHUNK_SIZE, TEST_CHUNK_SIZE,
+				    BUFFER_USAGE_NOT_SHARED, 7);
+	zassert_not_null(rb);
+	zassert_false(audio_buffer_is_shared(&rb->audio_buffer));
+	audio_buffer_free(&rb->audio_buffer);
+}
+
+struct dp_worker_ctx {
+	struct sof_source *src;
+	struct sof_sink *snk;
+	size_t chunk_bytes;
+	uint32_t total_chunks;
+	uint32_t chunks_done;
+	int err;
+	bool stage_two;
+};
+
+static void dp_worker_entry(void *p1, void *p2, void *p3)
+{
+	struct dp_worker_ctx *ctx = p1;
+	int16_t scratch[PIPELINE_CHUNK_SAMPLES];
+	uint32_t spins = 0;
+
+	ARG_UNUSED(p2);
+	ARG_UNUSED(p3);
+
+	while (ctx->chunks_done < ctx->total_chunks) {
+		const void *r_ptr, *r_start;
+		void *w_ptr, *w_start;
+		size_t r_size, w_size;
+		int ret;
+
+		if (source_get_data_available(ctx->src) < ctx->chunk_bytes ||
+		    sink_get_free_size(ctx->snk) < ctx->chunk_bytes) {
+			if (++spins > 200000) {
+				ctx->err = -ETIMEDOUT;
+				return;
+			}
+			k_yield();
+			continue;
+		}
+
+		ret = source_get_data(ctx->src, ctx->chunk_bytes, &r_ptr, &r_start, &r_size);
+		if (ret) {
+			ctx->err = ret;
+			return;
+		}
+		circular_read(r_ptr, r_start, r_size, (uint8_t *)scratch, ctx->chunk_bytes);
+		ret = source_release_data(ctx->src, ctx->chunk_bytes);
+		if (ret) {
+			ctx->err = ret;
+			return;
+		}
+
+		for (size_t i = 0; i < PIPELINE_CHUNK_SAMPLES; i++) {
+			if (!ctx->stage_two)
+				scratch[i] = (int16_t)(scratch[i] + 100);
+			else
+				scratch[i] = (int16_t)(scratch[i] * 2);
+		}
+
+		ret = sink_get_buffer(ctx->snk, ctx->chunk_bytes, &w_ptr, &w_start, &w_size);
+		if (ret) {
+			ctx->err = ret;
+			return;
+		}
+		circular_write(w_ptr, w_start, w_size, (const uint8_t *)scratch, ctx->chunk_bytes);
+		ret = sink_commit_buffer(ctx->snk, ctx->chunk_bytes);
+		if (ret) {
+			ctx->err = ret;
+			return;
+		}
+
+		ctx->chunks_done++;
+		spins = 0;
+	}
+}
+
+/**
+ * @brief Verify two concurrent DP worker threads streaming through a shared cross-core
+ *        LL(core 0) -> DP1(core 1) -> DP2(core 2) -> LL(core 0) pipeline
+ */
+ZTEST(dp_buffer_suite, test_dp_to_dp_two_threads_cross_core_pipeline)
+{
+	struct test_dp_endpoint dp1_ep;
+	struct test_dp_endpoint dp2_ep;
+	struct mod_alloc_ctx shared_alloc = { 0 };
+	struct comp_buffer *in_buf, *mid_buf, *out_buf;
+	struct ring_buffer *in_rb, *mid_rb, *out_rb;
+	struct sof_ipc_stream_params params;
+	struct k_thread dp1_thread, dp2_thread;
+	struct dp_worker_ctx dp1_ctx = { 0 };
+	struct dp_worker_ctx dp2_ctx = { 0 };
+	struct sof_sink *ll_in_snk;
+	struct sof_source *ll_out_src;
+	int16_t tx_samples[PIPELINE_CHUNK_SAMPLES];
+	int16_t rx_samples[PIPELINE_CHUNK_SAMPLES];
+	uint32_t sent_chunks = 0;
+	uint32_t recv_chunks = 0;
+	uint32_t ticks = 0;
+
+	test_dp_endpoint_init(&dp1_ep, COMP_STATE_ACTIVE);
+	test_dp_endpoint_init(&dp2_ep, COMP_STATE_ACTIVE);
+	dp1_ep.dev.ipc_config.core = 1;
+	dp2_ep.dev.ipc_config.core = 2;
+
+	/* 1) LL(core 0) -> DP1(core 1) hybrid buffer */
+	in_buf = buffer_alloc(NULL, 2 * PIPELINE_CHUNK_BYTES, 0,
+			      PLATFORM_DCACHE_ALIGN, BUFFER_USAGE_SHARED);
+	zassert_not_null(in_buf);
+	in_rb = ring_buffer_create(&dp1_ep.dev, PIPELINE_CHUNK_BYTES, PIPELINE_CHUNK_BYTES,
+				   BUFFER_USAGE_SHARED, 10);
+	zassert_not_null(in_rb);
+	zassert_equal(audio_buffer_attach_secondary_buffer(&in_buf->audio_buffer, false,
+							   &in_rb->audio_buffer), 0);
+
+	/* 2) DP1(core 1) -> DP2(core 2) zero-copy shared DP-to-DP buffer */
+	mid_buf = buffer_alloc_empty(&shared_alloc, 0, BUFFER_USAGE_SHARED);
+	zassert_not_null(mid_buf);
+	mid_rb = ring_buffer_create_ctx(&shared_alloc, 0, PIPELINE_CHUNK_BYTES,
+					PIPELINE_CHUNK_BYTES, BUFFER_USAGE_SHARED, 11);
+	zassert_not_null(mid_rb);
+	zassert_equal(audio_buffer_attach_secondary_buffer(&mid_buf->audio_buffer, true,
+							   &mid_rb->audio_buffer), 0);
+	zassert_equal(audio_buffer_attach_secondary_buffer(&mid_buf->audio_buffer, false,
+							   &mid_rb->audio_buffer), 0);
+
+	/* 3) DP2(core 2) -> LL(core 0) hybrid buffer */
+	out_buf = buffer_alloc(NULL, 2 * PIPELINE_CHUNK_BYTES, 0,
+			       PLATFORM_DCACHE_ALIGN, BUFFER_USAGE_SHARED);
+	zassert_not_null(out_buf);
+	out_rb = ring_buffer_create(&dp2_ep.dev, PIPELINE_CHUNK_BYTES, PIPELINE_CHUNK_BYTES,
+				    BUFFER_USAGE_SHARED, 12);
+	zassert_not_null(out_rb);
+	zassert_equal(audio_buffer_attach_secondary_buffer(&out_buf->audio_buffer, true,
+							   &out_rb->audio_buffer), 0);
+
+	/* Configure stream parameters across all three pipeline edges */
+	memset(&params, 0, sizeof(params));
+	params.rate = 48000;
+	params.channels = 2;
+	params.frame_fmt = SOF_IPC_FRAME_S16_LE;
+	zassert_equal(buffer_set_params(in_buf, &params, BUFFER_UPDATE_FORCE), 0);
+	zassert_equal(buffer_set_params(mid_buf, &params, BUFFER_UPDATE_FORCE), 0);
+	zassert_equal(buffer_set_params(out_buf, &params, BUFFER_UPDATE_FORCE), 0);
+
+	/* Bind DP1 (core 1) and DP2 (core 2) to their source/sink endpoints */
+	dp1_ctx.src = audio_buffer_get_source(&in_buf->audio_buffer);
+	dp1_ctx.snk = audio_buffer_get_sink(&mid_buf->audio_buffer);
+	dp1_ctx.chunk_bytes = PIPELINE_CHUNK_BYTES;
+	dp1_ctx.total_chunks = PIPELINE_TOTAL_CHUNKS;
+	dp1_ctx.stage_two = false;
+
+	dp2_ctx.src = audio_buffer_get_source(&mid_buf->audio_buffer);
+	dp2_ctx.snk = audio_buffer_get_sink(&out_buf->audio_buffer);
+	dp2_ctx.chunk_bytes = PIPELINE_CHUNK_BYTES;
+	dp2_ctx.total_chunks = PIPELINE_TOTAL_CHUNKS;
+	dp2_ctx.stage_two = true;
+
+	zassert_equal(source_bind(dp1_ctx.src, &dp1_ep.mod), 0);
+	zassert_equal(sink_bind(dp1_ctx.snk, &dp1_ep.mod), 0);
+	zassert_equal(source_bind(dp2_ctx.src, &dp2_ep.mod), 0);
+	zassert_equal(sink_bind(dp2_ctx.snk, &dp2_ep.mod), 0);
+
+	/* Verify cross-core peer state resolution through shared mid_buf */
+	zassert_equal(source_get_comp_state(dp2_ctx.src), COMP_STATE_ACTIVE);
+	zassert_equal(sink_get_state(dp1_ctx.snk), COMP_STATE_ACTIVE);
+
+	/*
+	 * Launch DP1 and DP2 worker threads concurrently at matching priority
+	 * so k_yield() schedules all three threads cooperatively.
+	 */
+	int prio = k_thread_priority_get(k_current_get());
+
+	k_thread_create(&dp1_thread, dp1_thread_stack, K_THREAD_STACK_SIZEOF(dp1_thread_stack),
+			dp_worker_entry, &dp1_ctx, NULL, NULL,
+			prio, 0, K_NO_WAIT);
+	k_thread_create(&dp2_thread, dp2_thread_stack, K_THREAD_STACK_SIZEOF(dp2_thread_stack),
+			dp_worker_entry, &dp2_ctx, NULL, NULL,
+			prio, 0, K_NO_WAIT);
+
+	ll_in_snk = audio_buffer_get_sink(&in_buf->audio_buffer);
+	ll_out_src = audio_buffer_get_source(&out_buf->audio_buffer);
+
+	/* Simulate LL pipeline ticks feeding in_buf, syncing edges, and draining out_buf */
+	while (recv_chunks < PIPELINE_TOTAL_CHUNKS) {
+		zassert_true(++ticks < 200000, "pipeline stalled at sent=%u recv=%u",
+			     sent_chunks, recv_chunks);
+
+		if (sent_chunks < PIPELINE_TOTAL_CHUNKS &&
+		    sink_get_free_size(ll_in_snk) >= PIPELINE_CHUNK_BYTES) {
+			void *w_ptr, *w_start;
+			size_t w_size;
+
+			for (size_t i = 0; i < PIPELINE_CHUNK_SAMPLES; i++) {
+				uint32_t sample_idx = sent_chunks * PIPELINE_CHUNK_SAMPLES + i;
+
+				tx_samples[i] = (int16_t)(sample_idx % 1000);
+			}
+
+			zassert_equal(sink_get_buffer(ll_in_snk, PIPELINE_CHUNK_BYTES,
+						      &w_ptr, &w_start, &w_size), 0);
+			circular_write(w_ptr, w_start, w_size,
+				       (const uint8_t *)tx_samples, PIPELINE_CHUNK_BYTES);
+			zassert_equal(sink_commit_buffer(ll_in_snk, PIPELINE_CHUNK_BYTES), 0);
+			sent_chunks++;
+		}
+
+		/* LL -> DP1 sync, DP1 -> DP2 zero-copy no-op sync, DP2 -> LL sync */
+		zassert_equal(audio_buffer_sync_secondary_buffer(&in_buf->audio_buffer,
+								 SIZE_MAX), 0);
+		zassert_equal(audio_buffer_sync_secondary_buffer(&mid_buf->audio_buffer,
+								 SIZE_MAX), 0);
+		zassert_equal(audio_buffer_sync_secondary_buffer(&out_buf->audio_buffer,
+								 PIPELINE_CHUNK_BYTES), 0);
+
+		/* Verify LFT stays valid on the DP-to-DP link while streaming */
+		zassert_not_equal(sink_get_last_feeding_time(dp1_ctx.snk), UINT32_MAX);
+
+		if (source_get_data_available(ll_out_src) >= PIPELINE_CHUNK_BYTES) {
+			const void *r_ptr, *r_start;
+			size_t r_size;
+
+			zassert_equal(source_get_data(ll_out_src, PIPELINE_CHUNK_BYTES,
+						      &r_ptr, &r_start, &r_size), 0);
+			circular_read(r_ptr, r_start, r_size,
+				      (uint8_t *)rx_samples, PIPELINE_CHUNK_BYTES);
+			zassert_equal(source_release_data(ll_out_src, PIPELINE_CHUNK_BYTES), 0);
+
+			for (size_t i = 0; i < PIPELINE_CHUNK_SAMPLES; i++) {
+				uint32_t sample_idx = recv_chunks * PIPELINE_CHUNK_SAMPLES + i;
+				int16_t expected = (int16_t)(((sample_idx % 1000) + 100) * 2);
+
+				zassert_equal(rx_samples[i], expected,
+					      "sample mismatch at chunk %u idx %zu",
+					      recv_chunks, i);
+			}
+			recv_chunks++;
+		}
+
+		k_yield();
+	}
+
+	zassert_equal(k_thread_join(&dp1_thread, K_MSEC(2000)), 0);
+	zassert_equal(k_thread_join(&dp2_thread, K_MSEC(2000)), 0);
+	zassert_equal(dp1_ctx.err, 0);
+	zassert_equal(dp2_ctx.err, 0);
+	zassert_equal(dp1_ctx.chunks_done, PIPELINE_TOTAL_CHUNKS);
+	zassert_equal(dp2_ctx.chunks_done, PIPELINE_TOTAL_CHUNKS);
+
+	/* Symmetric unbind and leak-free teardown of all 3 buffers */
+	zassert_equal(source_unbind(dp1_ctx.src), 0);
+	zassert_equal(sink_unbind(dp1_ctx.snk), 0);
+	zassert_equal(source_unbind(dp2_ctx.src), 0);
+	zassert_equal(sink_unbind(dp2_ctx.snk), 0);
+
+	buffer_free(in_buf);
+	buffer_free(mid_buf);
+	buffer_free(out_buf);
 }
 
 ZTEST_SUITE(dp_buffer_suite, NULL, NULL, NULL, NULL, NULL);
