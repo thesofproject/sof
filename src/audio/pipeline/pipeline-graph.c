@@ -543,8 +543,8 @@ static void pipeline_setup_shared_buffer_pool(struct pipeline *p, struct comp_de
 	for (i = 0; i < num_edges; i++)
 		comp_buffer_attach_shared_pool(edges[i], p->shared_pool, i & 1U);
 
-	pipe_info(p, "shared_buffer_pool: %u LL edges sharing 2x%zu B D$-aligned slots",
-		  num_edges, p->shared_pool->slot_stride);
+	LOG_INF_PIPE(p, "shared_buffer_pool: %u LL edges sharing 2x%zu B D$-aligned slots",
+		     num_edges, p->shared_pool->slot_stride);
 }
 #endif /* CONFIG_PIPELINE_2_0 */
 

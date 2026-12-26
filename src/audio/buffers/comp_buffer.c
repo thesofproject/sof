@@ -122,9 +122,9 @@ static int comp_buffer_get_buffer(struct sof_sink *sink, size_t req_size,
 		if (owner && owner != buffer &&
 		    audio_stream_get_avail_bytes(&owner->stream) > 0) {
 			pool->slot_conflict_count++;
-			buf_warn(buffer, "shared_pool slot %u busy (owner %u has %u avail)",
-				 idx, buf_get_id(owner),
-				 audio_stream_get_avail_bytes(&owner->stream));
+			LOG_WRN_BUF(buffer, "shared_pool slot %u busy (owner %u has %u avail)",
+				    idx, buf_get_id(owner),
+				    audio_stream_get_avail_bytes(&owner->stream));
 			return -EBUSY;
 		}
 		pool->slot_owner[idx] = buffer;
