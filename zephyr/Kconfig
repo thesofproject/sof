@@ -235,6 +235,23 @@ config SOF_ZEPHYR_LL_FG_AREA_SIZE
 	 the default is 0. The area is taken from SOF_ZEPHYR_SYS_USER_HEAP_SIZE.
 	 Must be a multiple of the MMU page size.
 
+config SOF_ZEPHYR_LL_DP_AREA_SIZE
+	hex "Size of the DP component area for LL user threads"
+	default 0x8000 if SOF_USERSPACE_APPLICATION
+	default 0
+	depends on SOF_USERSPACE_LL && ZEPHYR_DP_SCHEDULER
+	help
+	 Size of the area in the LL user memory region that holds the
+	 components of the DP modules, a page each, so a DP module can map
+	 its component read-only without seeing other objects: with
+	 SOF_USERSPACE_APPLICATION the component of a DP module is written
+	 only by the LL and IPC user threads and by kernel code, never by
+	 the module. Kernel code allocates the pages, with the allocator
+	 state in its own memory. The size limits the number of DP modules
+	 that can exist at once. The area is taken from
+	 SOF_ZEPHYR_SYS_USER_HEAP_SIZE. Must be a multiple of the MMU page
+	 size.
+
 config SOF_USERSPACE_PROXY
 	bool "Use userspace proxy to support userspace modules"
 	select SOF_USERSPACE_USE_DRIVER_HEAP
