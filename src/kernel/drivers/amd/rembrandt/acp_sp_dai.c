@@ -21,7 +21,6 @@
 
 SOF_DEFINE_REG_UUID(spdai);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(spdai_tr, SOF_UUID(spdai_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_REGISTER(acp_rmb_sp_dai, CONFIG_SOF_LOG_LEVEL);
 
 static inline int spdai_set_config(struct dai *dai, struct ipc_config_dai *common_config,
@@ -56,7 +55,7 @@ static int spdai_get_fifo(struct dai *dai, int direction, int stream_id)
 	case DAI_DIR_CAPTURE:
 		return dai_fifo(dai, direction);
 	default:
-		dai_err(dai, "Invalid direction");
+		LOG_ERR_DAI(dai, "Invalid direction");
 		return -EINVAL;
 	}
 }

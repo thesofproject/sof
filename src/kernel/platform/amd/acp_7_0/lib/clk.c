@@ -40,7 +40,6 @@
 LOG_MODULE_REGISTER(acp_clk, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(acp_clk);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(acp_clk_tr, SOF_UUID(acp_clk_uuid), LOG_LEVEL_INFO);
 
 const struct freq_table platform_cpu_freq[] = {
 	{600000000, 600000 },
@@ -184,7 +183,7 @@ void acp_change_clock_notify(uint32_t clock_freq)
 
 	acp_7_0_get_boot_ref_clock(&boot_ref_clk);
 
-	tr_info(&acp_clk_tr, "clock_freq : %d clock_type : %d",
+	LOG_INF("clock_freq : %d clock_type : %d",
 		clock_freq, clock_type);
 
 	fraction_val = (float)(clock_freq / 1000000.0f);
@@ -205,7 +204,7 @@ void acp_change_clock_notify(uint32_t clock_freq)
 		bypass_cntl.bitfields.CLK1_BYPASS_DIV = 0xF;
 	} else {
 		did  = boot_ref_clk / fraction_val;
-		tr_info(&acp_clk_tr, "CLK Divider : %d boot_ref_clk : %d\n",
+		LOG_INF("CLK Divider : %d boot_ref_clk : %d\n",
 			(uint32_t)(did * 100), (uint32_t)boot_ref_clk);
 
 		if (did > 62.0f) {
@@ -235,14 +234,14 @@ void acp_change_clock_notify(uint32_t clock_freq)
 
 	if (acp_aclk_clock == clock_type) {
 		acp_reg_write_via_smn(CLK7_CLK1_BYPASS_CNTL, bypass_cntl.u32all, sizeof(int));
-		tr_info(&acp_clk_tr, "check CLK7_CLK0_DFS_CNTL : not entered the condition");
+		LOG_INF("check CLK7_CLK0_DFS_CNTL : not entered the condition");
 		acp_reg_write_via_smn(CLK7_CLK1_DFS_CNTL, dfs_cntl.u32all, sizeof(int));
 		dfs_status.u32all = acp_reg_read_via_smn(CLK7_CLK1_DFS_STATUS, sizeof(int));
 		acp_7_0_reg_wait();
 
 		do {
 			dfs_status.u32all = acp_reg_read_via_smn(CLK7_CLK1_DFS_STATUS, sizeof(int));
-			tr_info(&acp_clk_tr, "ACLK1 CLK1_DIVIDER : %d dfsstatus %d ",
+			LOG_INF("ACLK1 CLK1_DIVIDER : %d dfsstatus %d ",
 				dfs_cntl.u32all, dfs_status.u32all);
 		} while (dfs_status.bitfields.CLK1_DFS_DIV_REQ_IDLE == 0);
 		updated_clk = acp_reg_read_via_smn(CLK7_CLK1_CURRENT_CNT, sizeof(int));
@@ -259,27 +258,27 @@ void acp_change_clock_notify(uint32_t clock_freq)
 				dfs_cntl.u32all =
 					acp_reg_read_via_smn(CLK7_CLK1_DFS_CNTL,
 							     sizeof(int));
-				tr_info(&acp_clk_tr, "ACLK2 CLK1_DIVIDER:%d dfsstatus %d ",
+				LOG_INF("ACLK2 CLK1_DIVIDER:%d dfsstatus %d ",
 					dfs_cntl.u32all, dfs_status.u32all);
 			} while (dfs_status.bitfields.CLK1_DFS_DIV_REQ_IDLE == 0);
 		}
 		updated_clk = acp_reg_read_via_smn(CLK7_CLK1_CURRENT_CNT, sizeof(int));
 	} else if (acp_sclk_clock == clock_type) {
 		acp_reg_write_via_smn(CLK7_CLK0_BYPASS_CNTL, bypass_cntl.u32all, sizeof(int));
-		tr_info(&acp_clk_tr, "check CLK7_CLK0_DFS_CNTL : %d",dfs_cntl.u32all);
+		LOG_INF("check CLK7_CLK0_DFS_CNTL : %d",dfs_cntl.u32all);
 		acp_reg_write_via_smn(CLK7_CLK0_DFS_CNTL, dfs_cntl.u32all, sizeof(int));
 		dfs_status.u32all = acp_reg_read_via_smn(CLK7_CLK0_DFS_STATUS, sizeof(int));
 		acp_7_0_reg_wait();
 
 		do {
 			dfs_status.u32all = acp_reg_read_via_smn(CLK7_CLK0_DFS_STATUS, sizeof(int));
-			tr_info(&acp_clk_tr, "SCLK CLK1_DIVIDER: %d",
+			LOG_INF("SCLK CLK1_DIVIDER: %d",
 				dfs_cntl.u32all);
 		} while (dfs_status.bitfields.CLK1_DFS_DIV_REQ_IDLE == 0);
 
 		updated_clk = acp_reg_read_via_smn(CLK7_CLK0_CURRENT_CNT, sizeof(int));
 	}
-	tr_info(&acp_clk_tr,
+	LOG_INF(
 		"clock_notify:CLK1_DIVIDER :%x boot_ref_clk : %d ClkReq : %d FinalClockValue: %d",
 		dfs_cntl.u32all, (uint32_t)boot_ref_clk,
 		clock_freq, updated_clk);
@@ -437,7 +436,7 @@ void audio_pll_mode_switch(uint32_t mode, uint32_t fcw_int, uint32_t fcw_frac, u
 		acp_reg_write_via_smn(CLK7_CLK_PLL_RESET_STOP_TIMER, 0xbbb11aa, sizeof(int));
 		break;
 	default:
-		tr_err(&acp_clk_tr, "ERROR: Invalid PLL Mode");
+		LOG_ERR("ERROR: Invalid PLL Mode");
 		return;
 	}
 

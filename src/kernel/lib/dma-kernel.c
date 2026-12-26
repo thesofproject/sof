@@ -32,7 +32,6 @@ LOG_MODULE_REGISTER(dma, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(dma);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(dma_tr, SOF_UUID(dma_uuid), LOG_LEVEL_INFO);
 
 /* Kernel part of the DMA library: the DMA controller lookup, reference counting and
  * channel allocation, i.e. the kernel half of the sof_dma_get() and sof_dma_put()
@@ -86,7 +85,7 @@ __cold struct sof_dma *z_impl_sof_dma_get(uint32_t dir, uint32_t cap, uint32_t d
 	assert_can_be_cold();
 
 	if (!info->num_dmas) {
-		tr_err(&dma_tr, "dma_get(): No DMACs installed");
+		LOG_ERR("dma_get(): No DMACs installed");
 		return NULL;
 	}
 
@@ -125,16 +124,16 @@ __cold struct sof_dma *z_impl_sof_dma_get(uint32_t dir, uint32_t cap, uint32_t d
 	}
 
 	if (!dmin) {
-		tr_err(&dma_tr, "No DMAC dir %d caps 0x%x dev 0x%x flags 0x%x",
+		LOG_ERR("No DMAC dir %d caps 0x%x dev 0x%x flags 0x%x",
 		       dir, cap, dev, flags);
 
 		for (d = info->dma_array;
 		     d < info->dma_array + info->num_dmas;
 		     d++) {
-			tr_err(&dma_tr, " DMAC ID %d users %d busy channels %ld",
+			LOG_ERR(" DMAC ID %d users %d busy channels %ld",
 			       d->plat_data.id, d->sref,
 			       atomic_get(&d->num_channels_busy));
-			tr_err(&dma_tr, "  caps 0x%x dev 0x%x",
+			LOG_ERR("  caps 0x%x dev 0x%x",
 			       d->plat_data.caps, d->plat_data.devs);
 		}
 
@@ -142,7 +141,7 @@ __cold struct sof_dma *z_impl_sof_dma_get(uint32_t dir, uint32_t cap, uint32_t d
 	}
 
 	/* return DMAC */
-	tr_dbg(&dma_tr, "dma_get(), dma-probe id = %d",
+	LOG_DBG("dma_get(), dma-probe id = %d",
 	       dmin->plat_data.id);
 
 	/* Shared DMA controllers with multiple channels
@@ -154,7 +153,7 @@ __cold struct sof_dma *z_impl_sof_dma_get(uint32_t dir, uint32_t cap, uint32_t d
 	if (!*dma_sref(dmin)) {
 		ret = dma_init(dmin);
 		if (ret < 0) {
-			tr_err(&dma_tr, "dma_get(): dma-probe failed id = %d, ret = %d",
+			LOG_ERR("dma_get(): dma-probe failed id = %d, ret = %d",
 			       dmin->plat_data.id, ret);
 			goto out;
 		}
@@ -164,7 +163,7 @@ __cold struct sof_dma *z_impl_sof_dma_get(uint32_t dir, uint32_t cap, uint32_t d
 	/* user-visible copy for diagnostics and DMAC selection, never trusted */
 	dmin->sref = *dma_sref(dmin);
 
-	tr_info(&dma_tr, "dma_get() ID %d sref = %d busy channels %ld",
+	LOG_INF("dma_get() ID %d sref = %d busy channels %ld",
 		dmin->plat_data.id, dmin->sref,
 		atomic_get(&dmin->num_channels_busy));
 out:
@@ -180,7 +179,7 @@ __cold void z_impl_sof_dma_put(struct sof_dma *dma)
 
 	key = k_spin_lock(dma_lock(dma));
 	if (*dma_sref(dma) <= 0) {
-		tr_err(&dma_tr, "dma_put(), dma = %p not in use", dma);
+		LOG_ERR("dma_put(), dma = %p not in use", dma);
 		k_spin_unlock(dma_lock(dma), key);
 		return;
 	}
@@ -201,7 +200,7 @@ __cold void z_impl_sof_dma_put(struct sof_dma *dma)
 		dma->chan = NULL;
 	}
 
-	tr_info(&dma_tr, "dma_put(), dma = %p, sref = %d",
+	LOG_INF("dma_put(), dma = %p, sref = %d",
 		dma, dma->sref);
 	k_spin_unlock(dma_lock(dma), key);
 }
@@ -242,7 +241,7 @@ __cold static int dma_init(struct sof_dma *dma)
 			       sizeof(struct dma_chan_data) * channels, 0);
 #endif
 	if (!chans) {
-		tr_err(&dma_tr, "dma %d allocation of channels failed",
+		LOG_ERR("dma %d allocation of channels failed",
 		       dma->plat_data.id);
 		return -ENOMEM;
 	}
@@ -273,7 +272,7 @@ struct dma *dma_get(uint32_t dir, uint32_t cap, uint32_t dev, uint32_t flags)
 	k_spinlock_key_t key;
 
 	if (!info->num_dmas) {
-		tr_err(&dma_tr, "dma_get(): No DMACs installed");
+		LOG_ERR("dma_get(): No DMACs installed");
 		return NULL;
 	}
 
@@ -317,16 +316,16 @@ struct dma *dma_get(uint32_t dir, uint32_t cap, uint32_t dev, uint32_t flags)
 	}
 
 	if (!dmin) {
-		tr_err(&dma_tr, "No DMAC dir %d caps 0x%x dev 0x%x flags 0x%x",
+		LOG_ERR("No DMAC dir %d caps 0x%x dev 0x%x flags 0x%x",
 		       dir, cap, dev, flags);
 
 		for (d = info->dma_array;
 		     d < info->dma_array + info->num_dmas;
 		     d++) {
-			tr_err(&dma_tr, " DMAC ID %d users %d busy channels %ld",
+			LOG_ERR(" DMAC ID %d users %d busy channels %ld",
 			       d->plat_data.id, d->sref,
 			       atomic_get(&d->num_channels_busy));
-			tr_err(&dma_tr, "  caps 0x%x dev 0x%x",
+			LOG_ERR("  caps 0x%x dev 0x%x",
 			       d->plat_data.caps, d->plat_data.devs);
 		}
 
@@ -334,7 +333,7 @@ struct dma *dma_get(uint32_t dir, uint32_t cap, uint32_t dev, uint32_t flags)
 	}
 
 	/* return DMAC */
-	tr_dbg(&dma_tr, "dma_get(), dma-probe id = %d",
+	LOG_DBG("dma_get(), dma-probe id = %d",
 	       dmin->plat_data.id);
 
 	/* Shared DMA controllers with multiple channels
@@ -347,14 +346,14 @@ struct dma *dma_get(uint32_t dir, uint32_t cap, uint32_t dev, uint32_t flags)
 	if (!dmin->sref) {
 		ret = dma_probe_legacy(dmin);
 		if (ret < 0) {
-			tr_err(&dma_tr, "dma_get(): dma-probe failed id = %d, ret = %d",
+			LOG_ERR("dma_get(): dma-probe failed id = %d, ret = %d",
 			       dmin->plat_data.id, ret);
 		}
 	}
 	if (!ret)
 		dmin->sref++;
 
-	tr_info(&dma_tr, "dma_get() ID %d sref = %d busy channels %ld",
+	LOG_INF("dma_get() ID %d sref = %d busy channels %ld",
 		dmin->plat_data.id, dmin->sref,
 		atomic_get(&dmin->num_channels_busy));
 
@@ -371,11 +370,11 @@ void dma_put(struct dma *dma)
 	if (--dma->sref == 0) {
 		ret = dma_remove_legacy(dma);
 		if (ret < 0) {
-			tr_err(&dma_tr, "dma_remove() failed id  = %d, ret = %d",
+			LOG_ERR("dma_remove() failed id  = %d, ret = %d",
 			       dma->plat_data.id, ret);
 		}
 	}
-	tr_info(&dma_tr, "dma = %p, sref = %d",
+	LOG_INF("dma = %p, sref = %d",
 		dma, dma->sref);
 	k_spin_unlock(&dma->lock, key);
 }

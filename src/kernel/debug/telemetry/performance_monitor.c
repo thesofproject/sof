@@ -366,7 +366,7 @@ __cold int get_performance_data(struct global_perf_data * const global_perf_data
 	assert_can_be_cold();
 
 	if (!global_perf_data) {
-		tr_err(&ipc_tr, "IPC data is NULL");
+		LOG_ERR("IPC data is NULL");
 		return -EINVAL;
 	}
 
@@ -422,7 +422,7 @@ get_extended_performance_data(struct extended_global_perf_data * const ext_globa
 	assert_can_be_cold();
 
 	if (!ext_global_perf_data) {
-		tr_err(&ipc_tr, "IPC data is NULL");
+		LOG_ERR("IPC data is NULL");
 		return -EINVAL;
 	}
 
@@ -440,7 +440,7 @@ get_extended_performance_data(struct extended_global_perf_data * const ext_globa
 	if (size < sizeof(*ext_global_perf_data) ||
 	    slots_count > (size - sizeof(*ext_global_perf_data)) /
 			  sizeof(struct ext_perf_data_item)) {
-		tr_err(&ipc_tr, "%zu perf items do not fit in %u bytes", slots_count, size);
+		LOG_ERR("%zu perf items do not fit in %u bytes", slots_count, size);
 		return -ENOBUFS;
 	}
 
@@ -702,7 +702,7 @@ __cold int io_perf_monitor_release_slot(struct io_perf_data_item *item)
 	assert_can_be_cold();
 
 	if (!item) {
-		tr_err(&ipc_tr, "perf_data_item is null");
+		LOG_ERR("perf_data_item is null");
 		return -EINVAL;
 	}
 
