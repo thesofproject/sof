@@ -17,65 +17,36 @@ SOF_DEFINE_REG_UUID(steamaudio);
 
 LOG_MODULE_REGISTER(steamaudio, CONFIG_SOF_LOG_LEVEL);
 
-static inline float sa_read_sample_f32(const uint8_t *ptr, enum sof_ipc_frame fmt)
+/* Clang HW-FPU / HiFi 4 VFPU PCM conversion helpers (in steamaudio_math.c) */
+extern void sa_pcm_s16_pair_to_f32(const int16_t *src, float *dst);
+extern void sa_pcm_f32_pair_to_s16(const float *src, int16_t *dst);
+extern float sa_pcm_read_f32(const uint8_t *ptr, int fmt);
+extern void sa_pcm_write_f32(uint8_t *ptr, int fmt, float v);
+
+static inline int sa_fmt_code(enum sof_ipc_frame fmt)
 {
 	switch (fmt) {
-	case SOF_IPC_FRAME_S16_LE: {
-		int16_t s;
-		memcpy(&s, ptr, sizeof(s));
-		return (float)s * (1.0f / 32768.0f);
-	}
-	case SOF_IPC_FRAME_S24_4LE: {
-		int32_t s;
-		memcpy(&s, ptr, sizeof(s));
-		s = sign_extend_s24(s);
-		return (float)s * (1.0f / 8388608.0f);
-	}
-	case SOF_IPC_FRAME_S32_LE: {
-		int32_t s;
-		memcpy(&s, ptr, sizeof(s));
-		return (float)s * (1.0f / 2147483648.0f);
-	}
-	case SOF_IPC_FRAME_FLOAT: {
-		float f;
-		memcpy(&f, ptr, sizeof(f));
-		return f;
-	}
+	case SOF_IPC_FRAME_S16_LE:
+		return 0;
+	case SOF_IPC_FRAME_S24_4LE:
+		return 1;
+	case SOF_IPC_FRAME_S32_LE:
+		return 2;
+	case SOF_IPC_FRAME_FLOAT:
+		return 3;
 	default:
-		return 0.0f;
+		return -1;
 	}
+}
+
+static inline float sa_read_sample_f32(const uint8_t *ptr, enum sof_ipc_frame fmt)
+{
+	return sa_pcm_read_f32(ptr, sa_fmt_code(fmt));
 }
 
 static inline void sa_write_sample_f32(uint8_t *ptr, enum sof_ipc_frame fmt, float v)
 {
-	if (v > 1.0f)
-		v = 1.0f;
-	else if (v < -1.0f)
-		v = -1.0f;
-
-	switch (fmt) {
-	case SOF_IPC_FRAME_S16_LE: {
-		int32_t s = (int32_t)(v * 32767.0f);
-		int16_t s16 = (int16_t)s;
-		memcpy(ptr, &s16, sizeof(s16));
-		break;
-	}
-	case SOF_IPC_FRAME_S24_4LE: {
-		int32_t s = (int32_t)(v * 8388607.0f);
-		memcpy(ptr, &s, sizeof(s));
-		break;
-	}
-	case SOF_IPC_FRAME_S32_LE: {
-		int32_t s = (int32_t)(v * 2147483647.0f);
-		memcpy(ptr, &s, sizeof(s));
-		break;
-	}
-	case SOF_IPC_FRAME_FLOAT:
-		memcpy(ptr, &v, sizeof(v));
-		break;
-	default:
-		break;
-	}
+	sa_pcm_write_f32(ptr, sa_fmt_code(fmt), v);
 }
 
 static inline uint32_t sa_read_ccount(void)
@@ -223,14 +194,25 @@ static int sa_mod_process(struct processing_module *mod,
 	const uint8_t *src_end = src_start + src_buf_sz;
 	uint8_t *dst_end = dst_start + dst_buf_sz;
 
+	const bool fast_in_s16_st = (cd->in_fmt == SOF_IPC_FRAME_S16_LE && cd->in_channels == 2);
+	const bool fast_out_s16_st = (cd->out_fmt == SOF_IPC_FRAME_S16_LE && cd->out_channels == 2);
+
 	for (int f = 0; f < frames; ++f) {
-		/* Read one input frame into accumulation buffer */
-		for (int c = 0; c < cd->in_channels; ++c) {
-			cd->in_accum[cd->in_fill * cd->in_channels + c] =
-				sa_read_sample_f32(src_ptr, cd->in_fmt);
-			src_ptr += in_sb;
+		/* Read one input frame into accumulation buffer (HiFi 4 VFPU float.sx2 fast path) */
+		if (fast_in_s16_st && (src_ptr + 4 <= src_end)) {
+			sa_pcm_s16_pair_to_f32((const int16_t *)src_ptr,
+					       &cd->in_accum[cd->in_fill * 2]);
+			src_ptr += 4;
 			if (src_ptr >= src_end)
 				src_ptr = src_start;
+		} else {
+			for (int c = 0; c < cd->in_channels; ++c) {
+				cd->in_accum[cd->in_fill * cd->in_channels + c] =
+					sa_read_sample_f32(src_ptr, cd->in_fmt);
+				src_ptr += in_sb;
+				if (src_ptr >= src_end)
+					src_ptr = src_start;
+			}
 		}
 		cd->in_fill++;
 
@@ -264,27 +246,33 @@ static int sa_mod_process(struct processing_module *mod,
 			cd->out_avail = STEAMAUDIO_BLOCK_FRAMES;
 		}
 
-		/* Write one output frame (zeros during initial 1-block prime) */
-		float out_l = 0.0f;
-		float out_r = 0.0f;
+		/* Write one output frame (HiFi 4 VFPU trunc.sx2 fast path) */
+		float out_lr[2] = { 0.0f, 0.0f };
 
 		if (cd->out_avail > 0) {
-			out_l = cd->out_accum[cd->out_read * 2];
-			out_r = cd->out_accum[cd->out_read * 2 + 1];
+			out_lr[0] = cd->out_accum[cd->out_read * 2];
+			out_lr[1] = cd->out_accum[cd->out_read * 2 + 1];
 			cd->out_read++;
 			cd->out_avail--;
 		}
 
-		sa_write_sample_f32(dst_ptr, cd->out_fmt, out_l);
-		dst_ptr += out_sb;
-		if (dst_ptr >= dst_end)
-			dst_ptr = dst_start;
-
-		if (cd->out_channels > 1) {
-			sa_write_sample_f32(dst_ptr, cd->out_fmt, out_r);
+		if (fast_out_s16_st && (dst_ptr + 4 <= dst_end)) {
+			sa_pcm_f32_pair_to_s16(out_lr, (int16_t *)dst_ptr);
+			dst_ptr += 4;
+			if (dst_ptr >= dst_end)
+				dst_ptr = dst_start;
+		} else {
+			sa_write_sample_f32(dst_ptr, cd->out_fmt, out_lr[0]);
 			dst_ptr += out_sb;
 			if (dst_ptr >= dst_end)
 				dst_ptr = dst_start;
+
+			if (cd->out_channels > 1) {
+				sa_write_sample_f32(dst_ptr, cd->out_fmt, out_lr[1]);
+				dst_ptr += out_sb;
+				if (dst_ptr >= dst_end)
+					dst_ptr = dst_start;
+			}
 		}
 	}
 

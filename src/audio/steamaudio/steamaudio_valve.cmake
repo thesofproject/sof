@@ -75,6 +75,7 @@ else()
 endif()
 
 set(_sa_clang_fp_flags "")
+set(_sa_hifi_defs "")
 if("${ARCH}" STREQUAL "xtensa" AND _sa_use_clang)
   if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND CMAKE_C_COMPILER_TARGET)
     set(_sa_target_flag "--target=${CMAKE_C_COMPILER_TARGET}")
@@ -93,12 +94,16 @@ if("${ARCH}" STREQUAL "xtensa" AND _sa_use_clang)
   elseif(DEFINED CONFIG_SOC_TOOLCHAIN_NAME)
     if("${CONFIG_SOC_TOOLCHAIN_NAME}" STREQUAL "intel_ace30_ptl")
       set(_sa_mcpu "intel_ace30_adsp")
+      set(_sa_hifi_defs "-DIPL_XTENSA_HIFI4_VFPU")
     elseif("${CONFIG_SOC_TOOLCHAIN_NAME}" STREQUAL "intel_ace15_mtpm")
       set(_sa_mcpu "intel_ace15_mtpm")
+      set(_sa_hifi_defs "-DIPL_XTENSA_HIFI4_VFPU")
     elseif("${CONFIG_SOC_TOOLCHAIN_NAME}" STREQUAL "intel_ace40")
       set(_sa_mcpu "intel_ace40_adsp")
+      set(_sa_hifi_defs "-DIPL_XTENSA_HIFI5_VFPU")
     else()
       set(_sa_mcpu "${CONFIG_SOC_TOOLCHAIN_NAME}")
+      set(_sa_hifi_defs "")
     endif()
   endif()
   set(_sa_arch_flags "${_sa_target_flag} -fintegrated-as ${_sa_arch_flags}")
@@ -229,7 +234,7 @@ mkdir -p \"\$OBJ\" \"\$INST/lib\" \"\$INST/include\"
 
 python3 \"${_sa_mod_dir}/gen_hrtf_48k.py\" \"${_sa_core_dir}/cipic_124.inl\" \"${CMAKE_CURRENT_BINARY_DIR}/steamaudio_hrtf_48k.cpp\"
 
-COMMON_FLAGS=\"-O2 ${_sa_arch_flags} ${_sa_clang_fp_flags} ${_sa_sysroot_inc} -DNDEBUG -D_GNU_SOURCE -DM_PI=3.14159265358979323846 -DIPL_DISABLE_SOFA -DIPL_EMBEDDED_DSP -DIPL_ENABLE_HIFI_FFT\"
+COMMON_FLAGS=\"-O3 -ffp-contract=fast ${_sa_arch_flags} ${_sa_clang_fp_flags} ${_sa_hifi_defs} ${_sa_sysroot_inc} -DNDEBUG -D_GNU_SOURCE -DM_PI=3.14159265358979323846 -DIPL_DISABLE_SOFA -DIPL_EMBEDDED_DSP -DIPL_ENABLE_HIFI_FFT\"
 INCS=\"-I${_sa_mod_dir} -I${_sa_core_dir}\"
 CFLAGS=\"\$COMMON_FLAGS \$INCS -Wno-unused-function -Wno-double-promotion\"
 CXXFLAGS=\"-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -include ${_sa_mod_dir}/steamaudio_preinc.h \$COMMON_FLAGS ${_sa_cxx_sys_inc} \$INCS -Wno-unused-function -Wno-double-promotion -Wno-deprecated-declarations -Wno-sign-compare -Wno-unused-variable -Wno-reorder\"
