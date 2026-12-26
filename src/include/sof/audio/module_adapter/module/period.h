@@ -5,12 +5,12 @@
 
 /*
  * A module sets the period and the period frame count of its component with
- * these functions, in its prepare operation, instead of writing them to the
- * component. The code of a DP module in CONFIG_SOF_USERSPACE_APPLICATION
- * builds runs in the module's own memory domain, so for such a module the
- * values are kept in the module, and the module adapter sets them for the
- * component when the prepare operation returns. Other modules set them for
- * the component directly.
+ * these functions, in its prepare operation, and the stream direction in its
+ * init operation, instead of writing them to the component. The code of a DP
+ * module in CONFIG_SOF_USERSPACE_APPLICATION builds runs in the module's own
+ * memory domain, so for such a module the values are kept in the module, and
+ * the module adapter sets them for the component when the operation returns.
+ * Other modules set them for the component directly.
  */
 
 #ifndef __SOF_AUDIO_MODULE_ADAPTER_MODULE_PERIOD_H__
@@ -93,6 +93,24 @@ static inline uint32_t module_get_period_frames(const struct processing_module *
 		return mod->dp_frames;
 #endif
 	return mod->dev->frames;
+}
+
+/**
+ * \brief Set the stream direction of the component, in the init operation.
+ * \param[in,out] mod Processing module.
+ * \param[in] direction SOF_IPC_STREAM_PLAYBACK or SOF_IPC_STREAM_CAPTURE.
+ */
+static inline void module_set_direction(struct processing_module *mod, uint32_t direction)
+{
+#if CONFIG_SOF_USERSPACE_APPLICATION
+	if (module_period_deferred(mod)) {
+		mod->dp_direction = direction;
+		mod->dp_direction_set = true;
+		return;
+	}
+#endif
+	mod->dev->direction = direction;
+	mod->dev->direction_set = true;
 }
 
 /**
