@@ -15,7 +15,7 @@
 #include <rtos/bit.h>
 #include <rtos/string.h>
 #include <rtos/cache.h> /* PLATFORM_DCACHE_ALIGN */
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 
 #include <stddef.h>

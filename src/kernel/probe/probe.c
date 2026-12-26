@@ -9,7 +9,7 @@
 #include <sof/audio/sink_api.h>
 #include <sof/audio/component.h>
 #include <sof/probe/probe.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>
@@ -42,7 +42,6 @@ SOF_DEFINE_REG_UUID(probe);
 #endif /* CONFIG_IPC_MAJOR_4 */
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(pr_tr, SOF_UUID(PROBE_UUID), LOG_LEVEL_INFO);
 
 SOF_DEFINE_REG_UUID(probe_task);
 

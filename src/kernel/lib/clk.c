@@ -13,7 +13,7 @@
 #include <sof/lib/uuid.h>
 #include <sof/kernel/platform.h>
 #include <rtos/spinlock.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <stdint.h>
 

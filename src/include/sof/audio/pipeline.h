@@ -19,12 +19,36 @@
 #include <rtos/task.h>
 #include <rtos/sof.h>
 #include <rtos/spinlock.h>
-#include <sof/audio/pipeline-trace.h>
 #include <ipc/topology.h>
-#include <user/trace.h>
+#include <zephyr/logging/log.h>
 #include <errno.h>
 #include <stdbool.h>
 #include <stdint.h>
+
+#define trace_pipe_get_id(pipe_p) ((pipe_p)->pipeline_id)
+#define trace_pipe_get_subid(pipe_p) ((pipe_p)->comp_id)
+
+#if CONFIG_IPC_MAJOR_4
+#define __PIPE_FMT "pipe:%u %#x "
+#else
+#define __PIPE_FMT "pipe:%u.%u "
+#endif
+
+#define LOG_ERR_PIPE(pipe_p, fmt, ...) \
+	LOG_ERR(__PIPE_FMT fmt, trace_pipe_get_id(pipe_p), \
+		trace_pipe_get_subid(pipe_p), ##__VA_ARGS__)
+
+#define LOG_WRN_PIPE(pipe_p, fmt, ...) \
+	LOG_WRN(__PIPE_FMT fmt, trace_pipe_get_id(pipe_p), \
+		trace_pipe_get_subid(pipe_p), ##__VA_ARGS__)
+
+#define LOG_INF_PIPE(pipe_p, fmt, ...) \
+	LOG_INF(__PIPE_FMT fmt, trace_pipe_get_id(pipe_p), \
+		trace_pipe_get_subid(pipe_p), ##__VA_ARGS__)
+
+#define LOG_DBG_PIPE(pipe_p, fmt, ...) \
+	LOG_DBG(__PIPE_FMT fmt, trace_pipe_get_id(pipe_p), \
+		trace_pipe_get_subid(pipe_p), ##__VA_ARGS__)
 
 /** \addtogroup audio_pipeline_api
  *  @{

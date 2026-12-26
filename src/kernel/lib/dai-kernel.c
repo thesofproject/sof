@@ -10,7 +10,7 @@
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
 #include <rtos/spinlock.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/schedule/ll_schedule_domain.h> /* for zephyr_ll_user_heap() */
 #include <ipc/topology.h>
 #include <ipc/dai.h>

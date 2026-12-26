@@ -12,7 +12,7 @@
 #include <sof/math/fft.h>
 #include <sof/math/log.h>
 #include <sof/math/numbers.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <errno.h>
 #include <stdint.h>

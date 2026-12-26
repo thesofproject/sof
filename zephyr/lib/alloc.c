@@ -17,7 +17,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/schedule/ll_schedule_domain.h> /* for zephyr_ll_user_heap() */
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <rtos/symbol.h>
 #include <rtos/wait.h>
 

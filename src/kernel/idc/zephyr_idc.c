@@ -32,7 +32,7 @@
 #include <rtos/alloc.h>
 #include <rtos/spinlock.h>
 #include <ipc/topology.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/lib/uuid.h>
 
 #include <sof/debug/telemetry/performance_monitor.h>

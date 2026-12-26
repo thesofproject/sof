@@ -12,7 +12,7 @@
 #include <rtos/bit.h>
 #include <sof/common.h>
 #include <sof/lib/dma.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <stdint.h>
 

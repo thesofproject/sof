@@ -30,7 +30,7 @@
 #include <sof/list.h>
 #include <rtos/sof.h>
 #include <rtos/spinlock.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ipc/topology.h>
 #include <sof/audio/pcm_converter.h>
 #include <sof/audio/ipc-config.h>
@@ -254,17 +254,6 @@ struct dai_type_info {
 #define LOG_DBG_DAI(dai_p, fmt, ...) \
 	LOG_DBG("dai:%u.%u " fmt, trace_dai_get_id(dai_p), \
 		trace_dai_get_subid(dai_p), ##__VA_ARGS__)
-
-/* Legacy transition aliases (to be removed once all callers migrate to LOG_* / LOG_*_DAI) */
-#define dai_cl_err(drv_p, __e, ...) LOG_ERR(__e, ##__VA_ARGS__)
-#define dai_cl_warn(drv_p, __e, ...) LOG_WRN(__e, ##__VA_ARGS__)
-#define dai_cl_info(drv_p, __e, ...) LOG_INF(__e, ##__VA_ARGS__)
-#define dai_cl_dbg(drv_p, __e, ...) LOG_DBG(__e, ##__VA_ARGS__)
-
-#define dai_err(dai_p, __e, ...) LOG_ERR_DAI(dai_p, __e, ##__VA_ARGS__)
-#define dai_warn(dai_p, __e, ...) LOG_WRN_DAI(dai_p, __e, ##__VA_ARGS__)
-#define dai_info(dai_p, __e, ...) LOG_INF_DAI(dai_p, __e, ##__VA_ARGS__)
-#define dai_dbg(dai_p, __e, ...) LOG_DBG_DAI(dai_p, __e, ##__VA_ARGS__)
 
 /**
  * \brief API to request DAI group

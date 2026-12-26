@@ -18,7 +18,7 @@
 #define __SOF_SCHEDULE_LL_SCHEDULE_H__
 
 #include <rtos/task.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <stdint.h>
 #include <ipc4/base_fw.h>
@@ -197,7 +197,6 @@ void ll_sch_unlock(int core, uint32_t key);
 #endif
 
 /* ll tracing */
-extern struct tr_ctx ll_tr;
 
 /**
  * @brief Set the private data pointer of a Low-Latency task.

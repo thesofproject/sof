@@ -23,7 +23,7 @@
 #include <sof/kernel/platform.h>
 #include <rtos/task.h>
 #include <rtos/sof.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/kernel/rtos/idc.h>
 #include <rtos/string_macro.h>
 #include <rtos/symbol.h>
