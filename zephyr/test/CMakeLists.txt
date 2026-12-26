@@ -45,3 +45,36 @@ if(CONFIG_SOF_BOOT_TEST_STANDALONE AND CONFIG_SOF_USERSPACE_SYSCALL_CALLER_CHECK
    CONFIG_SOF_USERSPACE_APPLICATION AND CONFIG_ZEPHYR_DP_SCHEDULER)
   zephyr_library_sources(userspace/test_dp_kick.c)
 endif()
+
+# Rust template module ZTest. Cross-builds the all-Rust SOF audio
+# module crate (src/audio/rust_template/rust) as a staticlib and links
+# it into the firmware, so audio/test_rust_template.c can drive the
+# function pointers in rust_template_interface directly.
+if(CONFIG_RUST_TEMPLATE_ZTEST)
+  set(_sof_root ${ZEPHYR_CURRENT_MODULE_DIR})
+  include(${_sof_root}/scripts/cmake/rust.cmake)
+
+  if(DEFINED ENV{SOF_RUST_XTENSA_TARGET})
+    set(_rust_target $ENV{SOF_RUST_XTENSA_TARGET})
+  else()
+    set(_rust_target $ENV{HOME}/work/rust/xtensa-intel_ace30_adsp-zephyr-elf.json)
+  endif()
+
+  sof_rust_staticlib(rust_template_rust
+    CRATE_DIR ${_sof_root}/src/audio/rust_template/rust
+    TARGET    ${_rust_target}
+    BUILD_STD
+    STRIP_COMPILER_BUILTINS
+  )
+  zephyr_library_sources(audio/test_rust_template.c)
+  # Out-of-line wrappers for the static inline source/sink helpers.
+  zephyr_library_sources(${_sof_root}/rust/sof_module/c_shim/sof_rust_source_sink.c)
+  # Out-of-line wrappers for mod_alloc()/mod_free(), used by the
+  # sof_module global allocator.
+  zephyr_library_sources(${_sof_root}/rust/sof_module/c_shim/sof_rust_mod_alloc.c)
+  # Accessors for struct bind_info, used by sof_module::BindData.
+  zephyr_library_sources(${_sof_root}/rust/sof_module/c_shim/sof_rust_bind.c)
+  # LOG shims for the sof_rust_template_log_*() calls in the crate.
+  zephyr_library_sources(${_sof_root}/src/audio/rust_template/rust_template_log.c)
+  zephyr_library_link_libraries(rust_template_rust)
+endif()
