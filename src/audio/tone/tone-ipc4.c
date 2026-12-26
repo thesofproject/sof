@@ -13,6 +13,7 @@
 #include <sof/audio/format.h>
 #include <sof/audio/sink_source_utils.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
@@ -47,7 +48,6 @@ static int tone_init(struct processing_module *mod)
 #if CONFIG_IPC_MAJOR_4
 	struct module_config *mod_config = &mod->priv.cfg;
 #endif
-	struct comp_dev *dev = mod->dev;
 	struct comp_data *cd;
 	int i;
 
@@ -66,19 +66,17 @@ static int tone_init(struct processing_module *mod)
 	 */
 #if CONFIG_IPC_MAJOR_4
 	if (mod_config->nb_input_pins > 0) {
-		dev->direction = SOF_IPC_STREAM_CAPTURE;
+		module_set_direction(mod, SOF_IPC_STREAM_CAPTURE);
 		cd->mode = TONE_MODE_SILENCE;
 
 	} else {
-		dev->direction = SOF_IPC_STREAM_PLAYBACK;
+		module_set_direction(mod, SOF_IPC_STREAM_PLAYBACK);
 		cd->mode = TONE_MODE_TONEGEN;
 	}
 #else
-	dev->direction = SOF_IPC_STREAM_PLAYBACK;
+	module_set_direction(mod, SOF_IPC_STREAM_PLAYBACK);
 	cd->mode = TONE_MODE_TONEGEN;
 #endif
-
-	dev->direction_set = true;
 
 	/* Reset tone generator and set channels volumes to default */
 	for (i = 0; i < CONFIG_PLATFORM_MAX_CHANNELS; i++)
