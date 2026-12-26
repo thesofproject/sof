@@ -19,6 +19,7 @@
 #include <sof/lib/fast-get.h>
 #include <sof/lib/vregion.h>
 #include <sof/objpool.h>
+#include <sof/schedule/dp_dev_page.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
@@ -662,7 +663,7 @@ int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module, struct
 
 	/* let the DP thread run the module's .free() and release its resources */
 	if (free_module)
-		scheduler_dp_thread_ipc(copy.mod, SOF_IPC4_MOD_DELETE_INSTANCE, NULL);
+		scheduler_dp_thread_ipc(copy.dev, SOF_IPC4_MOD_DELETE_INSTANCE, NULL);
 
 	/* the task was never scheduled, stop the thread */
 	k_thread_abort(copy.thread);
@@ -739,8 +740,24 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	memset(task_memory, 0, sizeof(*task_memory));
 
-	task_memory->drv = *drv;
-	dev->drv = &task_memory->drv;
+#if CONFIG_SOF_USERSPACE_LL
+	if (zephyr_ll_dp_page_contains(dev)) {
+		/*
+		 * The copy of the driver for the DP thread in the component
+		 * page, which the module cannot write: the LL and IPC user
+		 * threads call the module adapter ops through dev->drv.
+		 */
+		struct scheduler_dp_dev_page *page =
+			container_of(dev, struct scheduler_dp_dev_page, dev);
+
+		page->drv = *drv;
+		dev->drv = &page->drv;
+	} else
+#endif
+	{
+		task_memory->drv = *drv;
+		dev->drv = &task_memory->drv;
+	}
 
 	/* allocate stack - must be aligned and cached so a separate alloc */
 	p_stack = user_stack_allocate(stack_size, options);
@@ -977,6 +994,22 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	/* the DP thread may use its region through the vregion system calls */
 	vregion_owner_set(kobj->vreg, thread_id);
+
+#if CONFIG_SOF_USERSPACE_LL
+	/*
+	 * The objects the LL and IPC user threads use to reach the DP thread,
+	 * in the component page, which the module cannot write, instead of the
+	 * task memory, which it can. See sof/schedule/dp_dev_page.h.
+	 */
+	if (zephyr_ll_dp_page_contains(dev)) {
+		struct scheduler_dp_dev_page *page =
+			container_of(dev, struct scheduler_dp_dev_page, dev);
+
+		page->event = kobj->event;
+		page->flat = kobj->flat;
+		page->core = core;
+	}
+#endif
 
 	/* publish the record before the thread can run */
 	dp_task_kobj_add(kobj);

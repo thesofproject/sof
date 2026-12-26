@@ -20,6 +20,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/vregion.h>
+#include <sof/schedule/dp_dev_page.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
@@ -87,20 +88,20 @@ __cold static struct vregion *module_adapter_dp_heap_new(const struct comp_ipc_c
 }
 
 /*
- * With SOF_USERSPACE_APPLICATION a DP module with a region keeps its component
- * in a page of the DP area of the LL region, which the LL and IPC user threads
- * write and which the module maps read-only, see zephyr_ll_dp_page_alloc(). Its
- * DP task owns the page: the kernel frees it with the task.
+ * With SCHEDULER_DP_DEV_PAGE a DP module keeps its component in a page of the
+ * DP area of the LL region, which the LL and IPC user threads write and which
+ * the module maps read-only, see sof/schedule/dp_dev_page.h. Its DP task owns
+ * the page: the kernel frees it with the task.
  */
 static bool module_adapter_dp_dev_page(const struct comp_ipc_config *config)
 {
-#if CONFIG_SOF_USERSPACE_APPLICATION && CONFIG_SOF_ZEPHYR_LL_DP_AREA_SIZE
-	return config->proc_domain == COMP_PROCESSING_DOMAIN_DP && IS_ENABLED(CONFIG_SOF_VREGIONS) &&
-	       !IS_ENABLED(CONFIG_SOF_USERSPACE_USE_DRIVER_HEAP);
-#else
-	return false;
-#endif
+	return SCHEDULER_DP_DEV_PAGE && config->proc_domain == COMP_PROCESSING_DOMAIN_DP;
 }
+
+#if SCHEDULER_DP_DEV_PAGE
+BUILD_ASSERT(sizeof(struct scheduler_dp_dev_page) <= CONFIG_MM_DRV_PAGE_SIZE,
+	     "the component page of a DP module is too small");
+#endif
 
 __cold static
 struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv,
@@ -199,12 +200,15 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 	 * then it can be cached. Effectively it can be only cached in
 	 * single-core configurations.
 	 */
-	if (module_adapter_dp_dev_page(config))
-		dev = zephyr_ll_dp_page_alloc();
-	else if (mod_vreg)
+	if (module_adapter_dp_dev_page(config)) {
+		struct scheduler_dp_dev_page *page = zephyr_ll_dp_page_alloc();
+
+		dev = page ? &page->dev : NULL;
+	} else if (mod_vreg) {
 		dev = vregion_user_alloc_coherent_align(mod_vreg, sizeof(*dev), 0);
-	else
+	} else {
 		dev = sof_heap_alloc(mod_heap, SOF_MEM_FLAG_COHERENT, sizeof(*dev), 0);
+	}
 
 	if (!dev) {
 		LOG_ERR("failed to allocate memory for comp_dev");
@@ -340,10 +344,10 @@ __cold static int module_adapter_dp_params(struct processing_module *mod, struct
 #endif
 
 /* The stream parameters of DP modules are set once, see module_adapter_dp_params() */
-static bool module_adapter_params_kept(struct processing_module *mod)
+static bool module_adapter_params_kept(const struct comp_dev *dev)
 {
 	return IS_ENABLED(CONFIG_SOF_USERSPACE_APPLICATION) &&
-	       mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP;
+	       dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP;
 }
 
 /*
@@ -480,7 +484,7 @@ __cold struct comp_dev *module_adapter_new_ext(const struct comp_driver *drv,
 	mod->max_sinks = 1;
 
 	/* Init processing module */
-	ret = module_init(mod);
+	ret = comp_module_init(dev);
 	if (ret) {
 		LOG_ERR_COMP(dev, "%d: module initialization failed", ret);
 		goto err;
@@ -567,7 +571,7 @@ err:
 	 * tearing the rest down, and while the DP thread is still alive.
 	 */
 	if (module_initialised)
-		module_free(mod);
+		comp_module_free(dev);
 #if CONFIG_ZEPHYR_DP_SCHEDULER
 	if (dev->task)
 		schedule_task_free(dev->task);
@@ -683,7 +687,7 @@ int module_adapter_prepare(struct comp_dev *dev)
 	if (!mod->stream_params) {
 		struct sof_ipc_stream_params params;
 
-		if (module_adapter_params_kept(mod)) {
+		if (module_adapter_params_kept(dev)) {
 			LOG_ERR_COMP(dev, "no stream params");
 			return -EINVAL;
 		}
@@ -720,7 +724,7 @@ int module_adapter_prepare(struct comp_dev *dev)
 	 * but events and therefore don't have any deadline for processing
 	 * Second example is a module with variable data rate on output (like MPEG encoder)
 	 */
-	if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+	if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
 		/* legacy comp_driver consumers don't set their input buffer params at bind */
 		comp_dev_for_each_consumer(dev, sink) {
 			if (!audio_stream_get_rate(&sink->stream) && mod->stream_params)
@@ -958,9 +962,8 @@ int module_adapter_copy(struct comp_dev *dev)
 {
 	LOG_DBG_COMP(dev, "start");
 
-	struct processing_module *mod = comp_mod(dev);
 
-	if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP)
+	if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP)
 		return module_adapter_copy_ring_buffers(dev);
 
 	return module_adapter_sink_source_copy(dev);
@@ -969,7 +972,7 @@ int module_adapter_copy(struct comp_dev *dev)
 int module_adapter_trigger(struct comp_dev *dev, int cmd)
 {
 	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	LOG_DBG_COMP(dev, "cmd %d", cmd);
 
@@ -999,7 +1002,7 @@ int module_adapter_trigger(struct comp_dev *dev, int cmd)
 				.pipeline_state.trigger_cmd = cmd,
 			};
 
-			ret = scheduler_dp_thread_ipc(mod, SCHEDULER_DP_THREAD_TRIGGER, &param);
+			ret = scheduler_dp_thread_ipc(dev, SCHEDULER_DP_THREAD_TRIGGER, &param);
 		} else {
 			ret = interface->trigger(mod, cmd);
 		}
@@ -1030,7 +1033,7 @@ int module_adapter_reset(struct comp_dev *dev)
 
 	LOG_DBG_COMP(dev, "resetting");
 
-	ret = module_reset(mod);
+	ret = comp_module_reset(dev);
 	if (ret) {
 		if (ret != PPL_STATUS_PATH_STOP)
 			LOG_ERR_COMP(dev, "failed with error: %d", ret);
@@ -1040,7 +1043,7 @@ int module_adapter_reset(struct comp_dev *dev)
 	mod->total_data_consumed = 0;
 	mod->total_data_produced = 0;
 
-	if (!module_adapter_params_kept(mod)) {
+	if (!module_adapter_params_kept(dev)) {
 		mod_free(mod, mod->stream_params);
 		mod->stream_params = NULL;
 	}
@@ -1064,7 +1067,7 @@ __cold void module_adapter_free(struct comp_dev *dev)
 
 	LOG_DBG_COMP(dev, "start");
 
-	ret = module_free(mod);
+	ret = comp_module_free(dev);
 	if (ret)
 		LOG_ERR_COMP(dev, "failed with error: %d", ret);
 
@@ -1104,8 +1107,7 @@ size_t module_adapter_heap_usage(struct processing_module *mod, size_t *hwm)
 int module_adapter_get_hw_params(struct comp_dev *dev, struct sof_ipc_stream_params *params,
 				 int dir)
 {
-	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	if (interface->endpoint_ops && interface->endpoint_ops->dai_get_hw_params)
 		return interface->endpoint_ops->dai_get_hw_params(dev, params, dir);
@@ -1124,8 +1126,7 @@ int module_adapter_get_hw_params(struct comp_dev *dev, struct sof_ipc_stream_par
  */
 int module_adapter_position(struct comp_dev *dev, struct sof_ipc_stream_posn *posn)
 {
-	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	if (interface->endpoint_ops && interface->endpoint_ops->position)
 		return interface->endpoint_ops->position(dev, posn);
@@ -1143,8 +1144,7 @@ int module_adapter_position(struct comp_dev *dev, struct sof_ipc_stream_posn *po
  */
 int module_adapter_ts_config_op(struct comp_dev *dev)
 {
-	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	if (interface->endpoint_ops && interface->endpoint_ops->dai_ts_config)
 		return interface->endpoint_ops->dai_ts_config(dev);
@@ -1162,8 +1162,7 @@ int module_adapter_ts_config_op(struct comp_dev *dev)
  */
 int module_adapter_ts_start_op(struct comp_dev *dev)
 {
-	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	if (interface->endpoint_ops && interface->endpoint_ops->dai_ts_start)
 		return interface->endpoint_ops->dai_ts_start(dev);
@@ -1181,8 +1180,7 @@ int module_adapter_ts_start_op(struct comp_dev *dev)
  */
 int module_adapter_ts_stop_op(struct comp_dev *dev)
 {
-	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	if (interface->endpoint_ops && interface->endpoint_ops->dai_ts_stop)
 		return interface->endpoint_ops->dai_ts_stop(dev);
@@ -1205,8 +1203,7 @@ int module_adapter_ts_get_op(struct comp_dev *dev, struct dai_ts_data *tsd)
 int module_adapter_ts_get_op(struct comp_dev *dev, struct timestamp_data *tsd)
 #endif
 {
-	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	if (interface->endpoint_ops && interface->endpoint_ops->dai_ts_get)
 		return interface->endpoint_ops->dai_ts_get(dev, tsd);

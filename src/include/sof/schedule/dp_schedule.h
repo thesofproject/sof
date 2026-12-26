@@ -409,16 +409,17 @@ union scheduler_dp_thread_ipc_param {
  * Posts DP_TASK_EVENT_IPC to the thread's event queue and blocks waiting on completion
  * (via dp_sync with a 100 ms timeout) before returning.
  *
- * @param[in,out] pmod Pointer to the processing module descriptor.
+ * @param[in] dev The component of the module, which the caller holds: not
+ *		  mod->dev, which is in module memory.
  * @param[in] cmd IPC command identifier to execute.
  * @param[in,out] param Parameters payload for the IPC command.
  * @return 0 on success, negative error code on failure.
  */
 #if CONFIG_ZEPHYR_DP_SCHEDULER
-int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
+int scheduler_dp_thread_ipc(const struct comp_dev *dev, unsigned int cmd,
 			    union scheduler_dp_thread_ipc_param *param);
 #else
-static inline int scheduler_dp_thread_ipc(struct processing_module *pmod,
+static inline int scheduler_dp_thread_ipc(const struct comp_dev *dev,
 					  unsigned int cmd,
 					  union scheduler_dp_thread_ipc_param *param)
 {

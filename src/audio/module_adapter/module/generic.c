@@ -211,10 +211,10 @@ void mod_resource_init(struct processing_module *mod)
 	res->heap_high_water_mark = 0;
 }
 
-__cold int module_init(struct processing_module *mod)
+__cold int comp_module_init(struct comp_dev *dev)
 {
+	struct processing_module *mod = comp_mod(dev);
 	int ret;
-	struct comp_dev *dev = mod->dev;
 	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	assert_can_be_cold();
@@ -248,7 +248,7 @@ __cold int module_init(struct processing_module *mod)
 			.ext_data = mod->priv.cfg.ext_data,
 		};
 
-		ret = scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_INIT_INSTANCE, &param);
+		ret = scheduler_dp_thread_ipc(dev, SOF_IPC4_MOD_INIT_INSTANCE, &param);
 	} else
 #endif
 		ret = interface->init(mod);
@@ -267,6 +267,11 @@ __cold int module_init(struct processing_module *mod)
 #endif
 
 	return 0;
+}
+
+__cold int module_init(struct processing_module *mod)
+{
+	return comp_module_init(mod->dev);
 }
 
 /*
@@ -1095,12 +1100,12 @@ void mod_fast_put(struct processing_module *mod, const void *sram_ptr)
 EXPORT_SYMBOL(mod_fast_put);
 #endif
 
-int module_prepare(struct processing_module *mod,
-		   struct sof_source **sources, int num_of_sources,
-		   struct sof_sink **sinks, int num_of_sinks)
+int comp_module_prepare(struct comp_dev *dev,
+			struct sof_source **sources, int num_of_sources,
+			struct sof_sink **sinks, int num_of_sinks)
 {
+	struct processing_module *mod = comp_mod(dev);
 	struct module_data *md = &mod->priv;
-	struct comp_dev *dev = mod->dev;
 	const struct module_interface *const ops = dev->drv->adapter_ops;
 
 	LOG_DBG_COMP(dev, "entry");
@@ -1126,7 +1131,7 @@ int module_prepare(struct processing_module *mod,
 					.sinks = sinks,
 				},
 			};
-			ret = scheduler_dp_thread_ipc(mod, SOF_IPC4_GLB_SET_PIPELINE_STATE, &param);
+			ret = scheduler_dp_thread_ipc(dev, SOF_IPC4_GLB_SET_PIPELINE_STATE, &param);
 		} else
 #endif
 			ret = ops->prepare(mod, sources, num_of_sources, sinks, num_of_sinks);
@@ -1151,6 +1156,13 @@ int module_prepare(struct processing_module *mod,
 	LOG_DBG_COMP(dev, "done");
 
 	return 0;
+}
+
+int module_prepare(struct processing_module *mod,
+		   struct sof_source **sources, int num_of_sources,
+		   struct sof_sink **sinks, int num_of_sinks)
+{
+	return comp_module_prepare(mod->dev, sources, num_of_sources, sinks, num_of_sinks);
 }
 
 int module_process_sink_src(struct processing_module *mod,
@@ -1191,10 +1203,11 @@ int module_process_sink_src(struct processing_module *mod,
 	return 0;
 }
 
-int module_reset(struct processing_module *mod)
+int comp_module_reset(struct comp_dev *dev)
 {
+	struct processing_module *mod = comp_mod(dev);
 	int ret;
-	const struct module_interface *const ops = mod->dev->drv->adapter_ops;
+	const struct module_interface *const ops = dev->drv->adapter_ops;
 	struct module_data *md = &mod->priv;
 
 #if CONFIG_IPC_MAJOR_3
@@ -1204,25 +1217,25 @@ int module_reset(struct processing_module *mod)
 #endif
 
 	/* cancel task if DP task*/
-	if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP && mod->dev->task &&
+	if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP && dev->task &&
 	    !IS_ENABLED(CONFIG_SOF_USERSPACE_APPLICATION) &&
 	    !IS_ENABLED(CONFIG_SOF_USERSPACE_MOD_IPC_BY_DP_THREAD))
-		schedule_task_cancel(mod->dev->task);
+		schedule_task_cancel(dev->task);
 
 	if (ops->reset) {
 #if CONFIG_SOF_USERSPACE_APPLICATION
-		if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+		if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
 			union scheduler_dp_thread_ipc_param param = {
 				.pipeline_state.trigger_cmd = COMP_TRIGGER_STOP,
 			};
-			ret = scheduler_dp_thread_ipc(mod, SOF_IPC4_GLB_SET_PIPELINE_STATE, &param);
+			ret = scheduler_dp_thread_ipc(dev, SOF_IPC4_GLB_SET_PIPELINE_STATE, &param);
 		} else
 #endif
 			ret = ops->reset(mod);
 
 		if (ret) {
 			if (ret != PPL_STATUS_PATH_STOP)
-				LOG_ERR_COMP(mod->dev,
+				LOG_ERR_COMP(dev,
 					 "error %d: module specific reset() failed", ret);
 			return ret;
 		}
@@ -1240,6 +1253,11 @@ int module_reset(struct processing_module *mod)
 	md->state = MODULE_INITIALIZED;
 #endif
 	return 0;
+}
+
+int module_reset(struct processing_module *mod)
+{
+	return comp_module_reset(mod->dev);
 }
 
 /**
@@ -1267,9 +1285,10 @@ __cold void z_impl_mod_free_all(struct processing_module *mod)
 	mod_res_perf_update(mod);
 }
 
-__cold int module_free(struct processing_module *mod)
+__cold int comp_module_free(struct comp_dev *dev)
 {
-	const struct module_interface *const ops = mod->dev->drv->adapter_ops;
+	struct processing_module *mod = comp_mod(dev);
+	const struct module_interface *const ops = dev->drv->adapter_ops;
 	struct module_data *md = &mod->priv;
 	/* once, before the DP thread runs the module's .free() */
 	bool user_dp = module_is_user_dp(mod);
@@ -1289,12 +1308,12 @@ __cold int module_free(struct processing_module *mod)
 		 * memory goes with the module region and the kernel releases
 		 * the rest when the task is freed.
 		 */
-		ret = scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_DELETE_INSTANCE, NULL);
+		ret = scheduler_dp_thread_ipc(dev, SOF_IPC4_MOD_DELETE_INSTANCE, NULL);
 #endif
 	} else if (ops->free) {
 		ret = ops->free(mod);
 		if (ret)
-			LOG_WRN_COMP(mod->dev, "error: %d", ret);
+			LOG_WRN_COMP(dev, "error: %d", ret);
 	}
 
 	/* Free all memory shared by module_adapter & module */
@@ -1319,6 +1338,11 @@ __cold int module_free(struct processing_module *mod)
 	md->state = MODULE_DISABLED;
 #endif
 	return ret;
+}
+
+__cold int module_free(struct processing_module *mod)
+{
+	return comp_module_free(mod->dev);
 }
 
 /*
@@ -1443,10 +1467,11 @@ out:
 }
 EXPORT_SYMBOL(module_set_configuration);
 
-__cold int module_bind(struct processing_module *mod, const struct bind_info *bind_data)
+__cold int comp_module_bind(struct comp_dev *dev, const struct bind_info *bind_data)
 {
+	struct processing_module *mod = comp_mod(dev);
 	int ret;
-	const struct module_interface *const ops = mod->dev->drv->adapter_ops;
+	const struct module_interface *const ops = dev->drv->adapter_ops;
 
 	assert_can_be_cold();
 
@@ -1465,11 +1490,11 @@ __cold int module_bind(struct processing_module *mod, const struct bind_info *bi
 
 	if (ops->bind) {
 #if CONFIG_SOF_USERSPACE_APPLICATION
-		if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+		if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
 			union scheduler_dp_thread_ipc_param param = {
 				.bind_data = bind_data,
 			};
-			ret = scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_BIND, &param);
+			ret = scheduler_dp_thread_ipc(dev, SOF_IPC4_MOD_BIND, &param);
 		} else
 #endif
 			ret = ops->bind(mod, bind_data);
@@ -1478,10 +1503,16 @@ __cold int module_bind(struct processing_module *mod, const struct bind_info *bi
 	return ret;
 }
 
-__cold int module_unbind(struct processing_module *mod, const struct bind_info *unbind_data)
+__cold int module_bind(struct processing_module *mod, const struct bind_info *bind_data)
 {
+	return comp_module_bind(mod->dev, bind_data);
+}
+
+__cold int comp_module_unbind(struct comp_dev *dev, const struct bind_info *unbind_data)
+{
+	struct processing_module *mod = comp_mod(dev);
 	int ret;
-	const struct module_interface *const ops = mod->dev->drv->adapter_ops;
+	const struct module_interface *const ops = dev->drv->adapter_ops;
 
 	assert_can_be_cold();
 
@@ -1500,17 +1531,22 @@ __cold int module_unbind(struct processing_module *mod, const struct bind_info *
 
 	if (ops->unbind) {
 #if CONFIG_SOF_USERSPACE_APPLICATION
-		if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+		if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
 			union scheduler_dp_thread_ipc_param param = {
 				.bind_data = unbind_data,
 			};
-			ret = scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_UNBIND, &param);
+			ret = scheduler_dp_thread_ipc(dev, SOF_IPC4_MOD_UNBIND, &param);
 		} else
 #endif
 			ret = ops->unbind(mod, unbind_data);
 	}
 
 	return ret;
+}
+
+__cold int module_unbind(struct processing_module *mod, const struct bind_info *unbind_data)
+{
+	return comp_module_unbind(mod->dev, unbind_data);
 }
 
 uint32_t module_get_deadline(struct processing_module *mod)
