@@ -51,6 +51,7 @@ enum sof_dp_part_type {
 #ifdef CONFIG_COLD_STORE_EXECUTE_DRAM
 	SOF_DP_PART_COLDRODATA,		/**< Read-only data of the base firmware in DRAM. */
 #endif
+	SOF_DP_PART_DEV,		/**< Component page of the module, read-only. */
 	SOF_DP_PART_TYPE_COUNT,		/**< Total number of DP partition types. */
 };
 

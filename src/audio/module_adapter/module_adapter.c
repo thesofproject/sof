@@ -22,6 +22,7 @@
 #include <sof/lib/vregion.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule.h>
+#include <sof/schedule/ll_schedule_domain.h>
 #include <sof/common.h>
 #include <sof/ut.h>
 #include <sof/schedule/schedule.h>
@@ -83,6 +84,22 @@ __cold static struct vregion *module_adapter_dp_heap_new(const struct comp_ipc_c
 	return vregion_create_map(&vreg_start, &buf_size,
 				  IS_ENABLED(CONFIG_SOF_VREGION_OWNER_HEAP) ?
 				  VREGION_FLAG_OWNER_HEAP : 0);
+}
+
+/*
+ * With SOF_USERSPACE_APPLICATION a DP module with a region keeps its component
+ * in a page of the DP area of the LL region, which the LL and IPC user threads
+ * write and which the module maps read-only, see zephyr_ll_dp_page_alloc(). Its
+ * DP task owns the page: the kernel frees it with the task.
+ */
+static bool module_adapter_dp_dev_page(const struct comp_ipc_config *config)
+{
+#if CONFIG_SOF_USERSPACE_APPLICATION && CONFIG_SOF_ZEPHYR_LL_DP_AREA_SIZE
+	return config->proc_domain == COMP_PROCESSING_DOMAIN_DP && IS_ENABLED(CONFIG_SOF_VREGIONS) &&
+	       !IS_ENABLED(CONFIG_SOF_USERSPACE_USE_DRIVER_HEAP);
+#else
+	return false;
+#endif
 }
 
 __cold static
@@ -182,7 +199,9 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 	 * then it can be cached. Effectively it can be only cached in
 	 * single-core configurations.
 	 */
-	if (mod_vreg)
+	if (module_adapter_dp_dev_page(config))
+		dev = zephyr_ll_dp_page_alloc();
+	else if (mod_vreg)
 		dev = vregion_user_alloc_coherent_align(mod_vreg, sizeof(*dev), 0);
 	else
 		dev = sof_heap_alloc(mod_heap, SOF_MEM_FLAG_COHERENT, sizeof(*dev), 0);
@@ -215,7 +234,9 @@ struct processing_module *module_adapter_mem_alloc(const struct comp_driver *drv
 
 #if CONFIG_SOF_USERSPACE_LL
 eres:
-	if (mod_vreg)
+	if (module_adapter_dp_dev_page(config))
+		zephyr_ll_dp_page_free(dev);
+	else if (mod_vreg)
 		vregion_user_free(mod_vreg, dev);
 	else
 		sof_heap_free(mod_heap, dev);
@@ -234,11 +255,23 @@ emod:
 	return NULL;
 }
 
-__cold static void module_adapter_mem_free(struct processing_module *mod)
+/* the module shares the allocation context of its pipeline */
+static bool module_adapter_ppl_alloc(const struct processing_module *mod,
+				     const struct comp_dev *dev)
+{
+	return dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_LL && dev->pipeline &&
+	       dev->pipeline->alloc == mod->priv.resources.alloc;
+}
+
+/*
+ * Free the module memory. dev is the component of the module, or NULL if it
+ * is gone already: the DP task of a DP module owns its component page, see
+ * module_adapter_dp_dev_page().
+ */
+__cold static void module_adapter_mem_free(struct processing_module *mod, struct comp_dev *dev,
+					   bool ppl_alloc)
 {
 	struct mod_alloc_ctx *alloc = mod->priv.resources.alloc;
-	bool ppl_alloc = mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_LL &&
-			 mod->dev->pipeline && mod->dev->pipeline->alloc == alloc;
 
 	assert_can_be_cold();
 
@@ -252,7 +285,8 @@ __cold static void module_adapter_mem_free(struct processing_module *mod)
 #if CONFIG_IPC_MAJOR_4
 	sof_ctx_free(alloc, mod->priv.cfg.input_pins);
 #endif
-	sof_ctx_free(alloc, mod->dev);
+	if (dev)
+		sof_ctx_free(alloc, dev);
 	sof_ctx_free(alloc, mod);
 
 	if (ppl_alloc) {
@@ -516,9 +550,12 @@ err:
 		 * of the module only. Then free the task from its kernel record,
 		 * and drop the reference of the module to its region, which frees
 		 * all module memory. Module code in the DP thread can not set the
-		 * pipeline pointers cleared below.
+		 * pipeline pointers cleared below. The task record frees the
+		 * component page, if the task was created.
 		 */
-		scheduler_dp_task_abort(dev, module_initialised, NULL);
+		if (scheduler_dp_task_abort(dev, module_initialised, NULL) &&
+		    module_adapter_dp_dev_page(config))
+			zephyr_ll_dp_page_free(dev);
 		vregion_put(dp_vreg);
 		return NULL;
 	}
@@ -550,7 +587,7 @@ err:
 		if (dev->pipeline->sched_comp == dev)
 			dev->pipeline->sched_comp = NULL;
 	}
-	module_adapter_mem_free(mod);
+	module_adapter_mem_free(mod, dev, module_adapter_ppl_alloc(mod, dev));
 	return NULL;
 }
 
@@ -1019,6 +1056,9 @@ __cold void module_adapter_free(struct comp_dev *dev)
 	struct processing_module *mod = comp_mod(dev);
 	/* before the DP thread runs the module's .free() and the task is freed */
 	bool user_dp = module_is_user_dp(mod);
+	/* the DP task frees the component page with the task, see below */
+	bool dev_page = module_adapter_dp_dev_page(&dev->ipc_config);
+	bool ppl_alloc = module_adapter_ppl_alloc(mod, dev);
 
 	assert_can_be_cold();
 
@@ -1028,6 +1068,7 @@ __cold void module_adapter_free(struct comp_dev *dev)
 	if (ret)
 		LOG_ERR_COMP(dev, "failed with error: %d", ret);
 
+	/* frees the component page of a DP module: dev is gone after this */
 	if (dev->task)
 		schedule_task_free(dev->task);
 
@@ -1037,7 +1078,7 @@ __cold void module_adapter_free(struct comp_dev *dev)
 		mod_free_all(mod);
 	}
 
-	module_adapter_mem_free(mod);
+	module_adapter_mem_free(mod, dev_page ? NULL : dev, ppl_alloc);
 }
 
 size_t module_adapter_heap_usage(struct processing_module *mod, size_t *hwm)

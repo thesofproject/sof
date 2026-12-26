@@ -556,6 +556,10 @@ static void scheduler_dp_domain_free(struct processing_module *pmod, struct k_me
 	if (mpart[SOF_DP_PART_COLDRODATA].size)
 		k_mem_domain_remove_partition(mdom, mpart + SOF_DP_PART_COLDRODATA);
 #endif
+#if CONFIG_SOF_USERSPACE_LL
+	if (mpart[SOF_DP_PART_DEV].size)
+		k_mem_domain_remove_partition(mdom, mpart + SOF_DP_PART_DEV);
+#endif
 
 	if (mdom->num_partitions) {
 		/* Violation: all partitions should be freed by now */
@@ -613,6 +617,11 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 	k_object_free(kobj->event);
 	k_object_free(kobj->thread);
 	scheduler_dp_domain_free(kobj->mod, kobj->mdom, kobj->mpart, kobj->comp_id);
+#if CONFIG_SOF_USERSPACE_LL
+	/* unmapped from the domain above, see scheduler_dp_task_init() */
+	if (zephyr_ll_dp_page_contains(kobj->dev))
+		zephyr_ll_dp_page_free((void *)kobj->dev);
+#endif
 
 	dp_task_free(kobj->vreg, kobj->heap, kobj->config_data);
 	dp_task_free(kobj->vreg, kobj->heap,
@@ -921,6 +930,22 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 				 CONFIG_MMU_PAGE_SIZE),
 		.attr = K_MEM_PARTITION_P_RO_U_RO,
 	};
+#endif
+
+#if CONFIG_SOF_USERSPACE_LL
+	/*
+	 * The component of the module, in a page of the DP area of the LL
+	 * region: read-only, so module code cannot change what the LL and IPC
+	 * threads and the kernel read from it. Only the uncached alias, which
+	 * the component pointer is. The page goes with this record, see
+	 * scheduler_dp_internal_free_kobj().
+	 */
+	if (zephyr_ll_dp_page_contains(dev))
+		kobj->mpart[SOF_DP_PART_DEV] = (struct k_mem_partition){
+			.start = (uintptr_t)dev,
+			.size = zephyr_ll_dp_page_size(),
+			.attr = K_MEM_PARTITION_P_RO_U_RO,
+		};
 #endif
 
 	for (pidx = 0; pidx < SOF_DP_PART_TYPE_COUNT; pidx++) {
