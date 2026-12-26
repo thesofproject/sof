@@ -51,17 +51,6 @@
 
 #include "../audio/copier/ipcgtw_copier.h"
 
-/* Command format errors during fuzzing are reported for virtually all
- * commands, and the resulting flood of logging becomes a severe
- * performance penalty (i.e. we get a lot less fuzzing done per CPU
- * cycle).
- */
-#ifdef CONFIG_ARCH_POSIX_LIBFUZZER
-#define ipc_cmd_err(...)
-#else
-#define ipc_cmd_err(...) LOG_ERR(__VA_ARGS__)
-#endif
-
 LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 
 struct ipc4_msg_data {
@@ -140,7 +129,7 @@ void z_vrfy_ipc_compound_pre_start(int msg_id)
 void z_impl_ipc_compound_post_start(uint32_t msg_id, int ret, bool delayed)
 {
 	if (ret) {
-		ipc_cmd_err("failed to process msg %d status %d", msg_id, ret);
+		LOG_ERR("failed to process msg %d status %d", msg_id, ret);
 		atomic_set(&msg_data.delayed_reply, 0);
 		return;
 	}
@@ -173,7 +162,7 @@ void z_vrfy_ipc_compound_post_start(uint32_t msg_id, int ret, bool delayed)
 void ipc_compound_msg_done(uint32_t msg_id, int error)
 {
 	if (!atomic_get(&msg_data.delayed_reply)) {
-		ipc_cmd_err("unexpected delayed reply");
+		LOG_ERR("unexpected delayed reply");
 		return;
 	}
 
@@ -195,7 +184,7 @@ int z_impl_ipc_wait_for_compound_msg(void)
 
 		if (!try_count--) {
 			atomic_set(&msg_data.delayed_reply, 0);
-			ipc_cmd_err("ipc4: failed to wait schedule thread");
+			LOG_ERR("ipc4: failed to wait schedule thread");
 			return IPC4_FAILURE;
 		}
 	}
@@ -288,7 +277,7 @@ __cold static int ipc4_module_process_d0ix(struct ipc4_message_request *ipc4)
 
 	/* only module 0 can be used to set d0ix state */
 	if (d0ix.primary.r.module_id || d0ix.primary.r.instance_id) {
-		ipc_cmd_err("invalid resource id %x : %x", module_id, instance_id);
+		LOG_ERR("invalid resource id %x : %x", module_id, instance_id);
 		return IPC4_INVALID_RESOURCE_ID;
 	}
 
@@ -330,7 +319,7 @@ __cold static int ipc4_module_process_dx(struct ipc4_message_request *ipc4)
 
 	/* only module 0 can be used to set dx state */
 	if (module_id || instance_id) {
-		ipc_cmd_err("invalid resource id %x : %x", module_id, instance_id);
+		LOG_ERR("invalid resource id %x : %x", module_id, instance_id);
 		return IPC4_INVALID_RESOURCE_ID;
 	}
 
@@ -343,7 +332,7 @@ __cold static int ipc4_module_process_dx(struct ipc4_message_request *ipc4)
 
 	/* check if core enable mask is valid */
 	if (dx_info.core_mask > MASK(CONFIG_CORE_COUNT - 1, 0)) {
-		ipc_cmd_err("CONFIG_CORE_COUNT: %d < core enable mask: %d",
+		LOG_ERR("CONFIG_CORE_COUNT: %d < core enable mask: %d",
 			    CONFIG_CORE_COUNT, dx_info.core_mask);
 		return IPC4_ERROR_INVALID_PARAM;
 	}
@@ -352,7 +341,7 @@ __cold static int ipc4_module_process_dx(struct ipc4_message_request *ipc4)
 	if ((dx_info.core_mask & BIT(PLATFORM_PRIMARY_CORE_ID)) &&
 	    (dx_info.dx_mask & BIT(PLATFORM_PRIMARY_CORE_ID))) {
 		/* core0 can't be activated more, it's already active since we got here */
-		ipc_cmd_err("Core0 is already active");
+		LOG_ERR("Core0 is already active");
 		return IPC4_BAD_STATE;
 	}
 
@@ -364,14 +353,14 @@ __cold static int ipc4_module_process_dx(struct ipc4_message_request *ipc4)
 		if (dx_info.dx_mask & BIT(core_id)) {
 			ret = cpu_enable_core(core_id);
 			if (ret != 0) {
-				ipc_cmd_err("failed to enable core %d", core_id);
+				LOG_ERR("failed to enable core %d", core_id);
 				return IPC4_FAILURE;
 			}
 			ipc_sec_core_sync_boot(core_id);
 		} else {
 			cpu_disable_core(core_id);
 			if (cpu_is_core_enabled(core_id)) {
-				ipc_cmd_err("failed to disable core %d", core_id);
+				LOG_ERR("failed to disable core %d", core_id);
 				return IPC4_FAILURE;
 			}
 		}
@@ -380,20 +369,20 @@ __cold static int ipc4_module_process_dx(struct ipc4_message_request *ipc4)
 	/* Deactivating primary core if requested.  */
 	if (dx_info.core_mask & BIT(PLATFORM_PRIMARY_CORE_ID)) {
 		if (cpu_enabled_cores() & ~BIT(PLATFORM_PRIMARY_CORE_ID)) {
-			ipc_cmd_err("secondary cores 0x%x still active",
+			LOG_ERR("secondary cores 0x%x still active",
 				    cpu_enabled_cores());
 			return IPC4_BUSY;
 		}
 
 		if (is_any_ppl_active()) {
-			ipc_cmd_err("some pipelines are still active");
+			LOG_ERR("some pipelines are still active");
 			return IPC4_BUSY;
 		}
 
 #if !CONFIG_ADSP_IMR_CONTEXT_SAVE
 		ret = llext_manager_store_to_dram();
 		if (ret < 0)
-			ipc_cmd_err("Error %d saving LLEXT context. Resume might fail.",
+			LOG_ERR("Error %d saving LLEXT context. Resume might fail.",
 				    ret);
 
 #if CONFIG_L3_HEAP
@@ -598,16 +587,16 @@ void ipc_cmd(struct ipc_cmd_hdr *_hdr)
 	case SOF_IPC4_MESSAGE_TARGET_FW_GEN_MSG:
 		err = ipc4_process_glb_message(in);
 		if (err)
-			ipc_cmd_err("ipc4: FW_GEN_MSG failed with err %d", err);
+			LOG_ERR("ipc4: FW_GEN_MSG failed with err %d", err);
 		break;
 	case SOF_IPC4_MESSAGE_TARGET_MODULE_MSG:
 		err = ipc4_process_module_message(in);
 		if (err)
-			ipc_cmd_err("ipc4: MODULE_MSG failed with err %d", err);
+			LOG_ERR("ipc4: MODULE_MSG failed with err %d", err);
 		break;
 	default:
 		/* should not reach here as we only have 2 message types */
-		ipc_cmd_err("ipc4: invalid target %d", target);
+		LOG_ERR("ipc4: invalid target %d", target);
 		err = IPC4_UNKNOWN_MESSAGE_TYPE;
 	}
 
@@ -683,7 +672,7 @@ void ipc_cmd(struct ipc_cmd_hdr *_hdr)
 			return;
 
 		if (ipc_wait_for_compound_msg() != 0) {
-			ipc_cmd_err("ipc4: failed to send delayed reply");
+			LOG_ERR("ipc4: failed to send delayed reply");
 			err = IPC4_FAILURE;
 		}
 

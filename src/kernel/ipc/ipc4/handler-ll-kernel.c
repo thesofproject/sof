@@ -177,7 +177,7 @@ __cold int ipc4_route_delete_module(struct ipc4_message_request *ipc4)
 	comp_id = IPC4_COMP_ID(module.primary.r.module_id, module.primary.r.instance_id);
 	ret = ipc_comp_free(ipc, comp_id);
 	if (ret < 0) {
-		ipc_cmd_err("failed to delete module instance %x : %x",
+		LOG_ERR("failed to delete module instance %x : %x",
 			    (uint32_t)module.primary.r.module_id,
 			    (uint32_t)module.primary.r.instance_id);
 		ret = IPC4_INVALID_RESOURCE_ID;
