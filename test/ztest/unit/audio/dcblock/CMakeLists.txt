@@ -73,6 +73,7 @@ target_sources(app PRIVATE
 	${SOF_ROOT}/src/module/audio/source_api.c
 	${SOF_ROOT}/src/module/audio/sink_api.c
 	${SOF_ROOT}/src/kernel/ipc/ipc3/helper.c
+	${SOF_ROOT}/test/ztest/unit/common/ipc_log.c
 	${SOF_ROOT}/src/ipc/ipc-helper.c
 	${SOF_ROOT}/src/lib/objpool.c
 )

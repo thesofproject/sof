@@ -4,15 +4,18 @@ find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(test_objpool)
 
 set(SOF_ROOT "${PROJECT_SOURCE_DIR}/../../../..")
+set(sof_top_dir ${SOF_ROOT})
 
 # Include SOF CMake functions
 include(${SOF_ROOT}/scripts/cmake/misc.cmake)
+include(${SOF_ROOT}/scripts/cmake/uuid-registry.cmake)
 
 target_include_directories(app PRIVATE
 	${SOF_ROOT}/zephyr/include
 	${SOF_ROOT}/src/include
 	${SOF_ROOT}/src/kernel/platform/posix/include
 	${SOF_ROOT}/src/platform/posix/include
+	${PROJECT_BINARY_DIR}/include/generated
 )
 
 # Define SOF-specific configurations for unit testing

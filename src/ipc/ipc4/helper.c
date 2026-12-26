@@ -49,7 +49,7 @@
 
 /* The IPC4 helpers that run in kernel mode are in src/kernel/ipc/ipc4/helper-kernel.c */
 
-LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_DECLARE(ipc_user, CONFIG_SOF_LOG_LEVEL);
 
 void ipc_build_stream_posn(struct sof_ipc_stream_posn *posn, uint32_t type,
 			   uint32_t id)
