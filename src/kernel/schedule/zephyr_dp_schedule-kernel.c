@@ -302,6 +302,7 @@ __cold int scheduler_dp_init(void)
 
 	memset(dp_sch, 0, sizeof(*dp_sch));
 	list_init(&dp_sch->tasks);
+	list_init(&dp_sch->pages);
 
 	scheduler_init(SOF_SCHEDULE_DP, &schedule_dp_ops, dp_sch);
 

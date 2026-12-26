@@ -620,8 +620,20 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 	scheduler_dp_domain_free(kobj->mod, kobj->mdom, kobj->mpart, kobj->comp_id);
 #if CONFIG_SOF_USERSPACE_LL
 	/* unmapped from the domain above, see scheduler_dp_task_init() */
-	if (zephyr_ll_dp_page_contains(kobj->dev))
+	if (zephyr_ll_dp_page_contains(kobj->dev)) {
+		struct scheduler_dp_dev_page *page =
+			container_of(kobj->dev, struct scheduler_dp_dev_page, dev);
+
+		/* off the DP scheduler: scheduler_dp_task_stop() has descheduled it */
+		if (page->list.next) {
+			unsigned int lock_key = scheduler_dp_lock(kobj->core);
+
+			list_item_del(&page->list);
+			scheduler_dp_unlock(lock_key);
+		}
+
 		zephyr_ll_dp_page_free((void *)kobj->dev);
+	}
 #endif
 
 	dp_task_free(kobj->vreg, kobj->heap, kobj->config_data);
@@ -1002,12 +1014,27 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	 * task memory, which it can. See sof/schedule/dp_dev_page.h.
 	 */
 	if (zephyr_ll_dp_page_contains(dev)) {
+		struct scheduler_dp_data *dp_sch = scheduler_get_user_data(SOF_SCHEDULE_DP);
 		struct scheduler_dp_dev_page *page =
 			container_of(dev, struct scheduler_dp_dev_page, dev);
+		unsigned int lock_key;
+
+		if (!dp_sch) {
+			ret = -ENODEV;
+			goto e_dom;
+		}
 
 		page->event = kobj->event;
+		page->thread = kobj->thread;
 		page->flat = kobj->flat;
+		page->task = ptask;
+		page->pdata = pdata;
 		page->core = core;
+
+		/* this core's DP scheduler finds the task here, see dp_dev_page.h */
+		lock_key = scheduler_dp_lock(core);
+		list_item_append(&page->list, &dp_sch->pages);
+		scheduler_dp_unlock(lock_key);
 	}
 #endif
 

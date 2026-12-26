@@ -322,10 +322,32 @@ void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch)
 	 * DP thread objects are only acted on by scheduler_dp_kick(), which
 	 * takes them from the kernel-only task records.
 	 */
+#if SCHEDULER_DP_DEV_PAGE
+	/*
+	 * Find the tasks in the component pages of the core, which the DP
+	 * threads cannot write, and use the task, its data and the module only
+	 * through the pointers there, see sof/schedule/dp_dev_page.h.
+	 */
+	list_for_item(tlist, &dp_sch->pages) {
+		struct scheduler_dp_dev_page *page =
+			container_of(tlist, struct scheduler_dp_dev_page, list);
+
+		if (!page->scheduled)
+			continue;
+
+		curr_task = page->task;
+		pdata = page->pdata;
+		struct processing_module *mod = page->dev.mod;
+		const struct comp_dev *dev = &page->dev;
+		uint16_t core = page->core;
+#else
 	list_for_item(tlist, &dp_sch->tasks) {
 		curr_task = container_of(tlist, struct task, list);
 		pdata = curr_task->priv_data;
 		struct processing_module *mod = pdata->mod;
+		const struct comp_dev *dev = mod->dev;
+		uint16_t core = curr_task->core;
+#endif
 		bool trigger_task = false;
 		uint32_t flags = 0;
 		uint32_t deadline_cycles = 0;
@@ -341,7 +363,7 @@ void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch)
 		}
 
 		if (curr_task->state == SOF_TASK_STATE_QUEUED &&
-		    mod->dev->state >= COMP_STATE_ACTIVE) {
+		    dev->state >= COMP_STATE_ACTIVE) {
 			/* trigger the task */
 			curr_task->state = SOF_TASK_STATE_RUNNING;
 			trigger_task = true;
@@ -358,15 +380,16 @@ void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch)
 			    (deadline == 0 ||
 			     (int32_t)(dp_sch->last_ll_tick_timestamp -
 				       pdata->deadline_clock_ticks) > 0)) {
-				telemetry_notify_dp_deadline_miss(curr_task->core);
+				telemetry_notify_dp_deadline_miss(core);
 				pdata->deadline_clock_ticks = 0;
 			}
 
 			/* if a deadline cannot be calculated, use a fixed value relative to its
 			 * first start
 			 */
+			/* the module period, as module_get_lpt(), but from dev */
 			if (deadline >= UINT32_MAX / 2 && trigger_task)
-				deadline = module_get_lpt(mod);
+				deadline = dev->period;
 
 			if (deadline < UINT32_MAX) {
 				/* round down to 1ms */
