@@ -15,7 +15,7 @@
 #include <sof/lib/dai.h>
 #include <sof/lib/cycle.h>
 #include <sof/list.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/string.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>

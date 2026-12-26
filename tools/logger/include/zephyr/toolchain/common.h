@@ -5,8 +5,8 @@
  * Author: Baofeng Tian <Baofeng.tian@intel.com>
  */
 
-#ifndef __POSIX_RTOS_STRING_MACRO_H__
-#define __POSIX_RTOS_STRING_MACRO_H__
+#ifndef __POSIX_ZEPHYR_TOOLCHAIN_COMMON_H__
+#define __POSIX_ZEPHYR_TOOLCHAIN_COMMON_H__
 
 #define Z_STRINGIFY(x) #x
 #define STRINGIFY(s) Z_STRINGIFY(s)
@@ -14,4 +14,4 @@
 #define _DO_CONCAT(x, y) x ## y
 #define _CONCAT(x, y) _DO_CONCAT(x, y)
 
-#endif /* __POSIX_RTOS_STRING_MACRO_H__ */
+#endif /* __POSIX_ZEPHYR_TOOLCHAIN_COMMON_H__ */

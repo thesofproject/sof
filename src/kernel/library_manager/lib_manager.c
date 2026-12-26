@@ -19,9 +19,9 @@
 
 #include <rtos/clk.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/userspace_helper.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/cpu-clk-manager.h>
 #include <sof/lib_manager.h>

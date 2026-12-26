@@ -9,7 +9,7 @@
  * \brief Four-quadrant arctangent function using polynomial approximation
  */
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/audio/format.h>
 #include <sof/math/trig.h>
 #include <stdint.h>

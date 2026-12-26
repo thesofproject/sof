@@ -17,7 +17,7 @@
 #include <sof/list.h>
 #include <rtos/sof.h>
 #include <rtos/string.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <ipc/topology.h>
 #include <errno.h>
 #include <stdbool.h>

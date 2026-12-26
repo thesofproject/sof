@@ -12,7 +12,7 @@
 #include <sof/math/iir_df2t.h>
 #include <user/eq.h>
 #include <sof/common.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 
 #if SOF_USE_ARM_SIMD(FILTER)
 

@@ -3,7 +3,7 @@
  * Copyright(c) 2023 Intel Corporation. All rights reserved.
  */
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>

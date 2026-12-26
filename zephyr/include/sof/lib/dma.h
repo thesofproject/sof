@@ -22,7 +22,7 @@
 #include <rtos/bit.h>
 #include <rtos/alloc.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

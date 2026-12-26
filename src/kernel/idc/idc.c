@@ -11,7 +11,7 @@
 #include <sof/ipc/msg.h>
 #include <sof/ipc/topology.h>
 #include <sof/ipc/schedule.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>

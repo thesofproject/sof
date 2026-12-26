@@ -9,7 +9,7 @@
 
 #include <stdbool.h>
 
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/compiler_attributes.h>
 

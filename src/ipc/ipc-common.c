@@ -12,7 +12,7 @@
 #include <sof/debug/gdb/gdb.h>
 #include <sof/debug/telemetry/telemetry.h>
 #include <rtos/idc_msg.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/ipc/topology.h>
 #include <sof/ipc/common.h>
 #include <sof/ipc/msg.h>
@@ -24,7 +24,7 @@
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <ipc/dai.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>

@@ -10,7 +10,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/compiler_attributes.h>
 #include <sof/list.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <ipc4/error_status.h>

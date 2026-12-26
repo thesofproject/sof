@@ -3,7 +3,7 @@
 // Copyright(c); 2025 Intel Corporation. All rights reserved.
 
 #include <stdint.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 
 /*
  * Below we export compiler builtin functions to be used by LLEXT modules.

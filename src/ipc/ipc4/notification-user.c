@@ -10,7 +10,7 @@
 #include <stdbool.h>
 #include <ipc4/notification.h>
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 
 static enum sof_ipc4_resource_event_type dir_to_xrun_event(enum sof_ipc_stream_direction dir)
 {

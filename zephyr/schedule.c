@@ -9,7 +9,7 @@
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/ll_schedule.h>
 #include <rtos/alloc.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <rtos/userspace_helper.h>
 #include <sof/lib/cpu.h>
 #include <ipc/topology.h>

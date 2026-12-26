@@ -21,7 +21,7 @@
 #include <sof/audio/arm_simd.h>
 #include <sof/math/fir_generic.h>
 #include <user/fir.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>

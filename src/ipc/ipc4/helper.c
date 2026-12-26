@@ -25,11 +25,11 @@
 #include <sof/list.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <rtos/wait.h>
 
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <ipc4/base-config.h>
 #include <ipc/header.h>
 #include <ipc4/notification.h>

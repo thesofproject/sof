@@ -10,7 +10,7 @@
 #include <sof/list.h>
 #include <sof/ipc/notification_pool.h>
 
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 
 #define NOTIFICATION_POOL_MAX_PAYLOAD_SIZE	40	/* IPC4 Resource Event needs 10dw */
 #define NOTIFICATION_POOL_MAX_DEPTH		8	/* Maximum number of notifications

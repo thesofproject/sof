@@ -4,9 +4,9 @@
 //
 // Author: Tomasz Lauda <tomasz.lauda@linux.intel.com>
 
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <rtos/userspace_helper.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>

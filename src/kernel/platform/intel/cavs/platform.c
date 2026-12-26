@@ -13,7 +13,7 @@
 #include <sof/debug/debug.h>
 #include <sof/kernel/rtos/idc.h>
 #include <sof/ipc/common.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <sof/fw-ready-metadata.h>
 #include <zephyr/cache.h>
 #include <rtos/clk.h>

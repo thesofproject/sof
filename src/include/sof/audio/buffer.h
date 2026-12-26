@@ -25,7 +25,7 @@
 #include <sof/list.h>
 #include <sof/coherent.h>
 #include <sof/math/numbers.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/string.h>
 #include <zephyr/logging/log.h>
 #include <ipc/stream.h>

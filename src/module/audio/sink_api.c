@@ -14,7 +14,7 @@
 #ifndef CONFIG_CORE_COUNT
 #define EXPORT_SYMBOL(...)
 #else
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #endif
 
 /* This file contains public sink API functions that were too large to mark is as inline. */

@@ -7,12 +7,12 @@
 //         Rander Wang <rander.wang@intel.com>
 //         Janusz Jankowski <janusz.jankowski@linux.intel.com>
 
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <rtos/clk.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
 #include <sof/kernel/platform.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <stdint.h>

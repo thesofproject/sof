@@ -10,7 +10,7 @@
 #include <sof/audio/format.h>
 #include <sof/math/exp_fcn.h>
 #include <sof/common.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <stdint.h>
 
 #if defined(SOFM_EXPONENTIAL_HIFI3) || defined(SOFM_EXPONENTIAL_HIFI4) || \

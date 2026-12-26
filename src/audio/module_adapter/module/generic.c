@@ -11,8 +11,9 @@
  *
  */
 
-#include <rtos/symbol.h>
-#include <rtos/mutex.h>
+#include <zephyr/llext/symbol.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/mutex.h>
 #include <rtos/userspace_data.h>
 #include <sof/compiler_attributes.h>
 #include <sof/objpool.h>

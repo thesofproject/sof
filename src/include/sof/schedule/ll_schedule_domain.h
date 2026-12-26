@@ -24,7 +24,7 @@
 #endif
 #include <sof/schedule/ll_schedule.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <user/trace.h>

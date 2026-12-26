@@ -15,7 +15,7 @@
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <rtos/sof.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <ipc/topology.h>
 #include <stdint.h>
 

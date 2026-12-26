@@ -6,7 +6,7 @@
 
 #include <sof/audio/format.h>
 #include <sof/math/lut_trig.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <stdint.h>
 
 #define SOFM_LUT_SINE_C_Q20	341782638	/* 2 * SINE_NQUART / pi in Q12.20 */

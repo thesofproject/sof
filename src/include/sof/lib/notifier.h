@@ -10,7 +10,7 @@
 
 #include <rtos/bit.h>
 #include <sof/list.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/sof.h>
 #include <stdint.h>
 

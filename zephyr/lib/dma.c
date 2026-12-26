@@ -14,7 +14,7 @@
 #include <sof/lib/dma.h>
 #include <sof/lib/memory.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/userspace_helper.h>
 #include <zephyr/device.h>
 

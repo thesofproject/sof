@@ -25,7 +25,7 @@
 #include <sof/lib/cold.h>
 #include <sof/lib/host_addr.h>
 #include <sof/list.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>

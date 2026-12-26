@@ -10,7 +10,7 @@
 
 #include <sof/audio/component.h>
 #include <sof/kernel/drivers/afe-drv.h>
-#include <rtos/timer.h>
+#include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/dma.h>

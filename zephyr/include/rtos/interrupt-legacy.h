@@ -15,7 +15,7 @@
 #include <sof/lib/cpu.h>
 #include <sof/list.h>
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <stdbool.h>

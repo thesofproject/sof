@@ -13,7 +13,6 @@
 #include <sof/ut.h>
 
 #ifndef __ZEPHYR__
-#include <rtos/mutex.h>
 #endif
 #include <ipc4/module.h>
 

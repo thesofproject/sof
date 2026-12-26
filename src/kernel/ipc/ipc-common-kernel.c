@@ -11,7 +11,7 @@
 #include <sof/common.h>
 #include <sof/debug/gdb/gdb.h>
 #include <sof/kernel/rtos/idc.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/ipc/topology.h>
 #include <sof/ipc/common.h>
 #include <sof/ipc/msg.h>
@@ -30,7 +30,7 @@
 #include <sof/schedule/zephyr_ll.h>
 #endif
 #include <rtos/sof.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <ipc/dai.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>

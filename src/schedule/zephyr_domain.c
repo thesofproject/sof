@@ -5,7 +5,7 @@
 // Author: Tomasz Lauda <tomasz.lauda@linux.intel.com>
 
 #include <rtos/alloc.h>
-#include <rtos/symbol.h>
+#include <zephyr/llext/symbol.h>
 #include <sof/lib/cpu.h>
 #include <sof/math/numbers.h>
 #include <sof/schedule/ll_schedule.h>

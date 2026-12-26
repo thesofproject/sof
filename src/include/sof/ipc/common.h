@@ -13,7 +13,7 @@
 #include <rtos/alloc.h>
 #include <sof/list.h>
 #include <rtos/task.h>
-#include <rtos/spinlock.h>
+#include <zephyr/spinlock.h>
 #include <rtos/sof.h>
 #include <user/trace.h>
 #include <ipc/header.h>
