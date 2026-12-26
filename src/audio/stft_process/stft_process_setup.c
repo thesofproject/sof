@@ -7,7 +7,7 @@
 #include <sof/math/auditory.h>
 #include <sof/math/trig.h>
 #include <sof/math/window.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include "stft_process.h"
 
 #include <errno.h>
@@ -77,16 +77,16 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	int ret;
 	int i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* Check size */
 	if (config->size != sizeof(struct sof_stft_process_config)) {
-		comp_err(dev, "Illegal configuration size %d.", config->size);
+		LOG_ERR_COMP(dev, "Illegal configuration size %d.", config->size);
 		return -EINVAL;
 	}
 
 	if (config->sample_frequency != sample_rate) {
-		comp_err(dev, "Config sample_frequency does not match stream");
+		LOG_ERR_COMP(dev, "Config sample_frequency does not match stream");
 		return -EINVAL;
 	}
 
@@ -95,10 +95,10 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	cd->max_frames = max_frames;
 	state->sample_rate = sample_rate;
 
-	comp_info(dev, "source_channel = %d, stream_channels = %d",
+	LOG_INF_COMP(dev, "source_channel = %d, stream_channels = %d",
 		  config->channel, channels);
 	if (config->channel >= channels) {
-		comp_err(dev, "Illegal channel");
+		LOG_ERR_COMP(dev, "Illegal channel");
 		return -EINVAL;
 	}
 
@@ -119,12 +119,12 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	if (fft->fft_size <= 0 || fft->fft_hop_size <= 0 ||
 	    fft->fft_hop_size > fft->fft_size ||
 	    (fft->fft_size & 3) || (fft->fft_hop_size & 1)) {
-		comp_err(dev, "FFT size %d or hop size %d are invalid.",
+		LOG_ERR_COMP(dev, "FFT size %d or hop size %d are invalid.",
 			 fft->fft_size, fft->fft_hop_size);
 		return -EINVAL;
 	}
 
-	comp_info(dev, "fft_size = %d, fft_hop_size = %d, window = %d",
+	LOG_INF_COMP(dev, "fft_size = %d, fft_hop_size = %d, window = %d",
 		  fft->fft_size, fft->fft_hop_size, config->window);
 
 	/* Calculated parameters */
@@ -138,13 +138,13 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 		(cd->channels * (ibuf_size + obuf_size + prev_size) + fft->fft_size);
 
 	if (sample_buffers_size > STFT_MAX_ALLOC_SIZE) {
-		comp_err(dev, "Illegal allocation size");
+		LOG_ERR_COMP(dev, "Illegal allocation size");
 		return -ENOMEM;
 	}
 
 	state->buffers = mod_balloc_align(mod, sample_buffers_size, 2 * sizeof(int32_t));
 	if (!state->buffers) {
-		comp_err(dev, "Failed buffer allocate");
+		LOG_ERR_COMP(dev, "Failed buffer allocate");
 		ret = -ENOMEM;
 		goto exit;
 	}
@@ -165,14 +165,14 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	fft->fft_buffer_size = fft->fft_padded_size * sizeof(struct icomplex32);
 	fft->fft_buf = mod_balloc_align(mod, fft->fft_buffer_size, sizeof(struct icomplex32));
 	if (!fft->fft_buf) {
-		comp_err(dev, "Failed FFT buffer allocate");
+		LOG_ERR_COMP(dev, "Failed FFT buffer allocate");
 		ret = -ENOMEM;
 		goto cleanup;
 	}
 
 	fft->fft_out = mod_balloc_align(mod, fft->fft_buffer_size, sizeof(struct icomplex32));
 	if (!fft->fft_out) {
-		comp_err(dev, "Failed FFT output allocate");
+		LOG_ERR_COMP(dev, "Failed FFT output allocate");
 		ret = -ENOMEM;
 		goto cleanup;
 	}
@@ -184,7 +184,7 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	fft->fft_plan = mod_fft_multi_plan_new(mod, fft->fft_buf, fft->fft_out,
 					       fft->fft_padded_size, 32);
 	if (!fft->fft_plan) {
-		comp_err(dev, "Failed FFT init");
+		LOG_ERR_COMP(dev, "Failed FFT init");
 		ret = -EINVAL;
 		goto cleanup;
 	}
@@ -192,7 +192,7 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	fft->ifft_plan = mod_fft_multi_plan_new(mod, fft->fft_out, fft->fft_buf,
 						fft->fft_padded_size, 32);
 	if (!fft->ifft_plan) {
-		comp_err(dev, "Failed IFFT init");
+		LOG_ERR_COMP(dev, "Failed IFFT init");
 		ret = -EINVAL;
 		goto cleanup;
 	}
@@ -200,7 +200,7 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	/* Setup window */
 	ret = stft_process_get_window(state, config->window);
 	if (ret < 0) {
-		comp_err(dev, "Failed Window function");
+		LOG_ERR_COMP(dev, "Failed Window function");
 		goto cleanup;
 	}
 
@@ -211,7 +211,7 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	state->waiting_fill = true;
 	state->prev_samples_valid = false;
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return 0;
 
 cleanup:

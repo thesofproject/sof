@@ -25,7 +25,7 @@
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -42,7 +42,6 @@
 SOF_DEFINE_REG_UUID(src);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(src_tr, SOF_UUID(src_uuid), LOG_LEVEL_INFO);
 
 LOG_MODULE_DECLARE(src, CONFIG_SOF_LOG_LEVEL);
 
@@ -113,7 +112,7 @@ int src_prepare_general(struct processing_module *mod,
 
 	/* SRC supports S16_LE, S24_4LE and S32_LE formats */
 	if (source_format != sink_format) {
-		comp_err(dev, "Source fmt %d and sink fmt %d are different.",
+		LOG_ERR_COMP(dev, "Source fmt %d and sink fmt %d are different.",
 			 source_format, sink_format);
 		ret = -EINVAL;
 		goto out;
@@ -145,7 +144,7 @@ int src_prepare_general(struct processing_module *mod,
 		break;
 #endif /* CONFIG_FORMAT_FLOAT */
 	default:
-		comp_err(dev, "invalid format %d", source_format);
+		LOG_ERR_COMP(dev, "invalid format %d", source_format);
 		ret = -EINVAL;
 		goto out;
 	}
@@ -164,23 +163,23 @@ int src_init(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	struct comp_data *cd = NULL;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (dev->ipc_config.type != SOF_COMP_SRC) {
-		comp_err(dev, "Wrong IPC config type %u",
+		LOG_ERR_COMP(dev, "Wrong IPC config type %u",
 			 dev->ipc_config.type);
 		return -EINVAL;
 	}
 
 	if (!cfg->init_data || cfg->size != sizeof(cd->ipc_config)) {
-		comp_err(dev, "Missing or bad size (%zu) init data",
+		LOG_ERR_COMP(dev, "Missing or bad size (%zu) init data",
 			 cfg->size);
 		return -EINVAL;
 	}
 
 	/* validate init data - either SRC sink or source rate must be set */
 	if (src_rate_check(cfg->init_data) < 0) {
-		comp_err(dev, "SRC sink and source rate are not set");
+		LOG_ERR_COMP(dev, "SRC sink and source rate are not set");
 		return -EINVAL;
 	}
 

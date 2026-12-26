@@ -49,7 +49,7 @@ static int webrtc_ns_real_init(struct processing_module *mod)
 		return -ENOMEM;
 
 	cd->backend_data = rd;
-	comp_info(mod->dev, "webrtc_ns: WebRTC NS real backend initialised");
+	LOG_INF_COMP(mod->dev, "webrtc_ns: WebRTC NS real backend initialised");
 	return 0;
 }
 
@@ -61,7 +61,7 @@ static int webrtc_ns_real_configure(struct processing_module *mod,
 	int c, ret;
 
 	if (sample_rate_hz != 8000 && sample_rate_hz != 16000) {
-		comp_err(mod->dev, "webrtc_ns: unsupported sample rate %d (only 8000 and 16000 supported)",
+		LOG_ERR_COMP(mod->dev, "webrtc_ns: unsupported sample rate %d (only 8000 and 16000 supported)",
 			 sample_rate_hz);
 		return -EINVAL;
 	}
@@ -77,26 +77,26 @@ static int webrtc_ns_real_configure(struct processing_module *mod,
 	for (c = 0; c < num_channels; c++) {
 		rd->ns[c] = WebRtcNs_Create();
 		if (!rd->ns[c]) {
-			comp_err(mod->dev, "webrtc_ns: WebRtcNs_Create() failed ch%d", c);
+			LOG_ERR_COMP(mod->dev, "webrtc_ns: WebRtcNs_Create() failed ch%d", c);
 			goto err;
 		}
 
 		ret = WebRtcNs_Init(rd->ns[c], (uint32_t)sample_rate_hz);
 		if (ret) {
-			comp_err(mod->dev, "webrtc_ns: WebRtcNs_Init(ch%d, %d) failed %d",
+			LOG_ERR_COMP(mod->dev, "webrtc_ns: WebRtcNs_Init(ch%d, %d) failed %d",
 				 c, sample_rate_hz, ret);
 			goto err;
 		}
 
 		ret = WebRtcNs_set_policy(rd->ns[c], level);
 		if (ret) {
-			comp_err(mod->dev, "webrtc_ns: set_policy(%d) failed %d", level, ret);
+			LOG_ERR_COMP(mod->dev, "webrtc_ns: set_policy(%d) failed %d", level, ret);
 			goto err;
 		}
 	}
 
 	rd->num_channels = num_channels;
-	comp_info(mod->dev, "webrtc_ns: WebRTC NS rate=%d level=%d ch=%d",
+	LOG_INF_COMP(mod->dev, "webrtc_ns: WebRTC NS rate=%d level=%d ch=%d",
 		  sample_rate_hz, level, num_channels);
 	return 0;
 
@@ -144,7 +144,7 @@ static int webrtc_ns_real_reset(struct processing_module *mod)
 			continue;
 		ret = WebRtcNs_Init(rd->ns[c], (uint32_t)cd->proc_rate);
 		if (ret)
-			comp_warn(mod->dev, "webrtc_ns: reset ch%d failed %d", c, ret);
+			LOG_WRN_COMP(mod->dev, "webrtc_ns: reset ch%d failed %d", c, ret);
 	}
 	return 0;
 }

@@ -16,14 +16,14 @@ LOG_MODULE_DECLARE(webrtc_ns, CONFIG_SOF_LOG_LEVEL);
 
 static int webrtc_ns_stub_init(struct processing_module *mod)
 {
-	comp_info(mod->dev, "webrtc_ns stub backend: no WebRTC NS linked");
+	LOG_INF_COMP(mod->dev, "webrtc_ns stub backend: no WebRTC NS linked");
 	return 0;
 }
 
 static int webrtc_ns_stub_configure(struct processing_module *mod,
 				    int sample_rate_hz, int level, int num_channels)
 {
-	comp_info(mod->dev, "webrtc_ns stub: rate=%d level=%d ch=%d (ignored)",
+	LOG_INF_COMP(mod->dev, "webrtc_ns stub: rate=%d level=%d ch=%d (ignored)",
 		  sample_rate_hz, level, num_channels);
 	return 0;
 }

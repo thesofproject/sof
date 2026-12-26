@@ -6,7 +6,7 @@
 #include <sof/audio/ipc-config.h>
 #include <rtos/init.h>
 #include <sof/lib/uuid.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/common.h>
 #include <rtos/string.h>
 #include <ipc/stream.h>
@@ -17,7 +17,6 @@
 SOF_DEFINE_REG_UUID(asrc4);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(asrc_tr, SOF_UUID(asrc4_uuid), LOG_LEVEL_INFO);
 
 int asrc_dai_configure_timestamp(struct comp_data *cd)
 {

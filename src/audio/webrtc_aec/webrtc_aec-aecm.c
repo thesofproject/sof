@@ -44,7 +44,7 @@ static int webrtc_aec_real_init(struct processing_module *mod)
 
 	rd->delay_ms = cd->delay_ms;
 	cd->backend_data = rd;
-	comp_info(mod->dev, "webrtc_aec: AECm real backend initialised");
+	LOG_INF_COMP(mod->dev, "webrtc_aec: AECm real backend initialised");
 	return 0;
 }
 
@@ -63,7 +63,7 @@ static int webrtc_aec_real_apply_cfg(struct processing_module *mod,
 			  (rd->filter_len_ms == 32)  ? 2 : 3;
 	ret = WebRtcAecm_set_config(inst, config);
 	if (ret) {
-		comp_err(mod->dev, "webrtc_aec: set_config ch%d failed %d", ch, ret);
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: set_config ch%d failed %d", ch, ret);
 		return ret;
 	}
 
@@ -94,13 +94,13 @@ static int webrtc_aec_real_configure(struct processing_module *mod, int sample_r
 	for (c = 0; c < num_mic_channels; c++) {
 		rd->aecm[c] = WebRtcAecm_Create();
 		if (!rd->aecm[c]) {
-			comp_err(mod->dev, "webrtc_aec: WebRtcAecm_Create() failed ch%d", c);
+			LOG_ERR_COMP(mod->dev, "webrtc_aec: WebRtcAecm_Create() failed ch%d", c);
 			goto err;
 		}
 
 		ret = WebRtcAecm_Init(rd->aecm[c], sample_rate_hz);
 		if (ret) {
-			comp_err(mod->dev,
+			LOG_ERR_COMP(mod->dev,
 				 "webrtc_aec: WebRtcAecm_Init(ch%d, %d) failed %d",
 				 c, sample_rate_hz, ret);
 			goto err;
@@ -111,7 +111,7 @@ static int webrtc_aec_real_configure(struct processing_module *mod, int sample_r
 	}
 
 	rd->num_channels = num_mic_channels;
-	comp_info(mod->dev, "webrtc_aec: AECm rate=%d filter=%dms high_supp=%d mic_ch=%d ref_ch=%d delay=%dms",
+	LOG_INF_COMP(mod->dev, "webrtc_aec: AECm rate=%d filter=%dms high_supp=%d mic_ch=%d ref_ch=%d delay=%dms",
 		  sample_rate_hz, filter_len_ms, cd->high_suppression,
 		  num_mic_channels, num_ref_channels, rd->delay_ms);
 	return 0;
@@ -144,12 +144,12 @@ static int webrtc_aec_real_set_suppression(struct processing_module *mod, bool h
 			continue;
 		ret = WebRtcAecm_set_config(rd->aecm[c], config);
 		if (ret) {
-			comp_err(mod->dev, "webrtc_aec: set_config failed %d ch%d", ret, c);
+			LOG_ERR_COMP(mod->dev, "webrtc_aec: set_config failed %d ch%d", ret, c);
 			return ret;
 		}
 	}
 
-	comp_info(mod->dev, "webrtc_aec: updated suppression high=%d echoMode=%d",
+	LOG_INF_COMP(mod->dev, "webrtc_aec: updated suppression high=%d echoMode=%d",
 		  high_suppression, config.echoMode);
 	return 0;
 }
@@ -182,7 +182,7 @@ static int webrtc_aec_real_process_ch(struct processing_module *mod,
 	/* Queue the far-end (reference/playback) frame first. */
 	ret = WebRtcAecm_BufferFarend(rd->aecm[ch], ref, frame_samples);
 	if (ret) {
-		comp_err(mod->dev, "webrtc_aec: BufferFarend ch%d failed %d", ch, ret);
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: BufferFarend ch%d failed %d", ch, ret);
 		return ret;
 	}
 
@@ -190,7 +190,7 @@ static int webrtc_aec_real_process_ch(struct processing_module *mod,
 	ret = WebRtcAecm_Process(rd->aecm[ch], mic, NULL, out, frame_samples,
 				 (int16_t)rd->delay_ms);
 	if (ret) {
-		comp_err(mod->dev, "webrtc_aec: Process ch%d failed %d", ch, ret);
+		LOG_ERR_COMP(mod->dev, "webrtc_aec: Process ch%d failed %d", ch, ret);
 		return ret;
 	}
 

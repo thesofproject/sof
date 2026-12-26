@@ -13,13 +13,13 @@ LOG_MODULE_DECLARE(webrtc_ns2, CONFIG_SOF_LOG_LEVEL);
 
 static int webrtc_ns2_stub_init(struct processing_module *mod)
 {
-	comp_info(mod->dev, "webrtc_ns2 stub: no RNNoise library linked");
+	LOG_INF_COMP(mod->dev, "webrtc_ns2 stub: no RNNoise library linked");
 	return 0;
 }
 
 static int webrtc_ns2_stub_configure(struct processing_module *mod, int num_channels)
 {
-	comp_info(mod->dev, "webrtc_ns2 stub: ch=%d (ignored)", num_channels);
+	LOG_INF_COMP(mod->dev, "webrtc_ns2 stub: ch=%d (ignored)", num_channels);
 	return 0;
 }
 

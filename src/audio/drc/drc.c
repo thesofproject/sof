@@ -16,7 +16,7 @@
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
 #include <sof/math/numbers.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -39,7 +39,6 @@
 LOG_MODULE_DECLARE(drc, CONFIG_SOF_LOG_LEVEL);
 
 extern const struct sof_uuid drc_uuid;
-extern struct tr_ctx drc_tr;
 
 /* Called from drc_setup() from drc_process(), so cannot be __cold */
 void drc_reset_state(struct processing_module *mod, struct drc_state *state)
@@ -145,7 +144,7 @@ static int drc_validator(struct comp_dev *dev, void *new_data, uint32_t new_data
 
 	if (new_data_size != sizeof(struct sof_drc_config) ||
 	    new_data_size != config->size) {
-		comp_err(dev, "invalid configuration blob, size %u, expected %zu",
+		LOG_ERR_COMP(dev, "invalid configuration blob, size %u, expected %zu",
 			 new_data_size, sizeof(struct sof_drc_config));
 		return -EINVAL;
 	}
@@ -166,7 +165,7 @@ __cold static int drc_init(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -177,7 +176,7 @@ __cold static int drc_init(struct processing_module *mod)
 	/* Handler for configuration data */
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "mod_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "mod_data_blob_handler_new() failed.");
 		ret = -ENOMEM;
 		goto cd_fail;
 	}
@@ -224,7 +223,7 @@ __cold static int drc_set_config(struct processing_module *mod, uint32_t param_i
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 #if CONFIG_IPC_MAJOR_4
 	struct sof_ipc4_control_msg_payload *ctl = (struct sof_ipc4_control_msg_payload *)fragment;
@@ -234,9 +233,9 @@ __cold static int drc_set_config(struct processing_module *mod, uint32_t param_i
 		if (ctl->id == SOF_DRC_CTRL_INDEX_ENABLE_SWITCH &&
 		    ctl->num_elems == SOF_DRC_NUM_ELEMS_ENABLE_SWITCH) {
 			cd->enable_switch = ctl->chanv[0].value;
-			comp_info(dev, "enable_switch = %d", cd->enable_switch);
+			LOG_INF_COMP(dev, "enable_switch = %d", cd->enable_switch);
 		} else {
-			comp_err(dev, "Illegal switch control id = %d, num_elems = %d",
+			LOG_ERR_COMP(dev, "Illegal switch control id = %d, num_elems = %d",
 				 ctl->id, ctl->num_elems);
 			return -EINVAL;
 		}
@@ -244,12 +243,12 @@ __cold static int drc_set_config(struct processing_module *mod, uint32_t param_i
 		return 0;
 
 	case SOF_IPC4_ENUM_CONTROL_PARAM_ID:
-		comp_err(dev, "illegal control.");
+		LOG_ERR_COMP(dev, "illegal control.");
 		return -EINVAL;
 	}
 #endif
 
-	comp_info(dev, "bytes control");
+	LOG_INF_COMP(dev, "bytes control");
 	return comp_data_blob_set(cd->model_handler, pos, data_offset_size, fragment,
 				  fragment_size);
 }
@@ -263,7 +262,7 @@ __cold static int drc_get_config(struct processing_module *mod,
 
 	assert_can_be_cold();
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	return comp_data_blob_get_cmd(cd->model_handler, cdata, fragment_size);
 }
@@ -287,7 +286,7 @@ static int drc_process(struct processing_module *mod,
 	size_t frames;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* Check for changed configuration */
 	if (comp_is_new_data_blob_available(cd->model_handler)) {
@@ -295,7 +294,7 @@ static int drc_process(struct processing_module *mod,
 		ret = drc_setup(mod, source_get_channels(source),
 				source_get_rate(source));
 		if (ret < 0) {
-			comp_err(dev, "drc_copy(), failed DRC setup");
+			LOG_ERR_COMP(dev, "drc_copy(), failed DRC setup");
 			return ret;
 		}
 
@@ -328,7 +327,7 @@ static int drc_process(struct processing_module *mod,
 	if (ret < 0)
 		return ret;
 	if (source_buf_size < source_bytes) {
-		comp_err(dev, "source buffer size %zu is insufficient for %zu bytes",
+		LOG_ERR_COMP(dev, "source buffer size %zu is insufficient for %zu bytes",
 			 source_buf_size, source_bytes);
 		source_release_data(source, 0);
 		return -EINVAL;
@@ -342,7 +341,7 @@ static int drc_process(struct processing_module *mod,
 		return ret;
 	}
 	if (sink_buf_size < sink_bytes) {
-		comp_err(dev, "sink buffer size %zu is insufficient for %zu bytes",
+		LOG_ERR_COMP(dev, "sink buffer size %zu is insufficient for %zu bytes",
 			 sink_buf_size, sink_bytes);
 		source_release_data(source, 0);
 		sink_commit_buffer(sink, 0);
@@ -365,7 +364,7 @@ static void drc_params(struct processing_module *mod, struct sof_source *source,
 	struct sof_ipc_stream_params *params = mod->stream_params;
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
 	component_set_nearest_period_frames(dev, params->rate);
@@ -386,11 +385,11 @@ static int drc_prepare(struct processing_module *mod,
 	int rate;
 	int ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* DRC component will only ever have 1 source and 1 sink buffer */
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "expected 1 source and 1 sink, got %d sources and %d sinks",
+		LOG_ERR_COMP(dev, "expected 1 source and 1 sink, got %d sources and %d sinks",
 			 num_of_sources, num_of_sinks);
 		return -ENOTCONN;
 	}
@@ -406,19 +405,19 @@ static int drc_prepare(struct processing_module *mod,
 	cd->channels = channels;
 
 	/* Initialize DRC */
-	comp_info(dev, "source_format=%d", cd->source_format);
+	LOG_INF_COMP(dev, "source_format=%d", cd->source_format);
 	cd->config = comp_get_data_blob(cd->model_handler, NULL, NULL);
 
 	if (cd->config) {
 		ret = drc_setup(mod, channels, rate);
 		if (ret < 0) {
-			comp_err(dev, "error: drc_setup failed.");
+			LOG_ERR_COMP(dev, "error: drc_setup failed.");
 			return ret;
 		}
 
 		cd->drc_func = drc_find_proc_func(cd->source_format);
 		if (!cd->drc_func) {
-			comp_err(dev, "No proc func");
+			LOG_ERR_COMP(dev, "No proc func");
 			return -EINVAL;
 		}
 
@@ -431,16 +430,16 @@ static int drc_prepare(struct processing_module *mod,
 		if (!cd->config->params.enabled)
 			cd->drc_func = drc_default_pass;
 
-		comp_info(dev, "DRC mode: %s (master enabled=%d)",
+		LOG_INF_COMP(dev, "DRC mode: %s (master enabled=%d)",
 			  cd->drc_func != drc_default_pass ? "ACTIVE COMPRESSOR" : "PASSTHROUGH",
 			  cd->config->params.enabled);
 	} else {
 		/* Generic function for all formats */
 		cd->drc_func = drc_default_pass;
-		comp_info(dev, "DRC mode: PASSTHROUGH (no config blob)");
+		LOG_INF_COMP(dev, "DRC mode: PASSTHROUGH (no config blob)");
 	}
 
-	comp_info(dev, "DRC is configured.");
+	LOG_INF_COMP(dev, "DRC is configured.");
 	return 0;
 }
 
@@ -487,14 +486,14 @@ static int drc_static_apply_switch(struct comp_dev *dev, uint32_t channels, int3
 	struct processing_module *mod = comp_mod(dev);
 
 	if (!mod) {
-		comp_err(dev, "drc_static_apply_switch: NULL processing module");
+		LOG_ERR_COMP(dev, "drc_static_apply_switch: NULL processing module");
 		return -EINVAL;
 	}
 
 	struct drc_comp_data *cd = module_get_private_data(mod);
 
 	if (!cd) {
-		comp_err(dev, "drc_static_apply_switch: NULL private data");
+		LOG_ERR_COMP(dev, "drc_static_apply_switch: NULL private data");
 		return -EINVAL;
 	}
 

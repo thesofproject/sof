@@ -5,7 +5,7 @@
 // Author: Sebastiano Carlucci <scarlucci@google.com>
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <module/module/base.h>
 #include <ipc/control.h>
 #include <sof/audio/component.h>
@@ -28,10 +28,10 @@ int dcblock_get_ipc_config(struct processing_module *mod,
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "dcblock_get_config()");
+	LOG_INF_COMP(mod->dev, "dcblock_get_config()");
 
 	if (cdata->cmd != SOF_CTRL_CMD_BINARY) {
-		comp_err(mod->dev, "dcblock_get_config(), invalid command");
+		LOG_ERR_COMP(mod->dev, "dcblock_get_config(), invalid command");
 		return -EINVAL;
 	}
 
@@ -47,12 +47,12 @@ int dcblock_set_ipc_config(struct processing_module *mod,
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "dcblock_set_config()");
+	LOG_INF_COMP(mod->dev, "dcblock_set_config()");
 
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 
 	if (cdata->cmd != SOF_CTRL_CMD_BINARY) {
-		comp_err(mod->dev, "dcblock_set_config(), invalid command %i", cdata->cmd);
+		LOG_ERR_COMP(mod->dev, "dcblock_set_config(), invalid command %i", cdata->cmd);
 		return -EINVAL;
 	}
 

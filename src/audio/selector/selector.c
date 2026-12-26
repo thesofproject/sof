@@ -26,7 +26,7 @@
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
@@ -56,7 +56,7 @@ static int selector_verify_params(struct comp_dev *dev,
 	uint32_t in_channels;
 	uint32_t out_channels;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	sinkb = comp_dev_get_first_data_consumer(dev);
 
@@ -71,7 +71,7 @@ static int selector_verify_params(struct comp_dev *dev,
 		buffer = comp_dev_get_first_data_consumer(dev);
 		if (cd->config.in_channels_count &&
 		    cd->config.in_channels_count != params->channels) {
-			comp_err(dev, "src in_channels_count does not match pcm channels");
+			LOG_ERR_COMP(dev, "src in_channels_count does not match pcm channels");
 			return -EINVAL;
 		}
 		in_channels = cd->config.in_channels_count;
@@ -89,7 +89,7 @@ static int selector_verify_params(struct comp_dev *dev,
 		buffer = comp_dev_get_first_data_producer(dev);
 		if (cd->config.out_channels_count &&
 		    cd->config.out_channels_count != params->channels) {
-			comp_err(dev, "src in_channels_count does not match pcm channels");
+			LOG_ERR_COMP(dev, "src in_channels_count does not match pcm channels");
 			return -EINVAL;
 		}
 		out_channels = cd->config.out_channels_count;
@@ -116,7 +116,7 @@ static int selector_verify_params(struct comp_dev *dev,
 	case SEL_SOURCE_4CH:
 		break;
 	default:
-		comp_err(dev, "in_channels = %u", in_channels);
+		LOG_ERR_COMP(dev, "in_channels = %u", in_channels);
 		return -EINVAL;
 	}
 
@@ -128,19 +128,19 @@ static int selector_verify_params(struct comp_dev *dev,
 	case SEL_SINK_4CH:
 		/* verify proper channels for passthrough mode */
 		if (in_channels != out_channels) {
-			comp_err(dev, "in_channels = %u, out_channels = %u"
+			LOG_ERR_COMP(dev, "in_channels = %u, out_channels = %u"
 				 , in_channels, out_channels);
 			return -EINVAL;
 		}
 		break;
 	default:
-		comp_err(dev, "out_channels = %u"
+		LOG_ERR_COMP(dev, "out_channels = %u"
 			 , out_channels);
 		return -EINVAL;
 	}
 
 	if (cd->config.sel_channel > (params->channels - 1)) {
-		comp_err(dev, "ch_idx = %u"
+		LOG_ERR_COMP(dev, "ch_idx = %u"
 			 , cd->config.sel_channel);
 		return -EINVAL;
 	}
@@ -158,7 +158,7 @@ static struct comp_dev *selector_new(const struct comp_driver *drv,
 	struct comp_data *cd;
 	int ret;
 
-	comp_cl_dbg(&comp_selector, "selector_new()");
+	LOG_DBG("selector_new()");
 
 	dev = comp_alloc(drv, sizeof(*dev));
 	if (!dev)
@@ -199,7 +199,7 @@ static void selector_free(struct comp_dev *dev)
 {
 	struct comp_data *cd = comp_get_drvdata(dev);
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	rfree(cd);
 	comp_free_device(dev);
@@ -217,11 +217,11 @@ static int selector_params(struct comp_dev *dev,
 {
 	int err;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	err = selector_verify_params(dev, params);
 	if (err < 0) {
-		comp_err(dev, "pcm params verification failed.");
+		LOG_ERR_COMP(dev, "pcm params verification failed.");
 		return -EINVAL;
 	}
 
@@ -245,10 +245,10 @@ static int selector_ctrl_set_data(struct comp_dev *dev,
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
-		comp_dbg(dev, "SOF_CTRL_CMD_BINARY");
+		LOG_DBG_COMP(dev, "SOF_CTRL_CMD_BINARY");
 
 		if (cdata->data->size < sizeof(struct sof_sel_config)) {
-			comp_err(dev, "invalid config blob size %u", cdata->data->size);
+			LOG_ERR_COMP(dev, "invalid config blob size %u", cdata->data->size);
 			return -EINVAL;
 		}
 
@@ -268,7 +268,7 @@ static int selector_ctrl_set_data(struct comp_dev *dev,
 		case SEL_SOURCE_4CH:
 			break;
 		default:
-			comp_err(dev, "invalid in_channels_count %u",
+			LOG_ERR_COMP(dev, "invalid in_channels_count %u",
 				 cfg->in_channels_count);
 			return -EINVAL;
 		}
@@ -280,7 +280,7 @@ static int selector_ctrl_set_data(struct comp_dev *dev,
 		case SEL_SINK_4CH:
 			break;
 		default:
-			comp_err(dev, "invalid out_channels_count %u",
+			LOG_ERR_COMP(dev, "invalid out_channels_count %u",
 				 cfg->out_channels_count);
 			return -EINVAL;
 		}
@@ -306,14 +306,14 @@ static int selector_ctrl_set_data(struct comp_dev *dev,
 		 */
 		if (src && cfg->in_channels_count &&
 		    cfg->in_channels_count > src_channels) {
-			comp_err(dev, "in_channels_count %u exceeds source channels %u",
+			LOG_ERR_COMP(dev, "in_channels_count %u exceeds source channels %u",
 				 cfg->in_channels_count, src_channels);
 			return -EINVAL;
 		}
 
 		if (cfg->sel_channel >= SEL_SOURCE_4CH ||
 		    (src_channels && cfg->sel_channel >= src_channels)) {
-			comp_err(dev, "invalid sel_channel %u (source channels %u)",
+			LOG_ERR_COMP(dev, "invalid sel_channel %u (source channels %u)",
 				 cfg->sel_channel, src_channels);
 			return -EINVAL;
 		}
@@ -324,7 +324,7 @@ static int selector_ctrl_set_data(struct comp_dev *dev,
 		cd->config.sel_channel = cfg->sel_channel;
 		break;
 	default:
-		comp_err(dev, "invalid cdata->cmd = %u",
+		LOG_ERR_COMP(dev, "invalid cdata->cmd = %u",
 			 cdata->cmd);
 		ret = -EINVAL;
 		break;
@@ -349,7 +349,7 @@ static int selector_ctrl_get_data(struct comp_dev *dev,
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
-		comp_dbg(dev, "SOF_CTRL_CMD_BINARY");
+		LOG_DBG_COMP(dev, "SOF_CTRL_CMD_BINARY");
 		if (size < sizeof(cd->config))
 			return -EINVAL;
 
@@ -364,7 +364,7 @@ static int selector_ctrl_get_data(struct comp_dev *dev,
 		break;
 
 	default:
-		comp_err(dev, "invalid cdata->cmd");
+		LOG_ERR_COMP(dev, "invalid cdata->cmd");
 		ret = -EINVAL;
 		break;
 	}
@@ -386,7 +386,7 @@ static int selector_cmd(struct comp_dev *dev, int cmd, void *data,
 	struct sof_ipc_ctrl_data *cdata = ASSUME_ALIGNED(data, 4);
 	int ret = 0;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	switch (cmd) {
 	case COMP_CMD_SET_DATA:
@@ -420,7 +420,7 @@ static int selector_cmd(struct comp_dev *dev, int cmd, void *data,
 		break;
 	}
 	default:
-		comp_err(dev, "invalid command");
+		LOG_ERR_COMP(dev, "invalid command");
 		ret = -EINVAL;
 	}
 
@@ -439,11 +439,11 @@ static int selector_trigger(struct comp_dev *dev, int cmd)
 	struct comp_dev *source_comp;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	sourceb = comp_dev_get_first_data_producer(dev);
 	if (!sourceb) {
-		comp_err(dev, "source disconnected");
+		LOG_ERR_COMP(dev, "source disconnected");
 		return -ENODEV;
 	}
 
@@ -480,7 +480,7 @@ static int selector_copy(struct comp_dev *dev)
 	struct sof_sink *snk;
 	size_t frames;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* selector component will have 1 source and 1 sink buffer */
 	source = comp_dev_get_first_data_producer(dev);
@@ -495,7 +495,7 @@ static int selector_copy(struct comp_dev *dev)
 	frames = MIN(source_get_data_frames_available(src),
 		     sink_get_free_frames(snk));
 
-	comp_dbg(dev, "frames = 0x%zx", frames);
+	LOG_DBG_COMP(dev, "frames = 0x%zx", frames);
 
 	if (!frames)
 		return 0;
@@ -516,7 +516,7 @@ static int selector_prepare(struct comp_dev *dev)
 	size_t sink_size;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = comp_set_state(dev, COMP_TRIGGER_PREPARE);
 	if (ret < 0)
@@ -529,7 +529,7 @@ static int selector_prepare(struct comp_dev *dev)
 	sourceb = comp_dev_get_first_data_producer(dev);
 	sinkb = comp_dev_get_first_data_consumer(dev);
 	if (!sourceb || !sinkb) {
-		comp_err(dev, "no source or sink buffer");
+		LOG_ERR_COMP(dev, "no source or sink buffer");
 		return -ENOTCONN;
 	}
 
@@ -545,15 +545,15 @@ static int selector_prepare(struct comp_dev *dev)
 	 * proper number of channels [1] for selector to actually
 	 * reduce channel count between source and sink
 	 */
-	comp_dbg(dev, "sourceb->schannels = %u",
+	LOG_DBG_COMP(dev, "sourceb->schannels = %u",
 		 audio_stream_get_channels(&sourceb->stream));
-	comp_dbg(dev, "sinkb->channels = %u",
+	LOG_DBG_COMP(dev, "sinkb->channels = %u",
 		 audio_stream_get_channels(&sinkb->stream));
 
 	sink_size = audio_stream_get_size(&sinkb->stream);
 
 	if (sink_size < cd->sink_period_bytes) {
-		comp_err(dev, "sink buffer size %zu is insufficient < %d",
+		LOG_ERR_COMP(dev, "sink buffer size %zu is insufficient < %d",
 			 sink_size, cd->sink_period_bytes);
 		ret = -ENOMEM;
 		goto err;
@@ -561,14 +561,14 @@ static int selector_prepare(struct comp_dev *dev)
 
 	/* validate */
 	if (cd->sink_period_bytes == 0) {
-		comp_err(dev, "cd->sink_period_bytes = 0, dev->frames = %u",
+		LOG_ERR_COMP(dev, "cd->sink_period_bytes = 0, dev->frames = %u",
 			 dev->frames);
 		ret = -EINVAL;
 		goto err;
 	}
 
 	if (cd->source_period_bytes == 0) {
-		comp_err(dev, "cd->source_period_bytes = 0, dev->frames = %u",
+		LOG_ERR_COMP(dev, "cd->source_period_bytes = 0, dev->frames = %u",
 			 dev->frames);
 		ret = -EINVAL;
 		goto err;
@@ -576,7 +576,7 @@ static int selector_prepare(struct comp_dev *dev)
 
 	cd->sel_func = sel_get_processing_function(dev);
 	if (!cd->sel_func) {
-		comp_err(dev, "invalid cd->sel_func, cd->source_format = %u, cd->sink_format = %u, cd->out_channels_count = %u",
+		LOG_ERR_COMP(dev, "invalid cd->sel_func, cd->source_format = %u, cd->sink_format = %u, cd->out_channels_count = %u",
 			 cd->source_format, cd->sink_format,
 			 cd->config.out_channels_count);
 		ret = -EINVAL;
@@ -600,7 +600,7 @@ static int selector_reset(struct comp_dev *dev)
 	int ret;
 	struct comp_data *cd = comp_get_drvdata(dev);
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	cd->source_period_bytes = 0;
 	cd->sink_period_bytes = 0;
@@ -612,7 +612,6 @@ static int selector_reset(struct comp_dev *dev)
 }
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(selector_tr, SOF_UUID(selector_uuid), LOG_LEVEL_INFO);
 
 /** \brief Selector component definition. */
 static const struct comp_driver comp_selector = {
@@ -692,7 +691,7 @@ static int selector_init(struct processing_module *mod)
 	size_t bs[2];
 	int ret;
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	init_cfg_ext = cfg->init_data;
 	init_cfg_out_fmt = cfg->init_data;
@@ -706,13 +705,13 @@ static int selector_init(struct processing_module *mod)
 
 		if (init_cfg_ext->base_cfg_ext.nb_input_pins != SEL_NUM_IN_PIN_FMTS ||
 		    init_cfg_ext->base_cfg_ext.nb_output_pins != SEL_NUM_OUT_PIN_FMTS) {
-			comp_err(mod->dev, "Invalid pin configuration");
+			LOG_ERR_COMP(mod->dev, "Invalid pin configuration");
 			return -EINVAL;
 		}
 	} else if (cfg->size == base_cfg_size + bs[1]) {
 		payload_fmt = IPC4_SEL_INIT_PAYLOAD_BASE_WITH_OUT_FMT;
 	} else {
-		comp_err(mod->dev, "Invalid configuration size");
+		LOG_ERR_COMP(mod->dev, "Invalid configuration size");
 		return -EINVAL;
 	}
 
@@ -795,17 +794,17 @@ static int selector_verify_params(struct processing_module *mod,
 	uint32_t in_channels = cd->config.in_channels_count;
 	uint32_t out_channels = cd->config.out_channels_count;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* verify input channels */
 	if (in_channels == 0 || in_channels > SEL_SOURCE_CHANNELS_MAX) {
-		comp_err(dev, "in_channels = %u", in_channels);
+		LOG_ERR_COMP(dev, "in_channels = %u", in_channels);
 		return -EINVAL;
 	}
 
 	/* verify output channels */
 	if (out_channels == 0 || out_channels > SEL_SINK_CHANNELS_MAX) {
-		comp_err(dev, "out_channels = %u", out_channels);
+		LOG_ERR_COMP(dev, "out_channels = %u", out_channels);
 		return -EINVAL;
 	}
 
@@ -836,7 +835,7 @@ static int selector_free(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	mod_free(mod, cd->multi_coeffs_config);
 	mod_free(mod, cd);
@@ -856,13 +855,13 @@ static int selector_params(struct processing_module *mod)
 	struct sof_ipc_stream_params *params = mod->stream_params;
 	int err;
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	set_selector_params(mod, params);
 
 	err = selector_verify_params(mod, params);
 	if (err < 0) {
-		comp_err(mod->dev, "pcm params verification failed.");
+		LOG_ERR_COMP(mod->dev, "pcm params verification failed.");
 		return -EINVAL;
 	}
 
@@ -882,7 +881,7 @@ static int selector_set_config(struct processing_module *mod, uint32_t config_id
 		if (data_offset_size > SEL_MAX_CONFIG_BLOB_SIZE ||
 		    fragment_size < data_offset_size ||
 		    pos != MODULE_CFG_FRAGMENT_SINGLE) {
-			comp_err(dev, "Failure with data_offset_size %u fragment_size %u pos %u",
+			LOG_ERR_COMP(dev, "Failure with data_offset_size %u fragment_size %u pos %u",
 				 data_offset_size, (uint32_t)fragment_size, (uint32_t)pos);
 			return -EINVAL;
 		}
@@ -892,7 +891,7 @@ static int selector_set_config(struct processing_module *mod, uint32_t config_id
 		 */
 		n = data_offset_size / sizeof(struct ipc4_selector_coeffs_config);
 		if (n < 1 || data_offset_size != n * sizeof(struct ipc4_selector_coeffs_config)) {
-			comp_err(dev, "Invalid configuration size.");
+			LOG_ERR_COMP(dev, "Invalid configuration size.");
 			return -EINVAL;
 		}
 
@@ -907,7 +906,7 @@ static int selector_set_config(struct processing_module *mod, uint32_t config_id
 			cd->multi_coeffs_config_size = data_offset_size;
 			cd->multi_coeffs_config = mod_alloc(mod, cd->multi_coeffs_config_size);
 			if (!cd->multi_coeffs_config) {
-				comp_err(dev, "Failed to allocate configuration blob.");
+				LOG_ERR_COMP(dev, "Failed to allocate configuration blob.");
 				return -ENOMEM;
 			}
 		}
@@ -997,7 +996,7 @@ static int selector_find_coefficients(struct processing_module *mod)
 								      SEL_SINK_CHANNELS_MAX);
 
 			if (!config) {
-				comp_err(dev, "No mix coefficients found for %u to %u channels.",
+				LOG_ERR_COMP(dev, "No mix coefficients found for %u to %u channels.",
 					 source_channels, sink_channels);
 				return -EINVAL;
 			}
@@ -1032,9 +1031,9 @@ static int selector_find_coefficients(struct processing_module *mod)
 	}
 
 	if (cd->passthrough)
-		comp_info(dev, "Passthrough mode.");
+		LOG_INF_COMP(dev, "Passthrough mode.");
 	else
-		comp_info(dev, "Using coefficients for %u to %u channels.",
+		LOG_INF_COMP(dev, "Using coefficients for %u to %u channels.",
 			  source_channels, sink_channels);
 
 	return 0;
@@ -1058,7 +1057,7 @@ static int selector_process(struct processing_module *mod,
 	size_t frames;
 	int ret;
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	if (cd->new_config) {
 		cd->new_config = false;
@@ -1115,10 +1114,10 @@ static int selector_prepare(struct processing_module *mod,
 	size_t sink_size;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!num_of_sources || !num_of_sinks) {
-		comp_err(dev, "no source or sink buffer");
+		LOG_ERR_COMP(dev, "no source or sink buffer");
 		return -ENOTCONN;
 	}
 
@@ -1148,27 +1147,27 @@ static int selector_prepare(struct processing_module *mod,
 	md->mpd.out_buff_size = cd->sink_period_bytes;
 
 	if (sink_size < cd->sink_period_bytes) {
-		comp_err(dev, "sink buffer size %d is insufficient < %d",
+		LOG_ERR_COMP(dev, "sink buffer size %d is insufficient < %d",
 			 sink_size, cd->sink_period_bytes);
 		return -ENOMEM;
 	}
 
 	/* validate */
 	if (cd->sink_period_bytes == 0) {
-		comp_err(dev, "cd->sink_period_bytes = 0, dev->frames = %u",
+		LOG_ERR_COMP(dev, "cd->sink_period_bytes = 0, dev->frames = %u",
 			 dev->frames);
 		return -EINVAL;
 	}
 
 	if (cd->source_period_bytes == 0) {
-		comp_err(dev, "cd->source_period_bytes = 0, dev->frames = %u",
+		LOG_ERR_COMP(dev, "cd->source_period_bytes = 0, dev->frames = %u",
 			 dev->frames);
 		return -EINVAL;
 	}
 
 	cd->sel_func = sel_get_processing_function(mod);
 	if (!cd->sel_func) {
-		comp_err(dev, "invalid cd->sel_func, cd->source_format = %u, cd->sink_format = %u, cd->out_channels_count = %u",
+		LOG_ERR_COMP(dev, "invalid cd->sel_func, cd->source_format = %u, cd->sink_format = %u, cd->out_channels_count = %u",
 			 cd->source_format, cd->sink_format,
 			 cd->config.out_channels_count);
 		return -EINVAL;
@@ -1191,7 +1190,7 @@ static int selector_reset(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	cd->source_period_bytes = 0;
 	cd->sink_period_bytes = 0;
@@ -1228,7 +1227,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(selector_tr, SOF_UUID(selector4_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(selector_interface, selector4_uuid, selector_tr);
 SOF_MODULE_INIT(selector, sys_comp_module_selector_interface_init);
 
@@ -1289,20 +1287,20 @@ static int sel_static_apply_enum(struct comp_dev *dev, uint32_t channel, int32_t
 	struct processing_module *mod = comp_mod(dev);
 
 	if (!mod) {
-		comp_err(dev, "sel_static_apply_enum: NULL processing module");
+		LOG_ERR_COMP(dev, "sel_static_apply_enum: NULL processing module");
 		return -EINVAL;
 	}
 
 	struct comp_data *cd = module_get_private_data(mod);
 
 	if (!cd) {
-		comp_err(dev, "sel_static_apply_enum: NULL private data");
+		LOG_ERR_COMP(dev, "sel_static_apply_enum: NULL private data");
 		return -EINVAL;
 	}
 
 	/* Validate selection value: must be non-negative */
 	if (val < 0) {
-		comp_err(dev, "sel_static_apply_enum: negative sel_channel %d", val);
+		LOG_ERR_COMP(dev, "sel_static_apply_enum: negative sel_channel %d", val);
 		return -EINVAL;
 	}
 
@@ -1316,7 +1314,7 @@ static int sel_static_apply_enum(struct comp_dev *dev, uint32_t channel, int32_t
 
 	/* Validate selection against hardware ceiling and input stream channel width */
 	if ((uint32_t)val >= SEL_SOURCE_CHANNELS_MAX || (src_channels && (uint32_t)val >= src_channels)) {
-		comp_err(dev, "sel_static_apply_enum: invalid sel_channel %d (source channels %u)",
+		LOG_ERR_COMP(dev, "sel_static_apply_enum: invalid sel_channel %d (source channels %u)",
 			 val, src_channels);
 		return -EINVAL;
 	}

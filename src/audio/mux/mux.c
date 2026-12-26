@@ -17,7 +17,7 @@
 #include <sof/list.h>
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>
 #include <ipc/topology.h>
@@ -87,10 +87,10 @@ __cold static int mux_demux_common_init(struct processing_module *mod, enum sof_
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "mux_init()");
+	LOG_DBG_COMP(dev, "mux_init()");
 
 	if (cfg->size > MUX_BLOB_MAX_SIZE) {
-		comp_err(dev, "blob size %zu exceeds %zu",
+		LOG_ERR_COMP(dev, "blob size %zu exceeds %zu",
 			 cfg->size, MUX_BLOB_MAX_SIZE);
 		return -EINVAL;
 	}
@@ -101,7 +101,7 @@ __cold static int mux_demux_common_init(struct processing_module *mod, enum sof_
 
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "mod_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "mod_data_blob_handler_new() failed.");
 		ret = -ENOMEM;
 		goto err;
 	}
@@ -109,7 +109,7 @@ __cold static int mux_demux_common_init(struct processing_module *mod, enum sof_
 	module_data->private = cd;
 	ret = comp_init_data_blob(cd->model_handler, cfg->size, cfg->init_data);
 	if (ret < 0) {
-		comp_err(dev, "module data blob initialization failed.");
+		LOG_ERR_COMP(dev, "module data blob initialization failed.");
 		goto err_init;
 	}
 
@@ -143,7 +143,7 @@ __cold static int mux_free(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	mod_data_blob_handler_free(mod, cd->model_handler);
 	mod_free(mod, cd);
@@ -158,7 +158,7 @@ static int get_stream_index(struct comp_dev *dev, struct comp_data *cd, uint32_t
 		if (cd->config.streams[idx].pipeline_id == pipe_id)
 			return idx;
 
-	comp_err(dev, "couldn't find configuration for connected pipeline %u",
+	LOG_ERR_COMP(dev, "couldn't find configuration for connected pipeline %u",
 		 pipe_id);
 	return -EINVAL;
 }
@@ -208,7 +208,7 @@ static struct mux_look_up *get_lookup_table(struct comp_dev *dev, struct comp_da
 		if (cd->config.streams[i].pipeline_id == pipe_id)
 			return &cd->lookup[i];
 
-	comp_err(dev, "couldn't find configuration for connected pipeline %u",
+	LOG_ERR_COMP(dev, "couldn't find configuration for connected pipeline %u",
 		 pipe_id);
 	return 0;
 }
@@ -251,7 +251,7 @@ static int demux_process(struct processing_module *mod,
 	int ret;
 	int i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* if there are no sources or sinks active, then there is nothing to do */
 	if (num_of_sources == 0 || num_of_sinks == 0) {
@@ -267,7 +267,7 @@ static int demux_process(struct processing_module *mod,
 	frames = source_get_data_frames_available(source);
 	for (i = 0; i < num_of_sinks; i++) {
 		if (sink_get_state(sinks[i]) != dev->state) {
-			comp_warn(dev, "the sink %d has diffrent state, culd not process", i);
+			LOG_WRN_COMP(dev, "the sink %d has diffrent state, culd not process", i);
 			continue;
 		}
 
@@ -361,7 +361,7 @@ static int mux_process(struct processing_module *mod,
 	size_t frames;
 	int i, idx, ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* if there are no sources or sinks active, then there is nothing to do */
 	if (num_of_sinks == 0 || num_of_sources == 0) {
@@ -447,7 +447,7 @@ static int mux_reset(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	int dir = dev->pipeline->source_comp->direction;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (dir == SOF_IPC_STREAM_PLAYBACK) {
 		comp_dev_for_each_producer(dev, source) {
@@ -473,7 +473,7 @@ static int mux_prepare(struct processing_module *mod,
 	struct comp_data *cd = module_get_private_data(mod);
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = mux_params(mod);
 	if (ret < 0)
@@ -485,7 +485,7 @@ static int mux_prepare(struct processing_module *mod,
 		cd->demux = demux_get_processing_function(mod);
 
 	if (!cd->mux && !cd->demux) {
-		comp_err(dev, "Invalid configuration, couldn't find suitable processing function.");
+		LOG_ERR_COMP(dev, "Invalid configuration, couldn't find suitable processing function.");
 		return -EINVAL;
 	}
 
@@ -502,7 +502,7 @@ __cold static int mux_get_config(struct processing_module *mod,
 
 	assert_can_be_cold();
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	return comp_data_blob_get_cmd(cd->model_handler, cdata, fragment_size);
 }
@@ -516,7 +516,7 @@ __cold static int mux_set_config(struct processing_module *mod, uint32_t config_
 
 	assert_can_be_cold();
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	return comp_data_blob_set(cd->model_handler, pos, data_offset_size,
 				  fragment, fragment_size);

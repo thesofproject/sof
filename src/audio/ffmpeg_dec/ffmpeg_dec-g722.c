@@ -52,7 +52,7 @@ static int ffmpeg_dec_g722_configure_avctx(struct processing_module *mod, void *
 	} else if (cd->req_bit_rate == 56000) {
 		bpc = G722_BPC_56K;
 	} else if (cd->req_bit_rate != 0 && cd->req_bit_rate != 64000) {
-		comp_err(mod->dev, "unsupported G.722 bitrate %u", cd->req_bit_rate);
+		LOG_ERR_COMP(mod->dev, "unsupported G.722 bitrate %u", cd->req_bit_rate);
 		return -EINVAL;
 	}
 

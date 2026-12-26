@@ -35,14 +35,14 @@ static int ffmpeg_enc_g722_validate_params(struct processing_module *mod,
 	if (codec_params->sample_rate != 0 &&
 	    codec_params->sample_rate != G722_SAMPLE_RATE &&
 	    codec_params->sample_rate != 48000) {
-		comp_err(dev, "unsupported G.722 sample rate %u",
+		LOG_ERR_COMP(dev, "unsupported G.722 sample rate %u",
 			 codec_params->sample_rate);
 		return -ENOTSUP;
 	}
 
 	if (codec_params->bit_rate != 0 &&
 	    codec_params->bit_rate != 64000) {
-		comp_err(dev, "unsupported G.722 encoder bit_rate %u",
+		LOG_ERR_COMP(dev, "unsupported G.722 encoder bit_rate %u",
 			 codec_params->bit_rate);
 		return -ENOTSUP;
 	}
@@ -51,7 +51,7 @@ static int ffmpeg_enc_g722_validate_params(struct processing_module *mod,
 	    codec_params->format != SND_AUDIOSTREAMFORMAT_RAW &&
 	    codec_params->format != 2 &&
 	    codec_params->format != 10) {
-		comp_err(dev, "unsupported G.722 stream format 0x%x",
+		LOG_ERR_COMP(dev, "unsupported G.722 stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;
 	}
@@ -70,7 +70,7 @@ static int ffmpeg_enc_g722_init(struct processing_module *mod, struct ffmpeg_enc
 
 	g722->codec = avcodec_find_encoder(AV_CODEC_ID_ADPCM_G722);
 	if (!g722->codec) {
-		comp_err(dev, "libavcodec G.722 encoder not found");
+		LOG_ERR_COMP(dev, "libavcodec G.722 encoder not found");
 		mod_free(mod, g722);
 		return -ENODEV;
 	}
@@ -101,7 +101,7 @@ static int ffmpeg_enc_g722_configure(struct processing_module *mod, struct ffmpe
 	int ret;
 
 	if (e->req_bit_rate != 0 && e->req_bit_rate != 64000) {
-		comp_err(dev, "unsupported G.722 encoder bit_rate %u",
+		LOG_ERR_COMP(dev, "unsupported G.722 encoder bit_rate %u",
 			 e->req_bit_rate);
 		return -EINVAL;
 	}
@@ -111,7 +111,7 @@ static int ffmpeg_enc_g722_configure(struct processing_module *mod, struct ffmpe
 	} else if (cd->out_rate == G722_SAMPLE_RATE) {
 		g722->decimate = 1;
 	} else {
-		comp_err(dev, "G.722 requires 16 kHz or 48 kHz source rate (got %u)",
+		LOG_ERR_COMP(dev, "G.722 requires 16 kHz or 48 kHz source rate (got %u)",
 			 cd->out_rate);
 		return -EINVAL;
 	}
@@ -131,7 +131,7 @@ static int ffmpeg_enc_g722_configure(struct processing_module *mod, struct ffmpe
 
 	ret = avcodec_open2(g722->avctx, g722->codec, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_open2 (G.722 encoder) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_open2 (G.722 encoder) failed %d", ret);
 		return -EIO;
 	}
 
@@ -172,7 +172,7 @@ static int ffmpeg_enc_g722_encode_frame(struct processing_module *mod, struct ff
 	ret = avcodec_send_frame(g722->avctx, g722->frame);
 	av_frame_unref(g722->frame);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_send_frame (G.722) failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_send_frame (G.722) failed %d", ret);
 		return -EIO;
 	}
 
@@ -181,7 +181,7 @@ static int ffmpeg_enc_g722_encode_frame(struct processing_module *mod, struct ff
 		if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
 			break;
 		if (ret < 0) {
-			comp_err(dev, "avcodec_receive_packet (G.722) failed %d", ret);
+			LOG_ERR_COMP(dev, "avcodec_receive_packet (G.722) failed %d", ret);
 			return -EIO;
 		}
 		if (g722->pkt->size > 0)

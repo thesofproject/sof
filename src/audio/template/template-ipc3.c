@@ -25,33 +25,33 @@ __cold int template_set_config(struct processing_module *mod, uint32_t param_id,
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_SWITCH:
 		if (cdata->index != 0) {
-			comp_err(dev, "Illegal switch control index = %d.", cdata->index);
+			LOG_ERR_COMP(dev, "Illegal switch control index = %d.", cdata->index);
 			return -EINVAL;
 		}
 
 		if (cdata->num_elems != 1) {
-			comp_err(dev, "Illegal switch control num_elems = %d.", cdata->num_elems);
+			LOG_ERR_COMP(dev, "Illegal switch control num_elems = %d.", cdata->num_elems);
 			return -EINVAL;
 		}
 
 		cd->enable = cdata->chanv[0].value;
-		comp_info(dev, "Setting enable = %d.", cd->enable);
+		LOG_INF_COMP(dev, "Setting enable = %d.", cd->enable);
 		return 0;
 
 	case SOF_CTRL_CMD_ENUM:
-		comp_err(dev, "Illegal enum control, no support in this component.");
+		LOG_ERR_COMP(dev, "Illegal enum control, no support in this component.");
 		return -EINVAL;
 	case SOF_CTRL_CMD_BINARY:
-		comp_err(dev, "Illegal bytes control, no support in this component.");
+		LOG_ERR_COMP(dev, "Illegal bytes control, no support in this component.");
 		return -EINVAL;
 	}
 
-	comp_err(dev, "Illegal control, unknown type.");
+	LOG_ERR_COMP(dev, "Illegal control, unknown type.");
 	return -EINVAL;
 }
 
@@ -65,17 +65,17 @@ __cold int template_get_config(struct processing_module *mod,
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_SWITCH:
 		if (cdata->index != 0) {
-			comp_err(dev, "Illegal switch control index = %d.", cdata->index);
+			LOG_ERR_COMP(dev, "Illegal switch control index = %d.", cdata->index);
 			return -EINVAL;
 		}
 
 		if (cdata->num_elems != 1) {
-			comp_err(dev, "Illegal switch control num_elems = %d.", cdata->num_elems);
+			LOG_ERR_COMP(dev, "Illegal switch control num_elems = %d.", cdata->num_elems);
 			return -EINVAL;
 		}
 
@@ -83,14 +83,14 @@ __cold int template_get_config(struct processing_module *mod,
 		return 0;
 
 	case SOF_CTRL_CMD_ENUM:
-		comp_err(dev, "Illegal enum control, no support in this component.");
+		LOG_ERR_COMP(dev, "Illegal enum control, no support in this component.");
 		return -EINVAL;
 
 	case SOF_CTRL_CMD_BINARY:
-		comp_err(dev, "Illegal bytes control, no support in this component.");
+		LOG_ERR_COMP(dev, "Illegal bytes control, no support in this component.");
 		return -EINVAL;
 	}
 
-	comp_err(dev, "Illegal control, unknown type.");
+	LOG_ERR_COMP(dev, "Illegal control, unknown type.");
 	return -EINVAL;
 }

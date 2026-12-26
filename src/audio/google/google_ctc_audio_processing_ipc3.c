@@ -39,13 +39,13 @@ int ctc_set_config(struct processing_module *mod, uint32_t param_id,
 		if (comp_is_new_data_blob_available(cd->tuning_handler)) {
 			config = comp_get_data_blob(cd->tuning_handler, &size, NULL);
 			if (size != CTC_BLOB_CONFIG_SIZE) {
-				comp_err(mod->dev,
+				LOG_ERR_COMP(mod->dev,
 					 "Invalid config size = %d",
 					 size);
 				return -EINVAL;
 			}
 			if (config->size != CTC_BLOB_CONFIG_SIZE) {
-				comp_err(mod->dev,
+				LOG_ERR_COMP(mod->dev,
 					 "Invalid config->size = %d",
 					 config->size);
 				return -EINVAL;
@@ -56,16 +56,16 @@ int ctc_set_config(struct processing_module *mod, uint32_t param_id,
 	case SOF_CTRL_CMD_SWITCH:
 		if (cdata->num_elems == 1) {
 			cd->enabled = cdata->chanv[0].value;
-			comp_info(mod->dev, "enabled = %d",
+			LOG_INF_COMP(mod->dev, "enabled = %d",
 				  cd->enabled);
 			return 0;
 		}
-		comp_err(mod->dev,
+		LOG_ERR_COMP(mod->dev,
 			 "Illegal num_elems = %d",
 			 cdata->num_elems);
 		return -EINVAL;
 	default:
-		comp_err(mod->dev,
+		LOG_ERR_COMP(mod->dev,
 			 "Only binary and switch controls supported %d",
 			 cdata->cmd);
 		return -EINVAL;
@@ -79,7 +79,7 @@ int ctc_get_config(struct processing_module *mod,
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 	struct google_ctc_audio_processing_comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "%u", cdata->cmd);
+	LOG_INF_COMP(mod->dev, "%u", cdata->cmd);
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
