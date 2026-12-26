@@ -98,7 +98,7 @@ __cold static int ipc4_process_ipcgtw_cmd(struct ipc4_message_request *ipc4)
 
 	return err < 0 ? IPC4_FAILURE : IPC4_SUCCESS;
 #else /* CONFIG_IPC4_GATEWAY */
-	ipc_cmd_err(&ipc_tr, "CONFIG_IPC4_GATEWAY is disabled");
+	ipc_cmd_err("CONFIG_IPC4_GATEWAY is disabled");
 	return IPC4_UNAVAILABLE;
 #endif /* CONFIG_IPC4_GATEWAY */
 }
@@ -130,7 +130,7 @@ int ipc4_user_process_glb_message(struct ipc4_message_request *ipc4,
 	case SOF_IPC4_GLB_PERF_MEASUREMENTS_CMD:
 	case SOF_IPC4_GLB_LOAD_MULTIPLE_MODULES:
 	case SOF_IPC4_GLB_UNLOAD_MULTIPLE_MODULES:
-		ipc_cmd_err(&ipc_tr, "not implemented ipc message type %d", type);
+		ipc_cmd_err("not implemented ipc message type %d", type);
 		ret = IPC4_UNAVAILABLE;
 		break;
 
@@ -153,18 +153,18 @@ int ipc4_user_process_glb_message(struct ipc4_message_request *ipc4,
 	case SOF_IPC4_GLB_GET_PIPELINE_CONTEXT_SIZE:
 	case SOF_IPC4_GLB_SAVE_PIPELINE:
 	case SOF_IPC4_GLB_RESTORE_PIPELINE:
-		ipc_cmd_err(&ipc_tr, "not implemented ipc message type %d", type);
+		ipc_cmd_err("not implemented ipc message type %d", type);
 		ret = IPC4_UNAVAILABLE;
 		break;
 
 	case SOF_IPC4_GLB_INTERNAL_MESSAGE:
-		ipc_cmd_err(&ipc_tr, "not implemented ipc message type %d", type);
+		ipc_cmd_err("not implemented ipc message type %d", type);
 		ret = IPC4_UNAVAILABLE;
 		break;
 
 	/* Notification (FW to SW driver) */
 	case SOF_IPC4_GLB_NOTIFICATION:
-		ipc_cmd_err(&ipc_tr, "not implemented ipc message type %d", type);
+		ipc_cmd_err("not implemented ipc message type %d", type);
 		ret = IPC4_UNAVAILABLE;
 		break;
 
@@ -177,7 +177,7 @@ int ipc4_user_process_glb_message(struct ipc4_message_request *ipc4,
 		break;
 
 	default:
-		ipc_cmd_err(&ipc_tr, "unsupported ipc message type %d", type);
+		ipc_cmd_err("unsupported ipc message type %d", type);
 		ret = IPC4_UNAVAILABLE;
 		break;
 	}
@@ -202,7 +202,7 @@ __cold int ipc4_init_module_instance(struct ipc4_message_request *ipc4)
 
 	assert_can_be_cold();
 
-	tr_dbg(&ipc_tr, "%x : %x",
+	LOG_DBG("%x : %x",
 	       (uint32_t)module_init->primary.r.module_id,
 	       (uint32_t)module_init->primary.r.instance_id);
 
@@ -212,7 +212,7 @@ __cold int ipc4_init_module_instance(struct ipc4_message_request *ipc4)
 
 	dev = comp_new_ipc4(module_init);
 	if (!dev) {
-		ipc_cmd_err(&ipc_tr, "error: failed to init module %x : %x",
+		ipc_cmd_err("error: failed to init module %x : %x",
 			    (uint32_t)module_init->primary.r.module_id,
 			    (uint32_t)module_init->primary.r.instance_id);
 		return IPC4_MOD_NOT_INITIALIZED;
@@ -229,7 +229,7 @@ __cold int ipc4_init_module_instance(struct ipc4_message_request *ipc4)
 	ipc_user_get()->init_dev = dev;
 	ret = ipc_user_forward_cmd(ipc4->primary.dat, ipc4->extension.dat, cpu_get_id());
 	if (ret) {
-		ipc_cmd_err(&ipc_tr, "error: failed to add module %x : %x: %d",
+		ipc_cmd_err("error: failed to add module %x : %x: %d",
 			    (uint32_t)module_init->primary.r.module_id,
 			    (uint32_t)module_init->primary.r.instance_id, ret);
 		if (ret == -EAGAIN) {
@@ -265,7 +265,7 @@ __cold int ipc4_init_module_instance(struct ipc4_message_request *ipc4)
 			 * and the task in module memory, which user threads can
 			 * write, so leave the module.
 			 */
-			ipc_cmd_err(&ipc_tr, "no DP task of module %x : %x, not freed",
+			ipc_cmd_err("no DP task of module %x : %x, not freed",
 				    (uint32_t)module_init->primary.r.module_id,
 				    (uint32_t)module_init->primary.r.instance_id);
 		}
@@ -290,7 +290,7 @@ __cold int ipc4_get_large_config_module_instance(struct ipc4_message_request *ip
 
 	assert_can_be_cold();
 
-	tr_dbg(&ipc_tr, "%x : %x",
+	LOG_DBG("%x : %x",
 	       (uint32_t)config->primary.r.module_id, (uint32_t)config->primary.r.instance_id);
 
 	/* get component dev for non-basefw since there is no
@@ -332,7 +332,7 @@ __cold int ipc4_get_large_config_module_instance(struct ipc4_message_request *ip
 		 * claim far more than the hostbox can physically hold.
 		 */
 		if (data_offset > MAILBOX_HOSTBOX_SIZE) {
-			ipc_cmd_err(&ipc_tr, "data_off_size %u exceeds mailbox bound",
+			ipc_cmd_err("data_off_size %u exceeds mailbox bound",
 				    data_offset);
 			return IPC4_INVALID_CONFIG_DATA_STRUCT;
 		}
@@ -376,7 +376,7 @@ __cold int ipc4_get_large_config_module_instance(struct ipc4_message_request *ip
 
 	/* A module must not report more reply data than the DSP mailbox can hold. */
 	if (data_offset > MAILBOX_DSPBOX_SIZE) {
-		ipc_cmd_err(&ipc_tr, "reply size %u exceeds mailbox bound", data_offset);
+		ipc_cmd_err("reply size %u exceeds mailbox bound", data_offset);
 		return IPC4_INVALID_CONFIG_DATA_STRUCT;
 	}
 
@@ -399,7 +399,7 @@ __cold int ipc4_set_large_config_module_instance(struct ipc4_message_request *ip
 
 	sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
 				  config->extension.r.data_off_size);
-	tr_dbg(&ipc_tr, "%x : %x",
+	LOG_DBG("%x : %x",
 	       (uint32_t)config->primary.r.module_id, (uint32_t)config->primary.r.instance_id);
 
 	if (config->primary.r.module_id) {
@@ -444,7 +444,7 @@ __cold int ipc4_set_large_config_module_instance(struct ipc4_message_request *ip
 			config->extension.r.init_block, config->extension.r.final_block,
 			config->extension.r.data_off_size, data);
 		if (ret < 0) {
-			ipc_cmd_err(&ipc_tr, "failed to set large_config_module_instance %x : %x",
+			ipc_cmd_err("failed to set large_config_module_instance %x : %x",
 				    (uint32_t)config->primary.r.module_id,
 				    (uint32_t)config->primary.r.instance_id);
 			ret = IPC4_INVALID_RESOURCE_ID;

@@ -27,7 +27,7 @@ struct ipc_msg;
 #ifdef CONFIG_ARCH_POSIX_LIBFUZZER
 #define ipc_cmd_err(...)
 #else
-#define ipc_cmd_err(...) tr_err(__VA_ARGS__)
+#define ipc_cmd_err(...) LOG_ERR(__VA_ARGS__)
 #endif
 
 /* Handlers in handler-user-kernel.c, used by both routing variants */
