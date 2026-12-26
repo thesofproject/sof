@@ -586,4 +586,334 @@ ZTEST(dp_buffer_suite, test_dp_to_dp_two_threads_cross_core_pipeline)
 	buffer_free(out_buf);
 }
 
+/**
+ * @brief Verify direct DP -> LL ring_buffer startup-delay hold, 1x IBS per-tick pacing, and LFT
+ */
+ZTEST(dp_buffer_suite, test_direct_dp_to_ll_pacing_and_lft)
+{
+	struct test_dp_endpoint dp_ep, ll_ep;
+	struct comp_buffer *buf;
+	struct ring_buffer *rb;
+	struct sof_sink *snk;
+	struct sof_source *src;
+	struct sof_ipc_stream_params params;
+	const size_t burst_chunks = 4;
+	const size_t burst_bytes = burst_chunks * PIPELINE_CHUNK_BYTES;
+	uint8_t tx[4 * PIPELINE_CHUNK_BYTES];
+	uint8_t rx[PIPELINE_CHUNK_BYTES];
+	void *w_ptr, *w_start;
+	const void *r_ptr, *r_start;
+	size_t w_size, r_size;
+
+	test_dp_endpoint_init(&dp_ep, COMP_STATE_ACTIVE);
+	test_dp_endpoint_init(&ll_ep, COMP_STATE_ACTIVE);
+	ll_ep.dev.ipc_config.proc_domain = COMP_PROCESSING_DOMAIN_LL;
+
+	buf = buffer_alloc_empty(NULL, 0, BUFFER_USAGE_NOT_SHARED);
+	zassert_not_null(buf);
+	zassert_is_null(audio_stream_get_addr(&buf->stream));
+
+	rb = ring_buffer_create(&dp_ep.dev, PIPELINE_CHUNK_BYTES, burst_bytes,
+				BUFFER_USAGE_NOT_SHARED, 30);
+	zassert_not_null(rb);
+	ring_buffer_enable_ll_pacing(rb);
+
+	zassert_equal(audio_buffer_attach_secondary_buffer(&buf->audio_buffer, true,
+							   &rb->audio_buffer), 0);
+	zassert_equal(audio_buffer_attach_secondary_buffer(&buf->audio_buffer, false,
+							   &rb->audio_buffer), 0);
+
+	snk = audio_buffer_get_sink(&buf->audio_buffer);
+	src = audio_buffer_get_source(&buf->audio_buffer);
+	zassert_equal_ptr(snk, audio_buffer_get_sink(&rb->audio_buffer));
+	zassert_equal_ptr(src, audio_buffer_get_source(&rb->audio_buffer));
+
+	memset(&params, 0, sizeof(params));
+	params.frame_fmt = SOF_IPC_FRAME_S16_LE;
+	params.rate = 48000;
+	params.channels = 2;
+	zassert_equal(buffer_set_params(buf, &params, BUFFER_UPDATE_FORCE), 0);
+	zassert_equal(sink_bind(snk, &dp_ep.mod), 0);
+	zassert_equal(source_bind(src, &ll_ep.mod), 0);
+
+	for (size_t i = 0; i < burst_bytes; i++)
+		tx[i] = (uint8_t)((i * 7 + 3) & 0xff);
+
+	/* DP producer writes a 4 ms burst directly into the ring_buffer */
+	zassert_equal(sink_get_buffer(snk, burst_bytes, &w_ptr, &w_start, &w_size), 0);
+	circular_write(w_ptr, w_start, w_size, tx, burst_bytes);
+	zassert_equal(sink_commit_buffer(snk, burst_bytes), 0);
+
+	/* During dp_startup_delay (budget = 0), LL consumer must see 0 bytes while LFT sees 4 ms */
+	zassert_equal(audio_buffer_sync_secondary_buffer(&buf->audio_buffer, 0), 0);
+	zassert_equal(source_get_data_available(src), 0);
+	zassert_equal(source_get_data(src, PIPELINE_CHUNK_BYTES, &r_ptr, &r_start, &r_size),
+		      -ENODATA);
+	zassert_equal(sink_get_free_size(snk), rb->data_buffer_size - burst_bytes);
+	zassert_equal(sink_get_last_feeding_time(snk), 4000);
+
+	/* Drain 1x IBS (192 B) per LL tick without any shadow copy */
+	for (size_t c = 0; c < burst_chunks; c++) {
+		zassert_equal(audio_buffer_sync_secondary_buffer(&buf->audio_buffer,
+								 PIPELINE_CHUNK_BYTES), 0);
+		zassert_equal(source_get_data_available(src), PIPELINE_CHUNK_BYTES);
+		zassert_equal(sink_get_last_feeding_time(snk), (burst_chunks - c) * 1000);
+
+		zassert_equal(source_get_data(src, PIPELINE_CHUNK_BYTES,
+					      &r_ptr, &r_start, &r_size), 0);
+		circular_read(r_ptr, r_start, r_size, rx, PIPELINE_CHUNK_BYTES);
+		zassert_equal(source_release_data(src, PIPELINE_CHUNK_BYTES), 0);
+		zassert_mem_equal(rx, tx + c * PIPELINE_CHUNK_BYTES, PIPELINE_CHUNK_BYTES);
+
+		/* Budget for this LL tick is now exhausted even when more chunks remain */
+		zassert_equal(source_get_data_available(src), 0);
+		zassert_equal(source_get_data(src, PIPELINE_CHUNK_BYTES,
+					      &r_ptr, &r_start, &r_size), -ENODATA);
+	}
+
+	zassert_equal(sink_get_last_feeding_time(snk), 0);
+	zassert_equal(sink_get_free_size(snk), rb->data_buffer_size);
+
+	/* Syncing while empty must not bank phantom budget for future bursts */
+	zassert_equal(audio_buffer_sync_secondary_buffer(&buf->audio_buffer,
+							 PIPELINE_CHUNK_BYTES), 0);
+	zassert_equal(rb->ll_cycle_avail, 0);
+
+	/*
+	 * Verify 2x IBS cap when consumer pauses/stalls across ticks (matching legacy
+	 * 2*IBS shadow buffer) and that audio_buffer_reset() clears remaining budget.
+	 */
+	zassert_equal(sink_get_buffer(snk, burst_bytes, &w_ptr, &w_start, &w_size), 0);
+	circular_write(w_ptr, w_start, w_size, tx, burst_bytes);
+	zassert_equal(sink_commit_buffer(snk, burst_bytes), 0);
+
+	zassert_equal(audio_buffer_sync_secondary_buffer(&buf->audio_buffer,
+							 PIPELINE_CHUNK_BYTES), 0);
+	zassert_equal(source_get_data_available(src), PIPELINE_CHUNK_BYTES);
+	zassert_equal(audio_buffer_sync_secondary_buffer(&buf->audio_buffer,
+							 PIPELINE_CHUNK_BYTES), 0);
+	zassert_equal(source_get_data_available(src), 2 * PIPELINE_CHUNK_BYTES);
+	zassert_equal(audio_buffer_sync_secondary_buffer(&buf->audio_buffer,
+							 PIPELINE_CHUNK_BYTES), 0);
+	zassert_equal(source_get_data_available(src), 2 * PIPELINE_CHUNK_BYTES);
+
+	audio_buffer_reset(&buf->audio_buffer);
+	zassert_equal(rb->ll_cycle_avail, 0);
+	zassert_equal(source_get_data_available(src), 0);
+
+	zassert_equal(sink_unbind(snk), 0);
+	zassert_equal(source_unbind(src), 0);
+	buffer_free(buf);
+}
+
+struct direct_dp_worker_ctx {
+	struct sof_source *src;
+	struct sof_sink *snk;
+	size_t burst_bytes;
+	uint32_t total_bursts;
+	uint32_t bursts_done;
+	int err;
+};
+
+static void direct_dp_worker_entry(void *p1, void *p2, void *p3)
+{
+	struct direct_dp_worker_ctx *ctx = p1;
+	int16_t tmp[4 * PIPELINE_CHUNK_SAMPLES];
+	const size_t samples = ctx->burst_bytes / sizeof(int16_t);
+	uint32_t spins = 0;
+
+	ARG_UNUSED(p2);
+	ARG_UNUSED(p3);
+
+	while (ctx->bursts_done < ctx->total_bursts) {
+		if (++spins > 200000) {
+			ctx->err = -ETIMEDOUT;
+			return;
+		}
+
+		if (source_get_data_available(ctx->src) < ctx->burst_bytes ||
+		    sink_get_free_size(ctx->snk) < ctx->burst_bytes) {
+			k_yield();
+			continue;
+		}
+
+		const void *r_ptr, *r_start;
+		void *w_ptr, *w_start;
+		size_t r_size, w_size;
+
+		ctx->err = source_get_data(ctx->src, ctx->burst_bytes, &r_ptr, &r_start, &r_size);
+		if (ctx->err)
+			return;
+		circular_read(r_ptr, r_start, r_size, (uint8_t *)tmp, ctx->burst_bytes);
+		ctx->err = source_release_data(ctx->src, ctx->burst_bytes);
+		if (ctx->err)
+			return;
+
+		for (size_t i = 0; i < samples; i++)
+			tmp[i] = (int16_t)(tmp[i] * 3 + 7);
+
+		ctx->err = sink_get_buffer(ctx->snk, ctx->burst_bytes, &w_ptr, &w_start, &w_size);
+		if (ctx->err)
+			return;
+		circular_write(w_ptr, w_start, w_size, (const uint8_t *)tmp, ctx->burst_bytes);
+		ctx->err = sink_commit_buffer(ctx->snk, ctx->burst_bytes);
+		if (ctx->err)
+			return;
+
+		ctx->bursts_done++;
+		k_yield();
+	}
+}
+
+/**
+ * @brief End-to-end concurrent LL -> DP -> LL streaming over direct ring_buffers (zero shadow copy)
+ */
+ZTEST(dp_buffer_suite, test_direct_ll_dp_ll_zero_copy_pipeline)
+{
+	struct test_dp_endpoint ll_in_ep, dp_ep, ll_out_ep;
+	struct comp_buffer *in_buf, *out_buf;
+	struct ring_buffer *in_rb, *out_rb;
+	struct sof_sink *ll_in_snk;
+	struct sof_source *ll_out_src;
+	struct sof_ipc_stream_params params;
+	struct direct_dp_worker_ctx dp_ctx = { 0 };
+	struct k_thread dp_thread;
+	int16_t tx_samples[PIPELINE_CHUNK_SAMPLES];
+	int16_t rx_samples[PIPELINE_CHUNK_SAMPLES];
+	const size_t burst_chunks = 4;
+	const size_t burst_bytes = burst_chunks * PIPELINE_CHUNK_BYTES;
+	uint32_t sent_chunks = 0;
+	uint32_t recv_chunks = 0;
+	uint32_t ticks = 0;
+	uint32_t startup_delay_ticks = 4;
+
+	test_dp_endpoint_init(&ll_in_ep, COMP_STATE_ACTIVE);
+	ll_in_ep.dev.ipc_config.proc_domain = COMP_PROCESSING_DOMAIN_LL;
+	test_dp_endpoint_init(&dp_ep, COMP_STATE_ACTIVE);
+	test_dp_endpoint_init(&ll_out_ep, COMP_STATE_ACTIVE);
+	ll_out_ep.dev.ipc_config.proc_domain = COMP_PROCESSING_DOMAIN_LL;
+
+	/* Both LL->DP and DP->LL use metadata-only comp_buffers (no shadow payload) */
+	in_buf = buffer_alloc_empty(NULL, 0, BUFFER_USAGE_SHARED);
+	out_buf = buffer_alloc_empty(NULL, 0, BUFFER_USAGE_SHARED);
+	zassert_not_null(in_buf);
+	zassert_not_null(out_buf);
+	zassert_is_null(audio_stream_get_addr(&in_buf->stream));
+	zassert_is_null(audio_stream_get_addr(&out_buf->stream));
+
+	in_rb = ring_buffer_create(&dp_ep.dev, burst_bytes, PIPELINE_CHUNK_BYTES,
+				   BUFFER_USAGE_SHARED, 31);
+	out_rb = ring_buffer_create(&dp_ep.dev, PIPELINE_CHUNK_BYTES, burst_bytes,
+				    BUFFER_USAGE_SHARED, 32);
+	zassert_not_null(in_rb);
+	zassert_not_null(out_rb);
+	ring_buffer_enable_ll_pacing(out_rb);
+
+	zassert_equal(audio_buffer_attach_secondary_buffer(&in_buf->audio_buffer, true,
+							   &in_rb->audio_buffer), 0);
+	zassert_equal(audio_buffer_attach_secondary_buffer(&in_buf->audio_buffer, false,
+							   &in_rb->audio_buffer), 0);
+	zassert_equal(audio_buffer_attach_secondary_buffer(&out_buf->audio_buffer, true,
+							   &out_rb->audio_buffer), 0);
+	zassert_equal(audio_buffer_attach_secondary_buffer(&out_buf->audio_buffer, false,
+							   &out_rb->audio_buffer), 0);
+
+	memset(&params, 0, sizeof(params));
+	params.frame_fmt = SOF_IPC_FRAME_S16_LE;
+	params.rate = 48000;
+	params.channels = 2;
+	zassert_equal(buffer_set_params(in_buf, &params, BUFFER_UPDATE_FORCE), 0);
+	zassert_equal(buffer_set_params(out_buf, &params, BUFFER_UPDATE_FORCE), 0);
+
+	ll_in_snk = audio_buffer_get_sink(&in_buf->audio_buffer);
+	dp_ctx.src = audio_buffer_get_source(&in_buf->audio_buffer);
+	dp_ctx.snk = audio_buffer_get_sink(&out_buf->audio_buffer);
+	ll_out_src = audio_buffer_get_source(&out_buf->audio_buffer);
+	dp_ctx.burst_bytes = burst_bytes;
+	dp_ctx.total_bursts = PIPELINE_TOTAL_CHUNKS / burst_chunks;
+
+	zassert_equal(sink_bind(ll_in_snk, &ll_in_ep.mod), 0);
+	zassert_equal(source_bind(dp_ctx.src, &dp_ep.mod), 0);
+	zassert_equal(sink_bind(dp_ctx.snk, &dp_ep.mod), 0);
+	zassert_equal(source_bind(ll_out_src, &ll_out_ep.mod), 0);
+
+	k_thread_create(&dp_thread, dp1_thread_stack, K_THREAD_STACK_SIZEOF(dp1_thread_stack),
+			direct_dp_worker_entry, &dp_ctx, NULL, NULL,
+			k_thread_priority_get(k_current_get()), 0, K_NO_WAIT);
+
+	while (recv_chunks < PIPELINE_TOTAL_CHUNKS) {
+		zassert_true(++ticks < 200000, "direct LL->DP->LL stalled at sent=%u recv=%u",
+			     sent_chunks, recv_chunks);
+
+		if (sent_chunks < PIPELINE_TOTAL_CHUNKS &&
+		    sink_get_free_size(ll_in_snk) >= PIPELINE_CHUNK_BYTES) {
+			void *w_ptr, *w_start;
+			size_t w_size;
+
+			for (size_t i = 0; i < PIPELINE_CHUNK_SAMPLES; i++) {
+				uint32_t sample_idx = sent_chunks * PIPELINE_CHUNK_SAMPLES + i;
+
+				tx_samples[i] = (int16_t)(sample_idx % 500);
+			}
+
+			zassert_equal(sink_get_buffer(ll_in_snk, PIPELINE_CHUNK_BYTES,
+						      &w_ptr, &w_start, &w_size), 0);
+			circular_write(w_ptr, w_start, w_size,
+				       (const uint8_t *)tx_samples, PIPELINE_CHUNK_BYTES);
+			zassert_equal(sink_commit_buffer(ll_in_snk, PIPELINE_CHUNK_BYTES), 0);
+			sent_chunks++;
+		}
+
+		/* LL->DP sync is a zero-copy no-op; DP->LL holds during startup delay then paces */
+		zassert_equal(audio_buffer_sync_secondary_buffer(&in_buf->audio_buffer,
+								 SIZE_MAX), 0);
+		if (startup_delay_ticks) {
+			startup_delay_ticks--;
+			zassert_equal(audio_buffer_sync_secondary_buffer(&out_buf->audio_buffer,
+									 0), 0);
+			zassert_equal(source_get_data_available(ll_out_src), 0);
+		} else {
+			zassert_equal(audio_buffer_sync_secondary_buffer(&out_buf->audio_buffer,
+									 PIPELINE_CHUNK_BYTES), 0);
+		}
+
+		zassert_not_equal(sink_get_last_feeding_time(dp_ctx.snk), UINT32_MAX);
+
+		if (source_get_data_available(ll_out_src) >= PIPELINE_CHUNK_BYTES) {
+			const void *r_ptr, *r_start;
+			size_t r_size;
+
+			zassert_equal(source_get_data(ll_out_src, PIPELINE_CHUNK_BYTES,
+						      &r_ptr, &r_start, &r_size), 0);
+			circular_read(r_ptr, r_start, r_size,
+				      (uint8_t *)rx_samples, PIPELINE_CHUNK_BYTES);
+			zassert_equal(source_release_data(ll_out_src, PIPELINE_CHUNK_BYTES), 0);
+
+			for (size_t i = 0; i < PIPELINE_CHUNK_SAMPLES; i++) {
+				uint32_t sample_idx = recv_chunks * PIPELINE_CHUNK_SAMPLES + i;
+				int16_t expected = (int16_t)(((sample_idx % 500) * 3) + 7);
+
+				zassert_equal(rx_samples[i], expected,
+					      "direct sample mismatch at chunk %u idx %zu",
+					      recv_chunks, i);
+			}
+			recv_chunks++;
+		}
+
+		k_yield();
+	}
+
+	zassert_equal(k_thread_join(&dp_thread, K_MSEC(2000)), 0);
+	zassert_equal(dp_ctx.err, 0);
+	zassert_equal(dp_ctx.bursts_done, dp_ctx.total_bursts);
+
+	zassert_equal(sink_unbind(ll_in_snk), 0);
+	zassert_equal(source_unbind(dp_ctx.src), 0);
+	zassert_equal(sink_unbind(dp_ctx.snk), 0);
+	zassert_equal(source_unbind(ll_out_src), 0);
+
+	buffer_free(in_buf);
+	buffer_free(out_buf);
+}
+
 ZTEST_SUITE(dp_buffer_suite, NULL, NULL, NULL, NULL, NULL);
