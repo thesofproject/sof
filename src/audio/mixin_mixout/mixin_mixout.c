@@ -17,7 +17,7 @@
 #include <sof/list.h>
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -134,7 +134,7 @@ static int mixin_init(struct processing_module *mod)
 	struct mixin_data *md;
 	int i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	md = mod_zalloc(mod, sizeof(*md));
 	if (!md)
@@ -159,7 +159,7 @@ static int mixout_init(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	struct mixout_data *mo_data;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	mo_data = mod_zalloc(mod, sizeof(*mo_data));
 	if (!mo_data)
@@ -195,7 +195,7 @@ static int mix(struct comp_dev *dev, const struct mixin_data *mixin_data,
 	const struct mixin_sink_config *sink_config;
 
 	if (sink_index >= MIXIN_MAX_SINKS) {
-		comp_err(dev, "Sink index out of range: %u, max sinks count: %u",
+		LOG_ERR_COMP(dev, "Sink index out of range: %u, max sinks count: %u",
 			 (uint32_t)sink_index, MIXIN_MAX_SINKS);
 		return -EINVAL;
 	}
@@ -304,13 +304,13 @@ static int mixin_process(struct processing_module *mod,
 	int i, ret;
 	struct cir_buf_ptr source_ptr;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	source_avail_frames = source_get_data_frames_available(sources[0]);
 	sinks_free_frames = INT32_MAX;
 
 	if (num_of_sinks > MIXIN_MAX_SINKS) {
-		comp_err(dev, "Invalid output sink count %d",
+		LOG_ERR_COMP(dev, "Invalid output sink count %d",
 			 num_of_sinks);
 		return -EINVAL;
 	}
@@ -359,7 +359,7 @@ static int mixin_process(struct processing_module *mod,
 		 * TODO: introduce something like sink_is_configured() ?
 		 */
 		if (!mixout_sink || sink_get_channels(mixout_sink) == 0) {
-			comp_err(dev, "mixout sink not configured!");
+			LOG_ERR_COMP(dev, "mixout sink not configured!");
 			return -EINVAL;
 		}
 
@@ -368,7 +368,7 @@ static int mixin_process(struct processing_module *mod,
 		mixout_data = module_get_private_data(mixout_mod);
 		pending_frames = get_mixin_pending_frames(mixout_data, dev);
 		if (!pending_frames) {
-			comp_err(dev, "No source info");
+			LOG_ERR_COMP(dev, "No source info");
 			return -EINVAL;
 		}
 
@@ -436,7 +436,7 @@ static int mixin_process(struct processing_module *mod,
 		mixout_data = module_get_private_data(mixout_mod);
 		pending_frames = get_mixin_pending_frames(mixout_data, dev);
 		if (!pending_frames) {
-			comp_err(dev, "No source info");
+			LOG_ERR_COMP(dev, "No source info");
 			return -EINVAL;
 		}
 
@@ -517,7 +517,7 @@ static int mixout_process(struct processing_module *mod,
 	struct pending_frames *pending_frames;
 	int i, ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	md = module_get_private_data(mod);
 
@@ -653,7 +653,7 @@ static int mixin_params(struct processing_module *mod)
 	int i;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
 
@@ -696,7 +696,7 @@ static int mixin_params(struct processing_module *mod)
 
 	ret = comp_verify_params(dev, 0, params);
 	if (ret < 0) {
-		comp_err(dev, "comp_verify_params() failed!");
+		LOG_ERR_COMP(dev, "comp_verify_params() failed!");
 		return -EINVAL;
 	}
 
@@ -720,16 +720,16 @@ static int mixin_prepare(struct processing_module *mod,
 	enum sof_ipc_frame fmt;
 	int ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	if (!num_of_sinks) {
-		comp_err(dev, "no sink buffer");
+		LOG_ERR_COMP(dev, "no sink buffer");
 		return -ENOTCONN;
 	}
 
 	/* mixin_process() reads sources[0] unconditionally */
 	if (!num_of_sources) {
-		comp_err(dev, "no source buffer");
+		LOG_ERR_COMP(dev, "no source buffer");
 		return -ENOTCONN;
 	}
 
@@ -754,12 +754,12 @@ static int mixin_prepare(struct processing_module *mod,
 		mixin_get_processing_functions(fmt, &md->mix, &md->gain_mix);
 		break;
 	default:
-		comp_err(dev, "unsupported data format %d", fmt);
+		LOG_ERR_COMP(dev, "unsupported data format %d", fmt);
 		return -EINVAL;
 	}
 
 	if (!md->mix || !md->gain_mix) {
-		comp_err(dev, "have not found suitable processing functions");
+		LOG_ERR_COMP(dev, "have not found suitable processing functions");
 		return -EINVAL;
 	}
 
@@ -773,13 +773,13 @@ static int mixout_params(struct processing_module *mod)
 	enum sof_ipc_frame frame_fmt, valid_fmt;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
 
 	ret = comp_verify_params(dev, 0, params);
 	if (ret < 0) {
-		comp_err(dev, "comp_verify_params() failed!");
+		LOG_ERR_COMP(dev, "comp_verify_params() failed!");
 		return -EINVAL;
 	}
 
@@ -806,10 +806,10 @@ static int mixout_prepare(struct processing_module *mod,
 	struct mixout_data *md;
 	int ret, i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!num_of_sinks) {
-		comp_err(dev, "no sink buffer");
+		LOG_ERR_COMP(dev, "no sink buffer");
 		return -ENOTCONN;
 	}
 
@@ -847,7 +847,7 @@ static int mixout_bind(struct processing_module *mod, const struct bind_info *bi
 
 	mixin = ipc4_get_comp_dev(src_id);
 	if (!mixin) {
-		comp_err(mod->dev, "no mixin with ID %d found", src_id);
+		LOG_ERR_COMP(mod->dev, "no mixin with ID %d found", src_id);
 		return -EINVAL;
 	}
 
@@ -867,7 +867,7 @@ static int mixout_bind(struct processing_module *mod, const struct bind_info *bi
 	pending_frames = get_mixin_pending_frames(mixout_data, NULL);
 	if (!pending_frames) {
 		/* no free slot in pending_frames array */
-		comp_err(mod->dev, "Too many inputs!");
+		LOG_ERR_COMP(mod->dev, "Too many inputs!");
 		return -ENOMEM;
 	}
 
@@ -885,7 +885,7 @@ static int mixout_unbind(struct processing_module *mod, const struct bind_info *
 	int src_id;
 	struct mixout_data *mixout_data;
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	bu = unbind_data->ipc4_data;
 	src_id = IPC4_COMP_ID(bu->primary.r.module_id, bu->primary.r.instance_id);
@@ -896,7 +896,7 @@ static int mixout_unbind(struct processing_module *mod, const struct bind_info *
 
 	mixin = ipc4_get_comp_dev(src_id);
 	if (!mixin) {
-		comp_err(mod->dev, "no mixin with ID %d found", src_id);
+		LOG_ERR_COMP(mod->dev, "no mixin with ID %d found", src_id);
 		return -EINVAL;
 	}
 
@@ -925,30 +925,30 @@ static int mixin_set_config(struct processing_module *mod, uint32_t config_id,
 	uint16_t gain;
 
 	if (config_id != IPC4_MIXER_MODE) {
-		comp_err(dev, "unsupported param ID: %u", config_id);
+		LOG_ERR_COMP(dev, "unsupported param ID: %u", config_id);
 		return -EINVAL;
 	}
 
 	if (!(pos & MODULE_CFG_FRAGMENT_SINGLE)) {
-		comp_err(dev, "data is expected to be sent as one chunk");
+		LOG_ERR_COMP(dev, "data is expected to be sent as one chunk");
 		return -EINVAL;
 	}
 
 	/* for a single chunk data, data_offset_size is size */
 	if (data_offset_size < sizeof(struct ipc4_mixer_mode_config)) {
-		comp_err(dev, "too small data size: %u", data_offset_size);
+		LOG_ERR_COMP(dev, "too small data size: %u", data_offset_size);
 		return -EINVAL;
 	}
 
 	if (data_offset_size > SOF_IPC_MSG_MAX_SIZE) {
-		comp_err(dev, "too large data size: %u", data_offset_size);
+		LOG_ERR_COMP(dev, "too large data size: %u", data_offset_size);
 		return -EINVAL;
 	}
 
 	cfg = (const struct ipc4_mixer_mode_config *)fragment;
 
 	if (cfg->mixer_mode_config_count < 1 || cfg->mixer_mode_config_count > MIXIN_MAX_SINKS) {
-		comp_err(dev, "invalid mixer_mode_config_count: %u",
+		LOG_ERR_COMP(dev, "invalid mixer_mode_config_count: %u",
 			 cfg->mixer_mode_config_count);
 		return -EINVAL;
 	}
@@ -956,14 +956,14 @@ static int mixin_set_config(struct processing_module *mod, uint32_t config_id,
 	if (sizeof(struct ipc4_mixer_mode_config) +
 	    (cfg->mixer_mode_config_count - 1) * sizeof(struct ipc4_mixer_mode_sink_config) >
 	    data_offset_size) {
-		comp_err(dev, "unexpected data size: %u", data_offset_size);
+		LOG_ERR_COMP(dev, "unexpected data size: %u", data_offset_size);
 		return -EINVAL;
 	}
 
 	for (i = 0; i < cfg->mixer_mode_config_count; i++) {
 		sink_index = cfg->mixer_mode_sink_configs[i].output_queue_id;
 		if (sink_index >= MIXIN_MAX_SINKS) {
-			comp_err(dev, "invalid sink index: %u", sink_index);
+			LOG_ERR_COMP(dev, "invalid sink index: %u", sink_index);
 			return -EINVAL;
 		}
 
@@ -972,7 +972,7 @@ static int mixin_set_config(struct processing_module *mod, uint32_t config_id,
 			gain = IPC4_MIXIN_UNITY_GAIN;
 		mixin_data->sink_config[sink_index].gain = gain;
 
-		comp_dbg(dev, "gain 0x%x will be applied for sink %u",
+		LOG_DBG_COMP(dev, "gain 0x%x will be applied for sink %u",
 			 gain, sink_index);
 
 		if (cfg->mixer_mode_sink_configs[i].mixer_mode ==
@@ -980,7 +980,7 @@ static int mixin_set_config(struct processing_module *mod, uint32_t config_id,
 			uint32_t channel_count =
 				cfg->mixer_mode_sink_configs[i].output_channel_count;
 			if (channel_count < 1 || channel_count > 8) {
-				comp_err(dev, "Invalid output_channel_count %u for sink %u",
+				LOG_ERR_COMP(dev, "Invalid output_channel_count %u for sink %u",
 					 channel_count, sink_index);
 				return -EINVAL;
 			}
@@ -989,7 +989,7 @@ static int mixin_set_config(struct processing_module *mod, uint32_t config_id,
 			mixin_data->sink_config[sink_index].output_channel_map =
 				cfg->mixer_mode_sink_configs[i].output_channel_map;
 
-			comp_dbg(dev, "output_channel_count: %u, chmap: 0x%x for sink: %u",
+			LOG_DBG_COMP(dev, "output_channel_count: %u, chmap: 0x%x for sink: %u",
 				 channel_count,
 				 mixin_data->sink_config[sink_index].output_channel_map,
 				 sink_index);
@@ -1077,12 +1077,10 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(mixin_tr, SOF_UUID(mixin_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(mixin_interface, mixin_uuid, mixin_tr);
 SOF_MODULE_INIT(mixin, sys_comp_module_mixin_interface_init);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(mixout_tr, SOF_UUID(mixout_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(mixout_interface, mixout_uuid, mixout_tr);
 SOF_MODULE_INIT(mixout, sys_comp_module_mixout_interface_init);
 

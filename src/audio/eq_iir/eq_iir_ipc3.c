@@ -23,7 +23,7 @@
 #include <sof/math/iir_df1.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -270,7 +270,7 @@ static int eq_iir_verify_params(struct comp_dev *dev,
 	uint32_t buffer_flag;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* The caller has verified, that sink and source buffers are connected */
 
@@ -291,7 +291,7 @@ static int eq_iir_verify_params(struct comp_dev *dev,
 
 	ret = comp_verify_params(dev, buffer_flag, params);
 	if (ret < 0) {
-		comp_err(dev, "comp_verify_params() failed.");
+		LOG_ERR_COMP(dev, "comp_verify_params() failed.");
 		return ret;
 	}
 
@@ -308,13 +308,13 @@ int eq_iir_new_blob(struct processing_module *mod, enum sof_ipc_frame source_for
 	if (source_format == SOF_IPC_FRAME_FLOAT) {
 		ret = eq_iir_setup_float(mod, channels);
 		if (ret < 0) {
-			comp_err(mod->dev, "failed float IIR setup");
+			LOG_ERR_COMP(mod->dev, "failed float IIR setup");
 			return ret;
 		} else if (cd->iir_delay_size) {
-			comp_info(mod->dev, "IIR EQ mode: ACTIVE FLOAT (delay_size=%zu)", cd->iir_delay_size);
+			LOG_INF_COMP(mod->dev, "IIR EQ mode: ACTIVE FLOAT (delay_size=%zu)", cd->iir_delay_size);
 			cd->eq_iir_func = eq_iir_float_default;
 		} else {
-			comp_info(mod->dev, "IIR EQ mode: PASSTHROUGH FLOAT");
+			LOG_INF_COMP(mod->dev, "IIR EQ mode: PASSTHROUGH FLOAT");
 			cd->eq_iir_func = eq_iir_pass;
 		}
 		return 0;
@@ -323,14 +323,14 @@ int eq_iir_new_blob(struct processing_module *mod, enum sof_ipc_frame source_for
 
 	ret = eq_iir_setup(mod, channels);
 	if (ret < 0) {
-		comp_err(mod->dev, "failed IIR setup");
+		LOG_ERR_COMP(mod->dev, "failed IIR setup");
 		return ret;
 	} else if (cd->iir_delay_size) {
-		comp_info(mod->dev, "IIR EQ mode: ACTIVE (delay_size=%zu)", cd->iir_delay_size);
+		LOG_INF_COMP(mod->dev, "IIR EQ mode: ACTIVE (delay_size=%zu)", cd->iir_delay_size);
 		cd->eq_iir_func = eq_iir_find_func(source_format, sink_format, fm_configured,
 						   ARRAY_SIZE(fm_configured));
 	} else {
-		comp_info(mod->dev, "IIR EQ mode: PASSTHROUGH");
+		LOG_INF_COMP(mod->dev, "IIR EQ mode: PASSTHROUGH");
 		cd->eq_iir_func = eq_iir_find_func(source_format, sink_format, fm_passthrough,
 						   ARRAY_SIZE(fm_passthrough));
 	}

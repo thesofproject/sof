@@ -31,7 +31,7 @@ __cold static int webrtc_agc_init(struct processing_module *mod)
 	struct webrtc_agc_comp_data *cd;
 	int ret;
 
-	comp_info(dev, "webrtc_agc: init");
+	LOG_INF_COMP(dev, "webrtc_agc: init");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -45,13 +45,13 @@ __cold static int webrtc_agc_init(struct processing_module *mod)
 	cd->limiter_enable = IS_ENABLED(CONFIG_WEBRTC_AGC_LIMITER) ? 1 : 0;
 	cd->mode = 2; /* kAgcModeAdaptiveDigital */
 
-	comp_info(dev, "webrtc_agc: backend '%s' target=%d dBFS comp=%d dB limiter=%d",
+	LOG_INF_COMP(dev, "webrtc_agc: backend '%s' target=%d dBFS comp=%d dB limiter=%d",
 		  cd->backend->name, cd->target_dbfs, cd->compression_gain_db, cd->limiter_enable);
 
 	if (cd->backend->init) {
 		ret = cd->backend->init(mod);
 		if (ret) {
-			comp_err(dev, "webrtc_agc: backend init failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_agc: backend init failed %d", ret);
 			mod_free(mod, cd);
 			return ret;
 		}
@@ -121,7 +121,7 @@ __cold static int webrtc_agc_prepare(struct processing_module *mod,
 	int ret;
 
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "webrtc_agc: need exactly 1 source and 1 sink");
+		LOG_ERR_COMP(dev, "webrtc_agc: need exactly 1 source and 1 sink");
 		return -EINVAL;
 	}
 
@@ -132,36 +132,36 @@ __cold static int webrtc_agc_prepare(struct processing_module *mod,
 
 	if (cd->channels != sink_get_channels(sinks[0]) ||
 	    cd->rate != sink_get_rate(sinks[0])) {
-		comp_err(dev, "webrtc_agc: source/sink mismatch");
+		LOG_ERR_COMP(dev, "webrtc_agc: source/sink mismatch");
 		return -EINVAL;
 	}
 
 	if ((in_fmt != SOF_IPC_FRAME_S16_LE && in_fmt != SOF_IPC_FRAME_S32_LE) ||
 	    (out_fmt != SOF_IPC_FRAME_S16_LE && out_fmt != SOF_IPC_FRAME_S32_LE)) {
-		comp_err(dev, "webrtc_agc: unsupported format in=%d out=%d", in_fmt, out_fmt);
+		LOG_ERR_COMP(dev, "webrtc_agc: unsupported format in=%d out=%d", in_fmt, out_fmt);
 		return -EINVAL;
 	}
 
 	if (cd->rate != 8000 && cd->rate != 16000 &&
 	    cd->rate != 32000 && cd->rate != 48000) {
-		comp_err(dev, "webrtc_agc: unsupported rate %d (only 8/16/32/48 kHz supported)",
+		LOG_ERR_COMP(dev, "webrtc_agc: unsupported rate %d (only 8/16/32/48 kHz supported)",
 			 cd->rate);
 		return -EINVAL;
 	}
 
 	if (cd->channels > WEBRTC_AGC_CHANNELS_MAX) {
-		comp_err(dev, "webrtc_agc: channels %d exceeds max %d",
+		LOG_ERR_COMP(dev, "webrtc_agc: channels %d exceeds max %d",
 			 cd->channels, WEBRTC_AGC_CHANNELS_MAX);
 		return -EINVAL;
 	}
 
-	comp_info(dev, "webrtc_agc: prepare rate=%d ch=%d in_fmt=%d out_fmt=%d",
+	LOG_INF_COMP(dev, "webrtc_agc: prepare rate=%d ch=%d in_fmt=%d out_fmt=%d",
 		  cd->rate, cd->channels, in_fmt, out_fmt);
 
 	if (cd->backend->prepare) {
 		ret = cd->backend->prepare(mod);
 		if (ret) {
-			comp_err(dev, "webrtc_agc: backend prepare failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_agc: backend prepare failed %d", ret);
 			return ret;
 		}
 	}
@@ -245,7 +245,7 @@ static int webrtc_agc_reset(struct processing_module *mod)
 {
 	struct webrtc_agc_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "webrtc_agc: reset");
+	LOG_DBG_COMP(mod->dev, "webrtc_agc: reset");
 
 	if (cd->backend->reset)
 		return cd->backend->reset(mod);
@@ -258,7 +258,7 @@ __cold static int webrtc_agc_free(struct processing_module *mod)
 	struct webrtc_agc_comp_data *cd = module_get_private_data(mod);
 
 	assert_can_be_cold();
-	comp_dbg(mod->dev, "webrtc_agc: free");
+	LOG_DBG_COMP(mod->dev, "webrtc_agc: free");
 
 	if (cd->backend->free)
 		cd->backend->free(mod);
@@ -282,26 +282,26 @@ static int webrtc_agc_set_config(struct processing_module *mod, uint32_t param_i
 		if (pos != MODULE_CFG_FRAGMENT_SINGLE ||
 		    fragment_size < sizeof(struct sof_ipc4_control_msg_payload) +
 		    sizeof(struct sof_ipc4_ctrl_value_chan)) {
-			comp_err(dev, "webrtc_agc: invalid payload size %zu", fragment_size);
+			LOG_ERR_COMP(dev, "webrtc_agc: invalid payload size %zu", fragment_size);
 			return -EINVAL;
 		}
 
 		if (ctl->num_elems != 1) {
-			comp_err(dev, "webrtc_agc: invalid num_elems %d", ctl->num_elems);
+			LOG_ERR_COMP(dev, "webrtc_agc: invalid num_elems %d", ctl->num_elems);
 			return -EINVAL;
 		}
 
 		if (ctl->id == 0) {
 			cd->enabled = (ctl->chanv[0].value != 0);
-			comp_info(dev, "webrtc_agc: switch enable = %d", cd->enabled);
+			LOG_INF_COMP(dev, "webrtc_agc: switch enable = %d", cd->enabled);
 			return 0;
 		}
 
-		comp_err(dev, "webrtc_agc: unknown control id %d", ctl->id);
+		LOG_ERR_COMP(dev, "webrtc_agc: unknown control id %d", ctl->id);
 		return -EINVAL;
 	}
 
-	comp_err(dev, "webrtc_agc: unsupported param_id 0x%x", param_id);
+	LOG_ERR_COMP(dev, "webrtc_agc: unsupported param_id 0x%x", param_id);
 	return -EINVAL;
 }
 
@@ -350,7 +350,6 @@ SOF_LLEXT_BUILDINFO;
 
 #else
 
-DECLARE_TR_CTX(webrtc_agc_tr, SOF_UUID(webrtc_agc_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(webrtc_agc_interface, webrtc_agc_uuid, webrtc_agc_tr);
 SOF_MODULE_INIT(webrtc_agc, sys_comp_module_webrtc_agc_interface_init);
 

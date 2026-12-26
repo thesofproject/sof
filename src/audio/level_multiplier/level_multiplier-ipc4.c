@@ -26,12 +26,12 @@ __cold int level_multiplier_set_config(struct processing_module *mod,
 	switch (param_id) {
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:
 	case SOF_IPC4_ENUM_CONTROL_PARAM_ID:
-		comp_err(dev, "Illegal control param_id %d.", param_id);
+		LOG_ERR_COMP(dev, "Illegal control param_id %d.", param_id);
 		return -EINVAL;
 	}
 
 	if (fragment_size != sizeof(int32_t)) {
-		comp_err(dev, "Illegal fragment size %d.", fragment_size);
+		LOG_ERR_COMP(dev, "Illegal fragment size %d.", fragment_size);
 		return -EINVAL;
 	}
 
@@ -39,6 +39,6 @@ __cold int level_multiplier_set_config(struct processing_module *mod,
 #if CONFIG_FORMAT_FLOAT
 	cd->gain_f = (float)cd->gain * (1.0f / (float)LEVEL_MULTIPLIER_GAIN_ONE);
 #endif
-	comp_dbg(mod->dev, "Gain set to %d", cd->gain);
+	LOG_DBG_COMP(mod->dev, "Gain set to %d", cd->gain);
 	return 0;
 }

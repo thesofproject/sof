@@ -64,7 +64,7 @@ void ffmpeg_dec_signal_eos(struct processing_module *mod, struct sof_sink *sink)
 	ipc_msg_send(cd->eos_msg, NULL, false);
 	cd->eos_sent = true;
 	audio_buffer_set_eos(sof_audio_buffer_from_sink(sink));
-	comp_info(mod->dev, "EOS: compress drain complete");
+	LOG_INF_COMP(mod->dev, "EOS: compress drain complete");
 }
 #endif /* CONFIG_IPC_MAJOR_4 */
 
@@ -78,13 +78,13 @@ int ffmpeg_dec_store_extradata(struct processing_module *mod,
 		return 0;
 
 	if (size > FFMPEG_DEC_MAX_EXTRADATA) {
-		comp_err(dev, "extradata too large: %zu", size);
+		LOG_ERR_COMP(dev, "extradata too large: %zu", size);
 		return -EINVAL;
 	}
 
 	memcpy_s(cd->extradata, sizeof(cd->extradata), data, size);
 	cd->extradata_size = size;
-	comp_info(dev, "stored %zu bytes of codec extradata", size);
+	LOG_INF_COMP(dev, "stored %zu bytes of codec extradata", size);
 	return 0;
 }
 
@@ -165,7 +165,7 @@ int ffmpeg_dec_skip_id3v2(struct processing_module *mod, struct sof_source *src)
 		      ((uint32_t)(cd->in_buf[8] & 0x7f) << 7) |
 		      (uint32_t)(cd->in_buf[9] & 0x7f);
 		total_tag = 10 + tag + ((cd->in_buf[5] & 0x10) ? 10 : 0);
-		comp_info(dev, "ID3v2 tag detected: %zu bytes", total_tag);
+		LOG_INF_COMP(dev, "ID3v2 tag detected: %zu bytes", total_tag);
 
 		if (avail >= total_tag) {
 			source_drop_data(src, total_tag);

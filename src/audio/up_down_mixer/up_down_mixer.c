@@ -12,7 +12,7 @@
 #include <sof/audio/source_api.h>
 #include <sof/lib/uuid.h>
 #include <sof/math/numbers.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <rtos/init.h>
 #include <rtos/string.h>
 #include <ipc4/base-config.h>
@@ -30,7 +30,6 @@ LOG_MODULE_REGISTER(up_down_mixer, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(up_down_mixer);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(up_down_mixer_comp_tr, SOF_UUID(up_down_mixer_uuid), LOG_LEVEL_INFO);
 
 /* No slot */
 #define UDM_NO_SLOT	0xff
@@ -538,7 +537,7 @@ __cold static int up_down_mixer_init(struct processing_module *mod)
 	assert_can_be_cold();
 
 	if (!init || cfg->size < offsetof(struct ipc4_up_down_mixer_module_cfg, coefficients)) {
-		comp_err(dev, "invalid init data size %u", (uint32_t)cfg->size);
+		LOG_ERR_COMP(dev, "invalid init data size %u", (uint32_t)cfg->size);
 		return -EINVAL;
 	}
 
@@ -560,12 +559,12 @@ __cold static int up_down_mixer_init(struct processing_module *mod)
 		coefs = init->coefficients;
 		break;
 	default:
-		comp_err(dev, "unsupported coefficient type %d", init->coefficients_select);
+		LOG_ERR_COMP(dev, "unsupported coefficient type %d", init->coefficients_select);
 		return -EINVAL;
 	}
 
 	if (cfg->size < need) {
-		comp_err(dev, "init data size %u, need %u", (uint32_t)cfg->size, (uint32_t)need);
+		LOG_ERR_COMP(dev, "init data size %u, need %u", (uint32_t)cfg->size, (uint32_t)need);
 		return -EINVAL;
 	}
 
@@ -578,7 +577,7 @@ __cold static int up_down_mixer_init(struct processing_module *mod)
 
 	ret = up_down_mixer_build_matrix(&cd->matrix, in_fmt, out_cfg, out_map, coefs);
 	if (ret < 0) {
-		comp_err(dev, "unsupported conversion: in cfg %d map %#x depth %u, out cfg %d map %#x, custom %d",
+		LOG_ERR_COMP(dev, "unsupported conversion: in cfg %d map %#x depth %u, out cfg %d map %#x, custom %d",
 			 in_fmt->ch_cfg, in_fmt->ch_map, in_fmt->depth, out_cfg, out_map,
 			 coefs ? 1 : 0);
 		mod_free(mod, cd);
@@ -611,7 +610,7 @@ static int up_down_mixer_prepare(struct processing_module *mod,
 	struct up_down_mixer_data *cd = module_get_private_data(mod);
 
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(mod->dev, "need one source and one sink, got %d and %d",
+		LOG_ERR_COMP(mod->dev, "need one source and one sink, got %d and %d",
 			 num_of_sources, num_of_sinks);
 		return -EINVAL;
 	}
@@ -663,7 +662,7 @@ up_down_mixer_process(struct processing_module *mod,
 	int ret;
 	int ret2;
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	frames = MIN(source_get_data_available(source) / in_frame_bytes,
 		     sink_get_free_size(sink) / out_frame_bytes);
@@ -691,7 +690,7 @@ up_down_mixer_process(struct processing_module *mod,
 		n = MIN(remaining, cir_buf_bytes_without_wrap(x, x_end) / in_frame_bytes);
 		n = MIN(n, cir_buf_bytes_without_wrap(y, y_end) / out_frame_bytes);
 		if (!n) {
-			comp_err(mod->dev, "a frame straddles the buffer wrap point");
+			LOG_ERR_COMP(mod->dev, "a frame straddles the buffer wrap point");
 			frames -= remaining;
 			ret = -EINVAL;
 			break;

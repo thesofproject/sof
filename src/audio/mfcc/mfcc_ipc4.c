@@ -16,7 +16,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/component.h>
 #include <sof/ipc/msg.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc4/base-config.h>
 #include <ipc4/header.h>
 #include <ipc4/module.h>
@@ -54,7 +54,7 @@ int mfcc_ipc_notification_init(struct processing_module *mod)
 					 sizeof(struct sof_ipc4_control_msg_payload) +
 					 sizeof(struct sof_ipc4_ctrl_value_chan));
 	if (!cd->msg) {
-		comp_err(dev, "Failed to initialize VAD notification");
+		LOG_ERR_COMP(dev, "Failed to initialize VAD notification");
 		return -ENOMEM;
 	}
 
@@ -71,7 +71,7 @@ int mfcc_ipc_notification_init(struct processing_module *mod)
 	msg_payload->num_elems = 1;
 	msg_payload->chanv[0].channel = 0;
 
-	comp_dbg(dev, "VAD notification init: instance_id = 0x%08x, module_id = 0x%08x",
+	LOG_DBG_COMP(dev, "VAD notification init: instance_id = 0x%08x, module_id = 0x%08x",
 		 msg_module_data->instance_id, msg_module_data->module_id);
 	return 0;
 }
@@ -104,7 +104,7 @@ int mfcc_get_config(struct processing_module *mod,
 	struct mfcc_comp_data *cd = module_get_private_data(mod);
 	struct sof_ipc4_control_msg_payload *ctl;
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	switch (config_id) {
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:
@@ -127,7 +127,7 @@ int mfcc_set_config(struct processing_module *mod, uint32_t config_id,
 {
 	struct mfcc_comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	switch (config_id) {
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:

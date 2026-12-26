@@ -228,31 +228,31 @@ static int ffmpeg_af_open(struct processing_module *mod,
 
 	/* Phase 1: Look up avfilter descriptors and validate stream parameters. */
 	if (!abuffer || !abuffersink || !filt) {
-		comp_err(dev, "avfilter '%s' or buffer endpoint not found", filter);
+		LOG_ERR_COMP(dev, "avfilter '%s' or buffer endpoint not found", filter);
 		return -ENODEV;
 	}
 
 	if (!g->rate) {
-		comp_warn(dev, "rate unset, defaulting to 48000 Hz");
+		LOG_WRN_COMP(dev, "rate unset, defaulting to 48000 Hz");
 		g->rate = 48000;
 	}
 	if (!g->channels) {
-		comp_warn(dev, "channels unset, defaulting to 2");
+		LOG_WRN_COMP(dev, "channels unset, defaulting to 2");
 		g->channels = 2;
 	}
 	if (g->in_frame_bytes <= 0 || g->in_frame_bytes > 32) {
-		comp_warn(dev, "in_frame_bytes %d invalid, defaulting to %zu",
+		LOG_WRN_COMP(dev, "in_frame_bytes %d invalid, defaulting to %zu",
 			  g->in_frame_bytes, g->channels * sizeof(int16_t));
 		g->in_frame_bytes = g->channels * sizeof(int16_t);
 	}
 	if (g->out_frame_bytes <= 0 || g->out_frame_bytes > 32) {
-		comp_warn(dev, "out_frame_bytes %d invalid, defaulting to %zu",
+		LOG_WRN_COMP(dev, "out_frame_bytes %d invalid, defaulting to %zu",
 			  g->out_frame_bytes, g->channels * sizeof(int16_t));
 		g->out_frame_bytes = g->channels * sizeof(int16_t);
 	}
 	g->frame_size = g->rate / 80;
 	if (g->frame_size <= 0) {
-		comp_warn(dev, "frame_size %d invalid, defaulting to 600", g->frame_size);
+		LOG_WRN_COMP(dev, "frame_size %d invalid, defaulting to 600", g->frame_size);
 		g->frame_size = 600;
 	}
 
@@ -282,7 +282,7 @@ static int ffmpeg_af_open(struct processing_module *mod,
 
 	ret = avfilter_init_dict(g->src, NULL);
 	if (ret < 0) {
-		comp_err(dev, "abuffer init failed %d", ret);
+		LOG_ERR_COMP(dev, "abuffer init failed %d", ret);
 		av_channel_layout_uninit(&ch_layout);
 		ret = -EIO;
 		goto err;
@@ -292,7 +292,7 @@ static int ffmpeg_af_open(struct processing_module *mod,
 	ret = avfilter_graph_create_filter(&filt_ctx, filt, "filter",
 					   args, NULL, g->graph);
 	if (ret < 0) {
-		comp_err(dev, "create filter '%s' failed %d", filter, ret);
+		LOG_ERR_COMP(dev, "create filter '%s' failed %d", filter, ret);
 		av_channel_layout_uninit(&ch_layout);
 		ret = -EIO;
 		goto err;
@@ -300,7 +300,7 @@ static int ffmpeg_af_open(struct processing_module *mod,
 
 	ret = avfilter_graph_create_filter(&g->sink, abuffersink, "out", NULL, NULL, g->graph);
 	if (ret < 0) {
-		comp_err(dev, "create abuffersink failed %d", ret);
+		LOG_ERR_COMP(dev, "create abuffersink failed %d", ret);
 		av_channel_layout_uninit(&ch_layout);
 		ret = -EIO;
 		goto err;
@@ -313,14 +313,14 @@ static int ffmpeg_af_open(struct processing_module *mod,
 	if (!ret)
 		ret = avfilter_link(filt_ctx, 0, g->sink, 0);
 	if (ret < 0) {
-		comp_err(dev, "avfilter_link failed %d", ret);
+		LOG_ERR_COMP(dev, "avfilter_link failed %d", ret);
 		ret = -EIO;
 		goto err;
 	}
 
 	ret = avfilter_graph_config(g->graph, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avfilter_graph_config failed %d", ret);
+		LOG_ERR_COMP(dev, "avfilter_graph_config failed %d", ret);
 		ret = -EIO;
 		goto err;
 	}
@@ -339,7 +339,7 @@ static int ffmpeg_af_open(struct processing_module *mod,
 	av_channel_layout_default(&g->in_frame->ch_layout, g->channels);
 	ret = av_frame_get_buffer(g->in_frame, 0);
 	if (ret < 0) {
-		comp_err(dev, "av_frame_get_buffer failed %d", ret);
+		LOG_ERR_COMP(dev, "av_frame_get_buffer failed %d", ret);
 		ret = -ENOMEM;
 		goto err;
 	}
@@ -360,7 +360,7 @@ static int ffmpeg_af_open(struct processing_module *mod,
 	g->eof_sent = false;
 	g->eof_flushed = false;
 
-	comp_info(dev, "ffmpeg_af: '%s' open OK, rate %d ch %d frame_size %d",
+	LOG_INF_COMP(dev, "ffmpeg_af: '%s' open OK, rate %d ch %d frame_size %d",
 		  filter, g->rate, g->channels, g->frame_size);
 	return 0;
 
@@ -411,7 +411,7 @@ static int ffmpeg_af_pull_output(struct processing_module *mod,
 			break;
 		}
 		if (ret < 0) {
-			comp_err(dev, "av_buffersink_get_samples failed %d", ret);
+			LOG_ERR_COMP(dev, "av_buffersink_get_samples failed %d", ret);
 			return -EIO;
 		}
 
@@ -430,7 +430,7 @@ static int ffmpeg_af_submit_input(struct processing_module *mod,
 
 	ret = av_frame_make_writable(g->in_frame);
 	if (ret < 0) {
-		comp_err(dev, "av_frame_make_writable failed %d", ret);
+		LOG_ERR_COMP(dev, "av_frame_make_writable failed %d", ret);
 		return -EIO;
 	}
 
@@ -439,7 +439,7 @@ static int ffmpeg_af_submit_input(struct processing_module *mod,
 				      g->in_frame_fmt, g->channels, nb_samples);
 	if (ret < 0) {
 		g->in_frame->nb_samples = g->frame_size;
-		comp_err(dev, "ffmpeg_dec_pcm_to_frame failed %d", ret);
+		LOG_ERR_COMP(dev, "ffmpeg_dec_pcm_to_frame failed %d", ret);
 		return ret;
 	}
 
@@ -455,7 +455,7 @@ static int ffmpeg_af_submit_input(struct processing_module *mod,
 					   AV_BUFFERSRC_FLAG_KEEP_REF);
 	g->in_frame->nb_samples = g->frame_size;
 	if (ret < 0) {
-		comp_err(dev, "av_buffersrc_add_frame_flags failed %d", ret);
+		LOG_ERR_COMP(dev, "av_buffersrc_add_frame_flags failed %d", ret);
 		return -EIO;
 	}
 
@@ -502,16 +502,16 @@ int ffmpeg_af_mod_init(struct processing_module *mod)
 	const struct ffmpeg_af_filter_desc *desc;
 
 	ffmpeg_dec_libc_bind(mod);
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	if (dev->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_DP) {
-		comp_err(dev, "ffmpeg_af requires DP processing domain");
+		LOG_ERR_COMP(dev, "ffmpeg_af requires DP processing domain");
 		return -EINVAL;
 	}
 
 	desc = ffmpeg_af_default_filter();
 	if (!desc) {
-		comp_err(dev, "no FFmpeg audio filters enabled in build");
+		LOG_ERR_COMP(dev, "no FFmpeg audio filters enabled in build");
 		return -ENOTSUP;
 	}
 
@@ -525,7 +525,7 @@ int ffmpeg_af_mod_init(struct processing_module *mod)
 				ffmpeg_af_find_by_id(codec_params->profile);
 
 			if (!req_desc) {
-				comp_err(dev, "unsupported or disabled filter profile %u",
+				LOG_ERR_COMP(dev, "unsupported or disabled filter profile %u",
 					 codec_params->profile);
 				return -ENOTSUP;
 			}
@@ -556,7 +556,7 @@ int ffmpeg_af_mod_init(struct processing_module *mod)
 
 	cd->eos_msg = ffmpeg_dec_eos_notification_init(mod);
 	if (!cd->eos_msg) {
-		comp_err(dev, "failed to allocate EOS notification");
+		LOG_ERR_COMP(dev, "failed to allocate EOS notification");
 		mod_free(mod, g);
 		mod_free(mod, cd);
 		md->private = NULL;
@@ -582,7 +582,7 @@ int ffmpeg_af_mod_set_config(struct processing_module *mod,
 
 	g = cd->backend_data;
 	if (dev->state == COMP_STATE_ACTIVE || cd->configured || g->graph) {
-		comp_err(dev, "cannot reconfigure filter while active (state %d)",
+		LOG_ERR_COMP(dev, "cannot reconfigure filter while active (state %d)",
 			 dev->state);
 		return -EBUSY;
 	}
@@ -597,7 +597,7 @@ int ffmpeg_af_mod_set_config(struct processing_module *mod,
 
 	desc = ffmpeg_af_find_by_name(buf);
 	if (!desc) {
-		comp_err(dev, "unknown or disabled filter '%s'", buf);
+		LOG_ERR_COMP(dev, "unknown or disabled filter '%s'", buf);
 		return -ENOTSUP;
 	}
 
@@ -608,7 +608,7 @@ int ffmpeg_af_mod_set_config(struct processing_module *mod,
 	else
 		snprintf(g->filter_args, sizeof(g->filter_args), "%s", desc->default_args);
 
-	comp_info(dev, "configured filter '%s' args '%s'", g->filter_name, g->filter_args);
+	LOG_INF_COMP(dev, "configured filter '%s' args '%s'", g->filter_name, g->filter_args);
 	return 0;
 }
 
@@ -627,14 +627,14 @@ static int ffmpeg_af_validate_pcm_fmt(struct comp_dev *dev, int container_fmt,
 		expected_bps = 4;
 		break;
 	default:
-		comp_err(dev, "unsupported %s container format %d", dir, container_fmt);
+		LOG_ERR_COMP(dev, "unsupported %s container format %d", dir, container_fmt);
 		return -EINVAL;
 	}
 
 	switch (valid_fmt) {
 	case SOF_IPC_FRAME_S16_LE:
 		if (expected_bps != 2) {
-			comp_err(dev, "unsupported %s S16 valid format in %d-byte container",
+			LOG_ERR_COMP(dev, "unsupported %s S16 valid format in %d-byte container",
 				 dir, expected_bps);
 			return -EINVAL;
 		}
@@ -642,18 +642,18 @@ static int ffmpeg_af_validate_pcm_fmt(struct comp_dev *dev, int container_fmt,
 	case SOF_IPC_FRAME_S24_4LE:
 	case SOF_IPC_FRAME_S32_LE:
 		if (expected_bps != 4) {
-			comp_err(dev, "unsupported %s valid format %d in %d-byte container",
+			LOG_ERR_COMP(dev, "unsupported %s valid format %d in %d-byte container",
 				 dir, valid_fmt, expected_bps);
 			return -EINVAL;
 		}
 		break;
 	default:
-		comp_err(dev, "unsupported %s valid sample format %d", dir, valid_fmt);
+		LOG_ERR_COMP(dev, "unsupported %s valid sample format %d", dir, valid_fmt);
 		return -EINVAL;
 	}
 
 	if (channels <= 0 || frame_bytes != channels * expected_bps) {
-		comp_err(dev, "invalid %s frame_bytes %d for %d ch (%d B/sample)",
+		LOG_ERR_COMP(dev, "invalid %s frame_bytes %d for %d ch (%d B/sample)",
 			 dir, frame_bytes, channels, expected_bps);
 		return -EINVAL;
 	}
@@ -676,7 +676,7 @@ int ffmpeg_af_mod_prepare(struct processing_module *mod,
 	if (!cd || !cd->backend_data)
 		return -EINVAL;
 	if (num_of_sources < 1 || !sources[0] || num_of_sinks < 1 || !sinks[0]) {
-		comp_err(dev, "missing source or sink");
+		LOG_ERR_COMP(dev, "missing source or sink");
 		return -EINVAL;
 	}
 
@@ -697,13 +697,13 @@ int ffmpeg_af_mod_prepare(struct processing_module *mod,
 
 	if (source_get_rate(source) && g->rate &&
 	    source_get_rate(source) != (uint32_t)g->rate) {
-		comp_err(dev, "source rate %u != sink rate %d",
+		LOG_ERR_COMP(dev, "source rate %u != sink rate %d",
 			 source_get_rate(source), g->rate);
 		return -EINVAL;
 	}
 	if (source_get_channels(source) && g->channels &&
 	    source_get_channels(source) != (uint32_t)g->channels) {
-		comp_err(dev, "source channels %u != sink channels %d",
+		LOG_ERR_COMP(dev, "source channels %u != sink channels %d",
 			 source_get_channels(source), g->channels);
 		return -EINVAL;
 	}
@@ -723,7 +723,7 @@ int ffmpeg_af_mod_prepare(struct processing_module *mod,
 	cd->out_frame_fmt = g->out_frame_fmt;
 	cd->out_frame_bytes = g->out_frame_bytes;
 
-	comp_info(dev, "ffmpeg_af: %s, rate %d ch %d in_fmt %d (%d B) out_fmt %d (%d B)",
+	LOG_INF_COMP(dev, "ffmpeg_af: %s, rate %d ch %d in_fmt %d (%d B) out_fmt %d (%d B)",
 		  g->filter_name, g->rate, g->channels,
 		  g->in_frame_fmt, g->in_frame_bytes,
 		  g->out_frame_fmt, g->out_frame_bytes);
@@ -773,7 +773,7 @@ int ffmpeg_af_mod_process(struct processing_module *mod,
 
 		ret = ffmpeg_af_open(mod, g, g->filter_name, g->filter_args, fmt);
 		if (ret < 0) {
-			comp_err(dev, "ffmpeg_af_open failed %d", ret);
+			LOG_ERR_COMP(dev, "ffmpeg_af_open failed %d", ret);
 			return ret;
 		}
 		cd->configured = true;
@@ -832,7 +832,7 @@ int ffmpeg_af_mod_process(struct processing_module *mod,
 		if (!g->eof_sent) {
 			ret = av_buffersrc_add_frame_flags(g->src, NULL, 0);
 			if (ret < 0) {
-				comp_err(dev, "av_buffersrc EOF flush failed %d", ret);
+				LOG_ERR_COMP(dev, "av_buffersrc EOF flush failed %d", ret);
 				return -EIO;
 			}
 			g->eof_sent = true;
@@ -971,7 +971,7 @@ ffmpeg_af_set_config_ext(struct processing_module *mod, uint32_t config_id,
 	ret = module_set_configuration(mod, config_id, pos, data_offset_size, fragment,
 				       fragment_size, response, response_size);
 	if (ret < 0) {
-		comp_err(dev, "module_set_configuration failed %d", ret);
+		LOG_ERR_COMP(dev, "module_set_configuration failed %d", ret);
 		return ret;
 	}
 
@@ -979,7 +979,7 @@ ffmpeg_af_set_config_ext(struct processing_module *mod, uint32_t config_id,
 		return 0;
 
 	if (!config->size || !config->data) {
-		comp_warn(dev, "empty filter config");
+		LOG_WRN_COMP(dev, "empty filter config");
 		return 0;
 	}
 

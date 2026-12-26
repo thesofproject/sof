@@ -20,7 +20,7 @@
 #include <sof/list.h>
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -41,7 +41,7 @@ static int mixer_init(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	struct mixer_data *md;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	md = mod_zalloc(mod, sizeof(*md));
 	if (!md)
@@ -60,7 +60,7 @@ static int mixer_free(struct processing_module *mod)
 	struct mixer_data *md = module_get_private_data(mod);
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	mod_free(mod, md);
 
@@ -84,7 +84,7 @@ static int mixer_process(struct processing_module *mod,
 	int active_input_buffers = 0;
 	int i, j, ret;
 
-	comp_dbg(dev, "%d", num_of_sources);
+	LOG_DBG_COMP(dev, "%d", num_of_sources);
 
 	/* too many sources ? */
 	if (num_of_sources >= CONFIG_PLATFORM_MAX_STREAMS)
@@ -114,7 +114,7 @@ static int mixer_process(struct processing_module *mod,
 					      dev->frames * sink_get_frame_bytes(sinks[0]));
 	}
 
-	comp_dbg(dev, "frames = %zu", frames);
+	LOG_DBG_COMP(dev, "frames = %zu", frames);
 
 	sink_bytes = frames * sink_get_frame_bytes(sinks[0]);
 	samples = frames * sink_get_channels(sinks[0]);
@@ -157,7 +157,7 @@ static int mixer_reset(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	int dir = dev->pipeline->source_comp->direction;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (dir == SOF_IPC_STREAM_PLAYBACK) {
 		int i;
@@ -221,7 +221,7 @@ static int mixer_prepare(struct processing_module *mod,
 	int i;
 
 	if (!num_of_sinks) {
-		comp_err(dev, "no sink");
+		LOG_ERR_COMP(dev, "no sink");
 		return -ENOTCONN;
 	}
 
@@ -266,6 +266,5 @@ static const struct module_interface mixer_interface = {
 };
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(mixer_tr, SOF_UUID(mixer_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(mixer_interface, mixer_uuid, mixer_tr);
 SOF_MODULE_INIT(mixer, sys_comp_module_mixer_interface_init);

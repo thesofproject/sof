@@ -12,7 +12,7 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/audio_stream.h>
 #include <sof/list.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <errno.h>
 
 #include "eq_fir.h"
@@ -31,7 +31,7 @@ int set_fir_func(struct processing_module *mod, enum sof_ipc_frame fmt)
 	}
 #endif
 
-	comp_dbg(mod->dev, "valid_bit_depth %d", valid_bit_depth);
+	LOG_DBG_COMP(mod->dev, "valid_bit_depth %d", valid_bit_depth);
 	switch (valid_bit_depth) {
 #if CONFIG_FORMAT_S16LE
 	case IPC4_DEPTH_16BIT:
@@ -49,7 +49,7 @@ int set_fir_func(struct processing_module *mod, enum sof_ipc_frame fmt)
 		break;
 #endif /* CONFIG_FORMAT_S32LE */
 	default:
-		comp_err(mod->dev, "invalid valid_bith_depth");
+		LOG_ERR_COMP(mod->dev, "invalid valid_bith_depth");
 		return -EINVAL;
 	}
 	return 0;
@@ -61,7 +61,7 @@ int eq_fir_params(struct processing_module *mod)
 	struct comp_buffer *sinkb, *sourceb;
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
 	component_set_nearest_period_frames(dev, params->rate);

@@ -173,7 +173,7 @@ static int ffmpeg_dec_ff_init(struct processing_module *mod)
 	if (!ff->codec)
 		ff->codec = avcodec_find_decoder(id);
 	if (!ff->codec) {
-		comp_err(dev, "no libavcodec decoder for codec %d", cd->codec);
+		LOG_ERR_COMP(dev, "no libavcodec decoder for codec %d", cd->codec);
 		mod_free(mod, ff);
 		return -ENODEV;
 	}
@@ -183,10 +183,10 @@ static int ffmpeg_dec_ff_init(struct processing_module *mod)
 	ff->pkt = av_packet_alloc();
 	ff->frame = av_frame_alloc();
 	if (!ff->avctx || !ff->pkt || !ff->frame) {
-		comp_err(dev, "libavcodec object allocation failed");
+		LOG_ERR_COMP(dev, "libavcodec object allocation failed");
 		goto err;
 	}
-	comp_info(dev, "ff_init: libavcodec ready (%s)", ff->codec->name);
+	LOG_INF_COMP(dev, "ff_init: libavcodec ready (%s)", ff->codec->name);
 
 	cd->backend_data = ff;
 	return 0;
@@ -255,10 +255,10 @@ static int ffmpeg_dec_ff_configure(struct processing_module *mod)
 
 	ret = avcodec_open2(ff->avctx, ff->codec, NULL);
 	if (ret < 0) {
-		comp_err(dev, "avcodec_open2 failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_open2 failed %d", ret);
 		return -EIO;
 	}
-	comp_info(dev, "libavcodec decoder opened (%s)", ff->codec->name);
+	LOG_INF_COMP(dev, "libavcodec decoder opened (%s)", ff->codec->name);
 
 	/*
 	 * Padded scratch for a parsed or reassembled packet payload, sized to
@@ -391,7 +391,7 @@ static int ffmpeg_dec_ff_decode(struct processing_module *mod,
 			}
 			if (raw_len >= cap ||
 			    (cd->codec_ops && cd->codec_ops->limit_packet_size)) {
-				comp_err(dev, "unparsed decode failed %d (raw=%zu pkt=%zu prev=%zu)",
+				LOG_ERR_COMP(dev, "unparsed decode failed %d (raw=%zu pkt=%zu prev=%zu)",
 					 ret, raw_len, pkt_len, prev_len);
 				ff->pktbuf_len = 0;
 				return -EIO;
@@ -414,7 +414,7 @@ static int ffmpeg_dec_ff_decode(struct processing_module *mod,
 
 		ret = ffmpeg_dec_emit_frame(mod, ff->frame, out, out_size);
 		if (ret < 0) {
-			comp_warn(dev, "output buffer full, PCM dropped");
+			LOG_WRN_COMP(dev, "output buffer full, PCM dropped");
 			return 0;
 		}
 		*produced = (size_t)ret;
@@ -440,7 +440,7 @@ static int ffmpeg_dec_ff_decode(struct processing_module *mod,
 					in, in_size,
 					AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
 		if (used < 0) {
-			comp_err(dev, "av_parser_parse2 failed %d", used);
+			LOG_ERR_COMP(dev, "av_parser_parse2 failed %d", used);
 			return -EIO;
 		}
 		*consumed = used;
@@ -483,7 +483,7 @@ static int ffmpeg_dec_ff_decode(struct processing_module *mod,
 	}
 
 	if (ret < 0 && ret != AVERROR_EOF) {
-		comp_err(dev, "avcodec_send_packet failed %d", ret);
+		LOG_ERR_COMP(dev, "avcodec_send_packet failed %d", ret);
 		return -EIO;
 	}
 
@@ -493,14 +493,14 @@ static int ffmpeg_dec_ff_decode(struct processing_module *mod,
 		if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
 			break;
 		if (ret < 0) {
-			comp_err(dev, "avcodec_receive_frame failed %d", ret);
+			LOG_ERR_COMP(dev, "avcodec_receive_frame failed %d", ret);
 			return -EIO;
 		}
 
 		ret = ffmpeg_dec_emit_frame(mod, ff->frame, out + out_off,
 					    out_size - out_off);
 		if (ret < 0) {
-			comp_warn(dev, "output buffer full, PCM dropped");
+			LOG_WRN_COMP(dev, "output buffer full, PCM dropped");
 			break;
 		}
 		out_off += ret;

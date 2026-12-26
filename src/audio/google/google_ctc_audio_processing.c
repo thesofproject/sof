@@ -272,7 +272,7 @@ static int ctc_free(struct processing_module *mod)
 {
 	struct google_ctc_audio_processing_comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	if (cd) {
 		mod_free(mod, cd->input);
@@ -292,12 +292,12 @@ static int ctc_init(struct processing_module *mod)
 	struct google_ctc_audio_processing_comp_data *cd;
 	int buf_size;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* Create private component data */
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd) {
-		comp_err(dev, "Failed to create component data");
+		LOG_ERR_COMP(dev, "Failed to create component data");
 		ctc_free(mod);
 		return -ENOMEM;
 	}
@@ -309,27 +309,27 @@ static int ctc_init(struct processing_module *mod)
 
 	cd->input = mod_balloc(mod, buf_size);
 	if (!cd->input) {
-		comp_err(dev, "Failed to allocate input buffer");
+		LOG_ERR_COMP(dev, "Failed to allocate input buffer");
 		ctc_free(mod);
 		return -ENOMEM;
 	}
 	cd->output = mod_balloc(mod, buf_size);
 	if (!cd->output) {
-		comp_err(dev, "Failed to allocate output buffer");
+		LOG_ERR_COMP(dev, "Failed to allocate output buffer");
 		ctc_free(mod);
 		return -ENOMEM;
 	}
 
 	cd->tuning_handler = mod_data_blob_handler_new(mod);
 	if (!cd->tuning_handler) {
-		comp_err(dev, "Failed to create tuning handler");
+		LOG_ERR_COMP(dev, "Failed to create tuning handler");
 		ctc_free(mod);
 		return -ENOMEM;
 	}
 
 	cd->enabled = true;
 
-	comp_dbg(dev, "Ready");
+	LOG_DBG_COMP(dev, "Ready");
 
 	return 0;
 }
@@ -342,7 +342,7 @@ static int google_ctc_audio_processing_reconfigure(struct processing_module *mod
 	size_t size;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	config = comp_get_data_blob(cd->tuning_handler, &size, NULL);
 	if (size == 0) {
@@ -351,20 +351,20 @@ static int google_ctc_audio_processing_reconfigure(struct processing_module *mod
 	}
 
 	if (!config) {
-		comp_err(dev, "Tuning config not set");
+		LOG_ERR_COMP(dev, "Tuning config not set");
 		return -EINVAL;
 	}
 
-	comp_info(dev, "New tuning config %p (%zu bytes)",
+	LOG_INF_COMP(dev, "New tuning config %p (%zu bytes)",
 		  config, size);
 
 	cd->reconfigure = false;
-	comp_info(dev,
+	LOG_INF_COMP(dev,
 		  "Applying config of size %zu bytes",
 		  size);
 	ret = GoogleCtcAudioProcessingReconfigure(cd->state, config, size);
 	if (ret) {
-		comp_err(dev, "GoogleCtcAudioProcessingReconfigure failed: %d",
+		LOG_ERR_COMP(dev, "GoogleCtcAudioProcessingReconfigure failed: %d",
 			 ret);
 		return ret;
 	}
@@ -382,10 +382,10 @@ static int ctc_prepare(struct processing_module *mod,
 	uint8_t *config;
 	size_t config_size;
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	if (!num_of_sources || !num_of_sinks) {
-		comp_err(dev, "no source or sink buffer");
+		LOG_ERR_COMP(dev, "no source or sink buffer");
 		return -ENOTCONN;
 	}
 
@@ -408,13 +408,13 @@ static int ctc_prepare(struct processing_module *mod,
 		break;
 #endif
 	default:
-		comp_err(mod->dev, "invalid frame_fmt");
+		LOG_ERR_COMP(mod->dev, "invalid frame_fmt");
 		return -EINVAL;
 	}
 
 	num_channels = source_get_channels(source);
 	if (num_channels > (unsigned int)kMaxChannels) {
-		comp_err(mod->dev, "invalid number of channels");
+		LOG_ERR_COMP(mod->dev, "invalid number of channels");
 		return -EINVAL;
 	}
 	cd->next_avail_output_samples = cd->chunk_frames * num_channels;
@@ -422,7 +422,7 @@ static int ctc_prepare(struct processing_module *mod,
 	config = comp_get_data_blob(cd->tuning_handler, &config_size, NULL);
 
 	if (config_size != CTC_BLOB_CONFIG_SIZE) {
-		comp_info(mod->dev, "config_size not expected: %zu", config_size);
+		LOG_INF_COMP(mod->dev, "config_size not expected: %zu", config_size);
 		config = NULL;
 		config_size = 0;
 	}
@@ -431,7 +431,7 @@ static int ctc_prepare(struct processing_module *mod,
 							     config,
 							     config_size);
 	if (!cd->state) {
-		comp_err(mod->dev, "failed to create CTC");
+		LOG_ERR_COMP(mod->dev, "failed to create CTC");
 		return -ENOMEM;
 	}
 
@@ -443,7 +443,7 @@ static int ctc_reset(struct processing_module *mod)
 	struct google_ctc_audio_processing_comp_data *cd = module_get_private_data(mod);
 	size_t buf_size = cd->chunk_frames * sizeof(cd->input[0]) * kMaxChannels;
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	GoogleCtcAudioProcessingFree(cd->state);
 	cd->state = NULL;
@@ -468,7 +468,7 @@ static int ctc_process(struct processing_module *mod,
 			    sink_get_free_frames(sink));
 	int ret;
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	if (cd->reconfigure) {
 		ret = google_ctc_audio_processing_reconfigure(mod);
@@ -505,8 +505,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(google_ctc_audio_processing_tr, SOF_UUID(google_ctc_audio_processing_uuid),
-	       LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(google_ctc_audio_processing_interface,
 		       google_ctc_audio_processing_uuid, google_ctc_audio_processing_tr);
 SOF_MODULE_INIT(google_ctc_audio_processing,

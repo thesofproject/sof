@@ -22,7 +22,7 @@
 #include <sof/list.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -47,7 +47,7 @@ static void dcblock_set_passthrough(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 	int i;
 
 	for (i = 0; i < CONFIG_PLATFORM_MAX_CHANNELS; i++) {
@@ -88,7 +88,7 @@ static int dcblock_init(struct processing_module *mod)
 	struct comp_dev *dev = mod->dev;
 	struct comp_data *cd;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = rzalloc(SOF_MEM_FLAG_USER, sizeof(*cd));
 	if (!cd)
@@ -100,7 +100,7 @@ static int dcblock_init(struct processing_module *mod)
 	/* component model data handler */
 	cd->model_handler = comp_data_blob_handler_new(dev);
 	if (!cd->model_handler) {
-		comp_err(dev, "comp_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "comp_data_blob_handler_new() failed.");
 		rfree(cd);
 		return -ENOMEM;
 	}
@@ -116,7 +116,7 @@ static int dcblock_free(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 	comp_data_blob_handler_free(cd->model_handler);
 	rfree(cd);
 	return 0;
@@ -166,7 +166,7 @@ static int dcblock_process(struct processing_module *mod,
 	size_t sink_frames = sink_get_free_frames(sink);
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	frames = MIN(frames, sink_frames);
 	if (!frames)
@@ -218,11 +218,11 @@ static int dcblock_prepare(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	size_t data_size;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* DC Filter component will only ever have one source and sink buffer */
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "Invalid number of sources/sinks");
+		LOG_ERR_COMP(dev, "Invalid number of sources/sinks");
 		return -EINVAL;
 	}
 
@@ -235,7 +235,7 @@ static int dcblock_prepare(struct processing_module *mod,
 	cd->sink_format = sink_get_frm_fmt(sinks[0]);
 	
 	if (cd->source_format != cd->sink_format) {
-		comp_err(dev, "source and sink frame formats do not match");
+		LOG_ERR_COMP(dev, "source and sink frame formats do not match");
 		return -EINVAL;
 	}
 
@@ -243,7 +243,7 @@ static int dcblock_prepare(struct processing_module *mod,
 	 * both source and sink, so they must match to avoid corrupt output.
 	 */
 	if (source_get_channels(sources[0]) != sink_get_channels(sinks[0])) {
-		comp_err(dev, "mismatch source/sink stream channels");
+		LOG_ERR_COMP(dev, "mismatch source/sink stream channels");
 		return -EINVAL;
 	}
 
@@ -253,11 +253,11 @@ static int dcblock_prepare(struct processing_module *mod,
 	dcblock_init_state(cd);
 	cd->dcblock_func = dcblock_find_func(cd->source_format);
 	if (!cd->dcblock_func) {
-		comp_err(dev, "No processing function matching frames format");
+		LOG_ERR_COMP(dev, "No processing function matching frames format");
 		return -EINVAL;
 	}
 
-	comp_info(mod->dev, "source_format=%d, sink_format=%d",
+	LOG_INF_COMP(mod->dev, "source_format=%d, sink_format=%d",
 		  cd->source_format, cd->sink_format);
 
 	cd->config = comp_get_data_blob(cd->model_handler, &data_size, NULL);
@@ -282,7 +282,7 @@ static int dcblock_reset(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	dcblock_init_state(cd);
 
@@ -316,7 +316,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(dcblock_tr, SOF_UUID(dcblock_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(dcblock_interface, dcblock_uuid, dcblock_tr);
 SOF_MODULE_INIT(dcblock, sys_comp_module_dcblock_interface_init);
 

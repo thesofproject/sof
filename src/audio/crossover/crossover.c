@@ -23,7 +23,7 @@
 #include <sof/math/iir_df1.h>
 #include <sof/list.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
@@ -77,7 +77,7 @@ int crossover_get_stream_index(struct processing_module *mod,
 		if (assign_sink[i] == pipe_id)
 			return i;
 
-	comp_err(mod->dev, "error: couldn't find any assignment for connected pipeline %u",
+	LOG_ERR_COMP(mod->dev, "error: couldn't find any assignment for connected pipeline %u",
 		 pipe_id);
 
 	return -EINVAL;
@@ -128,14 +128,14 @@ static unsigned int crossover_assign_sinks(struct processing_module *mod,
 		 * in the configuration.
 		 */
 		if (i < 0) {
-			comp_err(dev,
+			LOG_ERR_COMP(dev,
 				 "could not find sink %d in config",
 				 sink_id);
 			break;
 		}
 
 		if (assigned_sinks[i]) {
-			comp_err(dev,
+			LOG_ERR_COMP(dev,
 				 "multiple sinks with id %d are assigned",
 				 sink_id);
 			break;
@@ -327,17 +327,17 @@ static int crossover_init_coef(struct processing_module *mod, unsigned int nch)
 	int err;
 
 	if (!config) {
-		comp_err(mod->dev, "no config is set");
+		LOG_ERR_COMP(mod->dev, "no config is set");
 		return -EINVAL;
 	}
 
 	/* Sanity checks */
 	if (nch > CONFIG_PLATFORM_MAX_CHANNELS) {
-		comp_err(mod->dev, "invalid channels count (%u)", nch);
+		LOG_ERR_COMP(mod->dev, "invalid channels count (%u)", nch);
 		return -EINVAL;
 	}
 
-	comp_info(mod->dev, "initializing %i-way crossover",
+	LOG_INF_COMP(mod->dev, "initializing %i-way crossover",
 		  config->num_sinks);
 
 	/* Collect the coef array and assign it to every channel */
@@ -353,7 +353,7 @@ static int crossover_init_coef(struct processing_module *mod, unsigned int nch)
 						     config->num_sinks);
 		/* Free all previously allocated blocks in case of an error */
 		if (err < 0) {
-			comp_err(mod->dev, "could not assign coefficients to ch %d",
+			LOG_ERR_COMP(mod->dev, "could not assign coefficients to ch %d",
 				 ch);
 			crossover_reset_state(mod);
 			return err;
@@ -392,7 +392,7 @@ static int crossover_init(struct processing_module *mod)
 	struct comp_data *cd;
 	int ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -403,7 +403,7 @@ static int crossover_init(struct processing_module *mod)
 	/* Handler for configuration data */
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "comp_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "comp_data_blob_handler_new() failed.");
 		ret = -ENOMEM;
 		goto cd_fail;
 	}
@@ -415,7 +415,7 @@ static int crossover_init(struct processing_module *mod)
 
 	ret = crossover_output_pin_init(mod);
 	if (ret < 0) {
-		comp_err(dev, "failed.");
+		LOG_ERR_COMP(dev, "failed.");
 		goto cd_fail;
 	}
 
@@ -435,7 +435,7 @@ static int crossover_free(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	mod_data_blob_handler_free(mod, cd->model_handler);
 
@@ -468,19 +468,19 @@ static int crossover_validate_blob(struct comp_dev *dev, const struct sof_crosso
 	 * reported new_size must cover at least the fixed header.
 	 */
 	if (new_size < sizeof(*config)) {
-		comp_err(dev, "size %u is smaller than header", (uint32_t)new_size);
+		LOG_ERR_COMP(dev, "size %u is smaller than header", (uint32_t)new_size);
 		return -EINVAL;
 	}
 
 	size = config->size;
 	if (size > SOF_CROSSOVER_MAX_SIZE || size != new_size) {
-		comp_err(dev, "size %u is invalid", size);
+		LOG_ERR_COMP(dev, "size %u is invalid", size);
 		return -EINVAL;
 	}
 
 	if (config->num_sinks > SOF_CROSSOVER_MAX_STREAMS ||
 	    config->num_sinks < 2) {
-		comp_err(dev, "invalid num_sinks %i, expected number between 2 and %i",
+		LOG_ERR_COMP(dev, "invalid num_sinks %i, expected number between 2 and %i",
 			 config->num_sinks, SOF_CROSSOVER_MAX_STREAMS);
 		return -EINVAL;
 	}
@@ -492,7 +492,7 @@ static int crossover_validate_blob(struct comp_dev *dev, const struct sof_crosso
 	num_lr4s = (config->num_sinks == CROSSOVER_2WAY_NUM_SINKS) ? 1 : 3;
 	required_size = sizeof(*config) + (size_t)num_lr4s * 2 * sizeof(struct sof_eq_iir_biquad);
 	if (size < required_size) {
-		comp_err(dev, "size %u too small for num_sinks %u", size, config->num_sinks);
+		LOG_ERR_COMP(dev, "size %u too small for num_sinks %u", size, config->num_sinks);
 		return -EINVAL;
 	}
 
@@ -527,7 +527,7 @@ static int crossover_validator(struct comp_dev *dev, void *new_data, uint32_t ne
 	 */
 	if (cd->crossover_split &&
 	    crossover_find_split_func(config->num_sinks) != cd->crossover_split) {
-		comp_err(dev, "runtime change to num_sinks %u not supported", config->num_sinks);
+		LOG_ERR_COMP(dev, "runtime change to num_sinks %u not supported", config->num_sinks);
 		return -EINVAL;
 	}
 
@@ -555,7 +555,7 @@ static int crossover_validate_config(struct processing_module *mod, size_t new_s
 	int ret;
 
 	if (!config) {
-		comp_err(dev, "NULL config blob");
+		LOG_ERR_COMP(dev, "NULL config blob");
 		return -EINVAL;
 	}
 
@@ -572,7 +572,7 @@ static int crossover_validate_config(struct processing_module *mod, size_t new_s
 	 * is different than what is configured.
 	 */
 	if (num_assigned_sinks != config->num_sinks) {
-		comp_err(dev, "number of assigned sinks %d, expected from config %d",
+		LOG_ERR_COMP(dev, "number of assigned sinks %d, expected from config %d",
 			 num_assigned_sinks, config->num_sinks);
 		return -EINVAL;
 	}
@@ -589,7 +589,7 @@ static int crossover_set_config(struct processing_module *mod, uint32_t config_i
 	struct comp_data *cd = module_get_private_data(mod);
 	int ret;
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	ret = crossover_check_config(mod, fragment);
 	if (ret < 0)
@@ -607,7 +607,7 @@ static int crossover_get_config(struct processing_module *mod,
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 	int ret;
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	ret = crossover_check_config(mod, fragment);
 	if (ret < 0)
@@ -636,7 +636,7 @@ static int crossover_process(struct processing_module *mod,
 	size_t frames, cfg_size;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* Check for changed configuration. The IPC-time validator installed
 	 * in crossover_init() has already rejected any blob that is unsafe to
@@ -651,7 +651,7 @@ static int crossover_process(struct processing_module *mod,
 
 		ret = crossover_setup(mod, source_get_channels(source));
 		if (ret < 0) {
-			comp_err(dev, "failed Crossover setup");
+			LOG_ERR_COMP(dev, "failed Crossover setup");
 			return ret;
 		}
 	}
@@ -664,7 +664,7 @@ static int crossover_process(struct processing_module *mod,
 	 */
 	num_assigned_sinks = crossover_assign_sinks(mod, sinks, num_of_sinks, assigned_sinks);
 	if (cd->config && num_assigned_sinks != cd->config->num_sinks)
-		comp_dbg(dev, "number of assigned sinks (%i) does not match number of sinks in config (%i).",
+		LOG_DBG_COMP(dev, "number of assigned sinks (%i) does not match number of sinks in config (%i).",
 			 num_assigned_sinks, cd->config->num_sinks);
 
 	/* If no config is set then assign the number of sinks to the number
@@ -707,10 +707,10 @@ static int crossover_prepare(struct processing_module *mod,
 	unsigned int channels;
 	int i, ret;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	if (num_of_sources != 1) {
-		comp_err(dev, "expected 1 source, got %d", num_of_sources);
+		LOG_ERR_COMP(dev, "expected 1 source, got %d", num_of_sources);
 		return -ENOTCONN;
 	}
 
@@ -726,13 +726,13 @@ static int crossover_prepare(struct processing_module *mod,
 	/* Validate frame format of sinks */
 	for (i = 0; i < num_of_sinks; i++) {
 		if (cd->source_format != sink_get_frm_fmt(sinks[i])) {
-			comp_err(dev, "Source fmt %d and sink fmt %d are different.",
+			LOG_ERR_COMP(dev, "Source fmt %d and sink fmt %d are different.",
 				 cd->source_format, sink_get_frm_fmt(sinks[i]));
 			return -EINVAL;
 		}
 	}
 
-	comp_info(dev, "source_format=%d, sink_formats=%d, nch=%u",
+	LOG_INF_COMP(dev, "source_format=%d, sink_formats=%d, nch=%u",
 		  cd->source_format, cd->source_format, channels);
 
 	cd->config = comp_get_data_blob(cd->model_handler, &data_size, NULL);
@@ -748,13 +748,13 @@ static int crossover_prepare(struct processing_module *mod,
 
 		ret = crossover_setup(mod, channels);
 		if (ret < 0) {
-			comp_err(dev, "setup failed");
+			LOG_ERR_COMP(dev, "setup failed");
 			return ret;
 		}
 
 		cd->crossover_process = crossover_find_proc_func(cd->source_format);
 		if (!cd->crossover_process) {
-			comp_err(dev, "No processing function matching frame_fmt %i",
+			LOG_ERR_COMP(dev, "No processing function matching frame_fmt %i",
 				 cd->source_format);
 			return -EINVAL;
 		}
@@ -763,7 +763,7 @@ static int crossover_prepare(struct processing_module *mod,
 		if (cd->source_format == SOF_IPC_FRAME_FLOAT) {
 			cd->crossover_split_f = crossover_find_split_func_float(cd->config->num_sinks);
 			if (!cd->crossover_split_f) {
-				comp_err(dev, "No float split function matching num_sinks %i",
+				LOG_ERR_COMP(dev, "No float split function matching num_sinks %i",
 					 cd->config->num_sinks);
 				return -EINVAL;
 			}
@@ -771,7 +771,7 @@ static int crossover_prepare(struct processing_module *mod,
 #endif
 			cd->crossover_split = crossover_find_split_func(cd->config->num_sinks);
 			if (!cd->crossover_split) {
-				comp_err(dev, "No split function matching num_sinks %i",
+				LOG_ERR_COMP(dev, "No split function matching num_sinks %i",
 					 cd->config->num_sinks);
 				return -EINVAL;
 			}
@@ -779,11 +779,11 @@ static int crossover_prepare(struct processing_module *mod,
 		}
 #endif
 	} else {
-		comp_info(dev, "setting crossover to passthrough mode");
+		LOG_INF_COMP(dev, "setting crossover to passthrough mode");
 
 		cd->crossover_process = crossover_find_proc_func_pass(cd->source_format);
 		if (!cd->crossover_process) {
-			comp_err(dev, "No passthrough function matching frame_fmt %i",
+			LOG_ERR_COMP(dev, "No passthrough function matching frame_fmt %i",
 				 cd->source_format);
 			return -EINVAL;
 		}
@@ -801,7 +801,7 @@ static int crossover_reset(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	crossover_reset_state(mod);
 
@@ -837,7 +837,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(crossover_tr, SOF_UUID(crossover_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(crossover_interface, crossover_uuid, crossover_tr);
 SOF_MODULE_INIT(crossover, sys_comp_module_crossover_interface_init);
 

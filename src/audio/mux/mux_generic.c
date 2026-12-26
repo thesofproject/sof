@@ -176,7 +176,7 @@ static int demux_s16le(struct comp_dev *dev, struct sof_sink *sink,
 	size_t i;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!lookup || !lookup->num_elems)
 		return 0;
@@ -253,7 +253,7 @@ static void mux_s16le(struct comp_dev *dev, struct sof_sink *sink,
 	uint32_t elem;
 	size_t frames_without_wrap;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!lookup || !lookup->num_elems)
 		return;
@@ -420,7 +420,7 @@ static int demux_s32le(struct comp_dev *dev, struct sof_sink *sink,
 	size_t i;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!lookup || !lookup->num_elems)
 		return 0;
@@ -497,7 +497,7 @@ static void mux_s32le(struct comp_dev *dev, struct sof_sink *sink,
 	uint32_t elem;
 	size_t frames_without_wrap;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!lookup || !lookup->num_elems)
 		return;

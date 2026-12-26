@@ -30,7 +30,7 @@ __cold static int webrtc_hpf_init(struct processing_module *mod)
 	struct webrtc_hpf_comp_data *cd;
 	int ret;
 
-	comp_info(dev, "webrtc_hpf: init");
+	LOG_INF_COMP(dev, "webrtc_hpf: init");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -40,12 +40,12 @@ __cold static int webrtc_hpf_init(struct processing_module *mod)
 	cd->backend = webrtc_hpf_active_backend;
 	cd->enabled = true;
 
-	comp_info(dev, "webrtc_hpf: backend '%s'", cd->backend->name);
+	LOG_INF_COMP(dev, "webrtc_hpf: backend '%s'", cd->backend->name);
 
 	if (cd->backend->init) {
 		ret = cd->backend->init(mod);
 		if (ret) {
-			comp_err(dev, "webrtc_hpf: backend init failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_hpf: backend init failed %d", ret);
 			mod_free(mod, cd);
 			return ret;
 		}
@@ -115,7 +115,7 @@ __cold static int webrtc_hpf_prepare(struct processing_module *mod,
 	int ret;
 
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "webrtc_hpf: need exactly 1 source and 1 sink");
+		LOG_ERR_COMP(dev, "webrtc_hpf: need exactly 1 source and 1 sink");
 		return -EINVAL;
 	}
 
@@ -126,18 +126,18 @@ __cold static int webrtc_hpf_prepare(struct processing_module *mod,
 
 	if (cd->channels != sink_get_channels(sinks[0]) ||
 	    cd->rate != sink_get_rate(sinks[0])) {
-		comp_err(dev, "webrtc_hpf: source/sink mismatch");
+		LOG_ERR_COMP(dev, "webrtc_hpf: source/sink mismatch");
 		return -EINVAL;
 	}
 
 	if ((in_fmt != SOF_IPC_FRAME_S16_LE && in_fmt != SOF_IPC_FRAME_S32_LE) ||
 	    (out_fmt != SOF_IPC_FRAME_S16_LE && out_fmt != SOF_IPC_FRAME_S32_LE)) {
-		comp_err(dev, "webrtc_hpf: unsupported format in=%d out=%d", in_fmt, out_fmt);
+		LOG_ERR_COMP(dev, "webrtc_hpf: unsupported format in=%d out=%d", in_fmt, out_fmt);
 		return -EINVAL;
 	}
 
 	if (cd->channels > WEBRTC_HPF_CHANNELS_MAX) {
-		comp_err(dev, "webrtc_hpf: channels %d exceeds max %d",
+		LOG_ERR_COMP(dev, "webrtc_hpf: channels %d exceeds max %d",
 			 cd->channels, WEBRTC_HPF_CHANNELS_MAX);
 		return -EINVAL;
 	}
@@ -145,13 +145,13 @@ __cold static int webrtc_hpf_prepare(struct processing_module *mod,
 	cd->in_fmt = in_fmt;
 	cd->out_fmt = out_fmt;
 
-	comp_info(dev, "webrtc_hpf: prepare rate=%d ch=%d in_fmt=%d out_fmt=%d",
+	LOG_INF_COMP(dev, "webrtc_hpf: prepare rate=%d ch=%d in_fmt=%d out_fmt=%d",
 		  cd->rate, cd->channels, in_fmt, out_fmt);
 
 	if (cd->backend->prepare) {
 		ret = cd->backend->prepare(mod);
 		if (ret) {
-			comp_err(dev, "webrtc_hpf: backend prepare failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_hpf: backend prepare failed %d", ret);
 			return ret;
 		}
 	}
@@ -235,7 +235,7 @@ static int webrtc_hpf_reset(struct processing_module *mod)
 {
 	struct webrtc_hpf_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "webrtc_hpf: reset");
+	LOG_DBG_COMP(mod->dev, "webrtc_hpf: reset");
 
 	if (cd->backend->reset)
 		return cd->backend->reset(mod);
@@ -248,7 +248,7 @@ __cold static int webrtc_hpf_free(struct processing_module *mod)
 	struct webrtc_hpf_comp_data *cd = module_get_private_data(mod);
 
 	assert_can_be_cold();
-	comp_dbg(mod->dev, "webrtc_hpf: free");
+	LOG_DBG_COMP(mod->dev, "webrtc_hpf: free");
 
 	if (cd->backend->free)
 		cd->backend->free(mod);
@@ -272,26 +272,26 @@ static int webrtc_hpf_set_config(struct processing_module *mod, uint32_t param_i
 		if (pos != MODULE_CFG_FRAGMENT_SINGLE ||
 		    fragment_size < sizeof(struct sof_ipc4_control_msg_payload) +
 		    sizeof(struct sof_ipc4_ctrl_value_chan)) {
-			comp_err(dev, "webrtc_hpf: invalid payload size %zu", fragment_size);
+			LOG_ERR_COMP(dev, "webrtc_hpf: invalid payload size %zu", fragment_size);
 			return -EINVAL;
 		}
 
 		if (ctl->num_elems != 1) {
-			comp_err(dev, "webrtc_hpf: invalid num_elems %d", ctl->num_elems);
+			LOG_ERR_COMP(dev, "webrtc_hpf: invalid num_elems %d", ctl->num_elems);
 			return -EINVAL;
 		}
 
 		if (ctl->id == 0) {
 			cd->enabled = (ctl->chanv[0].value != 0);
-			comp_info(dev, "webrtc_hpf: switch enable = %d", cd->enabled);
+			LOG_INF_COMP(dev, "webrtc_hpf: switch enable = %d", cd->enabled);
 			return 0;
 		}
 
-		comp_err(dev, "webrtc_hpf: unknown control id %d", ctl->id);
+		LOG_ERR_COMP(dev, "webrtc_hpf: unknown control id %d", ctl->id);
 		return -EINVAL;
 	}
 
-	comp_err(dev, "webrtc_hpf: unsupported param_id 0x%x", param_id);
+	LOG_ERR_COMP(dev, "webrtc_hpf: unsupported param_id 0x%x", param_id);
 	return -EINVAL;
 }
 
@@ -340,7 +340,6 @@ SOF_LLEXT_BUILDINFO;
 
 #else
 
-DECLARE_TR_CTX(webrtc_hpf_tr, SOF_UUID(webrtc_hpf_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(webrtc_hpf_interface, webrtc_hpf_uuid, webrtc_hpf_tr);
 SOF_MODULE_INIT(webrtc_hpf, sys_comp_module_webrtc_hpf_interface_init);
 

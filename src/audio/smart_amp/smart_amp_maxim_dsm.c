@@ -5,12 +5,12 @@
 // Author: Ryan Lee <ryans.lee@maximintegrated.com>
 
 #include <sof/audio/component.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ipc/msg.h>
 #include <sof/ut.h>
 
 #include <sof/audio/channel_map.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <rtos/bit.h>
 #include <sof/common.h>
@@ -147,7 +147,7 @@ static int maxim_dsm_init(struct smart_amp_mod_struct_t *hspk)
 	initparam.isamplingrate         = DSM_DEFAULT_SAMPLE_RATE;
 
 	if (!hspk->dsmhandle) {
-		comp_err(dev, "[DSM] Initialization failed: dsmhandle not allocated");
+		LOG_ERR_COMP(dev, "[DSM] Initialization failed: dsmhandle not allocated");
 		return -EINVAL;
 	}
 
@@ -168,13 +168,13 @@ static int maxim_dsm_init(struct smart_amp_mod_struct_t *hspk)
 			* initparam.ichannels;
 	}
 
-	comp_dbg(dev, "[DSM] Initialization completed. (module:%p, dsm:%p)",
+	LOG_DBG_COMP(dev, "[DSM] Initialization completed. (module:%p, dsm:%p)",
 		 (uintptr_t)hspk,
 		 (uintptr_t)hspk->dsmhandle);
 
 	return 0;
 exit:
-	comp_err(dev, "[DSM] Initialization failed. ret:%d", retcode);
+	LOG_ERR_COMP(dev, "[DSM] Initialization failed. ret:%d", retcode);
 	return (int)retcode;
 }
 
@@ -228,7 +228,7 @@ static int maxim_dsm_flush(struct smart_amp_mod_struct_t *hspk)
 	hspk->buf.ff_out.avail = 0;
 	hspk->buf.fb.avail = 0;
 
-	comp_dbg(dev, "[DSM] Reset (handle:%p)", hspk);
+	LOG_DBG_COMP(dev, "[DSM] Reset (handle:%p)", hspk);
 
 	return 0;
 }
@@ -321,7 +321,7 @@ static int maxim_dsm_get_param(struct smart_amp_mod_struct_t *hspk,
 		 * required size
 		 */
 		if (bs > size) {
-			comp_err(dev, "[DSM] invalid size %zu", bs);
+			LOG_ERR_COMP(dev, "[DSM] invalid size %zu", bs);
 			return -EINVAL;
 		}
 
@@ -331,7 +331,7 @@ static int maxim_dsm_get_param(struct smart_amp_mod_struct_t *hspk,
 		 */
 		if (caldata->data_pos >= caldata->data_size ||
 		    bs > caldata->data_size - caldata->data_pos) {
-			comp_err(dev, "[DSM] invalid data_pos %u, size %zu, total %u",
+			LOG_ERR_COMP(dev, "[DSM] invalid data_pos %u, size %zu, total %u",
 				 caldata->data_pos, bs, caldata->data_size);
 			return -EINVAL;
 		}
@@ -347,7 +347,7 @@ static int maxim_dsm_get_param(struct smart_amp_mod_struct_t *hspk,
 		cdata->data->size = caldata->data_size;
 		caldata->data_pos += bs;
 	} else {
-		comp_warn(dev, "[DSM] caldata->data not allocated yet.");
+		LOG_WRN_COMP(dev, "[DSM] caldata->data not allocated yet.");
 		cdata->data->abi = SOF_ABI_VERSION;
 		cdata->data->size = 0;
 	}
@@ -398,7 +398,7 @@ static int maxim_dsm_set_param(struct smart_amp_mod_struct_t *hspk,
 
 			/* id indexes the model database; reject values past its size */
 			if (id >= hspk->param.max_param) {
-				comp_err(dev, "[DSM] invalid param id:%x max:%d",
+				LOG_ERR_COMP(dev, "[DSM] invalid param id:%x max:%d",
 					 id, hspk->param.max_param);
 				return -EINVAL;
 			}
@@ -412,7 +412,7 @@ static int maxim_dsm_set_param(struct smart_amp_mod_struct_t *hspk,
 			 */
 			retcode = dsm_api_set_params(hspk->dsmhandle, 1, value);
 			if (retcode != DSM_API_OK) {
-				comp_err(dev, "[DSM] write failure. (id:%x, ret:%x)",
+				LOG_ERR_COMP(dev, "[DSM] write failure. (id:%x, ret:%x)",
 					 id, retcode);
 				return -EINVAL;
 			}
@@ -440,7 +440,7 @@ static int maxim_dsm_restore_param(struct smart_amp_mod_struct_t *hspk)
 
 		retcode = dsm_api_set_params(hspk->dsmhandle, 1, value);
 		if (retcode != DSM_API_OK) {
-			comp_err(dev, "[DSM] write failure. (id:%x, ret:%x)",
+			LOG_ERR_COMP(dev, "[DSM] write failure. (id:%x, ret:%x)",
 				 value[DSM_SET_ID_IDX], retcode);
 			return -EINVAL;
 		}
@@ -511,7 +511,7 @@ static int maxim_dsm_ff_proc(struct smart_amp_mod_data_base *mod,
 				 in->buf.data, nsamples * szsample);
 		*w_ptr += nsamples;
 	} else {
-		comp_warn(mod->dev,
+		LOG_WRN_COMP(mod->dev,
 			  "[DSM] Feed Forward buffer overflow. (w_ptr : %d + %d > %d)",
 			  *w_ptr, nsamples, DSM_FF_BUF_DB_SZ);
 		ret = -EOVERFLOW;
@@ -598,7 +598,7 @@ static int maxim_dsm_ff_proc(struct smart_amp_mod_data_base *mod,
 		return ret;
 	}
 	/* else { */
-	comp_err(mod->dev, "[DSM] DSM FF process underrun. r_ptr : %d", *r_ptr);
+	LOG_ERR_COMP(mod->dev, "[DSM] DSM FF process underrun. r_ptr : %d", *r_ptr);
 	ret = -ENODATA;
 
 error:
@@ -649,7 +649,7 @@ static int maxim_dsm_fb_proc(struct smart_amp_mod_data_base *mod,
 				 in->buf.data, nsamples * szsample);
 		*w_ptr += nsamples;
 	} else {
-		comp_warn(mod->dev, "[DSM] Feedback buffer overflow. w_ptr : %d",
+		LOG_WRN_COMP(mod->dev, "[DSM] Feedback buffer overflow. w_ptr : %d",
 			  *w_ptr);
 		return -EOVERFLOW;
 	}
@@ -723,7 +723,7 @@ static int maxim_dsm_query_memblk_size(struct smart_amp_mod_data_base *mod,
 		/* Memory size for private data block - dsmhandle */
 		ret = maxim_dsm_get_handle_size(hspk);
 		if (ret <= 0)
-			comp_err(mod->dev, "[DSM] Get handle size error");
+			LOG_ERR_COMP(mod->dev, "[DSM] Get handle size error");
 		break;
 	case MOD_MEMBLK_FRAME:
 		/* Memory size for frame buffer block - smart_amp_buf_struct_t */
@@ -737,7 +737,7 @@ static int maxim_dsm_query_memblk_size(struct smart_amp_mod_data_base *mod,
 		/* Get the max. number of parameter to allocate memory for model data */
 		ret = maxim_dsm_get_num_param(hspk);
 		if (ret < 0) {
-			comp_err(mod->dev, "[DSM] Get parameter size error");
+			LOG_ERR_COMP(mod->dev, "[DSM] Get parameter size error");
 			return -EINVAL;
 		}
 		hspk->param.max_param = ret;
@@ -811,18 +811,18 @@ static int maxim_dsm_set_fmt(struct smart_amp_mod_data_base *mod, uint16_t mod_f
 	struct smart_amp_mod_struct_t *hspk = (struct smart_amp_mod_struct_t *)mod;
 	int ret;
 
-	comp_dbg(mod->dev, "[DSM] smart_amp_mod_set_fmt(): %u", mod_fmt);
+	LOG_DBG_COMP(mod->dev, "[DSM] smart_amp_mod_set_fmt(): %u", mod_fmt);
 
 	hspk->bitwidth = get_sample_bitdepth(mod_fmt);
 
 	ret = maxim_dsm_init(hspk);
 	if (ret) {
-		comp_err(mod->dev, "[DSM] Re-initialization error.");
+		LOG_ERR_COMP(mod->dev, "[DSM] Re-initialization error.");
 		goto error;
 	}
 	ret = maxim_dsm_restore_param(hspk);
 	if (ret) {
-		comp_err(mod->dev, "[DSM] Restoration error.");
+		LOG_ERR_COMP(mod->dev, "[DSM] Restoration error.");
 		goto error;
 	}
 

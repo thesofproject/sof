@@ -12,7 +12,7 @@
 #include <sof/math/icomplex32.h>
 #include <sof/math/trig.h>
 #include <sof/math/window.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/mfcc.h>
 #include <errno.h>
 #include <stddef.h>
@@ -152,29 +152,29 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	int sink_per_hop;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* Check size */
 	if (config->size != sizeof(struct sof_mfcc_config)) {
-		comp_err(dev, "Illegal configuration size %d.", config->size);
+		LOG_ERR_COMP(dev, "Illegal configuration size %d.", config->size);
 		return -EINVAL;
 	}
 
 	/* Check currently hard-coded features to match configuration request */
 	if (!config->round_to_power_of_two || !config->snip_edges ||
 	    config->subtract_mean || config->use_energy) {
-		comp_err(dev, "Can't change currently hard-coded features");
+		LOG_ERR_COMP(dev, "Can't change currently hard-coded features");
 		return -EINVAL;
 	}
 
 	if (sample_rate <= 0 || sample_rate > MFCC_MAX_SAMPLE_RATE) {
-		comp_err(dev, "Sample rate %d out of range (1..%d Hz)",
+		LOG_ERR_COMP(dev, "Sample rate %d out of range (1..%d Hz)",
 			 sample_rate, MFCC_MAX_SAMPLE_RATE);
 		return -EINVAL;
 	}
 
 	if (config->sample_frequency != sample_rate) {
-		comp_err(dev, "Config sample_frequency does not match stream");
+		LOG_ERR_COMP(dev, "Config sample_frequency does not match stream");
 		return -EINVAL;
 	}
 
@@ -184,18 +184,18 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	 */
 	if (config->frame_length <= 0 || config->frame_shift <= 0 ||
 	    config->frame_shift > config->frame_length) {
-		comp_err(dev, "Illegal frame_length %d or frame_shift %d",
+		LOG_ERR_COMP(dev, "Illegal frame_length %d or frame_shift %d",
 			 config->frame_length, config->frame_shift);
 		return -EINVAL;
 	}
 
 	if (config->num_mel_bins <= 0) {
-		comp_err(dev, "Illegal num_mel_bins %d", config->num_mel_bins);
+		LOG_ERR_COMP(dev, "Illegal num_mel_bins %d", config->num_mel_bins);
 		return -EINVAL;
 	}
 
 	if (config->num_ceps < 0) {
-		comp_err(dev, "Illegal num_ceps %d", config->num_ceps);
+		LOG_ERR_COMP(dev, "Illegal num_ceps %d", config->num_ceps);
 		return -EINVAL;
 	}
 
@@ -204,7 +204,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	 * rejected to keep runtime math (every hop in DSP) free of guards.
 	 */
 	if (config->num_ceps > 0 && config->cepstral_lifter < 0) {
-		comp_err(dev, "Illegal cepstral_lifter %d (must be >= 0)",
+		LOG_ERR_COMP(dev, "Illegal cepstral_lifter %d (must be >= 0)",
 			 config->cepstral_lifter);
 		return -EINVAL;
 	}
@@ -214,12 +214,12 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	state->low_freq = config->low_freq;
 	state->high_freq = (config->high_freq == 0) ? (sample_rate >> 1) : config->high_freq;
 	if (state->low_freq > state->high_freq) {
-		comp_err(dev, "Config high_freq must be larger than low_freq");
+		LOG_ERR_COMP(dev, "Config high_freq must be larger than low_freq");
 		return -EINVAL;
 	}
 
 	if (config->channel >= channels || (config->channel < 0 && channels != 1)) {
-		comp_err(dev, "Illegal source_channel %d for stream channels %d", config->channel,
+		LOG_ERR_COMP(dev, "Illegal source_channel %d for stream channels %d", config->channel,
 			 channels);
 		return -EINVAL;
 	}
@@ -237,7 +237,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	fft->fft_hop_size = config->frame_shift;
 	fft->half_fft_size = (fft->fft_padded_size >> 1) + 1;
 
-	comp_info(dev, "emphasis = %d, fft_size = %d, fft_padded_size = %d, fft_hop_size = %d",
+	LOG_INF_COMP(dev, "emphasis = %d, fft_size = %d, fft_padded_size = %d, fft_hop_size = %d",
 		  config->preemphasis_coefficient,
 		  fft->fft_size, fft->fft_padded_size, fft->fft_hop_size);
 
@@ -249,12 +249,12 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	state->sample_buffers_size = sizeof(int16_t) *
 		(state->buffer_size + state->prev_data_size + fft->fft_size);
 
-	comp_info(dev, "buffer_size = %d, prev_size = %d",
+	LOG_INF_COMP(dev, "buffer_size = %d, prev_size = %d",
 		  state->buffer_size, state->prev_data_size);
 
 	state->buffers = mod_zalloc(mod, state->sample_buffers_size);
 	if (!state->buffers) {
-		comp_err(dev, "Failed buffer allocate");
+		LOG_ERR_COMP(dev, "Failed buffer allocate");
 		ret = -ENOMEM;
 		goto exit;
 	}
@@ -267,14 +267,14 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	fft->fft_buffer_size = fft->fft_padded_size * sizeof(struct icomplex32);
 	fft->fft_buf = mod_zalloc(mod, fft->fft_buffer_size);
 	if (!fft->fft_buf) {
-		comp_err(dev, "Failed FFT buffer allocate");
+		LOG_ERR_COMP(dev, "Failed FFT buffer allocate");
 		ret = -ENOMEM;
 		goto cleanup;
 	}
 
 	fft->fft_out = mod_zalloc(mod, fft->fft_buffer_size);
 	if (!fft->fft_out) {
-		comp_err(dev, "Failed FFT output allocate");
+		LOG_ERR_COMP(dev, "Failed FFT output allocate");
 		ret = -ENOMEM;
 		goto cleanup;
 	}
@@ -285,20 +285,20 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	fft->fft_plan = mod_fft_plan_new(mod, fft->fft_buf, fft->fft_out, fft->fft_padded_size,
 					 MFCC_FFT_BITS);
 	if (!fft->fft_plan) {
-		comp_err(dev, "Failed FFT init");
+		LOG_ERR_COMP(dev, "Failed FFT init");
 		ret = -EINVAL;
 		goto cleanup;
 	}
 
-	comp_info(dev, "window = %d, num_mel_bins = %d, num_ceps = %d, norm = %d",
+	LOG_INF_COMP(dev, "window = %d, num_mel_bins = %d, num_ceps = %d, norm = %d",
 		  config->window, config->num_mel_bins, config->num_ceps, config->norm);
-	comp_info(dev, "low_freq = %d, high_freq = %d",
+	LOG_INF_COMP(dev, "low_freq = %d, high_freq = %d",
 		  state->low_freq, state->high_freq);
 
 	/* Setup window */
 	ret = mfcc_get_window(state, config->window);
 	if (ret < 0) {
-		comp_err(dev, "Failed Window function");
+		LOG_ERR_COMP(dev, "Failed Window function");
 		goto cleanup;
 	}
 
@@ -320,7 +320,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	fb->scratch_length2 = fft->fft_buffer_size / sizeof(int16_t);
 	ret = mod_psy_get_mel_filterbank(mod, fb);
 	if (ret < 0) {
-		comp_err(dev, "Failed Mel filterbank");
+		LOG_ERR_COMP(dev, "Failed Mel filterbank");
 		goto cleanup;
 	}
 
@@ -335,7 +335,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 		dct->ortho = true;
 		ret = mod_dct_initialize_16(mod, dct);
 		if (ret < 0) {
-			comp_err(dev, "Failed DCT init");
+			LOG_ERR_COMP(dev, "Failed DCT init");
 			goto cleanup;
 		}
 
@@ -344,7 +344,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 		if (state->lifter.cepstral_lifter > 0) {
 			ret = mfcc_get_cepstral_lifter(mod, &state->lifter);
 			if (ret < 0) {
-				comp_err(dev, "Failed cepstral lifter");
+				LOG_ERR_COMP(dev, "Failed cepstral lifter");
 				goto cleanup;
 			}
 		} else {
@@ -353,7 +353,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 
 		state->mel_only = false;
 	} else {
-		comp_info(dev, "num_ceps is 0, Mel log spectra output mode");
+		LOG_INF_COMP(dev, "num_ceps is 0, Mel log spectra output mode");
 		dct->num_in = config->num_mel_bins;
 		dct->num_out = 0;
 		dct->matrix = NULL;
@@ -388,7 +388,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	mel_log_32_space = (int)(fft->fft_buffer_size / sizeof(int32_t)) - fft->half_fft_size;
 
 	if (config->num_mel_bins > mel_log_32_space) {
-		comp_err(dev, "num_mel_bins %d exceeds mel_log_32 scratch space %d",
+		LOG_ERR_COMP(dev, "num_mel_bins %d exceeds mel_log_32 scratch space %d",
 			 config->num_mel_bins, mel_log_32_space);
 		ret = -EINVAL;
 		goto cleanup;
@@ -419,7 +419,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	sink_per_hop = fft->fft_hop_size * channels;
 
 	if (!config->compress_output && out_per_hop > sink_per_hop) {
-		comp_err(dev, "Output %d int32 per hop exceeds sink capacity %d (hop %d x ch %d)",
+		LOG_ERR_COMP(dev, "Output %d int32 per hop exceeds sink capacity %d (hop %d x ch %d)",
 			 out_per_hop, sink_per_hop, fft->fft_hop_size, channels);
 		ret = -EINVAL;
 		goto cleanup;
@@ -432,7 +432,7 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	state->out_stage_size = max_out_per_hop;
 	state->out_stage = mod_zalloc(mod, max_out_per_hop * sizeof(int32_t));
 	if (!state->out_stage) {
-		comp_err(dev, "Failed output staging buffer allocate");
+		LOG_ERR_COMP(dev, "Failed output staging buffer allocate");
 		ret = -ENOMEM;
 		goto cleanup;
 	}
@@ -454,12 +454,12 @@ int mfcc_setup(struct processing_module *mod, int max_frames, int sample_rate, i
 	if (config->enable_vad) {
 		ret = mfcc_vad_init(&cd->vad, config->num_mel_bins, sample_rate, mod);
 		if (ret < 0) {
-			comp_err(dev, "Failed VAD init");
+			LOG_ERR_COMP(dev, "Failed VAD init");
 			goto cleanup;
 		}
 	}
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return 0;
 
 cleanup:

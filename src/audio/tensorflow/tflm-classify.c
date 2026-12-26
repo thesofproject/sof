@@ -14,7 +14,7 @@
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
 #include <sof/math/numbers.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -56,7 +56,7 @@ __cold static int tflm_init(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -67,7 +67,7 @@ __cold static int tflm_init(struct processing_module *mod)
 	/* Handler for configuration data */
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "mod_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "mod_data_blob_handler_new() failed.");
 		ret = -ENOMEM;
 		goto fail;
 	}
@@ -75,7 +75,7 @@ __cold static int tflm_init(struct processing_module *mod)
 	/* Get configuration data and reset DRC state */
 	ret = comp_init_data_blob(cd->model_handler, bs, cfg->data);
 	if (ret < 0) {
-		comp_err(dev, "comp_init_data_blob() failed.");
+		LOG_ERR_COMP(dev, "comp_init_data_blob() failed.");
 		goto fail;
 	}
 
@@ -85,14 +85,14 @@ __cold static int tflm_init(struct processing_module *mod)
 	/* set default model for the moment*/
 	ret = TF_SetModel(&cd->tfc, NULL);
 	if (!ret) {
-		comp_err(dev, "failed to set model");
+		LOG_ERR_COMP(dev, "failed to set model");
 		goto fail;
 	}
 
 	/* initialise ops */
 	ret = TF_InitOps(&cd->tfc);
 	if (!ret) {
-		comp_err(dev, "failed to init ops");
+		LOG_ERR_COMP(dev, "failed to init ops");
 		goto fail;
 	}
 
@@ -127,11 +127,11 @@ __cold static int tflm_set_config(struct processing_module *mod, uint32_t param_
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	struct sof_ipc4_control_msg_payload *ctl = (struct sof_ipc4_control_msg_payload *)fragment;
 
-	comp_info(dev, "bytes control");
+	LOG_INF_COMP(dev, "bytes control");
 	ret = comp_data_blob_set(cd->model_handler, pos, data_offset_size, fragment,
 				 fragment_size);
 
@@ -185,7 +185,7 @@ static int tflm_process(struct processing_module *mod,
 	size_t buf_size;
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* Window size is TFLM_FEATURE_ELEM_COUNT and we increment
 	 * by TFLM_FEATURE_SIZE until buffer empty.
@@ -200,7 +200,7 @@ static int tflm_process(struct processing_module *mod,
 		cd->tfc.audio_data_size = TFLM_FEATURE_ELEM_COUNT;
 		ret = TF_ProcessClassify(&cd->tfc);
 		if (!ret) {
-			comp_err(dev, "classify failed %s.",
+			LOG_ERR_COMP(dev, "classify failed %s.",
 				 cd->tfc.error);
 			source_release_data(sources[0], 0);
 			return ret;
@@ -208,7 +208,7 @@ static int tflm_process(struct processing_module *mod,
 
 		/* debug - dump the output */
 		for (int i = 0; i < cd->tfc.categories; i++) {
-			comp_dbg(dev, "tf: predictions %1.3f %s",
+			LOG_DBG_COMP(dev, "tf: predictions %1.3f %s",
 				 cd->tfc.predictions[i], prediction[i]);
 		}
 
@@ -238,7 +238,6 @@ static const struct module_interface tflmcly_interface = {
 };
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(tflm_tr, SOF_UUID(tflmcly_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(tflmcly_interface, tflmcly_uuid, tflm_tr);
 SOF_MODULE_INIT(tflmcly, sys_comp_module_tflmcly_interface_init);
 

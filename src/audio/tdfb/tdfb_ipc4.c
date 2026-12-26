@@ -9,7 +9,7 @@
 
 #include <sof/audio/module_adapter/module/module_interface.h>
 #include <sof/audio/module_adapter/module/generic.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ipc/msg.h>
 #include <errno.h>
 #include <sof/audio/component.h>
@@ -68,7 +68,7 @@ static struct ipc_msg *tdfb_notification_init(struct processing_module *mod,
 	msg_payload->num_elems = 1;
 	msg_payload->chanv[0].channel = 0;
 
-	comp_dbg(dev, "instance_id = 0x%08x, module_id = 0x%08x",
+	LOG_DBG_COMP(dev, "instance_id = 0x%08x, module_id = 0x%08x",
 		 msg_module_data->instance_id, msg_module_data->module_id);
 	return msg;
 }
@@ -91,7 +91,7 @@ int tdfb_ipc_notification_init(struct processing_module *mod)
 	cd->msg = tdfb_notification_init(mod, SOF_IPC4_ENUM_CONTROL_PARAM_ID,
 					 SOF_TDFB_CTRL_INDEX_AZIMUTH_ESTIMATE);
 	if (!cd->msg) {
-		comp_err(mod->dev, "Failed to initialize control notification.");
+		LOG_ERR_COMP(mod->dev, "Failed to initialize control notification.");
 		return -EINVAL;
 	}
 
@@ -109,7 +109,7 @@ int tdfb_get_ipc_config(struct processing_module *mod,
 			uint32_t param_id, uint32_t *data_offset_size,
 			uint8_t *fragment, size_t fragment_size)
 {
-	comp_err(mod->dev, "Not supported, should not happen");
+	LOG_ERR_COMP(mod->dev, "Not supported, should not happen");
 	return -EINVAL;
 }
 
@@ -166,16 +166,16 @@ int tdfb_set_ipc_config(struct processing_module *mod, uint32_t param_id,
 
 	switch (param_id) {
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:
-		comp_dbg(mod->dev, "SOF_IPC4_SWITCH_CONTROL_PARAM_ID id = %d, num_elems = %d",
+		LOG_DBG_COMP(mod->dev, "SOF_IPC4_SWITCH_CONTROL_PARAM_ID id = %d, num_elems = %d",
 			 ctl->id, ctl->num_elems);
 		return tdfb_cmd_switch_set(ctl, cd);
 
 	case SOF_IPC4_ENUM_CONTROL_PARAM_ID:
-		comp_dbg(mod->dev, "SOF_IPC4_ENUM_CONTROL_PARAM_ID id = %d, num_elems = %d",
+		LOG_DBG_COMP(mod->dev, "SOF_IPC4_ENUM_CONTROL_PARAM_ID id = %d, num_elems = %d",
 			 ctl->id, ctl->num_elems);
 		return tdfb_cmd_enum_set(ctl, cd);
 	default:
-		comp_info(mod->dev, "binary");
+		LOG_INF_COMP(mod->dev, "binary");
 		return comp_data_blob_set(cd->model_handler, pos, data_offset_size,
 					  fragment, fragment_size);
 	}
@@ -188,12 +188,12 @@ int tdfb_params(struct processing_module *mod, struct sof_source *source,
 	struct comp_dev *dev = mod->dev;
 
 	if (mod->priv.cfg.nb_input_pins != SOF_TDFB_NUM_INPUT_PINS) {
-		comp_err(dev, "Illegal input pins count %d", mod->priv.cfg.nb_input_pins);
+		LOG_ERR_COMP(dev, "Illegal input pins count %d", mod->priv.cfg.nb_input_pins);
 		return -EINVAL;
 	}
 
 	if (mod->priv.cfg.nb_output_pins != SOF_TDFB_NUM_OUTPUT_PINS) {
-		comp_err(dev, "Illegal output pins count %d", mod->priv.cfg.nb_output_pins);
+		LOG_ERR_COMP(dev, "Illegal output pins count %d", mod->priv.cfg.nb_output_pins);
 		return -EINVAL;
 	}
 

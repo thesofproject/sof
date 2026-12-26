@@ -79,7 +79,7 @@ static void *webrtc_alloc_done(struct webrtc_aec_mem *mem, void *p, size_t size)
 	if (p)
 		mem->alloc_bytes += size;
 	else
-		comp_err(mem->mod->dev,
+		LOG_ERR_COMP(mem->mod->dev,
 			 "webrtc_aec: alloc of %zu bytes failed, %zu bytes allocated before",
 			 size, mem->alloc_bytes);
 	return p;
@@ -151,7 +151,7 @@ int webrtc_aec_arena_alloc(struct webrtc_aec_mem *mem, size_t size)
 	webrtc_aec_arena_free(mem);
 	arena->base = mod_alloc_align(mem->mod, size, WEBRTC_AEC_ARENA_ALIGN);
 	if (!arena->base) {
-		comp_err(mem->mod->dev, "webrtc_aec: failed to allocate %zu bytes AEC3 arena",
+		LOG_ERR_COMP(mem->mod->dev, "webrtc_aec: failed to allocate %zu bytes AEC3 arena",
 			 size);
 		return -ENOMEM;
 	}
@@ -162,7 +162,7 @@ int webrtc_aec_arena_alloc(struct webrtc_aec_mem *mem, size_t size)
 	arena->open = false;
 	ret = webrtc_arena_register(arena);
 	if (ret < 0) {
-		comp_err(mem->mod->dev, "webrtc_aec: more than %d AEC3 arenas",
+		LOG_ERR_COMP(mem->mod->dev, "webrtc_aec: more than %d AEC3 arenas",
 			 WEBRTC_AEC_ARENAS_MAX);
 		webrtc_aec_arena_free(mem);
 	}

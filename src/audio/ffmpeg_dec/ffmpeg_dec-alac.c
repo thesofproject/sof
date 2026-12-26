@@ -193,13 +193,13 @@ static int ffmpeg_dec_alac_skip_container(struct processing_module *mod,
 
 			source_drop_data(src, ALAC_CAF_DATA_HDR_SIZE);
 			cd->alac_parsing_caf = false;
-			comp_info(dev, "ALAC CAF data chunk reached (size %lld)",
+			LOG_INF_COMP(dev, "ALAC CAF data chunk reached (size %lld)",
 				  (long long)chunk_size);
 			return 0;
 		}
 
 		if (chunk_size < 0 || chunk_size > ALAC_CAF_MAX_CHUNK_SIZE) {
-			comp_err(dev, "invalid CAF chunk %.4s size %lld",
+			LOG_ERR_COMP(dev, "invalid CAF chunk %.4s size %lld",
 				 (const char *)chunk_hdr, (long long)chunk_size);
 			return -EINVAL;
 		}
@@ -237,7 +237,7 @@ static int ffmpeg_dec_alac_skip_container(struct processing_module *mod,
 					atom = cookie + cookie_len - ALAC_EXTRADATA_SIZE;
 
 				ffmpeg_dec_store_extradata(mod, atom, ALAC_EXTRADATA_SIZE);
-				comp_info(dev, "extracted 36-byte ALAC cookie from CAF kuki");
+				LOG_INF_COMP(dev, "extracted 36-byte ALAC cookie from CAF kuki");
 			}
 			source_drop_data(src, req);
 			continue;
@@ -278,7 +278,7 @@ static int ffmpeg_dec_alac_skip_container(struct processing_module *mod,
 	if (memcmp(cd->in_buf, "caff", 4) == 0) {
 		if (avail < ALAC_CAF_HDR_SIZE)
 			return -ENODATA;
-		comp_info(dev, "CAF header detected, parsing ALAC container chunks");
+		LOG_INF_COMP(dev, "CAF header detected, parsing ALAC container chunks");
 		source_drop_data(src, ALAC_CAF_HDR_SIZE);
 		cd->alac_parsing_caf = true;
 		return ffmpeg_dec_alac_skip_container(mod, src);
@@ -309,7 +309,7 @@ static int ffmpeg_dec_alac_skip_container(struct processing_module *mod,
 
 			if (!cd->extradata_size) {
 				ffmpeg_dec_store_extradata(mod, cd->in_buf, ALAC_EXTRADATA_SIZE);
-				comp_info(dev, "extracted inline 36-byte ALAC atom header");
+				LOG_INF_COMP(dev, "extracted inline 36-byte ALAC atom header");
 			}
 			source_drop_data(src, ALAC_EXTRADATA_SIZE);
 			return 0;
@@ -414,7 +414,7 @@ static void ffmpeg_dec_alac_prepare_extradata(struct processing_module *mod)
 
 	ffmpeg_dec_store_extradata(mod, atom, ALAC_EXTRADATA_SIZE);
 	ffmpeg_dec_alac_resize_pcm_buf(mod);
-	comp_info(mod->dev, "synthesized 36-byte ALAC extradata (frame_len=%u rate=%u ch=%u)",
+	LOG_INF_COMP(mod->dev, "synthesized 36-byte ALAC extradata (frame_len=%u rate=%u ch=%u)",
 		  frame_length, sample_rate, channels);
 }
 
@@ -437,7 +437,7 @@ static int ffmpeg_dec_alac_configure_avctx(struct processing_module *mod, void *
 	if (cookie_samples == 0 || cookie_samples > ALAC_MAX_FRAME_SAMPLES ||
 	    cookie_bits == 0 || cookie_bits > ALAC_MAX_BITS_PER_SAMPLE ||
 	    cookie_ch == 0 || cookie_ch > max_ch) {
-		comp_err(mod->dev, "unsupported ALAC cookie (samples=%u bits=%u ch=%u)",
+		LOG_ERR_COMP(mod->dev, "unsupported ALAC cookie (samples=%u bits=%u ch=%u)",
 			 cookie_samples, cookie_bits, cookie_ch);
 		return -EINVAL;
 	}

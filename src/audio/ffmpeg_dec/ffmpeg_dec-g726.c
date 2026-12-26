@@ -43,12 +43,12 @@ static int ffmpeg_dec_g726_validate_params(struct processing_module *mod,
 			  codec_params->ch_in : codec_params->ch_out;
 
 	if (codec_params->profile > 1) {
-		comp_err(mod->dev, "unsupported G.726 profile %u", codec_params->profile);
+		LOG_ERR_COMP(mod->dev, "unsupported G.726 profile %u", codec_params->profile);
 		return -EINVAL;
 	}
 
 	if (req_ch > 1) {
-		comp_err(mod->dev, "G.726 decoder only supports mono (got %u ch)", req_ch);
+		LOG_ERR_COMP(mod->dev, "G.726 decoder only supports mono (got %u ch)", req_ch);
 		return -EINVAL;
 	}
 
@@ -97,19 +97,19 @@ static int ffmpeg_dec_g726_configure_avctx(struct processing_module *mod, void *
 	int cs;
 
 	if (cd->req_profile > 1) {
-		comp_err(mod->dev, "unsupported G.726 profile %u", cd->req_profile);
+		LOG_ERR_COMP(mod->dev, "unsupported G.726 profile %u", cd->req_profile);
 		return -EINVAL;
 	}
 
 	if (cd->req_channels > 1) {
-		comp_err(mod->dev, "G.726 decoder only supports mono (got %u ch)",
+		LOG_ERR_COMP(mod->dev, "G.726 decoder only supports mono (got %u ch)",
 			 cd->req_channels);
 		return -EINVAL;
 	}
 
 	cs = ffmpeg_dec_g726_code_size(cd, rate);
 	if (cs < 0) {
-		comp_err(mod->dev, "unsupported G.726 bitrate %u at %u Hz",
+		LOG_ERR_COMP(mod->dev, "unsupported G.726 bitrate %u at %u Hz",
 			 cd->req_bit_rate, rate);
 		return cs;
 	}

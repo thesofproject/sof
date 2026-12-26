@@ -24,14 +24,14 @@ static int ffmpeg_enc_aac_validate_bitrate(struct comp_dev *dev, uint32_t bit_ra
 					   uint32_t sample_rate, uint32_t channels)
 {
 	if (channels < 1 || channels > 2) {
-		comp_err(dev, "unsupported AAC channel count %u", channels);
+		LOG_ERR_COMP(dev, "unsupported AAC channel count %u", channels);
 		return -EINVAL;
 	}
 	if (bit_rate == 0 ||
 	    bit_rate / channels < 4000 ||
 	    bit_rate / channels > 160000 ||
 	    (sample_rate && (uint64_t)bit_rate > (uint64_t)sample_rate * 6 * channels)) {
-		comp_err(dev, "unsupported AAC bit_rate %u for rate %u ch %u",
+		LOG_ERR_COMP(dev, "unsupported AAC bit_rate %u for rate %u ch %u",
 			 bit_rate, sample_rate, channels);
 		return -EINVAL;
 	}
@@ -47,7 +47,7 @@ static int ffmpeg_enc_aac_validate_params(struct processing_module *mod,
 
 	if (codec_params->rate_control != 0 &&
 	    codec_params->rate_control != SND_RATECONTROLMODE_CONSTANTBITRATE) {
-		comp_err(dev, "unsupported AAC rate_control mode 0x%x",
+		LOG_ERR_COMP(dev, "unsupported AAC rate_control mode 0x%x",
 			 codec_params->rate_control);
 		return -ENOTSUP;
 	}
@@ -56,19 +56,19 @@ static int ffmpeg_enc_aac_validate_params(struct processing_module *mod,
 	 */
 	if (codec_params->format != SND_AUDIOSTREAMFORMAT_UNDEFINED &&
 	    codec_params->format != SND_AUDIOSTREAMFORMAT_MP2ADTS) {
-		comp_err(dev, "unsupported AAC stream format 0x%x",
+		LOG_ERR_COMP(dev, "unsupported AAC stream format 0x%x",
 			 codec_params->format);
 		return -ENOTSUP;
 	}
 	if (codec_params->profile != 0 &&
 	    codec_params->profile != SND_AUDIOPROFILE_AAC) {
-		comp_err(dev, "unsupported AAC profile 0x%x",
+		LOG_ERR_COMP(dev, "unsupported AAC profile 0x%x",
 			 codec_params->profile);
 		return -ENOTSUP;
 	}
 	if (codec_params->ch_mode != 0 &&
 	    codec_params->ch_mode != SND_AUDIOMODE_AAC_LC) {
-		comp_err(dev, "unsupported AAC mode 0x%x",
+		LOG_ERR_COMP(dev, "unsupported AAC mode 0x%x",
 			 codec_params->ch_mode);
 		return -ENOTSUP;
 	}
@@ -104,7 +104,7 @@ static int ffmpeg_enc_aac_init(struct processing_module *mod, struct ffmpeg_enc_
 
 	ret = aac->aac_api.Init(&aac->aac_handle, VO_AUDIO_CodingAAC, &user_data);
 	if (ret != VO_ERR_NONE) {
-		comp_err(dev, "vo-aacenc Init failed %d", ret);
+		LOG_ERR_COMP(dev, "vo-aacenc Init failed %d", ret);
 		mod_free(mod, aac);
 		return -EIO;
 	}
@@ -144,7 +144,7 @@ static int ffmpeg_enc_aac_configure(struct processing_module *mod, struct ffmpeg
 	user_data.memData = &aac->aac_memop;
 	ret = aac->aac_api.Init(&aac->aac_handle, VO_AUDIO_CodingAAC, &user_data);
 	if (ret != VO_ERR_NONE) {
-		comp_err(dev, "vo-aacenc Init failed %d", ret);
+		LOG_ERR_COMP(dev, "vo-aacenc Init failed %d", ret);
 		return -EIO;
 	}
 
@@ -154,14 +154,14 @@ static int ffmpeg_enc_aac_configure(struct processing_module *mod, struct ffmpeg
 	params.adtsUsed = 1;
 	ret = aac->aac_api.SetParam(aac->aac_handle, VO_PID_AAC_ENCPARAM, &params);
 	if (ret != VO_ERR_NONE) {
-		comp_err(dev, "vo-aacenc SetParam failed %d", ret);
+		LOG_ERR_COMP(dev, "vo-aacenc SetParam failed %d", ret);
 		return -EINVAL;
 	}
 
 	e->nb = 1024;
 	aac->pcm_s16 = mod_alloc(mod, (size_t)e->nb * cd->out_channels * sizeof(int16_t));
 	if (!aac->pcm_s16) {
-		comp_err(dev, "ffmpeg_enc: AAC pcm_s16 alloc failed");
+		LOG_ERR_COMP(dev, "ffmpeg_enc: AAC pcm_s16 alloc failed");
 		return -ENOMEM;
 	}
 
@@ -190,7 +190,7 @@ static int ffmpeg_enc_aac_encode_frame(struct processing_module *mod, struct ffm
 	output.Length = sizeof(outbuf);
 	ret = aac->aac_api.GetOutputData(aac->aac_handle, &output, &output_info);
 	if (ret != VO_ERR_NONE) {
-		comp_err(dev, "vo-aacenc GetOutputData failed %d", ret);
+		LOG_ERR_COMP(dev, "vo-aacenc GetOutputData failed %d", ret);
 		return -EIO;
 	}
 

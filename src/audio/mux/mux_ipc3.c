@@ -11,7 +11,7 @@
 #include <sof/audio/component.h>
 #include <sof/audio/data_blob.h>
 #include <module/module/base.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <rtos/string_macro.h>
 #include <sof/lib/uuid.h>
 #include <sof/common.h>
@@ -25,12 +25,10 @@ LOG_MODULE_DECLARE(muxdemux, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(mux);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(mux_tr, SOF_UUID(mux_uuid), LOG_LEVEL_INFO);
 
 SOF_DEFINE_REG_UUID(demux);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(demux_tr, SOF_UUID(demux_uuid), LOG_LEVEL_INFO);
 
 static int mux_set_values(struct processing_module *mod)
 {
@@ -41,11 +39,11 @@ static int mux_set_values(struct processing_module *mod)
 	unsigned int i;
 	unsigned int j;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* check if number of streams configured doesn't exceed maximum */
 	if (cfg->num_streams > MUX_MAX_STREAMS) {
-		comp_err(dev, "configured number of streams (%u) exceeds maximum = "
+		LOG_ERR_COMP(dev, "configured number of streams (%u) exceeds maximum = "
 			    STRINGIFY(MUX_MAX_STREAMS), cfg->num_streams);
 		return -EINVAL;
 	}
@@ -55,7 +53,7 @@ static int mux_set_values(struct processing_module *mod)
 		for (j = i + 1; j < cfg->num_streams; j++) {
 			if (cfg->streams[i].pipeline_id ==
 				cfg->streams[j].pipeline_id) {
-				comp_err(dev, "multiple configured streams have same pipeline ID = %u",
+				LOG_ERR_COMP(dev, "multiple configured streams have same pipeline ID = %u",
 					 cfg->streams[i].pipeline_id);
 				return -EINVAL;
 			}
@@ -65,7 +63,7 @@ static int mux_set_values(struct processing_module *mod)
 	for (i = 0; i < cfg->num_streams; i++) {
 		for (j = 0 ; j < CONFIG_PLATFORM_MAX_CHANNELS; j++) {
 			if (popcount(cfg->streams[i].mask[j]) > 1) {
-				comp_err(dev, "mux component is not able to mix channels");
+				LOG_ERR_COMP(dev, "mux component is not able to mix channels");
 				return -EINVAL;
 			}
 			/* at most one bit set, so a non-zero mask is one route */
@@ -76,13 +74,13 @@ static int mux_set_values(struct processing_module *mod)
 
 	if (cd->comp_type == SOF_COMP_MUX) {
 		if (mux_mix_check(cfg)) {
-			comp_err(dev, "mux component is not able to mix channels");
+			LOG_ERR_COMP(dev, "mux component is not able to mix channels");
 			return -EINVAL;
 		}
 
 		/* all mux routes go to the single lookup[0] table */
 		if (routes > CONFIG_PLATFORM_MAX_CHANNELS) {
-			comp_err(dev, "%u routes exceed maximum = "
+			LOG_ERR_COMP(dev, "%u routes exceed maximum = "
 				 STRINGIFY(CONFIG_PLATFORM_MAX_CHANNELS), routes);
 			return -EINVAL;
 		}
@@ -119,7 +117,7 @@ int mux_params(struct processing_module *mod)
 
 	config = comp_get_data_blob(cd->model_handler, &blob_size, NULL);
 	if (blob_size > MUX_BLOB_MAX_SIZE) {
-		comp_err(mod->dev, "illegal blob size %zu", blob_size);
+		LOG_ERR_COMP(mod->dev, "illegal blob size %zu", blob_size);
 		return -EINVAL;
 	}
 

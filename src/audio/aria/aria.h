@@ -18,7 +18,7 @@
 #include <sof/compiler_attributes.h>
 #include <rtos/bit.h>
 #include <sof/common.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/stream.h>
 #include <ipc4/module.h>
 #include <sof/audio/module_adapter/module/generic.h>

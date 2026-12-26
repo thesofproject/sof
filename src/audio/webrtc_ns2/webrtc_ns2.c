@@ -103,7 +103,7 @@ __cold static int webrtc_ns2_init(struct processing_module *mod)
 	int ret;
 
 	assert_can_be_cold();
-	comp_info(dev, "webrtc_ns2: init");
+	LOG_INF_COMP(dev, "webrtc_ns2: init");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -117,13 +117,13 @@ __cold static int webrtc_ns2_init(struct processing_module *mod)
 	cd->vad_threshold = 0.5f;
 #endif
 
-	comp_info(dev, "webrtc_ns2: backend '%s' vad_threshold=%.2f",
+	LOG_INF_COMP(dev, "webrtc_ns2: backend '%s' vad_threshold=%.2f",
 		  cd->backend->name, (double)cd->vad_threshold);
 
 	if (cd->backend->init) {
 		ret = cd->backend->init(mod);
 		if (ret) {
-			comp_err(dev, "webrtc_ns2: backend init failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_ns2: backend init failed %d", ret);
 			mod_free(mod, cd);
 			return ret;
 		}
@@ -143,7 +143,7 @@ __cold static int webrtc_ns2_prepare(struct processing_module *mod,
 	assert_can_be_cold();
 
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "webrtc_ns2: need exactly 1 source and 1 sink");
+		LOG_ERR_COMP(dev, "webrtc_ns2: need exactly 1 source and 1 sink");
 		return -EINVAL;
 	}
 
@@ -154,26 +154,26 @@ __cold static int webrtc_ns2_prepare(struct processing_module *mod,
 
 	if (cd->channels != sink_get_channels(sinks[0]) ||
 	    rate != sink_get_rate(sinks[0])) {
-		comp_err(dev, "webrtc_ns2: source/sink mismatch");
+		LOG_ERR_COMP(dev, "webrtc_ns2: source/sink mismatch");
 		return -EINVAL;
 	}
 
 	/* RNNoise is hard-wired to 48 kHz. */
 	if (rate != WEBRTC_NS2_SAMPLE_RATE) {
-		comp_err(dev, "webrtc_ns2: rate %d != required %d Hz; "
+		LOG_ERR_COMP(dev, "webrtc_ns2: rate %d != required %d Hz; "
 			 "add an ASRC upstream", rate, WEBRTC_NS2_SAMPLE_RATE);
 		return -EINVAL;
 	}
 
 	if (cd->channels > WEBRTC_NS2_CHANNELS_MAX) {
-		comp_err(dev, "webrtc_ns2: %d channels exceeds max %d",
+		LOG_ERR_COMP(dev, "webrtc_ns2: %d channels exceeds max %d",
 			 cd->channels, WEBRTC_NS2_CHANNELS_MAX);
 		return -EINVAL;
 	}
 
 	if ((in_fmt != SOF_IPC_FRAME_S16_LE && in_fmt != SOF_IPC_FRAME_S32_LE) ||
 	    (out_fmt != SOF_IPC_FRAME_S16_LE && out_fmt != SOF_IPC_FRAME_S32_LE)) {
-		comp_err(dev, "webrtc_ns2: unsupported format in=%d out=%d",
+		LOG_ERR_COMP(dev, "webrtc_ns2: unsupported format in=%d out=%d",
 			 in_fmt, out_fmt);
 		return -EINVAL;
 	}
@@ -181,14 +181,14 @@ __cold static int webrtc_ns2_prepare(struct processing_module *mod,
 	cd->in_s32 = (in_fmt == SOF_IPC_FRAME_S32_LE);
 	cd->out_s32 = (out_fmt == SOF_IPC_FRAME_S32_LE);
 
-	comp_info(dev, "webrtc_ns2: rate=%d ch=%d %s->%s frame=%d",
+	LOG_INF_COMP(dev, "webrtc_ns2: rate=%d ch=%d %s->%s frame=%d",
 		  rate, cd->channels, cd->in_s32 ? "S32" : "S16",
 		  cd->out_s32 ? "S32" : "S16", WEBRTC_NS2_FRAME_SAMPLES);
 
 	if (cd->backend->configure) {
 		ret = cd->backend->configure(mod, cd->channels);
 		if (ret) {
-			comp_err(dev, "webrtc_ns2: backend configure failed %d", ret);
+			LOG_ERR_COMP(dev, "webrtc_ns2: backend configure failed %d", ret);
 			return ret;
 		}
 	}
@@ -301,7 +301,7 @@ static int webrtc_ns2_process(struct processing_module *mod,
 				 * consumer is wired; legacy notifier_event() is
 				 * deprecated for userspace LLEXTs.
 				 */
-				comp_dbg(mod->dev, "webrtc_ns2: vad=%d", vad);
+				LOG_DBG_COMP(mod->dev, "webrtc_ns2: vad=%d", vad);
 				cd->last_vad = vad;
 			}
 		}
@@ -362,7 +362,7 @@ static int webrtc_ns2_reset(struct processing_module *mod)
 	struct webrtc_ns2_comp_data *cd = module_get_private_data(mod);
 	int c;
 
-	comp_dbg(mod->dev, "webrtc_ns2: reset");
+	LOG_DBG_COMP(mod->dev, "webrtc_ns2: reset");
 	cd->buffered_in_frames = 0;
 	for (c = 0; c < cd->channels; c++)
 		memset(cd->out_fifo[c], 0, sizeof(float) * WEBRTC_NS2_FRAME_SAMPLES);
@@ -380,7 +380,7 @@ __cold static int webrtc_ns2_free(struct processing_module *mod)
 	struct webrtc_ns2_comp_data *cd = module_get_private_data(mod);
 
 	assert_can_be_cold();
-	comp_dbg(mod->dev, "webrtc_ns2: free");
+	LOG_DBG_COMP(mod->dev, "webrtc_ns2: free");
 
 	if (cd->backend->free)
 		cd->backend->free(mod);
@@ -411,7 +411,6 @@ SOF_LLEXT_BUILDINFO;
 
 #else
 
-DECLARE_TR_CTX(webrtc_ns2_tr, SOF_UUID(webrtc_ns2_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(webrtc_ns2_interface, webrtc_ns2_uuid, webrtc_ns2_tr);
 SOF_MODULE_INIT(webrtc_ns2, sys_comp_module_webrtc_ns2_interface_init);
 
