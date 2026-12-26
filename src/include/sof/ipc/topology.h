@@ -17,7 +17,7 @@
 #include <rtos/task.h>
 #include <rtos/sof.h>
 #include <rtos/spinlock.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ipc/common.h>
 #include <stdbool.h>
 #include <stdint.h>

@@ -107,7 +107,7 @@ static enum task_state pipeline_task_cmd(struct pipeline *p,
 
 	err = pipeline_trigger_run(p, host, cmd);
 	if (err < 0) {
-		pipe_err(p, "failed to trigger components: %d", err);
+		LOG_ERR_PIPE(p, "failed to trigger components: %d", err);
 		reply->error = err;
 		err = SOF_TASK_STATE_COMPLETED;
 	} else {
@@ -178,7 +178,7 @@ static enum task_state ipc3_pipeline_task(void *arg)
 	struct pipeline *p = arg;
 	int err;
 
-	pipe_dbg(p, "entry");
+	LOG_DBG_PIPE(p, "entry");
 
 	/* are we in xrun ? */
 	if (p->xrun_bytes) {
@@ -237,14 +237,14 @@ static enum task_state ipc3_pipeline_task(void *arg)
 		/* try to recover */
 		err = pipeline_xrun_recover(p);
 		if (err < 0) {
-			pipe_err(p, "xrun recovery failed! pipeline is stopped.");
+			LOG_ERR_PIPE(p, "xrun recovery failed! pipeline is stopped.");
 			telemetry_notify_pipeline_change();
 			/* failed - host will stop this pipeline */
 			return SOF_TASK_STATE_COMPLETED;
 		}
 	}
 
-	pipe_dbg(p, "sched");
+	LOG_DBG_PIPE(p, "sched");
 
 	return SOF_TASK_STATE_RESCHEDULE;
 }
@@ -307,7 +307,7 @@ static enum task_state ipc4_pipeline_copy_task(void *arg)
 	struct pipeline *p = arg;
 	int err;
 
-	pipe_dbg(p, "entry");
+	LOG_DBG_PIPE(p, "entry");
 
 	/* are we in xrun ? */
 	if (p->xrun_bytes) {
@@ -330,14 +330,14 @@ static enum task_state ipc4_pipeline_copy_task(void *arg)
 		/* try to recover */
 		err = pipeline_xrun_recover(p);
 		if (err < 0) {
-			pipe_err(p, "xrun recovery failed! pipeline is stopped.");
+			LOG_ERR_PIPE(p, "xrun recovery failed! pipeline is stopped.");
 			telemetry_notify_pipeline_change();
 			/* failed - host will stop this pipeline */
 			return SOF_TASK_STATE_COMPLETED;
 		}
 	}
 
-	pipe_dbg(p, "sched");
+	LOG_DBG_PIPE(p, "sched");
 
 	return SOF_TASK_STATE_RESCHEDULE;
 }
@@ -450,7 +450,7 @@ void pipeline_schedule_triggered(struct pipeline_walk_context *ctx,
 				ppl_data->start = NULL;
 #ifdef CONFIG_IPC_MAJOR_4
 				if (schedule_task(p->trigger_task, 0, 0) < 0)
-					pipe_err(p, "failed to schedule trigger task");
+					LOG_ERR_PIPE(p, "failed to schedule trigger task");
 #endif
 			} else {
 				pipeline_schedule_cancel(p);
@@ -475,7 +475,7 @@ void pipeline_schedule_triggered(struct pipeline_walk_context *ctx,
 				ppl_data->start = NULL;
 #ifdef CONFIG_IPC_MAJOR_4
 				if (schedule_task(p->trigger_task, 0, 0) < 0)
-					pipe_err(p, "failed to schedule trigger task");
+					LOG_ERR_PIPE(p, "failed to schedule trigger task");
 #endif
 			} else {
 				p->status = COMP_STATE_ACTIVE;
@@ -511,7 +511,7 @@ int pipeline_comp_ll_task_init(struct pipeline *p)
 	if (!p->trigger_task) {
 		p->trigger_task = ipc4_pipeline_trigger_task_init(p, type);
 		if (!p->trigger_task) {
-			pipe_err(p, "trigger task init failed");
+			LOG_ERR_PIPE(p, "trigger task init failed");
 			return -ENOMEM;
 		}
 	}
@@ -521,7 +521,7 @@ int pipeline_comp_ll_task_init(struct pipeline *p)
 	if (!p->pipe_task) {
 		p->pipe_task = pipeline_task_init(p, type);
 		if (!p->pipe_task) {
-			pipe_err(p, "task init failed");
+			LOG_ERR_PIPE(p, "task init failed");
 			return -ENOMEM;
 		}
 	}
@@ -599,7 +599,7 @@ int pipeline_comp_dp_task_init(const struct scheduler_dp_module *dpm,
 
 		if (stack_bytes > 0) {
 			stack_size = MAX(stack_bytes, CONFIG_ZEPHYR_DP_SCHEDULER_MIN_STACK_SIZE);
-			comp_info(comp, "stack size set to %zu, %u requested, min allowed %zu",
+			LOG_INF_COMP(comp, "stack size set to %zu, %u requested, min allowed %zu",
 				  stack_size, stack_bytes,
 				  CONFIG_ZEPHYR_DP_SCHEDULER_MIN_STACK_SIZE);
 		}

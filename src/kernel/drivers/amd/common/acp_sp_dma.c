@@ -22,7 +22,7 @@
 #include <sof/schedule/schedule.h>
 #include <rtos/spinlock.h>
 #include <sof/math/numbers.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <user/trace.h>
 #include <errno.h>
@@ -35,7 +35,6 @@
 
 SOF_DEFINE_REG_UUID(acp_sp_common);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(acp_sp_tr, SOF_UUID(acp_sp_common_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_REGISTER(acp_sp_dma, CONFIG_SOF_LOG_LEVEL);
 
 /* allocate next free DMA channel */
@@ -48,13 +47,13 @@ static struct dma_chan_data *acp_dai_sp_dma_channel_get(struct dma *dma,
 	key = k_spin_lock(&dma->lock);
 	if (req_chan >= dma->plat_data.channels) {
 		k_spin_unlock(&dma->lock, key);
-		tr_err(&acp_sp_tr, "Channel %d not in range", req_chan);
+		LOG_ERR("Channel %d not in range", req_chan);
 		return NULL;
 	}
 	channel = &dma->chan[req_chan];
 	if (channel->status != COMP_STATE_INIT) {
 		k_spin_unlock(&dma->lock, key);
-		tr_err(&acp_sp_tr, "channel already in use %d", req_chan);
+		LOG_ERR("channel already in use %d", req_chan);
 		return NULL;
 	}
 	atomic_add(&dma->num_channels_busy, 1);
@@ -112,14 +111,14 @@ static int acp_dai_sp_dma_probe(struct dma *dma)
 	int channel;
 
 	if (dma->chan) {
-		tr_err(&acp_sp_tr, "Repeated probe");
+		LOG_ERR("Repeated probe");
 		return -EEXIST;
 	}
 	dma->chan = rzalloc(SOF_MEM_FLAG_KERNEL,
 			    dma->plat_data.channels *
 			    sizeof(struct dma_chan_data));
 	if (!dma->chan) {
-		tr_err(&acp_sp_tr, "Probe failure,unable to allocate channel descriptors");
+		LOG_ERR("Probe failure,unable to allocate channel descriptors");
 		return -ENOMEM;
 	}
 	for (channel = 0; channel < dma->plat_data.channels; channel++) {
@@ -134,7 +133,7 @@ static int acp_dai_sp_dma_probe(struct dma *dma)
 static int acp_dai_sp_dma_remove(struct dma *dma)
 {
 	if (!dma->chan) {
-		tr_err(&acp_sp_tr, "remove called without probe,it's a no-op");
+		LOG_ERR("remove called without probe,it's a no-op");
 		return 0;
 	}
 

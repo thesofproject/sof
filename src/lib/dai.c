@@ -9,7 +9,7 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/uuid.h>
 #include <rtos/spinlock.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <ipc/dai.h>
 #include <user/trace.h>
@@ -22,7 +22,6 @@ LOG_MODULE_REGISTER(dai, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(dai_lib);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(dai_tr, SOF_UUID(dai_lib_uuid), LOG_LEVEL_INFO);
 
 /* The DAI device lookup and the DAI getters, which run in kernel mode, are in
  * src/kernel/lib/dai-kernel.c
@@ -44,7 +43,7 @@ __cold static struct dai_group_list *dai_group_list_get(int core_id)
 		group_list = rzalloc(SOF_MEM_FLAG_USER,
 				     sizeof(*group_list));
 		if (!group_list) {
-			tr_err(&dai_tr, "dai_group_list_get(): failed to allocate group_list for core %d",
+			LOG_ERR("dai_group_list_get(): failed to allocate group_list for core %d",
 			       core_id);
 			return NULL;
 		}
@@ -67,7 +66,7 @@ __cold static struct dai_group *dai_group_find(uint32_t group_id)
 
 	group_list = dai_group_list_get(cpu_get_id());
 	if (!group_list) {
-		tr_err(&dai_tr, "dai_group_find(): failed to get group_list for core %d",
+		LOG_ERR("dai_group_find(): failed to get group_list for core %d",
 		       cpu_get_id());
 		return NULL;
 	}
@@ -93,7 +92,7 @@ __cold static struct dai_group *dai_group_alloc(void)
 
 	assert_can_be_cold();
 	if (!group_list) {
-		tr_err(&dai_tr, "dai_group_alloc(): failed to get group_list for core %d",
+		LOG_ERR("dai_group_alloc(): failed to get group_list for core %d",
 		       cpu_get_id());
 		return NULL;
 	}
@@ -102,7 +101,7 @@ __cold static struct dai_group *dai_group_alloc(void)
 	group = rzalloc(SOF_MEM_FLAG_USER,
 			sizeof(*group));
 	if (!group) {
-		tr_err(&dai_tr, "dai_group_alloc(): failed to allocate dai group");
+		LOG_ERR("dai_group_alloc(): failed to allocate dai group");
 		return NULL;
 	}
 
@@ -119,7 +118,7 @@ __cold struct dai_group *dai_group_get(uint32_t group_id, uint32_t flags)
 	assert_can_be_cold();
 
 	if (!group_id) {
-		tr_err(&dai_tr, "dai_group_get(): invalid group_id %u",
+		LOG_ERR("dai_group_get(): invalid group_id %u",
 		       group_id);
 		return NULL;
 	}
@@ -142,7 +141,7 @@ __cold struct dai_group *dai_group_get(uint32_t group_id, uint32_t flags)
 
 		group->num_dais++;
 	} else {
-		tr_err(&dai_tr, "dai_group_get(): failed to get group_id %u",
+		LOG_ERR("dai_group_get(): failed to get group_id %u",
 		       group_id);
 	}
 

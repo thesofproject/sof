@@ -179,7 +179,7 @@ void amd_irq_handler(void *arg)
 				ipc_schedule_process(ipc);
 			}
 		} else {
-			tr_err(&ipc_tr, "IPC:interrupt without setting flags host status 0x%x", sof_ipc_host_status());
+			LOG_ERR("IPC:interrupt without setting flags host status 0x%x", sof_ipc_host_status());
 			io_reg_write((PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0), 0);
 		}
 	}

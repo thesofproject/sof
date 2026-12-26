@@ -118,7 +118,7 @@ int dai_config_dma_channel(struct dai_data *dd, struct comp_dev *dev, const void
 		break;
 	default:
 		/* other types of DAIs not handled for now */
-		comp_err(dev, "Unknown dai type %d",
+		LOG_ERR_COMP(dev, "Unknown dai type %d",
 			 config->type);
 		channel = SOF_DMA_CHAN_INVALID;
 		break;
@@ -133,24 +133,24 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 	struct sof_ipc_dai_config *config = ipc_from_dai_config(dd->dai_spec_config);
 
 	if (!config) {
-		comp_err(dev, "no config set for dai %d type %d",
+		LOG_ERR_COMP(dev, "no config set for dai %d type %d",
 			 dai->dai_index, dai->type);
 		return -EINVAL;
 	}
 
-	comp_info(dev, "dai_data_config() dai type = %d index = %d dd %p",
+	LOG_INF_COMP(dev, "dai_data_config() dai type = %d index = %d dd %p",
 		  dai->type, dai->dai_index, dd);
 
 	/* cannot configure DAI while active */
 	if (dev->state == COMP_STATE_ACTIVE) {
-		comp_info(dev, "Component is in active state.");
+		LOG_INF_COMP(dev, "Component is in active state.");
 		return 0;
 	}
 
 	/* validate direction */
 	if (dai->direction != SOF_IPC_STREAM_PLAYBACK &&
 	    dai->direction != SOF_IPC_STREAM_CAPTURE) {
-		comp_err(dev, "no direction set for dai %d type %d",
+		LOG_ERR_COMP(dev, "no direction set for dai %d type %d",
 			 dai->dai_index, dai->type);
 		return -EINVAL;
 	}
@@ -163,7 +163,7 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 	case SOF_DAI_INTEL_DMIC:
 		/* Depth is passed by DMIC driver that retrieves it from blob */
 		dd->config.burst_elems = dai_get_fifo_depth(dd->dai, dai->direction);
-		comp_info(dev, "dai_data_config() burst_elems = %d", dd->config.burst_elems);
+		LOG_INF_COMP(dev, "dai_data_config() burst_elems = %d", dd->config.burst_elems);
 		break;
 	case SOF_DAI_INTEL_HDA:
 		break;
@@ -294,7 +294,7 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 		break;
 	default:
 		/* other types of DAIs not handled for now */
-		comp_warn(dev, "Unknown dai type %d",
+		LOG_WRN_COMP(dev, "Unknown dai type %d",
 			  config->type);
 		break;
 	}
@@ -314,7 +314,7 @@ int ipc_comp_dai_config(struct ipc *ipc, struct ipc_config_dai *common_config,
 	int ret = -ENODEV;
 	int i;
 
-	tr_info(&ipc_tr, "dai type = %d index = %d",
+	LOG_INF("dai type = %d index = %d",
 		config->type, config->dai_index);
 
 	/* for each component */
@@ -340,7 +340,7 @@ int ipc_comp_dai_config(struct ipc *ipc, struct ipc_config_dai *common_config,
 	}
 
 	if (ret < 0) {
-		tr_err(&ipc_tr, "comp_dai_config() failed");
+		LOG_ERR("comp_dai_config() failed");
 		return ret;
 	}
 
@@ -380,7 +380,7 @@ void dai_dma_release(struct dai_data *dd, struct comp_dev *dev)
 {
 	/* cannot configure DAI while active */
 	if (dev->state == COMP_STATE_ACTIVE) {
-		comp_info(dev, "Component is in active state. Ignore resetting");
+		LOG_INF_COMP(dev, "Component is in active state. Ignore resetting");
 		return;
 	}
 
@@ -424,12 +424,12 @@ int dai_config(struct dai_data *dd, struct comp_dev *dev, struct ipc_config_dai 
 	    dd->ipc_config.type != config->type)
 		return 0;
 
-	comp_info(dev, "dai type = %d index = %d dd %p",
+	LOG_INF_COMP(dev, "dai type = %d index = %d dd %p",
 		  config->type, config->dai_index, dd);
 
 	/* cannot configure DAI while active */
 	if (dev->state == COMP_STATE_ACTIVE) {
-		comp_info(dev, "Component is in active state. Ignore config");
+		LOG_INF_COMP(dev, "Component is in active state. Ignore config");
 		return 0;
 	}
 
@@ -443,13 +443,13 @@ int dai_config(struct dai_data *dd, struct comp_dev *dev, struct ipc_config_dai 
 
 #ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 		if (dd->chan_index >= 0) {
-			comp_info(dev, "Configured. dma channel index %d, ignore...",
+			LOG_INF_COMP(dev, "Configured. dma channel index %d, ignore...",
 				  dd->chan_index);
 			return 0;
 		}
 #else
 		if (dd->chan) {
-			comp_info(dev, "Configured. dma channel index %d, ignore...",
+			LOG_INF_COMP(dev, "Configured. dma channel index %d, ignore...",
 				  dd->chan->index);
 			return 0;
 		}
@@ -508,7 +508,7 @@ int dai_config(struct dai_data *dd, struct comp_dev *dev, struct ipc_config_dai 
 		dd->dai_spec_config = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
 					      sizeof(struct sof_ipc_dai_config));
 		if (!dd->dai_spec_config) {
-			comp_err(dev, "No memory");
+			LOG_ERR_COMP(dev, "No memory");
 			return -ENOMEM;
 		}
 	}

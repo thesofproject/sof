@@ -22,7 +22,7 @@
 #include <sof/schedule/schedule.h>
 #include <rtos/spinlock.h>
 #include <sof/math/numbers.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <user/trace.h>
 #include <errno.h>
@@ -35,7 +35,6 @@
 
 SOF_DEFINE_REG_UUID(acp_dmic_dma);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(acp_dmic_dma_rmb_tr, SOF_UUID(acp_dmic_dma_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_REGISTER(acp_rmb_dmic_dma, CONFIG_SOF_LOG_LEVEL);
 
 uint32_t dmic_rngbuff_size;
@@ -87,7 +86,7 @@ int acp_dmic_dma_start(struct dma_chan_data *channel)
 				/* safe check in case we've got preempted after read */
 				if ((uint32_t)pdm_dma_enable.bits.pdm_dma_en_status)
 					return 0;
-				tr_err(&acp_dmic_dma_rmb_tr, "timed out for dma start");
+				LOG_ERR("timed out for dma start");
 				return -ETIME;
 			}
 			pdm_dma_enable = (acp_wov_pdm_dma_enable_t)
@@ -127,7 +126,7 @@ int acp_dmic_dma_stop(struct dma_chan_data *channel)
 			/* safe check in case we've got preempted after read */
 			if ((uint32_t)pdm_dma_enable.bits.pdm_dma_en_status)
 				return 0;
-			tr_err(&acp_dmic_dma_rmb_tr, "timed out for dma stop");
+			LOG_ERR("timed out for dma stop");
 			return -ETIME;
 		}
 		pdm_dma_enable = (acp_wov_pdm_dma_enable_t)
@@ -189,15 +188,15 @@ int acp_dmic_dma_set_config(struct dma_chan_data *channel,
 
 		break;
 	default:
-		tr_err(&acp_dmic_dma_rmb_tr, "unsupported config direction");
+		LOG_ERR("unsupported config direction");
 		return -EINVAL;
 	}
 	if (!config->cyclic) {
-		tr_err(&acp_dmic_dma_rmb_tr, "cyclic configurations only supported!");
+		LOG_ERR("cyclic configurations only supported!");
 		return -EINVAL;
 	}
 	if (config->scatter) {
-		tr_err(&acp_dmic_dma_rmb_tr, "scatter enabled, not supported for now!");
+		LOG_ERR("scatter enabled, not supported for now!");
 		return -EINVAL;
 	}
 	return 0;

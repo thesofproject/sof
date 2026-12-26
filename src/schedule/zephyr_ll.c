@@ -23,7 +23,6 @@ LOG_MODULE_REGISTER(ll_schedule, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(zll_sched);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(ll_tr, SOF_UUID(zll_sched_uuid), LOG_LEVEL_INFO);
 
 /* The scheduler syscalls and access grants, which run in kernel mode, are in
  * src/kernel/schedule/zephyr_ll-kernel.c
@@ -101,7 +100,7 @@ static void zephyr_ll_task_done(struct zephyr_ll *sch,
 	list_item_del(&task->list);
 
 	if (!sch->n_tasks) {
-		tr_info(&ll_tr, "task count underrun!");
+		LOG_INF("task count underrun!");
 		k_panic();
 	}
 
@@ -114,8 +113,8 @@ static void zephyr_ll_task_done(struct zephyr_ll *sch,
 		 */
 		k_sem_give(pdata->sem_p);
 
-	tr_info(&ll_tr, "task complete %p %pU", task, task->uid);
-	tr_info(&ll_tr, "num_tasks %d total_num_tasks %ld",
+	LOG_INF("task complete %p %pU", task, task->uid);
+	LOG_INF("num_tasks %d total_num_tasks %ld",
 		sch->n_tasks, atomic_get(&sch->ll_domain->total_num_tasks));
 
 	/*
@@ -216,7 +215,7 @@ static void zephyr_ll_run(void *data)
 	struct list_item *list, *tmp, task_head = LIST_INIT(task_head);
 	uint32_t flags;
 
-	tr_dbg(&ll_tr, "entry");
+	LOG_DBG("entry");
 
 	zephyr_ll_lock(sch, &flags);
 
@@ -265,7 +264,7 @@ static void zephyr_ll_run(void *data)
 		state = do_task_run(task);
 		if (state != SOF_TASK_STATE_COMPLETED &&
 		    state != SOF_TASK_STATE_RESCHEDULE) {
-			tr_err(&ll_tr,
+			LOG_ERR(
 			       "invalid return state %u",
 			       state);
 			state = SOF_TASK_STATE_RESCHEDULE;
@@ -336,7 +335,7 @@ static int zephyr_ll_task_schedule_common(struct zephyr_ll *sch, struct task *ta
 
 	zephyr_ll_assert_core(sch);
 
-	tr_info(&ll_tr, "task add %p %pU priority %d flags 0x%x", task, task->uid,
+	LOG_INF("task add %p %pU priority %d flags 0x%x", task, task->uid,
 		task->priority, task->flags);
 
 	zephyr_ll_lock(sch, &flags);
@@ -367,7 +366,7 @@ static int zephyr_ll_task_schedule_common(struct zephyr_ll *sch, struct task *ta
 			 * Remove after verification
 			 */
 			zephyr_ll_unlock(sch, &flags);
-			tr_warn(&ll_tr, "task %p (%pU) already scheduled",
+			LOG_WRN("task %p (%pU) already scheduled",
 				task, task->uid);
 			return 0;
 		}
@@ -394,7 +393,7 @@ static int zephyr_ll_task_schedule_common(struct zephyr_ll *sch, struct task *ta
 
 	ret = domain_register(sch->ll_domain, task, &schedule_ll_callback, sch);
 	if (ret < 0)
-		tr_err(&ll_tr, "cannot register domain %d", ret);
+		LOG_ERR("cannot register domain %d", ret);
 
 	return 0;
 }
@@ -438,7 +437,7 @@ int zephyr_ll_task_free(void *data, struct task *task)
 
 #ifndef CONFIG_SOF_USERSPACE_LL
 	if (k_is_in_isr()) {
-		tr_err(&ll_tr, "cannot free tasks from interrupt context!");
+		LOG_ERR("cannot free tasks from interrupt context!");
 		return -EDEADLK;
 	}
 #endif
@@ -598,7 +597,7 @@ int zephyr_ll_task_init(struct task *task,
 	int alloc_flags = SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT;
 	int ret;
 
-	tr_dbg(&ll_tr, "ll-scheduler task %p init", data);
+	LOG_DBG("ll-scheduler task %p init", data);
 
 	if (task->priv_data)
 		return -EEXIST;
@@ -626,7 +625,7 @@ int zephyr_ll_task_init(struct task *task,
 #endif
 		pdata = sof_heap_alloc(heap, alloc_flags, sizeof(*pdata), 0);
 	if (!pdata) {
-		tr_err(&ll_tr, "alloc failed");
+		LOG_ERR("alloc failed");
 		return -ENOMEM;
 	}
 

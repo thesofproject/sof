@@ -248,7 +248,6 @@ int src_process(struct processing_module *mod,
 
 int src_free(struct processing_module *mod);
 int src_reset(struct processing_module *mod);
-extern struct tr_ctx src_tr;
 
 #ifdef CONFIG_IPC_MAJOR_4
 #define SRC_UUID src4_uuid

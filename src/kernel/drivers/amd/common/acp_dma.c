@@ -26,7 +26,6 @@
 
 SOF_DEFINE_REG_UUID(acpdma);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(acpdma_tr, SOF_UUID(acpdma_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_REGISTER(acp_dma, CONFIG_SOF_LOG_LEVEL);
 #define PROBE_UPDATE_POS_MASK	0x80000000
 #define PROBE_BUFFER_WATERMARK	(16 * 1024)
@@ -61,13 +60,13 @@ static struct dma_chan_data *acp_dma_channel_get(struct dma *dma,
 	key = k_spin_lock(&dma->lock);
 	if (req_chan >= dma->plat_data.channels) {
 		k_spin_unlock(&dma->lock, key);
-		tr_err(&acpdma_tr, "DMA: Channel %d not in range", req_chan);
+		LOG_ERR("DMA: Channel %d not in range", req_chan);
 		return NULL;
 	}
 	channel = &dma->chan[req_chan];
 	if (channel->status != COMP_STATE_INIT) {
 		k_spin_unlock(&dma->lock, key);
-		tr_err(&acpdma_tr, "DMA: channel already in use %d", req_chan);
+		LOG_ERR("DMA: channel already in use %d", req_chan);
 		return NULL;
 	}
 	atomic_add(&dma->num_channels_busy, 1);
@@ -198,14 +197,14 @@ static int acp_dma_start(struct dma_chan_data *channel)
 			return 0;
 	} while (sof_cycle_get_64() <= deadline);
 
-	tr_err(&acpdma_tr, "acp-dma: timed out for dma start");
+	LOG_ERR("acp-dma: timed out for dma start");
 
 	return -ETIME;
 }
 
 static int acp_dma_release(struct dma_chan_data *channel)
 {
-	tr_info(&acpdma_tr, "DMA: release(%d)", channel->index);
+	LOG_INF("DMA: release(%d)", channel->index);
 	if (channel->status != COMP_STATE_PAUSED)
 		return -EINVAL;
 	channel->status = COMP_STATE_ACTIVE;
@@ -214,7 +213,7 @@ static int acp_dma_release(struct dma_chan_data *channel)
 
 static int acp_dma_pause(struct dma_chan_data *channel)
 {
-	tr_info(&acpdma_tr, "h/w pause is not supported, changing the status of(%d) channel",
+	LOG_INF("h/w pause is not supported, changing the status of(%d) channel",
 		channel->index);
 	if (channel->status != COMP_STATE_ACTIVE)
 		return -EINVAL;
@@ -284,14 +283,14 @@ static int acp_dma_probe(struct dma *dma)
 	int channel;
 
 	if (dma->chan) {
-		tr_err(&acpdma_tr, "DMA: Already probe");
+		LOG_ERR("DMA: Already probe");
 		return -EEXIST;
 	}
 	dma->chan = rzalloc(SOF_MEM_FLAG_KERNEL,
 			    dma->plat_data.channels *
 			    sizeof(struct dma_chan_data));
 	if (!dma->chan) {
-		tr_err(&acpdma_tr, "DMA: unable to allocate channel context");
+		LOG_ERR("DMA: unable to allocate channel context");
 		return -ENOMEM;
 	}
 	for (channel = 0; channel < dma->plat_data.channels; channel++) {
@@ -303,7 +302,7 @@ static int acp_dma_probe(struct dma *dma)
 		if (!acp_dma_chan) {
 			rfree(dma->chan);
 			dma->chan = NULL;
-			tr_err(&acpdma_tr, "acp-dma: %d channel %d private data alloc failed",
+			LOG_ERR("acp-dma: %d channel %d private data alloc failed",
 			       dma->plat_data.id, channel);
 			return -ENOMEM;
 		}
@@ -317,7 +316,7 @@ static int acp_dma_remove(struct dma *dma)
 	int channel;
 
 	if (!dma->chan) {
-		tr_err(&acpdma_tr, "DMA: Invalid remove call");
+		LOG_ERR("DMA: Invalid remove call");
 		return 0;
 	}
 	for (channel = 0; channel < dma->plat_data.channels; channel++)
@@ -378,7 +377,7 @@ static int acp_dma_get_data_size(struct dma_chan_data *channel,
 		*free = ABS(data_size) / 2;
 		break;
 	default:
-		tr_err(&acpdma_tr, "dma_get_data_size() Invalid direction %d",
+		LOG_ERR("dma_get_data_size() Invalid direction %d",
 		       channel->direction);
 		return -EINVAL;
 	}

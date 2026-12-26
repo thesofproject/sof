@@ -25,7 +25,7 @@
 #include <sof/kernel/llext_manager.h>
 #include <sof/math/numbers.h>
 #include <sof/tlv.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc4/error_status.h>
 #include <ipc/header.h>
 #include <ipc4/module.h>
@@ -116,7 +116,7 @@ __cold static int ipc4_user_set_pipeline_state_multicore(struct ipc4_message_req
 			ppl_icd = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE, ppl_id[i],
 							 IPC_COMP_ALL);
 			if (!ppl_icd) {
-				ipc_cmd_err(&ipc_tr, "ipc: comp %d not found", ppl_id[i]);
+				LOG_ERR("ipc: comp %d not found", ppl_id[i]);
 				return IPC4_INVALID_RESOURCE_ID;
 			}
 
@@ -250,7 +250,7 @@ int ipc4_route_set_pipeline_state(struct ipc4_message_request *ipc4)
 								  ppl_id[i], IPC_COMP_ALL);
 
 		if (!icd) {
-			ipc_cmd_err(&ipc_tr, "ipc: comp %d not found", ppl_id[i]);
+			LOG_ERR("ipc: comp %d not found", ppl_id[i]);
 			return IPC4_INVALID_RESOURCE_ID;
 		}
 
@@ -270,7 +270,7 @@ __cold int ipc4_route_init_module(struct ipc4_message_request *ipc4)
 		(const struct ipc4_module_init_instance *)ipc4;
 
 	if (cpu_is_me(mi->extension.r.core_id) && !mi->extension.r.proc_domain) {
-		BUILD_ASSERT(sizeof(struct comp_driver) + sizeof(struct tr_ctx) <=
+		BUILD_ASSERT(sizeof(struct comp_driver) <=
 			     sizeof(((struct ipc_user *)0)->init_drv_data),
 			     "ipc_user.init_drv_data too small for driver copy");
 
@@ -350,7 +350,7 @@ __cold int ipc4_route_large_config_get(struct ipc4_message_request *ipc4, struct
 		uint32_t size = pdata->reply_tx_size;
 
 		if (size > SOF_IPC_MSG_MAX_SIZE || size > MAILBOX_DSPBOX_SIZE) {
-			ipc_cmd_err(&ipc_tr, "reply size %u too large", size);
+			LOG_ERR("reply size %u too large", size);
 			return IPC4_INVALID_CONFIG_DATA_STRUCT;
 		}
 

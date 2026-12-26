@@ -22,7 +22,6 @@
 
 SOF_DEFINE_REG_UUID(hsdai);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(hsdai_tr, SOF_UUID(hsdai_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_REGISTER(acp_rmb_hs_dai, CONFIG_SOF_LOG_LEVEL);
 
 #define interrupt_get_irq mux_interrupt_get_irq
@@ -62,7 +61,7 @@ static inline int hsdai_set_config(struct dai *dai, struct ipc_config_dai *commo
 			i2stdm_mstrclkgen.bits.i2stdm_bclk_div_val = 0x20;
 			break;
 		default:
-			dai_err(dai, "unsupported slots");
+			LOG_ERR_DAI(dai, "unsupported slots");
 			return -EINVAL;
 		}
 		break;
@@ -72,7 +71,7 @@ static inline int hsdai_set_config(struct dai *dai, struct ipc_config_dai *commo
 		i2stdm_mstrclkgen.bits.i2stdm_bclk_div_val = 0x80;
 		break;
 	default:
-		dai_err(dai, "invalid format");
+		LOG_ERR_DAI(dai, "invalid format");
 		return -EINVAL;
 	}
 
@@ -111,7 +110,7 @@ static inline int hsdai_set_config(struct dai *dai, struct ipc_config_dai *commo
 		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_IRER), hs_irer.u32all);
 		break;
 	default:
-		dai_err(dai, "invalid format");
+		LOG_ERR_DAI(dai, "invalid format");
 		return -EINVAL;
 	}
 	return 0;
@@ -127,11 +126,11 @@ static int hsdai_probe(struct dai *dai)
 {
 	struct acp_pdata *acp;
 
-	dai_info(dai, "HS dai probe");
+	LOG_INF_DAI(dai, "HS dai probe");
 	/* allocate private data */
 	acp = rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT, sizeof(*acp));
 	if (!acp) {
-		dai_err(dai, "HS dai probe alloc failed");
+		LOG_ERR_DAI(dai, "HS dai probe alloc failed");
 		return -ENOMEM;
 	}
 	dai_set_drvdata(dai, acp);
@@ -155,7 +154,7 @@ static int hsdai_get_fifo(struct dai *dai, int direction, int stream_id)
 	case DAI_DIR_CAPTURE:
 		return dai_fifo(dai, direction);
 	default:
-		dai_err(dai, "Invalid direction");
+		LOG_ERR_DAI(dai, "Invalid direction");
 		return -EINVAL;
 	}
 }

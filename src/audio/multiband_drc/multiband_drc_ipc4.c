@@ -6,7 +6,7 @@
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/module_adapter/module/module_interface.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <module/module/base.h>
 #include <module/module/interface.h>
 #include <sof/audio/component.h>
@@ -39,14 +39,14 @@ __cold int multiband_drc_set_ipc_config(struct processing_module *mod, uint32_t 
 
 	switch (param_id) {
 	case SOF_IPC4_SWITCH_CONTROL_PARAM_ID:
-		comp_dbg(dev, "SOF_IPC4_SWITCH_CONTROL_PARAM_ID id = %d, num_elems = %d",
+		LOG_DBG_COMP(dev, "SOF_IPC4_SWITCH_CONTROL_PARAM_ID id = %d, num_elems = %d",
 			 ctl->id, ctl->num_elems);
 
 		if (ctl->id == 0 && ctl->num_elems == 1) {
 			cd->process_enabled = ctl->chanv[0].value;
-			comp_info(dev, "process_enabled = %d", cd->process_enabled);
+			LOG_INF_COMP(dev, "process_enabled = %d", cd->process_enabled);
 		} else {
-			comp_err(dev, "Illegal control id = %d, num_elems = %d",
+			LOG_ERR_COMP(dev, "Illegal control id = %d, num_elems = %d",
 				 ctl->id, ctl->num_elems);
 			return -EINVAL;
 		}
@@ -54,11 +54,11 @@ __cold int multiband_drc_set_ipc_config(struct processing_module *mod, uint32_t 
 		return 0;
 
 	case SOF_IPC4_ENUM_CONTROL_PARAM_ID:
-		comp_err(dev, "illegal control.");
+		LOG_ERR_COMP(dev, "illegal control.");
 		return -EINVAL;
 	}
 
-	comp_dbg(mod->dev, "SOF_CTRL_CMD_BINARY");
+	LOG_DBG_COMP(mod->dev, "SOF_CTRL_CMD_BINARY");
 	return comp_data_blob_set(cd->model_handler, pos, data_offset_size, fragment,
 				  fragment_size);
 }
@@ -68,7 +68,7 @@ __cold int multiband_drc_get_ipc_config(struct processing_module *mod,
 {
 	struct multiband_drc_comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "SOF_CTRL_CMD_BINARY");
+	LOG_DBG_COMP(mod->dev, "SOF_CTRL_CMD_BINARY");
 
 	return comp_data_blob_get_cmd(cd->model_handler, cdata, fragment_size);
 }
@@ -82,7 +82,7 @@ int multiband_drc_params(struct processing_module *mod)
 	enum sof_ipc_frame valid_fmt, frame_fmt;
 	int i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	comp_params = *params;
 	comp_params.channels = mod->priv.cfg.base_cfg.audio_fmt.channels_count;
@@ -102,7 +102,7 @@ int multiband_drc_params(struct processing_module *mod)
 	component_set_nearest_period_frames(dev, comp_params.rate);
 	sinkb = comp_dev_get_first_data_consumer(dev);
 	if (!sinkb) {
-		comp_err(dev, "no sink buffer");
+		LOG_ERR_COMP(dev, "no sink buffer");
 		return -ENOTCONN;
 	}
 

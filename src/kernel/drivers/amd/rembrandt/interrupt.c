@@ -26,7 +26,6 @@
 SOF_DEFINE_REG_UUID(irq_acp);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(acp_irq_tr, SOF_UUID(irq_acp_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_REGISTER(acp_rmb_irq, CONFIG_SOF_LOG_LEVEL);
 
 #define IRQ_INT_MASK(irq)	(1 << (irq))
@@ -67,7 +66,7 @@ static void acp_irq_mask_int(uint32_t irq)
 	uint32_t mask;
 
 	if (irq < RESERVED_IRQS_NUM || irq >= IRQS_NUM) {
-		tr_err(&acp_irq_tr, "Invalid interrupt");
+		LOG_ERR("Invalid interrupt");
 		return;
 	}
 	mask = IRQ_INT_MASK(irq);
@@ -82,7 +81,7 @@ static void acp_irq_unmask_int(uint32_t irq)
 	uint32_t mask;
 
 	if (irq < RESERVED_IRQS_NUM || irq >= IRQS_NUM) {
-		tr_err(&acp_irq_tr, "Invalid interrupt");
+		LOG_ERR("Invalid interrupt");
 		return;
 	}
 	mask = IRQ_INT_MASK(irq);
@@ -134,7 +133,7 @@ static inline void acp_handle_irq_5(struct irq_cascade_desc *cascade,
 		k_spin_unlock(&cascade->lock, key);
 
 		if (!handled) {
-			tr_err(&acp_irq_tr, "irq_handler(): not handled, bit %d",
+			LOG_ERR("irq_handler(): not handled, bit %d",
 			       bit);
 			acp_irq_mask_int(line_index * IRQS_PER_LINE + bit);
 		}
@@ -170,7 +169,7 @@ static inline void acp_handle_irq(struct irq_cascade_desc *cascade,
 		k_spin_unlock(&cascade->lock, key);
 
 		if (!handled) {
-			tr_err(&acp_irq_tr, "irq_handler(): not handled, bit %d",
+			LOG_ERR("irq_handler(): not handled, bit %d",
 					bit);
 			acp_irq_mask_int(line_index * IRQS_PER_LINE + bit);
 		}
@@ -192,7 +191,7 @@ static void irqhandler_5(void *data)
 		/* Handle current interrupts */
 		acp_handle_irq_5(cascade, line_index, status);
 	else
-		tr_err(&acp_irq_tr, "invalid interrupt status");
+		LOG_ERR("invalid interrupt status");
 }
 
 static inline void irq_handler(void *data, uint32_t line_index)
@@ -207,7 +206,7 @@ static inline void irq_handler(void *data, uint32_t line_index)
 		/* Handle current interrupts */
 		acp_handle_irq(cascade, line_index, status);
 	else
-		tr_err(&acp_irq_tr, "invalid interrupt status");
+		LOG_ERR("invalid interrupt status");
 }
 
 #define DEFINE_IRQ_HANDLER(n) \

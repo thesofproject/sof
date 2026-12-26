@@ -19,7 +19,6 @@
 SOF_DEFINE_REG_UUID(cadence_codec);
 LOG_MODULE_DECLARE(cadence_codec, CONFIG_SOF_LOG_LEVEL);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(cadence_codec_tr, SOF_UUID(cadence_codec_uuid), LOG_LEVEL_INFO);
 
 int cadence_codec_resolve_api(struct processing_module *mod)
 {
@@ -49,11 +48,11 @@ static int cadence_codec_init(struct processing_module *mod)
 	struct module_config *setup_cfg;
 	int ret;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	cd = mod_zalloc(mod, sizeof(struct cadence_codec_data));
 	if (!cd) {
-		comp_err(dev, "failed to allocate memory for cadence codec data");
+		LOG_ERR_COMP(dev, "failed to allocate memory for cadence codec data");
 		return -ENOMEM;
 	}
 
@@ -67,7 +66,7 @@ static int cadence_codec_init(struct processing_module *mod)
 		/* allocate memory for set up config */
 		setup_cfg->data = mod_alloc(mod, codec->cfg.size);
 		if (!setup_cfg->data) {
-			comp_err(dev, "failed to alloc setup config");
+			LOG_ERR_COMP(dev, "failed to alloc setup config");
 			ret = -ENOMEM;
 			goto free;
 		}
@@ -77,13 +76,13 @@ static int cadence_codec_init(struct processing_module *mod)
 		ret = memcpy_s(setup_cfg->data, setup_cfg->size,
 			       codec->cfg.init_data, setup_cfg->size);
 		if (ret) {
-			comp_err(dev, "failed to copy setup config %d", ret);
+			LOG_ERR_COMP(dev, "failed to copy setup config %d", ret);
 			goto free_cfg;
 		}
 		setup_cfg->avail = true;
 	}
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return 0;
 
@@ -103,7 +102,7 @@ int cadence_codec_apply_config(struct processing_module *mod)
 	struct module_data *codec = &mod->priv;
 	struct cadence_codec_data *cd = codec->private;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	cfg = &codec->cfg;
 
@@ -115,7 +114,7 @@ int cadence_codec_apply_config(struct processing_module *mod)
 	size = cfg->size;
 
 	if (!cfg->avail || !size) {
-		comp_err(dev, "no config available");
+		LOG_ERR_COMP(dev, "no config available");
 		return -EIO;
 	}
 
@@ -131,7 +130,7 @@ static int cadence_codec_prepare(struct processing_module *mod,
 	struct module_data *codec = &mod->priv;
 	struct cadence_codec_data *cd = codec->private;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	ret = cadence_init_codec_object(mod);
 	if (ret)
@@ -139,7 +138,7 @@ static int cadence_codec_prepare(struct processing_module *mod,
 
 	ret = cadence_codec_apply_config(mod);
 	if (ret) {
-		comp_err(dev, "error %x: failed to apply config",
+		LOG_ERR_COMP(dev, "error %x: failed to apply config",
 			 ret);
 		return ret;
 	}
@@ -147,29 +146,29 @@ static int cadence_codec_prepare(struct processing_module *mod,
 	/* Allocate memory for the codec */
 	API_CALL(cd, XA_API_CMD_GET_MEMTABS_SIZE, 0, &mem_tabs_size, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to get memtabs size",
+		LOG_ERR_COMP(dev, "error %x: failed to get memtabs size",
 			 ret);
 		return ret;
 	}
 
 	cd->mem_tabs = mod_alloc(mod, mem_tabs_size);
 	if (!cd->mem_tabs) {
-		comp_err(dev, "failed to allocate space for memtabs");
+		LOG_ERR_COMP(dev, "failed to allocate space for memtabs");
 		return -ENOMEM;
 	}
 
-	comp_dbg(dev, "allocated %d bytes for memtabs", mem_tabs_size);
+	LOG_DBG_COMP(dev, "allocated %d bytes for memtabs", mem_tabs_size);
 
 	API_CALL(cd, XA_API_CMD_SET_MEMTABS_PTR, 0, cd->mem_tabs, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to set memtabs",
+		LOG_ERR_COMP(dev, "error %x: failed to set memtabs",
 			 ret);
 		goto free;
 	}
 
 	ret = cadence_codec_init_memory_tables(mod);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to init memory tables",
+		LOG_ERR_COMP(dev, "error %x: failed to init memory tables",
 			 ret);
 		goto free;
 	}
@@ -177,7 +176,7 @@ static int cadence_codec_prepare(struct processing_module *mod,
 	/* grow the sink so a whole decoded frame fits */
 	ret = sink_set_size(sinks[0], 2 * codec->mpd.out_buff_size);
 	if (ret < 0) {
-		comp_err(dev, "error %d: failed to resize sink", ret);
+		LOG_ERR_COMP(dev, "error %d: failed to resize sink", ret);
 		goto free;
 	}
 
@@ -196,12 +195,12 @@ static int cadence_codec_prepare(struct processing_module *mod,
 	API_CALL(cd, XA_API_CMD_INIT, XA_CMD_TYPE_INIT_DONE_QUERY,
 		 &codec->mpd.init_done, ret);
 	if (ret != LIB_NO_ERROR) {
-		comp_err(dev, "error %x: failed to get lib init status",
+		LOG_ERR_COMP(dev, "error %x: failed to get lib init status",
 			 ret);
 		return ret;
 	}
 #endif
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return 0;
 free:
 	mod_free(mod, cd->mem_tabs);
@@ -226,7 +225,7 @@ static int cadence_codec_process(struct processing_module *mod,
 
 	/* Proceed only if we have enough data to fill the module buffer completely */
 	if (in_size < codec->mpd.in_buff_size) {
-		comp_dbg(dev, "not enough data to process");
+		LOG_DBG_COMP(dev, "not enough data to process");
 		return -ENODATA;
 	}
 
@@ -235,7 +234,7 @@ static int cadence_codec_process(struct processing_module *mod,
 		ret = source_get_data(sources[0], codec->mpd.in_buff_size, &src_ptr,
 				      &source_buffer_start, &buffer_size);
 		if (ret) {
-			comp_err(dev, "cannot get data from source buffer");
+			LOG_ERR_COMP(dev, "cannot get data from source buffer");
 			return ret;
 		}
 
@@ -264,7 +263,7 @@ static int cadence_codec_process(struct processing_module *mod,
 	ret = source_get_data(sources[0], codec->mpd.in_buff_size, &src_ptr, &source_buffer_start,
 			      &buffer_size);
 	if (ret) {
-		comp_err(dev, "cannot get data from source buffer");
+		LOG_ERR_COMP(dev, "cannot get data from source buffer");
 		return ret;
 	}
 
@@ -272,7 +271,7 @@ static int cadence_codec_process(struct processing_module *mod,
 				      buffer_size, source_buffer_start);
 	codec->mpd.avail = codec->mpd.in_buff_size;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	ret = cadence_codec_process_data(mod, NULL);
 	if (ret) {
@@ -283,7 +282,7 @@ static int cadence_codec_process(struct processing_module *mod,
 	ret = sink_get_buffer(sinks[0], codec->mpd.produced, &sink_ptr, &sink_buffer_start,
 			      &buffer_size);
 	if (ret) {
-		comp_err(dev, "cannot get sink buffer");
+		LOG_ERR_COMP(dev, "cannot get sink buffer");
 		source_release_data(sources[0], 0);
 		return ret;
 	}
@@ -295,7 +294,7 @@ static int cadence_codec_process(struct processing_module *mod,
 	source_release_data(sources[0], codec->mpd.consumed);
 	sink_commit_buffer(sinks[0], codec->mpd.produced);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return 0;
 }

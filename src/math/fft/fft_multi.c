@@ -8,7 +8,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/format.h>
 #include <sof/math/icomplex32.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/lib/uuid.h>
 #include <sof/common.h>
 #include <rtos/alloc.h>
@@ -23,7 +23,6 @@ STATIC_ASSERT(ARRAY_SIZE(multi_twiddle_imag_32) == FFT_MULTI_TWIDDLE_SIZE,
 LOG_MODULE_REGISTER(math_fft_multi, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(math_fft_multi);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(math_fft_multi_tr, SOF_UUID(math_fft_multi_uuid), LOG_LEVEL_INFO);
 
 struct fft_multi_plan *mod_fft_multi_plan_new(struct processing_module *mod, void *inb,
 					      void *outb, uint32_t size, int bits)
@@ -34,12 +33,12 @@ struct fft_multi_plan *mod_fft_multi_plan_new(struct processing_module *mod, voi
 	int i;
 
 	if (!inb || !outb) {
-		comp_cl_err(mod->dev, "Null buffers");
+		LOG_ERR("Null buffers");
 		return NULL;
 	}
 
 	if (size < FFT_SIZE_MIN) {
-		comp_cl_err(mod->dev, "Invalid FFT size %d", size);
+		LOG_ERR("Invalid FFT size %d", size);
 		return NULL;
 	}
 
@@ -52,7 +51,7 @@ struct fft_multi_plan *mod_fft_multi_plan_new(struct processing_module *mod, voi
 	} else if (size_div3 * 3 == size) {
 		plan->num_ffts = 3;
 	} else {
-		comp_cl_err(mod->dev, "Not supported FFT size %d", size);
+		LOG_ERR("Not supported FFT size %d", size);
 		goto err;
 	}
 
@@ -60,13 +59,13 @@ struct fft_multi_plan *mod_fft_multi_plan_new(struct processing_module *mod, voi
 	plan->total_size = size;
 	plan->fft_size = size / plan->num_ffts;
 	if (plan->fft_size > FFT_SIZE_MAX) {
-		comp_cl_err(mod->dev, "Requested size %d FFT is too large", size);
+		LOG_ERR("Requested size %d FFT is too large", size);
 		goto err;
 	}
 
 	plan->bit_reverse_idx = mod_zalloc(mod, plan->fft_size * sizeof(uint16_t));
 	if (!plan->bit_reverse_idx) {
-		comp_cl_err(mod->dev, "Failed to allocate FFT plan");
+		LOG_ERR("Failed to allocate FFT plan");
 		goto err;
 	}
 
@@ -80,7 +79,7 @@ struct fft_multi_plan *mod_fft_multi_plan_new(struct processing_module *mod, voi
 			tmp_size = 2 * plan->num_ffts * plan->fft_size * sizeof(struct icomplex32);
 			plan->tmp_i32[0] = mod_balloc(mod, tmp_size);
 			if (!plan->tmp_i32[0]) {
-				comp_cl_err(mod->dev, "Failed to allocate FFT buffers");
+				LOG_ERR("Failed to allocate FFT buffers");
 				goto err;
 			}
 
@@ -107,7 +106,7 @@ struct fft_multi_plan *mod_fft_multi_plan_new(struct processing_module *mod, voi
 		}
 		break;
 	default:
-		comp_cl_err(mod->dev, "Not supported word length %d", bits);
+		LOG_ERR("Not supported word length %d", bits);
 		goto err;
 	}
 

@@ -15,7 +15,7 @@
 #define __ZEPHYR_RTOS_IDC_H__
 
 #include <rtos/task.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <stdint.h>
 #include <rtos/cache.h>
@@ -64,7 +64,6 @@ struct idc {
 };
 
 /* idc trace context, used by multiple units */
-extern struct tr_ctx idc_tr;
 
 static inline struct idc_payload *idc_payload_get(struct idc *idc,
 						  uint32_t core)

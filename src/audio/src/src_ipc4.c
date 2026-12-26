@@ -27,7 +27,7 @@
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -44,7 +44,6 @@
 SOF_DEFINE_REG_UUID(src4);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(src_tr, SOF_UUID(src4_uuid), LOG_LEVEL_INFO);
 
 LOG_MODULE_DECLARE(src, CONFIG_SOF_LOG_LEVEL);
 
@@ -114,7 +113,7 @@ int src_set_params(struct processing_module *mod, struct sof_sink *sink)
 		dev->period /= LL_TIMER_PERIOD_US;
 		dev->period *= LL_TIMER_PERIOD_US;
 
-		comp_info(dev, "SRC DP period calculated as: %u us", dev->period);
+		LOG_INF_COMP(dev, "SRC DP period calculated as: %u us", dev->period);
 	}
 
 	component_set_nearest_period_frames(dev, src_params.rate);
@@ -181,7 +180,7 @@ int src_prepare_general(struct processing_module *mod,
 		break;
 #endif /* CONFIG_FORMAT_S32LE */
 	default:
-		comp_err(dev, "Invalid depth %d",
+		LOG_ERR_COMP(dev, "Invalid depth %d",
 			 cd->ipc_config.base.audio_fmt.depth);
 		ret = -EINVAL;
 		goto out;
@@ -203,17 +202,17 @@ __cold int src_init(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	if (!cfg->init_data || cfg->size != sizeof(cd->ipc_config)) {
-		comp_err(dev, "Missing or bad size (%u) init data",
+		LOG_ERR_COMP(dev, "Missing or bad size (%u) init data",
 			 cfg->size);
 		return -EINVAL;
 	}
 
 	/* validate init data - either SRC sink or source rate must be set */
 	if (src_rate_check(cfg->init_data) < 0) {
-		comp_err(dev, "SRC sink and source rate are not set");
+		LOG_ERR_COMP(dev, "SRC sink and source rate are not set");
 		return -EINVAL;
 	}
 
@@ -229,10 +228,10 @@ __cold int src_init(struct processing_module *mod)
 	cd->polyphase_func = NULL;
 	src_polyphase_reset(&cd->src);
 
-	comp_dbg(dev, "channels_count = %d, depth = %d",
+	LOG_DBG_COMP(dev, "channels_count = %d, depth = %d",
 		 cd->ipc_config.base.audio_fmt.channels_count,
 		 cd->ipc_config.base.audio_fmt.depth);
-	comp_dbg(dev, "sampling frequency = %d, sink rate = %d",
+	LOG_DBG_COMP(dev, "sampling frequency = %d, sink rate = %d",
 		 cd->ipc_config.base.audio_fmt.sampling_frequency, cd->ipc_config.sink_rate);
 	cd->source_rate = cd->ipc_config.base.audio_fmt.sampling_frequency;
 	cd->sink_rate = cd->ipc_config.sink_rate;
@@ -246,7 +245,7 @@ __cold int src_init(struct processing_module *mod)
 		cd->sample_container_bytes = sizeof(int32_t);
 		break;
 	default:
-		comp_err(dev, "Illegal sample depth %d",
+		LOG_ERR_COMP(dev, "Illegal sample depth %d",
 			 cd->ipc_config.base.audio_fmt.depth);
 		return -EINVAL;
 	}

@@ -34,7 +34,6 @@
 #include <sof/schedule/zephyr_dp_schedule.h>
 
 LOG_MODULE_DECLARE(dp_schedule, CONFIG_SOF_LOG_LEVEL);
-extern struct tr_ctx dp_tr;
 
 /* Kernel part of the application variant of the DP scheduler: the DP thread creation,
  * its memory domain, the kernel-only record of its kernel objects and the
@@ -230,7 +229,7 @@ static void dp_task_kobj_fast_put_all(struct scheduler_dp_task_kobj *kobj)
 	}
 
 	if (n)
-		tr_info(&dp_tr, "released %u fast_get references of %#x", n, kobj->comp_id);
+		LOG_INF("released %u fast_get references of %#x", n, kobj->comp_id);
 }
 
 #if CONFIG_FAST_GET && CONFIG_SOF_VREGION_OWNER_HEAP && FAST_GET_STAGED
@@ -460,7 +459,7 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 void z_impl_scheduler_dp_internal_free(struct task *task)
 {
 	if (!scheduler_dp_internal_free_kobj(task, NULL))
-		tr_err(&dp_tr, "unknown DP task %p", task);
+		LOG_ERR("unknown DP task %p", task);
 }
 
 int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module, struct vregion **vreg)
@@ -558,7 +557,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	task_memory = dp_task_alloc(vreg, heap, SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
 				    sizeof(*task_memory));
 	if (!task_memory) {
-		tr_err(&dp_tr, "memory alloc failed");
+		LOG_ERR("memory alloc failed");
 		return -ENOMEM;
 	}
 
@@ -570,7 +569,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	/* allocate stack - must be aligned and cached so a separate alloc */
 	p_stack = user_stack_allocate(stack_size, options);
 	if (!p_stack) {
-		tr_err(&dp_tr, "stack alloc failed");
+		LOG_ERR("stack alloc failed");
 		ret = -ENOMEM;
 		goto e_tmem;
 	}
@@ -580,7 +579,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	/* internal SOF task init */
 	ret = schedule_task_init(ptask, uid, SOF_SCHEDULE_DP, 0, ops->run, mod, core, options);
 	if (ret < 0) {
-		tr_err(&dp_tr, "schedule_task_init failed");
+		LOG_ERR("schedule_task_init failed");
 		goto e_stack;
 	}
 
@@ -595,7 +594,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 						      sizeof(*kobj));
 
 	if (!kobj) {
-		tr_err(&dp_tr, "task record alloc failed");
+		LOG_ERR("task record alloc failed");
 		ret = -ENOMEM;
 		goto e_stack;
 	}
@@ -615,7 +614,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 		ipc_config_data = dp_task_alloc(vreg, heap, SOF_MEM_FLAG_USER,
 						SOF_IPC_MSG_MAX_SIZE);
 		if (!ipc_config_data) {
-			tr_err(&dp_tr, "Failed to allocate memory for get-config");
+			LOG_ERR("Failed to allocate memory for get-config");
 			ret = -ENOMEM;
 			goto e_kobj;
 		}
@@ -628,7 +627,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	kobj->event = k_object_alloc(K_OBJ_EVENT);
 	if (!kobj->event) {
-		tr_err(&dp_tr, "Event object allocation failed");
+		LOG_ERR("Event object allocation failed");
 		ret = -ENOMEM;
 		goto e_config;
 	}
@@ -637,7 +636,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	kobj->thread = k_object_alloc(K_OBJ_THREAD);
 	if (!kobj->thread) {
-		tr_err(&dp_tr, "Thread object allocation failed");
+		LOG_ERR("Thread object allocation failed");
 		ret = -ENOMEM;
 		goto e_event;
 	}
@@ -673,7 +672,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	/* pin the thread to specific core */
 	ret = k_thread_cpu_pin(thread_id, core);
 	if (ret < 0) {
-		tr_err(&dp_tr, "zephyr task pin to core failed");
+		LOG_ERR("zephyr task pin to core failed");
 		goto e_thread;
 	}
 #endif
@@ -693,7 +692,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 						  SOF_MEM_FLAG_COHERENT);
 
 	if (!mdom) {
-		tr_err(&dp_tr, "objpool allocation failed");
+		LOG_ERR("objpool allocation failed");
 		ret = -ENOMEM;
 		goto e_thread;
 	}
@@ -769,7 +768,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	ret = llext_manager_add_domain(comp_id, mdom);
 	if (ret < 0) {
-		tr_err(&dp_tr, "failed to add LLEXT to domain %d", ret);
+		LOG_ERR("failed to add LLEXT to domain %d", ret);
 		goto e_dom;
 	}
 
@@ -779,7 +778,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	 */
 	ret = k_mem_domain_add_thread(mdom, thread_id);
 	if (ret < 0) {
-		tr_err(&dp_tr, "failed to add thread to domain %d", ret);
+		LOG_ERR("failed to add thread to domain %d", ret);
 		goto e_dom;
 	}
 

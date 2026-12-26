@@ -55,7 +55,7 @@ static int tester_init(struct processing_module *mod)
 	int ret = 0;
 
 	if (bs != sizeof(struct tester_init_config)) {
-		comp_err(dev, "Invalid config");
+		LOG_ERR_COMP(dev, "Invalid config");
 		return -EINVAL;
 	}
 
@@ -64,7 +64,7 @@ static int tester_init(struct processing_module *mod)
 	 */
 	cd = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT, sizeof(*cd));
 	if (!cd) {
-		comp_err(dev, "Out of memory");
+		LOG_ERR_COMP(dev, "Out of memory");
 		return -ENOMEM;
 	}
 
@@ -80,7 +80,7 @@ static int tester_init(struct processing_module *mod)
 		break;
 
 	default:
-		comp_err(dev, "Invalid config, unknown test type");
+		LOG_ERR_COMP(dev, "Invalid config, unknown test type");
 		rfree(cd);
 		return -EINVAL;
 	}
@@ -249,7 +249,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(tester_tr, SOF_UUID(tester_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(tester_interface, tester_uuid, tester_tr);
 SOF_MODULE_INIT(tester, sys_comp_module_tester_interface_init);
 

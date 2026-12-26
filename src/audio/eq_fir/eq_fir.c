@@ -22,7 +22,7 @@
 #include <sof/math/fir_config.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -90,19 +90,19 @@ static int eq_fir_init_coef(struct comp_dev *dev, struct sof_eq_fir_config *conf
 		nch = cd->nch;
 	}
 
-	comp_info(dev, "%u responses, %u channels, stream %d channels",
+	LOG_INF_COMP(dev, "%u responses, %u channels, stream %d channels",
 		  config->number_of_responses, config->channels_in_config, nch);
 
 	/* Sanity checks */
 	if (config->size != config_size) {
-		comp_err(dev, "Incorrect configuration blob size");
+		LOG_ERR_COMP(dev, "Incorrect configuration blob size");
 		return -EINVAL;
 	}
 
 	if (nch > CONFIG_PLATFORM_MAX_CHANNELS ||
 	    config->channels_in_config > CONFIG_PLATFORM_MAX_CHANNELS ||
 	    !config->channels_in_config) {
-		comp_err(dev, "invalid channels count");
+		LOG_ERR_COMP(dev, "invalid channels count");
 		return -EINVAL;
 	}
 	/* channels_in_config indexes into a int16_t array. An odd count would
@@ -110,12 +110,12 @@ static int eq_fir_init_coef(struct comp_dev *dev, struct sof_eq_fir_config *conf
 	 * 4-byte aligned int32_t loads in the optimized FIR kernels.
 	 */
 	if (config->channels_in_config & 0x1) {
-		comp_err(dev, "channels_in_config %u must be even",
+		LOG_ERR_COMP(dev, "channels_in_config %u must be even",
 			 config->channels_in_config);
 		return -EINVAL;
 	}
 	if (config->number_of_responses > SOF_EQ_FIR_MAX_RESPONSES) {
-		comp_err(dev, "# of resp exceeds max");
+		LOG_ERR_COMP(dev, "# of resp exceeds max");
 		return -EINVAL;
 	}
 
@@ -128,7 +128,7 @@ static int eq_fir_init_coef(struct comp_dev *dev, struct sof_eq_fir_config *conf
 	if (config->size < sizeof(*config) ||
 	    config->size - sizeof(*config) <
 		(size_t)config->channels_in_config * sizeof(int16_t)) {
-		comp_err(dev, "config size %u too small", config->size);
+		LOG_ERR_COMP(dev, "config size %u too small", config->size);
 		return -EINVAL;
 	}
 	coef_words_max = (config->size - sizeof(*config)) / sizeof(int16_t) -
@@ -142,7 +142,7 @@ static int eq_fir_init_coef(struct comp_dev *dev, struct sof_eq_fir_config *conf
 		if (i < config->number_of_responses) {
 			/* Header must fit before reading length */
 			if (j + SOF_FIR_COEF_NHEADER > coef_words_max) {
-				comp_err(dev, "response %d header out of bounds", i);
+				LOG_ERR_COMP(dev, "response %d header out of bounds", i);
 				return -EINVAL;
 			}
 			eq = (struct sof_fir_coef_data *)&coef_data[j];
@@ -152,7 +152,7 @@ static int eq_fir_init_coef(struct comp_dev *dev, struct sof_eq_fir_config *conf
 			if (eq->length <= 0 || eq->length > SOF_FIR_MAX_LENGTH ||
 			    (eq->length & 0x3) ||
 			    j + SOF_FIR_COEF_NHEADER + eq->length > coef_words_max) {
-				comp_err(dev, "response %d length %d out of bounds",
+				LOG_ERR_COMP(dev, "response %d length %d out of bounds",
 					 i, eq->length);
 				return -EINVAL;
 			}
@@ -179,14 +179,14 @@ static int eq_fir_init_coef(struct comp_dev *dev, struct sof_eq_fir_config *conf
 			 * next channel response.
 			 */
 			if (fir) {
-				comp_info(dev, "ch %d is set to bypass", i);
+				LOG_INF_COMP(dev, "ch %d is set to bypass", i);
 				fir_reset(&fir[i]);
 			}
 			continue;
 		}
 
 		if (resp >= config->number_of_responses) {
-			comp_err(dev, "requested response %d exceeds what has been defined",
+			LOG_ERR_COMP(dev, "requested response %d exceeds what has been defined",
 				 resp);
 			return -EINVAL;
 		}
@@ -197,13 +197,13 @@ static int eq_fir_init_coef(struct comp_dev *dev, struct sof_eq_fir_config *conf
 		if (s > 0) {
 			size_sum += s;
 		} else {
-			comp_info(dev, "FIR length %d is invalid", eq->length);
+			LOG_INF_COMP(dev, "FIR length %d is invalid", eq->length);
 			return -EINVAL;
 		}
 
 #if defined FIR_MAX_LENGTH_BUILD_SPECIFIC
 		if (eq->length * nch > FIR_MAX_LENGTH_BUILD_SPECIFIC) {
-			comp_err(dev, "Filter length %d exceeds limitation for build.",
+			LOG_ERR_COMP(dev, "Filter length %d exceeds limitation for build.",
 				 eq->length);
 			return -EINVAL;
 		}
@@ -211,7 +211,7 @@ static int eq_fir_init_coef(struct comp_dev *dev, struct sof_eq_fir_config *conf
 
 		if (fir) {
 			fir_init_coef(&fir[i], eq);
-			comp_info(dev, "ch %d is set to response = %d",
+			LOG_INF_COMP(dev, "ch %d is set to response = %d",
 				  i, resp);
 		}
 	}
@@ -262,25 +262,25 @@ static int eq_fir_setup_float(struct processing_module *mod, int nch)
 	if (nch > CONFIG_PLATFORM_MAX_CHANNELS ||
 	    cd->config->channels_in_config > CONFIG_PLATFORM_MAX_CHANNELS ||
 	    !cd->config->channels_in_config) {
-		comp_err(dev, "invalid channels count");
+		LOG_ERR_COMP(dev, "invalid channels count");
 		return -EINVAL;
 	}
 
 	if (cd->config->channels_in_config & 0x1) {
-		comp_err(dev, "channels_in_config %u must be even",
+		LOG_ERR_COMP(dev, "channels_in_config %u must be even",
 			 cd->config->channels_in_config);
 		return -EINVAL;
 	}
 
 	if (cd->config->number_of_responses > SOF_EQ_FIR_MAX_RESPONSES) {
-		comp_err(dev, "# of resp exceeds max");
+		LOG_ERR_COMP(dev, "# of resp exceeds max");
 		return -EINVAL;
 	}
 
 	if (cd->config->size < sizeof(*cd->config) ||
 	    cd->config->size - sizeof(*cd->config) <
 		(size_t)cd->config->channels_in_config * sizeof(int16_t)) {
-		comp_err(dev, "config size %u too small", cd->config->size);
+		LOG_ERR_COMP(dev, "config size %u too small", cd->config->size);
 		return -EINVAL;
 	}
 
@@ -335,7 +335,7 @@ static int eq_fir_setup_float(struct processing_module *mod, int nch)
 	if (coef_size_sum) {
 		cd->fir_coef_f = mod_alloc(mod, coef_size_sum);
 		if (!cd->fir_coef_f) {
-			comp_err(dev, "coef allocation failed for size %zu", coef_size_sum);
+			LOG_ERR_COMP(dev, "coef allocation failed for size %zu", coef_size_sum);
 			return -ENOMEM;
 		}
 		cd->fir_coef_f_size = coef_size_sum;
@@ -344,7 +344,7 @@ static int eq_fir_setup_float(struct processing_module *mod, int nch)
 	/* Allocate delay lines */
 	cd->fir_delay = mod_alloc(mod, delay_size_sum);
 	if (!cd->fir_delay) {
-		comp_err(dev, "delay allocation failed for size %zu", delay_size_sum);
+		LOG_ERR_COMP(dev, "delay allocation failed for size %zu", delay_size_sum);
 		mod_free(mod, cd->fir_coef_f);
 		cd->fir_coef_f = NULL;
 		cd->fir_coef_f_size = 0;
@@ -417,7 +417,7 @@ static int eq_fir_setup(struct processing_module *mod, int nch)
 	/* Allocate all FIR channels data in a big chunk and clear it */
 	cd->fir_delay = mod_alloc(mod, delay_size);
 	if (!cd->fir_delay) {
-		comp_err(dev, "delay allocation failed for size %d", delay_size);
+		LOG_ERR_COMP(dev, "delay allocation failed for size %d", delay_size);
 		return -ENOMEM;
 	}
 
@@ -432,7 +432,7 @@ static int eq_fir_setup(struct processing_module *mod, int nch)
 static int eq_fir_check_blob_size(struct comp_dev *dev, size_t size)
 {
 	if (size < sizeof(struct sof_eq_fir_config) || size > SOF_EQ_FIR_MAX_SIZE) {
-		comp_err(dev, "invalid configuration blob, size %zu", size);
+		LOG_ERR_COMP(dev, "invalid configuration blob, size %zu", size);
 		return -EINVAL;
 	}
 
@@ -461,7 +461,7 @@ static int eq_fir_init(struct processing_module *mod)
 	struct comp_data *cd = NULL;
 	int i;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd = mod_zalloc(mod, sizeof(*cd));
 	if (!cd)
@@ -477,7 +477,7 @@ static int eq_fir_init(struct processing_module *mod)
 	/* component model data handler */
 	cd->model_handler = mod_data_blob_handler_new(mod);
 	if (!cd->model_handler) {
-		comp_err(dev, "mod_data_blob_handler_new() failed.");
+		LOG_ERR_COMP(dev, "mod_data_blob_handler_new() failed.");
 		mod_free(mod, cd);
 		return -ENOMEM;
 	}
@@ -498,7 +498,7 @@ static int eq_fir_free(struct processing_module *mod)
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	eq_fir_free_delaylines(mod);
 	mod_data_blob_handler_free(mod, cd->model_handler);
@@ -515,7 +515,7 @@ static int eq_fir_get_config(struct processing_module *mod,
 	struct sof_ipc_ctrl_data *cdata = (struct sof_ipc_ctrl_data *)fragment;
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	return comp_data_blob_get_cmd(cd->model_handler, cdata, fragment_size);
 }
@@ -527,7 +527,7 @@ static int eq_fir_set_config(struct processing_module *mod, uint32_t config_id,
 {
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_info(mod->dev, "entry");
+	LOG_INF_COMP(mod->dev, "entry");
 
 	return comp_data_blob_set(cd->model_handler, pos, data_offset_size,
 				  fragment, fragment_size);
@@ -551,7 +551,7 @@ static int eq_fir_process(struct processing_module *mod,
 	size_t frame_count;
 	int ret;
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	/* Check for changed configuration */
 	if (comp_is_new_data_blob_available(cd->model_handler)) {
@@ -560,16 +560,16 @@ static int eq_fir_process(struct processing_module *mod,
 			return -EINVAL;
 		ret = eq_fir_setup(mod, source_get_channels(source));
 		if (ret < 0) {
-			comp_err(mod->dev, "failed FIR setup");
+			LOG_ERR_COMP(mod->dev, "failed FIR setup");
 			return ret;
 		} else if (cd->fir_delay_size) {
-			comp_dbg(mod->dev, "active");
+			LOG_DBG_COMP(mod->dev, "active");
 			ret = set_fir_func(mod, source_get_frm_fmt(source));
 			if (ret < 0)
 				return ret;
 		} else {
 			cd->eq_fir_func = NULL;
-			comp_dbg(mod->dev, "pass-through");
+			LOG_DBG_COMP(mod->dev, "pass-through");
 		}
 	}
 
@@ -646,11 +646,11 @@ static int eq_fir_prepare(struct processing_module *mod,
 	enum sof_ipc_frame frame_fmt;
 	int ret = 0;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* EQ component will only ever have 1 source and 1 sink buffer. */
 	if (num_of_sources != 1 || num_of_sinks != 1) {
-		comp_err(dev, "expected exactly 1 source and 1 sink (got %d/%d)", num_of_sources,
+		LOG_ERR_COMP(dev, "expected exactly 1 source and 1 sink (got %d/%d)", num_of_sources,
 			 num_of_sinks);
 		return -ENOTCONN;
 	}
@@ -670,7 +670,7 @@ static int eq_fir_prepare(struct processing_module *mod,
 
 	if (source_get_channels(source) != sink_get_channels(sink) ||
 	    source_get_frm_fmt(source) != sink_get_frm_fmt(sink)) {
-		comp_err(dev, "source and sink audio formats do not match");
+		LOG_ERR_COMP(dev, "source and sink audio formats do not match");
 		return -EINVAL;
 	}
 
@@ -685,11 +685,11 @@ static int eq_fir_prepare(struct processing_module *mod,
 
 		ret = eq_fir_setup(mod, channels);
 		if (ret < 0)
-			comp_err(dev, "eq_fir_setup failed.");
+			LOG_ERR_COMP(dev, "eq_fir_setup failed.");
 		else if (cd->fir_delay_size)
 			ret = set_fir_func(mod, frame_fmt);
 		else
-			comp_dbg(dev, "pass-through");
+			LOG_DBG_COMP(dev, "pass-through");
 	}
 
 	if (ret < 0)
@@ -706,7 +706,7 @@ static int eq_fir_reset(struct processing_module *mod)
 	int i;
 	struct comp_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	comp_data_blob_set_validator(cd->model_handler, NULL);
 
@@ -748,7 +748,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(eq_fir_tr, SOF_UUID(eq_fir_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(eq_fir_interface, eq_fir_uuid, eq_fir_tr);
 SOF_MODULE_INIT(eq_fir, sys_comp_module_eq_fir_interface_init);
 

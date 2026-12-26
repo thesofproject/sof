@@ -16,7 +16,7 @@
 #include <sof/list.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/schedule/dp_schedule.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/schedule/schedule.h>
 
 #include <zephyr/kernel.h>
@@ -27,7 +27,6 @@
 #include <sof/schedule/zephyr_dp_schedule.h>
 
 LOG_MODULE_DECLARE(dp_schedule, CONFIG_SOF_LOG_LEVEL);
-extern struct tr_ctx dp_tr;
 
 /* The DP thread creation and the scheduler_dp_internal_free() system call, which run
  * in kernel mode, are in src/kernel/schedule/zephyr_dp_schedule_thread-kernel.c

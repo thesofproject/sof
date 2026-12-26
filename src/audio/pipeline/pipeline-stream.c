@@ -107,17 +107,17 @@ static int pipeline_comp_copy(struct comp_dev *current,
 	bool is_single_ppl = comp_is_single_pipeline(current, ppl_data->start);
 	int err;
 
-	pipe_dbg(current->pipeline, "current->comp.id = %u, dir = %u",
+	LOG_DBG_PIPE(current->pipeline, "current->comp.id = %u, dir = %u",
 		 dev_comp_id(current), dir);
 
 	if (!is_single_ppl) {
-		pipe_dbg(current->pipeline,
+		LOG_DBG_PIPE(current->pipeline,
 			 "current is from another pipeline and can't be scheduled together");
 		return 0;
 	}
 
 	if (!comp_is_active(current)) {
-		pipe_dbg(current->pipeline, "current is not active");
+		LOG_DBG_PIPE(current->pipeline, "current is not active");
 		return 0;
 	}
 
@@ -208,7 +208,7 @@ int pipeline_copy(struct pipeline *p)
 
 	ret = walk_ctx.comp_func(start, NULL, &walk_ctx, dir);
 	if (ret < 0)
-		pipe_err(p, "ret = %d, start->comp.id = %u, dir = %u",
+		LOG_ERR_PIPE(p, "ret = %d, start->comp.id = %u, dir = %u",
 			 ret, dev_comp_id(start), dir);
 
 	PPL_UNLOCK();
@@ -232,7 +232,7 @@ static int pipeline_comp_list(struct comp_dev *current,
 	 * commands separately so we don't need to trigger them together
 	 */
 	if (!is_single_ppl && (!is_same_sched || IS_ENABLED(CONFIG_IPC_MAJOR_4))) {
-		pipe_dbg(current->pipeline,
+		LOG_DBG_PIPE(current->pipeline,
 			 "current is from another pipeline");
 		return 0;
 	}
@@ -261,7 +261,7 @@ static int pipeline_trigger_list(struct pipeline *p, struct comp_dev *host, int 
 
 	ret = walk_ctx.comp_func(host, NULL, &walk_ctx, host->direction);
 	if (ret < 0) {
-		pipe_err(p, "ret = %d, host->comp.id = %u, cmd = %d",
+		LOG_ERR_PIPE(p, "ret = %d, host->comp.id = %u, cmd = %d",
 			 ret, dev_comp_id(host), cmd);
 	} else {
 		if (cmd == COMP_TRIGGER_PRE_START) {
@@ -330,7 +330,7 @@ static void pipeline_trigger_xrun(struct pipeline *p, struct comp_dev **host)
 
 		if (!found) {
 			/* No active pipeline found! Should never occur. */
-			pipe_err(p, "No active pipeline found to link to pipeline %u!",
+			LOG_ERR_PIPE(p, "No active pipeline found to link to pipeline %u!",
 				 (*host)->pipeline->pipeline_id);
 			break;
 		}
@@ -387,7 +387,7 @@ static void pipeline_cps_rebalance(struct pipeline *p, bool starting)
 	for (int i = 0; i < arch_num_cpus(); i++) {
 		int delta_kcps = core_kcps[i] - core_kcps_get(i);
 
-		tr_dbg(pipe, "Proposed KCPS consumption: %d, core: %d, delta: %d",
+		LOG_DBG("Proposed KCPS consumption: %d, core: %d, delta: %d",
 		       core_kcps[i], i, delta_kcps);
 		if (delta_kcps)
 			core_kcps_adjust(i, delta_kcps);
@@ -403,7 +403,7 @@ int pipeline_trigger(struct pipeline *p, struct comp_dev *host, int cmd)
 	bool trigger_first = false;
 	uint32_t flags = 0;
 #endif
-	pipe_info(p, "pipe trigger cmd %d", cmd);
+	LOG_INF_PIPE(p, "pipe trigger cmd %d", cmd);
 
 	p->trigger.aborted = false;
 
@@ -468,7 +468,7 @@ static int pipeline_comp_trigger(struct comp_dev *current,
 	bool is_same_sched;
 	int err;
 
-	pipe_dbg(current->pipeline,
+	LOG_DBG_PIPE(current->pipeline,
 		 "current->comp.id = %u, dir = %u",
 		 dev_comp_id(current), dir);
 
@@ -515,7 +515,7 @@ static int pipeline_comp_trigger(struct comp_dev *current,
 	 * needed in many cases.
 	 */
 	if (!is_single_ppl && (!is_same_sched || IS_ENABLED(CONFIG_IPC_MAJOR_4))) {
-		pipe_dbg(current->pipeline,
+		LOG_DBG_PIPE(current->pipeline,
 			 "current is from another pipeline");
 
 		if (pipeline_should_report_enodata_on_trigger(current, ctx, dir))
@@ -571,7 +571,7 @@ int pipeline_trigger_run(struct pipeline *p, struct comp_dev *host, int cmd)
 	};
 	int ret;
 
-	pipe_dbg(p, "execute trigger cmd %d on pipe %u", cmd, p->pipeline_id);
+	LOG_DBG_PIPE(p, "execute trigger cmd %d on pipe %u", cmd, p->pipeline_id);
 
 	list_init(&walk_ctx.pipelines);
 	p->trigger.aborted = false;
@@ -580,7 +580,7 @@ int pipeline_trigger_run(struct pipeline *p, struct comp_dev *host, int cmd)
 	if (p->xrun_bytes) {
 		ret = pipeline_xrun_handle_trigger(p, cmd);
 		if (ret < 0) {
-			pipe_err(p, "xrun handle: ret = %d", ret);
+			LOG_ERR_PIPE(p, "xrun handle: ret = %d", ret);
 			return ret;
 		}
 
@@ -591,7 +591,7 @@ int pipeline_trigger_run(struct pipeline *p, struct comp_dev *host, int cmd)
 
 	ret = walk_ctx.comp_func(host, NULL, &walk_ctx, host->direction);
 	if (ret < 0) {
-		pipe_err(p, "ret = %d, host->comp.id = %u, cmd = %d",
+		LOG_ERR_PIPE(p, "ret = %d, host->comp.id = %u, cmd = %d",
 			 ret, dev_comp_id(host), cmd);
 		goto out;
 	}
@@ -620,7 +620,7 @@ int pipeline_trigger_run(struct pipeline *p, struct comp_dev *host, int cmd)
 
 		ret = walk_ctx.comp_func(host, NULL, &walk_ctx, host->direction);
 		if (ret < 0)
-			pipe_err(p, "ret = %d, host->comp.id = %u, cmd = %d",
+			LOG_ERR_PIPE(p, "ret = %d, host->comp.id = %u, cmd = %d",
 				 ret, dev_comp_id(host), cmd);
 		else if (ret == PPL_STATUS_PATH_STOP)
 			ret = 0;
@@ -673,7 +673,7 @@ void pipeline_get_timestamp(struct pipeline *p, struct comp_dev *host,
 		dai = pipeline_get_dai_comp(host->pipeline->pipeline_id, PPL_DIR_UPSTREAM);
 
 	if (!dai) {
-		pipe_dbg(p, "DAI position update failed");
+		LOG_DBG_PIPE(p, "DAI position update failed");
 		return;
 	}
 

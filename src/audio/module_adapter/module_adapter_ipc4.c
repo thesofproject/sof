@@ -44,7 +44,7 @@ __cold int module_ext_init_decode(const struct comp_driver *drv,
 
 	/* Validate size before dereferencing ext_init pointer */
 	if (spec->size < sizeof(*ext_init)) {
-		comp_cl_err(drv, "Size too small for ext init %u < %zu",
+		LOG_ERR("Size too small for ext init %u < %zu",
 			    spec->size, sizeof(*ext_init));
 		return -EINVAL;
 	}
@@ -59,7 +59,7 @@ __cold int module_ext_init_decode(const struct comp_driver *drv,
 
 		/* Check if there is space for the object header */
 		if ((unsigned char *)(obj + 1) - spec->data > spec->size) {
-			comp_cl_err(drv, "ext init obj overflow, %u > %u",
+			LOG_ERR("ext init obj overflow, %u > %u",
 				    (unsigned char *)(obj + 1) - spec->data, spec->size);
 			return -EINVAL;
 		}
@@ -67,7 +67,7 @@ __cold int module_ext_init_decode(const struct comp_driver *drv,
 		next_obj = (const struct ipc4_module_init_ext_object *)
 			(((uint32_t *) (obj + 1)) + obj->object_words);
 		if ((unsigned char *)next_obj - spec->data > spec->size) {
-			comp_cl_err(drv, "ext init object array overflow, %u > %u",
+			LOG_ERR("ext init object array overflow, %u > %u",
 				    (unsigned char *)obj - spec->data, spec->size);
 			return -EINVAL;
 		}
@@ -79,13 +79,13 @@ __cold int module_ext_init_decode(const struct comp_driver *drv,
 				(const struct ipc4_module_init_ext_obj_dp_data *)(obj + 1);
 
 			if (obj->object_words * sizeof(uint32_t) < sizeof(*dp_data)) {
-				comp_cl_warn(drv, "dp_data object too small %zu < %zu",
+				LOG_WRN("dp_data object too small %zu < %zu",
 					     obj->object_words * sizeof(uint32_t),
 					     sizeof(*dp_data));
 				break;
 			}
 			ext_data->dp_data = dp_data;
-			comp_cl_info(drv,
+			LOG_INF(
 				     "init_ext_obj_dp_data domain %u stack %u heap %u",
 				     dp_data->domain_id, dp_data->stack_bytes,
 				     dp_data->heap_bytes);
@@ -99,12 +99,12 @@ __cold int module_ext_init_decode(const struct comp_driver *drv,
 			 */
 			ext_data->module_data = (const void *)(obj + 1);
 			ext_data->module_data_size = obj->object_words * sizeof(uint32_t);
-			comp_cl_info(drv, "module init data size %u bytes",
+			LOG_INF("module init data size %u bytes",
 				     ext_data->module_data_size);
 			break;
 		}
 		default:
-			comp_cl_info(drv, "Unknown ext init object id %u of %u words",
+			LOG_INF("Unknown ext init object id %u of %u words",
 				     obj->object_id, obj->object_words);
 		}
 		/* Read the last object flag from obj header */
@@ -175,7 +175,7 @@ __cold int module_adapter_init_data(struct comp_dev *dev,
 	if (cfg == NULL)
 		return -EINVAL;
 	if (cfgsz > MAILBOX_HOSTBOX_SIZE || cfgsz < sizeof(cfg->base_cfg)) {
-		comp_err(dev, "invalid config size %zu", cfgsz);
+		LOG_ERR_COMP(dev, "invalid config size %zu", cfgsz);
 		return -EINVAL;
 	}
 
@@ -186,7 +186,7 @@ __cold int module_adapter_init_data(struct comp_dev *dev,
 	if ((dst->base_cfg.audio_fmt.channels_count == 0 ||
 	     dst->base_cfg.audio_fmt.channels_count > CONFIG_PLATFORM_MAX_CHANNELS) &&
 	    !is_probe_module(&dst->base_cfg)) {
-		comp_err(dev, "invalid channels count %u",
+		LOG_ERR_COMP(dev, "invalid channels count %u",
 			 dst->base_cfg.audio_fmt.channels_count);
 		return -EINVAL;
 	}
@@ -280,7 +280,7 @@ __cold int module_set_large_config(struct comp_dev *dev, uint32_t param_id, bool
 		break;
 	case MODULE_CFG_FRAGMENT_FIRST:
 		if (md->runtime_params) {
-			comp_err(dev, "FIRST fragment while a request is in progress");
+			LOG_ERR_COMP(dev, "FIRST fragment while a request is in progress");
 			return -EBUSY;
 		}
 		md->new_cfg_size = data_offset_size;
@@ -290,12 +290,12 @@ __cold int module_set_large_config(struct comp_dev *dev, uint32_t param_id, bool
 		fragment_size = md->new_cfg_size - data_offset_size;
 		break;
 	default:
-		comp_err(dev, "invalid fragment position");
+		LOG_ERR_COMP(dev, "invalid fragment position");
 		return -EINVAL;
 	}
 
 	if (fragment_size > MAILBOX_HOSTBOX_SIZE) {
-		comp_err(dev, "invalid large_config fragment size %u", fragment_size);
+		LOG_ERR_COMP(dev, "invalid large_config fragment size %u", fragment_size);
 		return -EINVAL;
 	}
 
@@ -344,7 +344,7 @@ __cold int module_get_large_config(struct comp_dev *dev, uint32_t param_id, bool
 			fragment_size = SOF_IPC_MSG_MAX_SIZE;
 		} else {
 			if (*data_offset_size > md->cfg.size) {
-				comp_err(dev, "invalid data_offset_size %u > cfg size %zu",
+				LOG_ERR_COMP(dev, "invalid data_offset_size %u > cfg size %zu",
 					 *data_offset_size, md->cfg.size);
 				return -EINVAL;
 			}
@@ -444,7 +444,7 @@ __cold static void module_adapter_update_sinks_sources(struct comp_dev *dev)
 	}
 	mod->num_of_sources = i;
 
-	comp_dbg(dev, "num_sources=%d num_sinks=%d", mod->num_of_sinks, mod->num_of_sources);
+	LOG_DBG_COMP(dev, "num_sources=%d num_sinks=%d", mod->num_of_sinks, mod->num_of_sources);
 }
 
 __cold static int module_update_source_buffer_params(struct processing_module *mod,
@@ -503,7 +503,7 @@ __cold int module_adapter_bind(struct comp_dev *dev, const struct bind_info *bin
 	}
 
 	if (count > CONFIG_MODULE_MAX_CONNECTIONS) {
-		comp_err(dev, "%u connections exceed max %d", count, CONFIG_MODULE_MAX_CONNECTIONS);
+		LOG_ERR_COMP(dev, "%u connections exceed max %d", count, CONFIG_MODULE_MAX_CONNECTIONS);
 		return -EINVAL;
 	}
 

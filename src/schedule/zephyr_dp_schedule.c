@@ -11,7 +11,7 @@
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <rtos/wait.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/clock.h>
@@ -28,7 +28,6 @@
 #include <string.h>
 
 LOG_MODULE_DECLARE(dp_schedule, CONFIG_SOF_LOG_LEVEL);
-extern struct tr_ctx dp_tr;
 
 /* The scheduler locks, the LL tick system call and the scheduler initialization, which
  * run in kernel mode, are in src/kernel/schedule/zephyr_dp_schedule-kernel.c
@@ -145,7 +144,7 @@ int scheduler_dp_task_shedule(void *data, struct task *task, uint64_t start,
 
 	if (task_is_active(task)) {
 		scheduler_dp_unlock(lock_key);
-		tr_dbg(&dp_tr, "DP task already active");
+		LOG_DBG("DP task already active");
 		return 0;
 	}
 
@@ -167,7 +166,7 @@ int scheduler_dp_task_shedule(void *data, struct task *task, uint64_t start,
 	pdata->mod->dp_startup_delay = true;
 	scheduler_dp_unlock(lock_key);
 
-	tr_dbg(&dp_tr, "DP task scheduled with period %u [us]", (uint32_t)period);
+	LOG_DBG("DP task scheduled with period %u [us]", (uint32_t)period);
 	return 0;
 }
 

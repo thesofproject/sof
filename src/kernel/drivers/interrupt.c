@@ -14,7 +14,7 @@
 #include <sof/list.h>
 #include <rtos/sof.h>
 #include <rtos/spinlock.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <errno.h>
 #include <stddef.h>
@@ -27,7 +27,6 @@ LOG_MODULE_REGISTER(irq, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(irq);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(irq_tr, SOF_UUID(irq_uuid), LOG_LEVEL_INFO);
 
 /* For i.MX, when building SOF with Zephyr, we use wrapper.c,
  * interrupt.c and interrupt-irqsteer.c which causes name
@@ -68,7 +67,7 @@ int interrupt_cascade_register(const struct irq_cascade_tmpl *tmpl)
 	     cascade = &(*cascade)->next) {
 		if (!rstrcmp((*cascade)->name, tmpl->name)) {
 			ret = -EEXIST;
-			tr_err(&irq_tr, "cascading IRQ controller name duplication!");
+			LOG_ERR("cascading IRQ controller name duplication!");
 			goto unlock;
 		}
 
@@ -77,7 +76,7 @@ int interrupt_cascade_register(const struct irq_cascade_tmpl *tmpl)
 	*cascade = rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT, sizeof(**cascade));
 	if (!*cascade) {
 		ret = -ENOMEM;
-		tr_err(&irq_tr, "cascading IRQ controller allocation failed!");
+		LOG_ERR("cascading IRQ controller allocation failed!");
 		goto unlock;
 	}
 
@@ -117,7 +116,7 @@ int interrupt_get_irq(unsigned int irq, const char *name)
 
 	/* If a name is specified, irq must be <= PLATFORM_IRQ_CHILDREN */
 	if (irq >= PLATFORM_IRQ_CHILDREN) {
-		tr_err(&irq_tr, "IRQ %d invalid as a child interrupt!",
+		LOG_ERR("IRQ %d invalid as a child interrupt!",
 		       irq);
 		return -EINVAL;
 	}
@@ -195,7 +194,7 @@ static int irq_register_child(struct irq_cascade_desc *cascade, int irq,
 
 		if (child->handler_arg == arg) {
 
-			tr_err(&irq_tr, "IRQ 0x%x handler argument re-used!",
+			LOG_ERR("IRQ 0x%x handler argument re-used!",
 			       irq);
 			ret = -EEXIST;
 			goto out;
@@ -346,7 +345,7 @@ static uint32_t irq_disable_child(struct irq_cascade_desc *cascade, int irq,
 	}
 
 	if (!child->enable_count[child_idx]) {
-		tr_err(&irq_tr, "IRQ %x unbalanced interrupt_disable()",
+		LOG_ERR("IRQ %x unbalanced interrupt_disable()",
 		       irq);
 	} else if (!--child->enable_count[child_idx]) {
 		/* disable the child interrupt */

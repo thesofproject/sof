@@ -23,7 +23,7 @@
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -65,7 +65,6 @@ LOG_MODULE_REGISTER(kd_test, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(keyword);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(keyword_tr, SOF_UUID(keyword_uuid), LOG_LEVEL_INFO);
 
 struct comp_data {
 #ifdef CONFIG_IPC_MAJOR_4
@@ -127,7 +126,7 @@ static void notify_host(const struct comp_dev *dev)
 {
 	struct comp_data *cd = comp_get_drvdata(dev);
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 #if CONFIG_IPC_MAJOR_4
 	ipc_msg_send(cd->msg, NULL, true);
@@ -143,12 +142,12 @@ static void notify_kpb(const struct comp_dev *dev)
 	uint32_t drain_req = cd->drain_req ? cd->drain_req : cd->config.drain_req;
 	int ret;
 
-	comp_info(dev, "preamble: %u", cd->detect_preamble);
+	LOG_INF_COMP(dev, "preamble: %u", cd->detect_preamble);
 
 	/* TODO: acquire proper client id from kpb */
 	ret = kpb_notifier_schedule(0, drain_req);
 	if (ret < 0)
-		comp_err(dev, "KPB draining request error %d", ret);
+		LOG_ERR_COMP(dev, "KPB draining request error %d", ret);
 }
 
 void detect_test_notify(const struct comp_dev *dev)
@@ -194,7 +193,7 @@ static void default_detect_test(struct comp_dev *dev,
 			diff = abs(*(int32_t *)src) - abs(cd->activation);
 			break;
 		default:
-			comp_err(dev, "Unsupported format");
+			LOG_ERR_COMP(dev, "Unsupported format");
 			return;
 		}
 
@@ -234,7 +233,7 @@ static int test_keyword_get_threshold(struct comp_dev *dev, int sample_width)
 		return ACTIVATION_DEFAULT_THRESHOLD_S32;
 #endif /* CONFIG_FORMAT_S32LE */
 	default:
-		comp_err(dev, "unsupported sample width: %d",
+		LOG_ERR_COMP(dev, "unsupported sample width: %d",
 			 sample_width);
 		return -EINVAL;
 	}
@@ -265,7 +264,7 @@ __cold static int test_keyword_apply_config(struct comp_dev *dev,
 	if (!cd->config.activation_threshold) {
 		ret = test_keyword_get_threshold(dev, sample_width);
 		if (ret < 0) {
-			comp_err(dev, "unsupported sample width %u",
+			LOG_ERR_COMP(dev, "unsupported sample width %u",
 				 sample_width);
 			return ret;
 		}
@@ -286,7 +285,7 @@ static void test_keyword_set_params(struct comp_dev *dev,
 	struct comp_data *cd = comp_get_drvdata(dev);
 	enum sof_ipc_frame valid_fmt, frame_fmt;
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	memset(params, 0, sizeof(*params));
 	params->channels = cd->base_cfg.audio_fmt.channels_count;
@@ -317,11 +316,11 @@ __cold static int test_keyword_set_config(struct comp_dev *dev, const char *data
 	cfg = (const struct sof_detect_test_config *)data;
 	cfg_size = data_size;
 
-	comp_info(dev, "config size = %u",
+	LOG_INF_COMP(dev, "config size = %u",
 		  cfg_size);
 
 	if (cfg_size != sizeof(struct sof_detect_test_config)) {
-		comp_err(dev, "invalid config size");
+		LOG_ERR_COMP(dev, "invalid config size");
 		return -EINVAL;
 	}
 
@@ -337,12 +336,12 @@ __cold static int test_keyword_get_config(struct comp_dev *dev, char *data,
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cfg_size = sizeof(struct sof_detect_test_config);
 
 	if (cfg_size > *data_size) {
-		comp_err(dev, "wrong config size: %d",
+		LOG_ERR_COMP(dev, "wrong config size: %d",
 			 *data_size);
 		return -EINVAL;
 	}
@@ -363,7 +362,7 @@ __cold static int test_keyword_set_large_config(struct comp_dev *dev,
 					 uint32_t data_offset,
 					 const char *data)
 {
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 	struct comp_data *cd = comp_get_drvdata(dev);
 
 	assert_can_be_cold();
@@ -391,7 +390,7 @@ __cold static int test_keyword_get_large_config(struct comp_dev *dev,
 {
 	assert_can_be_cold();
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	switch (param_id) {
 	case IPC4_DETECT_TEST_GET_CONFIG:
@@ -458,10 +457,10 @@ __cold static int test_keyword_set_config(struct comp_dev *dev,
 	cfg = (struct sof_detect_test_config *)cdata->data->data;
 	bs = cfg->size;
 
-	comp_info(dev, "blob size = %zu", bs);
+	LOG_INF_COMP(dev, "blob size = %zu", bs);
 
 	if (bs != sizeof(struct sof_detect_test_config)) {
-		comp_err(dev, "invalid blob size");
+		LOG_ERR_COMP(dev, "invalid blob size");
 		return -EINVAL;
 	}
 
@@ -485,7 +484,7 @@ static int test_keyword_ctrl_set_bin_data(struct comp_dev *dev,
 		 * configuration will be used when playback/capture
 		 * starts.
 		 */
-		comp_err(dev, "driver is busy");
+		LOG_ERR_COMP(dev, "driver is busy");
 		return -EBUSY;
 	}
 
@@ -497,7 +496,7 @@ static int test_keyword_ctrl_set_bin_data(struct comp_dev *dev,
 		ret = comp_data_blob_set_cmd(cd->model_handler, cdata);
 		break;
 	default:
-		comp_err(dev, "unknown binary data type");
+		LOG_ERR_COMP(dev, "unknown binary data type");
 		break;
 	}
 
@@ -511,20 +510,20 @@ static int test_keyword_ctrl_set_data(struct comp_dev *dev,
 
 	/* Check version from ABI header */
 	if (SOF_ABI_VERSION_INCOMPATIBLE(SOF_ABI_VERSION, cdata->data->abi)) {
-		comp_err(dev, "invalid version");
+		LOG_ERR_COMP(dev, "invalid version");
 		return -EINVAL;
 	}
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_ENUM:
-		comp_info(dev, "SOF_CTRL_CMD_ENUM");
+		LOG_INF_COMP(dev, "SOF_CTRL_CMD_ENUM");
 		break;
 	case SOF_CTRL_CMD_BINARY:
-		comp_info(dev, "SOF_CTRL_CMD_BINARY");
+		LOG_INF_COMP(dev, "SOF_CTRL_CMD_BINARY");
 		ret = test_keyword_ctrl_set_bin_data(dev, cdata);
 		break;
 	default:
-		comp_err(dev, "invalid cdata->cmd");
+		LOG_ERR_COMP(dev, "invalid cdata->cmd");
 		ret = -EINVAL;
 		break;
 	}
@@ -541,11 +540,11 @@ __cold static int test_keyword_get_config(struct comp_dev *dev,
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	/* Copy back to user space */
 	bs = cd->config.size;
-	comp_info(dev, "value of block size: %zu", bs);
+	LOG_INF_COMP(dev, "value of block size: %zu", bs);
 
 	/* bs comes from the host/topology blob and is the memcpy source length
 	 * from the fixed-size cd->config, so bound it by the struct size too.
@@ -577,7 +576,7 @@ static int test_keyword_ctrl_get_bin_data(struct comp_dev *dev,
 		ret = comp_data_blob_get_cmd(cd->model_handler, cdata, size);
 		break;
 	default:
-		comp_err(dev, "unknown binary data type");
+		LOG_ERR_COMP(dev, "unknown binary data type");
 		break;
 	}
 
@@ -589,14 +588,14 @@ static int test_keyword_ctrl_get_data(struct comp_dev *dev,
 {
 	int ret = 0;
 
-	comp_info(dev, "size: %d", size);
+	LOG_INF_COMP(dev, "size: %d", size);
 
 	switch (cdata->cmd) {
 	case SOF_CTRL_CMD_BINARY:
 		ret = test_keyword_ctrl_get_bin_data(dev, cdata, size);
 		break;
 	default:
-		comp_err(dev, "invalid cdata->cmd");
+		LOG_ERR_COMP(dev, "invalid cdata->cmd");
 		return -EINVAL;
 	}
 
@@ -609,7 +608,7 @@ static int test_keyword_cmd(struct comp_dev *dev, int cmd, void *data,
 {
 	struct sof_ipc_ctrl_data *cdata = ASSUME_ALIGNED(data, 4);
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	switch (cmd) {
 	case COMP_CMD_SET_DATA:
@@ -640,7 +639,7 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 
 	assert_can_be_cold();
 
-	comp_cl_info(&comp_keyword, "entry");
+	LOG_INF("entry");
 
 	dev = comp_alloc(drv, sizeof(*dev));
 	if (!dev)
@@ -664,7 +663,7 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 	/* component model data handler */
 	cd->model_handler = comp_data_blob_handler_new(dev);
 	if (!cd->model_handler) {
-		comp_err(dev, "comp_data_blob_handler_new failed");
+		LOG_ERR_COMP(dev, "comp_data_blob_handler_new failed");
 		goto cd_fail;
 	}
 
@@ -677,12 +676,12 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 
 	if (bs > 0) {
 		if (bs < sizeof(struct sof_detect_test_config)) {
-			comp_err(dev, "invalid data size");
+			LOG_ERR_COMP(dev, "invalid data size");
 			goto cd_fail;
 		}
 
 		if (test_keyword_apply_config(dev, cfg)) {
-			comp_err(dev, "failed to apply config");
+			LOG_ERR_COMP(dev, "failed to apply config");
 			goto cd_fail;
 		}
 	}
@@ -691,7 +690,7 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 	ret = comp_init_data_blob(cd->model_handler, INITIAL_MODEL_DATA_SIZE,
 				  NULL);
 	if (ret < 0) {
-		comp_err(dev, "model data initial failed");
+		LOG_ERR_COMP(dev, "model data initial failed");
 		goto cd_fail;
 	}
 
@@ -708,7 +707,7 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 #endif /* CONFIG_IPC_MAJOR_4 */
 
 	if (!cd->msg) {
-		comp_err(dev, "ipc notification init failed");
+		LOG_ERR_COMP(dev, "ipc notification init failed");
 		goto cd_fail;
 	}
 
@@ -717,7 +716,7 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 	cd->input = rballoc_align(SOF_MEM_FLAG_USER,
 				  sizeof(int16_t) * KWD_NN_IN_BUFF_SIZE, 64);
 	if (!cd->input) {
-		comp_err(dev, "input alloc failed");
+		LOG_ERR_COMP(dev, "input alloc failed");
 		goto cd_fail;
 	}
 	bzero(cd->input, sizeof(int16_t) * KWD_NN_IN_BUFF_SIZE);
@@ -753,7 +752,7 @@ __cold static void test_keyword_free(struct comp_dev *dev)
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	ipc_msg_free(cd->msg);
 	comp_data_blob_handler_free(cd->model_handler);
@@ -766,11 +765,11 @@ static int test_keyword_verify_params(struct comp_dev *dev,
 {
 	int ret;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	ret = comp_verify_params(dev, 0, params);
 	if (ret < 0) {
-		comp_err(dev, "verification failed!");
+		LOG_ERR_COMP(dev, "verification failed!");
 		return ret;
 	}
 
@@ -791,7 +790,7 @@ static int test_keyword_params(struct comp_dev *dev,
 
 	err = test_keyword_verify_params(dev, params);
 	if (err < 0) {
-		comp_err(dev, "pcm params verification failed.");
+		LOG_ERR_COMP(dev, "pcm params verification failed.");
 		return err;
 	}
 
@@ -804,7 +803,7 @@ static int test_keyword_params(struct comp_dev *dev,
 	if (!cd->config.activation_threshold) {
 		err = test_keyword_get_threshold(dev, params->sample_valid_bytes * 8);
 		if (err < 0) {
-			comp_err(dev, "unsupported sample width %u",
+			LOG_ERR_COMP(dev, "unsupported sample width %u",
 				 params->sample_valid_bytes * 8);
 			return err;
 		}
@@ -820,12 +819,12 @@ static int test_keyword_params(struct comp_dev *dev,
 		rate = audio_stream_get_rate(&sourceb->stream);
 
 		if (channels != 1) {
-			comp_err(dev, "only single-channel supported");
+			LOG_ERR_COMP(dev, "only single-channel supported");
 			return -EINVAL;
 		}
 
 		if (!detector_is_sample_width_supported(frame_fmt)) {
-			comp_err(dev, "only 16-bit format supported");
+			LOG_ERR_COMP(dev, "only 16-bit format supported");
 			return -EINVAL;
 		}
 
@@ -846,7 +845,7 @@ static int test_keyword_trigger(struct comp_dev *dev, int cmd)
 	int ret;
 	struct comp_data *cd = comp_get_drvdata(dev);
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	ret = comp_set_state(dev, cmd);
 	if (ret)
@@ -869,7 +868,7 @@ static int test_keyword_copy(struct comp_dev *dev)
 	struct comp_buffer *source;
 	uint32_t frames;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* keyword components will only ever have 1 source */
 	source = comp_dev_get_first_data_producer(dev);
@@ -893,7 +892,7 @@ static int test_keyword_reset(struct comp_dev *dev)
 {
 	struct comp_data *cd = comp_get_drvdata(dev);
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	cd->activation = 0;
 	cd->detect_preamble = 0;
@@ -916,11 +915,11 @@ static int test_keyword_prepare(struct comp_dev *dev)
 	sample_width = cd->config.sample_width;
 #endif /* CONFIG_IPC_MAJOR_4 */
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	ret = test_keyword_params(dev, &params);
 	if (ret < 0) {
-		comp_err(dev, "params config failed.");
+		LOG_ERR_COMP(dev, "params config failed.");
 		return ret;
 	}
 
@@ -935,7 +934,7 @@ static int test_keyword_prepare(struct comp_dev *dev)
 		ret = test_keyword_get_threshold(dev, valid_bits);
 
 		if (ret < 0) {
-			comp_err(dev, "unsupported sample width %u",
+			LOG_ERR_COMP(dev, "unsupported sample width %u",
 				 valid_bits);
 			return ret;
 		}

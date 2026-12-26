@@ -25,7 +25,7 @@
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/schedule.h>
 #include <rtos/task.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -42,7 +42,6 @@ static struct idc_payload static_payload[CONFIG_CORE_COUNT];
 SOF_DEFINE_REG_UUID(idc);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(idc_tr, SOF_UUID(idc_uuid), LOG_LEVEL_INFO);
 
 SOF_DEFINE_REG_UUID(idc_task);
 
@@ -170,7 +169,7 @@ static int idc_prepare(uint32_t comp_id)
 	if (!dev->task && dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_LL) {
 #ifdef CONFIG_SOF_USERSPACE_LL
 		/* user-space LL modules must run on their pipeline core */
-		tr_err(&idc_tr, "comp %#x: LL module on a remote core", comp_id);
+		LOG_ERR("comp %#x: LL module on a remote core", comp_id);
 		ret = -EINVAL;
 		goto out;
 #endif
@@ -274,7 +273,7 @@ static int idc_ppl_state(uint32_t ppl_id, uint32_t phase)
 
 	ppl_icd = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE, ppl_id, IPC_COMP_IGNORE_REMOTE);
 	if (!ppl_icd) {
-		tr_err(&idc_tr, "idc: comp %d not found", ppl_id);
+		LOG_ERR("idc: comp %d not found", ppl_id);
 		return IPC4_INVALID_RESOURCE_ID;
 	}
 
@@ -360,7 +359,7 @@ void idc_cmd(struct idc_msg *msg)
 		idc_prepare_d0ix();
 		break;
 	default:
-		tr_err(&idc_tr, "invalid msg->header = %u",
+		LOG_ERR("invalid msg->header = %u",
 		       msg->header);
 	}
 
@@ -397,7 +396,7 @@ int idc_cmd_user(const struct idc_msg *msg, void *payload)
 	case iTS(IDC_MSG_RESET):
 		return idc_reset(msg->extension);
 	default:
-		tr_err(&idc_tr, "unsupported user msg->header = %#x", msg->header);
+		LOG_ERR("unsupported user msg->header = %#x", msg->header);
 		return -EINVAL;
 	}
 }
@@ -410,7 +409,7 @@ __cold int idc_init(void)
 
 	assert_can_be_cold();
 
-	tr_dbg(&idc_tr, "entry");
+	LOG_DBG("entry");
 
 	/* initialize idc data */
 	(*idc)->payload = static_payload;

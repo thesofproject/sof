@@ -12,7 +12,7 @@
 #include <sof/math/trig.h>
 #include <sof/math/sqrt.h>
 #include <user/eq.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <stdint.h>
 
 LOG_MODULE_DECLARE(tdfb, CONFIG_SOF_LOG_LEVEL);
@@ -204,7 +204,7 @@ int tdfb_direction_init(struct processing_module *mod, int32_t fs, unsigned int 
 	/* Allocate delay lines for IIR filters and initialize them */
 	size = ch_count * iir_delay_size_df1(filt);
 	if (!size) {
-		comp_err(mod->dev, "Invalid iir configuration");
+		LOG_ERR_COMP(mod->dev, "Invalid iir configuration");
 		return -EINVAL;
 	}
 	delay = mod_zalloc(mod, size);

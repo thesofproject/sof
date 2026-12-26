@@ -31,7 +31,7 @@
 #include <sof/list.h>
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
@@ -541,14 +541,14 @@ int volume_set_chan(struct processing_module *mod, int chan,
 	 */
 	if (v < cd->vol_min) {
 		/* No need to fail, just trace the event. */
-		comp_warn(mod->dev, "Limited request %d to min. %d",
+		LOG_WRN_COMP(mod->dev, "Limited request %d to min. %d",
 			  v, cd->vol_min);
 		v = cd->vol_min;
 	}
 
 	if (v > cd->vol_max) {
 		/* No need to fail, just trace the event. */
-		comp_warn(mod->dev, "Limited request %d to max. %d",
+		LOG_WRN_COMP(mod->dev, "Limited request %d to max. %d",
 			  v, cd->vol_max);
 		v = cd->vol_max;
 	}
@@ -620,7 +620,7 @@ static int volume_process(struct processing_module *mod,
 	int64_t prev_sum = 0;
 	int ret;
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	avail_frames = source_sink_avail_frames_aligned(source, sink);
 	if (!avail_frames)
@@ -784,11 +784,11 @@ static int volume_prepare(struct processing_module *mod,
 	int ret;
 	int i;
 
-	comp_dbg(dev, "entry");
+	LOG_DBG_COMP(dev, "entry");
 
 	/* volume component will only ever have 1 sink and source buffer */
 	if (num_of_sources < 1 || num_of_sinks < 1 ) {
-		comp_err(dev, "no source or sink buffer");
+		LOG_ERR_COMP(dev, "no source or sink buffer");
 		return -ENOTCONN;
 	}
 
@@ -802,7 +802,7 @@ static int volume_prepare(struct processing_module *mod,
 	set_volume_process(cd, dev, false);
 
 	if (!cd->scale_vol) {
-		comp_err(dev, "invalid cd->scale_vol");
+		LOG_ERR_COMP(dev, "invalid cd->scale_vol");
 
 		ret = -EINVAL;
 		goto err;
@@ -810,7 +810,7 @@ static int volume_prepare(struct processing_module *mod,
 
 	cd->zc_get = vol_get_zc_function(dev, sinks[0]);
 	if (!cd->zc_get) {
-		comp_err(dev, "invalid cd->zc_get");
+		LOG_ERR_COMP(dev, "invalid cd->zc_get");
 		ret = -EINVAL;
 		goto err;
 	}
@@ -864,7 +864,7 @@ static int volume_reset(struct processing_module *mod)
 {
 	struct vol_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 	volume_reset_state(cd);
 	return 0;
 }
@@ -877,7 +877,7 @@ static int volume_free(struct processing_module *mod)
 {
 	struct vol_data *cd = module_get_private_data(mod);
 
-	comp_dbg(mod->dev, "entry");
+	LOG_DBG_COMP(mod->dev, "entry");
 
 	volume_peak_free(mod);
 	mod_free(mod, cd->vol);
@@ -992,14 +992,14 @@ static int vol_static_apply_volume(struct comp_dev *dev, uint32_t channels, int3
 
 	/* Validate channels count against allowed maximum */
 	if (channels == 0 || channels > SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "vol_static_apply_volume: invalid channel count %u", channels);
+		LOG_ERR_COMP(dev, "vol_static_apply_volume: invalid channel count %u", channels);
 		return -EINVAL;
 	}
 
 	struct processing_module *mod = comp_mod(dev);
 
 	if (!mod) {
-		comp_err(dev, "vol_static_apply_volume: NULL processing module");
+		LOG_ERR_COMP(dev, "vol_static_apply_volume: NULL processing module");
 		return -EINVAL;
 	}
 
@@ -1018,14 +1018,14 @@ static int vol_static_apply_volume_chan(struct comp_dev *dev, uint32_t channel, 
 
 	/* Validate channel index against allowed maximum */
 	if (channel >= SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "vol_static_apply_volume_chan: invalid channel %u", channel);
+		LOG_ERR_COMP(dev, "vol_static_apply_volume_chan: invalid channel %u", channel);
 		return -EINVAL;
 	}
 
 	struct processing_module *mod = comp_mod(dev);
 
 	if (!mod) {
-		comp_err(dev, "vol_static_apply_volume_chan: NULL processing module");
+		LOG_ERR_COMP(dev, "vol_static_apply_volume_chan: NULL processing module");
 		return -EINVAL;
 	}
 
@@ -1042,14 +1042,14 @@ static int vol_static_apply_switch(struct comp_dev *dev, uint32_t channels, int3
 
 	/* Validate channels count against allowed maximum */
 	if (channels == 0 || channels > SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "vol_static_apply_switch: invalid channel count %u", channels);
+		LOG_ERR_COMP(dev, "vol_static_apply_switch: invalid channel count %u", channels);
 		return -EINVAL;
 	}
 
 	struct processing_module *mod = comp_mod(dev);
 
 	if (!mod) {
-		comp_err(dev, "vol_static_apply_switch: NULL processing module");
+		LOG_ERR_COMP(dev, "vol_static_apply_switch: NULL processing module");
 		return -EINVAL;
 	}
 
@@ -1072,14 +1072,14 @@ static int vol_static_apply_switch_chan(struct comp_dev *dev, uint32_t channel, 
 
 	/* Validate channel index against allowed maximum */
 	if (channel >= SOF_IPC_MAX_CHANNELS) {
-		comp_err(dev, "vol_static_apply_switch_chan: invalid channel %u", channel);
+		LOG_ERR_COMP(dev, "vol_static_apply_switch_chan: invalid channel %u", channel);
 		return -EINVAL;
 	}
 
 	struct processing_module *mod = comp_mod(dev);
 
 	if (!mod) {
-		comp_err(dev, "vol_static_apply_switch_chan: NULL processing module");
+		LOG_ERR_COMP(dev, "vol_static_apply_switch_chan: NULL processing module");
 		return -EINVAL;
 	}
 

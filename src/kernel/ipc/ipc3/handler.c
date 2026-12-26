@@ -33,7 +33,7 @@
 #include <sof/kernel/platform.h>
 #include <rtos/string.h>
 #include <rtos/string_macro.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/control.h>
 #include <ipc/dai.h>
 #include <ipc/debug.h>
@@ -51,17 +51,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-/* Command format errors during fuzzing are reported for virtually all
- * commands, and the resulting flood of logging becomes a severe
- * performance penalty (i.e. we get a lot less fuzzing done per CPU
- * cycle).
- */
-#ifdef CONFIG_ARCH_POSIX_LIBFUZZER
-#define ipc_cmd_err(...)
-#else
-#define ipc_cmd_err(...) tr_err(__VA_ARGS__)
-#endif
 
 LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 
@@ -83,12 +72,12 @@ LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 			___ret = memcpy_s(rx, rx_size, tx, tx->size);	\
 			__ASSERT_NO_MSG(!___ret);			\
 			bzero((char *)rx + tx->size, rx_size - tx->size);\
-			tr_dbg(&ipc_tr, "ipc: hdr 0x%x rx (%zu) > tx (%d)",\
-			       rx->cmd, rx_size, tx->size);		\
+			LOG_DBG("ipc: hdr 0x%x rx (%zu) > tx (%d)",	\
+				rx->cmd, rx_size, tx->size);		\
 		} else if (tx->size > rx_size) {			\
 			___ret = memcpy_s(rx, rx_size, tx, rx_size);	\
 			__ASSERT_NO_MSG(!___ret);			\
-			tr_warn(&ipc_tr, "ipc: hdr 0x%x tx (%d) > rx (%zu)",\
+			LOG_WRN("ipc: hdr 0x%x tx (%d) > rx (%zu)",	\
 				rx->cmd, tx->size, rx_size);		\
 		} else	{						\
 			___ret = memcpy_s(rx, rx_size, tx, rx_size);	\
@@ -112,7 +101,7 @@ struct ipc_cmd_hdr *mailbox_validate(void)
 	/* validate component header */
 	if (hdr->size < sizeof(*hdr) || hdr->size > SOF_IPC_MSG_MAX_SIZE) {
 #ifndef CONFIG_ARCH_POSIX_LIBFUZZER
-		ipc_cmd_err(&ipc_tr, "ipc: invalid size 0x%x", hdr->size);
+		LOG_ERR("ipc: invalid size 0x%x", hdr->size);
 #endif
 		return NULL;
 	}
@@ -211,7 +200,7 @@ static int ipc_stream_pcm_params(uint32_t stream)
 	/* get the pcm_dev */
 	pcm_dev = ipc_get_comp_by_id(ipc, pcm_params.comp_id);
 	if (!pcm_dev) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d not found", pcm_params.comp_id);
+		LOG_ERR("ipc: comp %d not found", pcm_params.comp_id);
 		return -ENODEV;
 	}
 
@@ -219,11 +208,11 @@ static int ipc_stream_pcm_params(uint32_t stream)
 	if (!cpu_is_me(pcm_dev->core))
 		return ipc_process_on_core(pcm_dev->core, false);
 
-	tr_dbg(&ipc_tr, "ipc: comp %d -> params", pcm_params.comp_id);
+	LOG_DBG("ipc: comp %d -> params", pcm_params.comp_id);
 
 	/* sanity check comp */
 	if (!pcm_dev->cd->pipeline) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d pipeline not found",
+		LOG_ERR("ipc: comp %d pipeline not found",
 			    pcm_params.comp_id);
 		return -EINVAL;
 	}
@@ -231,7 +220,7 @@ static int ipc_stream_pcm_params(uint32_t stream)
 	/* sanity check for pcm_params size */
 	if (pcm_params.hdr.size !=
 	    sizeof(pcm_params) + pcm_params.params.ext_data_length) {
-		ipc_cmd_err(&ipc_tr, "pcm_params invalid size, hdr.size=%d, ext_data_len=%d",
+		LOG_ERR("pcm_params invalid size, hdr.size=%d, ext_data_len=%d",
 			    pcm_params.hdr.size, pcm_params.params.ext_data_length);
 		return -EINVAL;
 	}
@@ -239,13 +228,13 @@ static int ipc_stream_pcm_params(uint32_t stream)
 	/* sanity check for pcm_params.params size */
 	if (pcm_params.params.hdr.size !=
 	    sizeof(pcm_params.params) + pcm_params.params.ext_data_length) {
-		ipc_cmd_err(&ipc_tr, "pcm_params.params invalid size, hdr.size=%d, ext_data_len=%d",
+		LOG_ERR("pcm_params.params invalid size, hdr.size=%d, ext_data_len=%d",
 			    pcm_params.params.hdr.size, pcm_params.params.ext_data_length);
 		return -EINVAL;
 	}
 
 	if (sizeof(pcm_params) + pcm_params.params.ext_data_length > SOF_IPC_MSG_MAX_SIZE) {
-		ipc_cmd_err(&ipc_tr, "pcm_params ext_data_length invalid size %d max allowed %zu",
+		LOG_ERR("pcm_params ext_data_length invalid size %d max allowed %zu",
 			    pcm_params.params.ext_data_length,
 			    SOF_IPC_MSG_MAX_SIZE - sizeof(pcm_params));
 		return -EINVAL;
@@ -258,7 +247,7 @@ static int ipc_stream_pcm_params(uint32_t stream)
 		 * IPC4 has a use-case when a PCM parameter change request can
 		 * be sent on an active pipeline, ignore it
 		 */
-		pipe_dbg(pcm_dev->cd->pipeline,
+		LOG_DBG_PIPE(pcm_dev->cd->pipeline,
 			 "ipc: ignore PCM param change request on an active pipeline");
 		return 0;
 	}
@@ -286,7 +275,7 @@ static int ipc_stream_pcm_params(uint32_t stream)
 
 	err = comp_set_attribute(cd, COMP_ATTR_HOST_BUFFER, &elem_array);
 	if (err < 0) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d host buffer failed %d",
+		LOG_ERR("ipc: comp %d host buffer failed %d",
 			    pcm_params.comp_id, err);
 		goto error;
 	}
@@ -294,7 +283,7 @@ static int ipc_stream_pcm_params(uint32_t stream)
 	/* TODO: should be extracted to platform specific code */
 	err = comp_set_attribute(cd, COMP_ATTR_COPY_TYPE, &copy_type);
 	if (err < 0) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d setting copy type failed %d",
+		LOG_ERR("ipc: comp %d setting copy type failed %d",
 			    pcm_params.comp_id, err);
 		goto error;
 	}
@@ -306,7 +295,7 @@ pipe_params:
 	err = pipeline_params(pcm_dev->cd->pipeline, pcm_dev->cd,
 			(struct sof_ipc_pcm_params *)ipc_get()->comp_data);
 	if (err < 0) {
-		ipc_cmd_err(&ipc_tr, "ipc: pipe %d comp %d params failed %d",
+		LOG_ERR("ipc: pipe %d comp %d params failed %d",
 			    pcm_dev->cd->pipeline->pipeline_id,
 			    pcm_params.comp_id, err);
 		goto error;
@@ -315,7 +304,7 @@ pipe_params:
 	/* prepare pipeline audio params */
 	err = pipeline_prepare(pcm_dev->cd->pipeline, pcm_dev->cd);
 	if (err < 0) {
-		ipc_cmd_err(&ipc_tr, "ipc: pipe %d comp %d prepare failed %d",
+		LOG_ERR("ipc: pipe %d comp %d prepare failed %d",
 			    pcm_dev->cd->pipeline->pipeline_id,
 			    pcm_params.comp_id, err);
 		goto error;
@@ -338,7 +327,7 @@ pipe_params:
 error:
 	reset_err = pipeline_reset(pcm_dev->cd->pipeline, pcm_dev->cd);
 	if (reset_err < 0)
-		ipc_cmd_err(&ipc_tr, "ipc: pipe %d comp %d reset failed %d",
+		LOG_ERR("ipc: pipe %d comp %d reset failed %d",
 			    pcm_dev->cd->pipeline->pipeline_id,
 			    pcm_params.comp_id, reset_err);
 	return err;
@@ -358,7 +347,7 @@ static int ipc_stream_pcm_free(uint32_t header)
 	/* get the pcm_dev */
 	pcm_dev = ipc_get_comp_by_id(ipc, free_req.comp_id);
 	if (!pcm_dev) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d not found", free_req.comp_id);
+		LOG_ERR("ipc: comp %d not found", free_req.comp_id);
 		return -ENODEV;
 	}
 
@@ -366,11 +355,11 @@ static int ipc_stream_pcm_free(uint32_t header)
 	if (!cpu_is_me(pcm_dev->core))
 		return ipc_process_on_core(pcm_dev->core, false);
 
-	tr_dbg(&ipc_tr, "ipc: comp %d -> free", free_req.comp_id);
+	LOG_DBG("ipc: comp %d -> free", free_req.comp_id);
 
 	/* sanity check comp */
 	if (!pcm_dev->cd->pipeline) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d pipeline not found",
+		LOG_ERR("ipc: comp %d pipeline not found",
 			    free_req.comp_id);
 		return -EINVAL;
 	}
@@ -395,7 +384,7 @@ static int ipc_stream_position(uint32_t header)
 	/* get the pcm_dev */
 	pcm_dev = ipc_get_comp_by_id(ipc, stream.comp_id);
 	if (!pcm_dev) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d not found", stream.comp_id);
+		LOG_ERR("ipc: comp %d not found", stream.comp_id);
 		return -ENODEV;
 	}
 
@@ -403,7 +392,7 @@ static int ipc_stream_position(uint32_t header)
 	if (!cpu_is_me(pcm_dev->core))
 		return ipc_process_on_core(pcm_dev->core, false);
 
-	tr_info(&ipc_tr, "ipc: comp %d -> position", stream.comp_id);
+	LOG_INF("ipc: comp %d -> position", stream.comp_id);
 
 	memset(&posn, 0, sizeof(posn));
 
@@ -414,7 +403,7 @@ static int ipc_stream_position(uint32_t header)
 	posn.comp_id = stream.comp_id;
 
 	if (!pcm_dev->cd->pipeline) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d pipeline not found",
+		LOG_ERR("ipc: comp %d pipeline not found",
 			    stream.comp_id);
 		return -EINVAL;
 	}
@@ -444,7 +433,7 @@ static int ipc_stream_trigger(uint32_t header)
 	/* get the pcm_dev */
 	pcm_dev = ipc_get_comp_by_id(ipc, stream.comp_id);
 	if (!pcm_dev) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d not found", stream.comp_id);
+		LOG_ERR("ipc: comp %d not found", stream.comp_id);
 		return -ENODEV;
 	}
 
@@ -452,7 +441,7 @@ static int ipc_stream_trigger(uint32_t header)
 	if (!cpu_is_me(pcm_dev->core))
 		return ipc_process_on_core(pcm_dev->core, false);
 
-	tr_dbg(&ipc_tr, "ipc: comp %d -> trigger cmd 0x%x",
+	LOG_DBG("ipc: comp %d -> trigger cmd 0x%x",
 	       stream.comp_id, ipc_command);
 
 	switch (ipc_command) {
@@ -472,18 +461,18 @@ static int ipc_stream_trigger(uint32_t header)
 	case SOF_IPC_STREAM_TRIG_XRUN:
 		return 0;
 	default:
-		ipc_cmd_err(&ipc_tr, "ipc: invalid trigger cmd 0x%x", ipc_command);
+		LOG_ERR("ipc: invalid trigger cmd 0x%x", ipc_command);
 		return -ENODEV;
 	}
 
 	if (!pcm_dev->cd->pipeline) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d pipeline not found",
+		LOG_ERR("ipc: comp %d pipeline not found",
 			    stream.comp_id);
 		return -EINVAL;
 	}
 
 	if (pcm_dev->type != COMP_TYPE_COMPONENT) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d not stream (type %d)",
+		LOG_ERR("ipc: comp %d not stream (type %d)",
 			    stream.comp_id, pcm_dev->type);
 		return -EINVAL;
 	}
@@ -512,7 +501,7 @@ static int ipc_stream_trigger(uint32_t header)
 	}
 
 	if (ret < 0)
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d trigger 0x%x failed %d",
+		LOG_ERR("ipc: comp %d trigger 0x%x failed %d",
 			    stream.comp_id, ipc_command, ret);
 
 
@@ -538,7 +527,7 @@ static int ipc_glb_stream_message(uint32_t header)
 	case SOF_IPC_STREAM_POSITION:
 		return ipc_stream_position(header);
 	default:
-		ipc_cmd_err(&ipc_tr, "ipc: unknown stream cmd 0x%x", cmd);
+		LOG_ERR("ipc: unknown stream cmd 0x%x", cmd);
 		return -EINVAL;
 	}
 }
@@ -568,7 +557,7 @@ static int ipc_dai_config_set(struct sof_ipc_dai_config *config,
 	/* get DAI */
 	dai = dai_get(config->type, config->dai_index, 0 /* existing only */);
 	if (!dai) {
-		ipc_cmd_err(&ipc_tr, "ipc: dai %d,%d not found", config->type,
+		LOG_ERR("ipc: dai %d,%d not found", config->type,
 			    config->dai_index);
 		return -ENODEV;
 	}
@@ -577,7 +566,7 @@ static int ipc_dai_config_set(struct sof_ipc_dai_config *config,
 	ret = dai_set_config(dai, config_dai, config, sizeof(*config));
 	dai_put(dai); /* free ref immediately */
 	if (ret < 0) {
-		ipc_cmd_err(&ipc_tr, "ipc: dai %d,%d config failed %d", config->type,
+		LOG_ERR("ipc: dai %d,%d config failed %d", config->type,
 			    config->dai_index, ret);
 		return ret;
 	}
@@ -604,7 +593,7 @@ static int ipc_msg_dai_config(uint32_t header)
 	/* copy message with ABI safe method */
 	IPC_COPY_CMD(config, ipc->comp_data);
 
-	tr_info(&ipc_tr, "ipc: dai %d.%d -> config ", config.type,
+	LOG_INF("ipc: dai %d.%d -> config ", config.type,
 		config.dai_index);
 
 	/* set common configuration */
@@ -631,7 +620,7 @@ static int ipc_glb_dai_message(uint32_t header)
 	case SOF_IPC_DAI_LOOPBACK:
 		//return ipc_comp_set_value(header, COMP_CMD_LOOPBACK);
 	default:
-		ipc_cmd_err(&ipc_tr, "ipc: unknown DAI cmd 0x%x", cmd);
+		LOG_ERR("ipc: unknown DAI cmd 0x%x", cmd);
 		return -EINVAL;
 	}
 }
@@ -644,7 +633,7 @@ static int ipc_pm_context_size(uint32_t header)
 {
 	struct sof_ipc_pm_ctx pm_ctx;
 
-	tr_info(&ipc_tr, "ipc: pm -> size");
+	LOG_INF("ipc: pm -> size");
 
 	bzero(&pm_ctx, sizeof(pm_ctx));
 
@@ -660,7 +649,7 @@ static int ipc_pm_context_save(uint32_t header)
 {
 	//struct sof_ipc_pm_ctx *pm_ctx = _ipc->comp_data;
 
-	tr_info(&ipc_tr, "ipc: pm -> save");
+	LOG_INF("ipc: pm -> save");
 
 	/* do platform specific suspending */
 	platform_context_save(sof_get());
@@ -694,7 +683,7 @@ static int ipc_pm_context_restore(uint32_t header)
 {
 	//struct sof_ipc_pm_ctx *pm_ctx = _ipc->comp_data;
 
-	tr_info(&ipc_tr, "ipc: pm -> restore");
+	LOG_INF("ipc: pm -> restore");
 
 	ipc_ks(ipc_get())->pm_prepare_D3 = 0;
 
@@ -715,12 +704,12 @@ static int ipc_pm_core_enable(uint32_t header)
 
 	/* check if core enable mask is valid */
 	if (pm_core_config.enable_mask > MASK(CONFIG_CORE_COUNT - 1, 0)) {
-		ipc_cmd_err(&ipc_tr, "ipc: CONFIG_CORE_COUNT: %d < core enable mask: %d",
+		LOG_ERR("ipc: CONFIG_CORE_COUNT: %d < core enable mask: %d",
 			    CONFIG_CORE_COUNT, pm_core_config.enable_mask);
 		return -EINVAL;
 	}
 
-	tr_info(&ipc_tr, "ipc: pm core mask 0x%x -> enable",
+	LOG_INF("ipc: pm core mask 0x%x -> enable",
 		pm_core_config.enable_mask);
 
 	for (i = 0; i < CONFIG_CORE_COUNT; i++) {
@@ -728,7 +717,7 @@ static int ipc_pm_core_enable(uint32_t header)
 			if (pm_core_config.enable_mask & (1 << i)) {
 				ret = cpu_enable_core(i);
 				if (ret < 0) {
-					ipc_cmd_err(&ipc_tr, "Failed to enable core %d", i);
+					LOG_ERR("Failed to enable core %d", i);
 					return ret;
 				}
 			} else {
@@ -746,7 +735,7 @@ static int ipc_pm_gate(uint32_t header)
 
 	IPC_COPY_CMD(pm_gate, ipc_get()->comp_data);
 
-	tr_info(&ipc_tr, "ipc: pm gate flags 0x%x", pm_gate.flags);
+	LOG_INF("ipc: pm gate flags 0x%x", pm_gate.flags);
 
 	if (pm_gate.flags & SOF_PM_PPG) {
 		pm_runtime_disable(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID);
@@ -782,7 +771,7 @@ static int ipc_glb_pm_message(uint32_t header)
 	case SOF_IPC_PM_CLK_GET:
 	case SOF_IPC_PM_CLK_REQ:
 	default:
-		ipc_cmd_err(&ipc_tr, "ipc: unknown pm cmd 0x%x", cmd);
+		LOG_ERR("ipc: unknown pm cmd 0x%x", cmd);
 		return -EINVAL;
 	}
 }
@@ -816,10 +805,10 @@ static inline int ipc_probe_init(uint32_t header)
 	struct sof_ipc_probe_dma_add_params *params = ipc_get()->comp_data;
 	int dma_provided = params->num_elems;
 
-	tr_dbg(&ipc_tr, "entry");
+	LOG_DBG("entry");
 
 	if (dma_provided > 1 || dma_provided < 0) {
-		ipc_cmd_err(&ipc_tr, "Invalid amount of extraction DMAs specified = %d",
+		LOG_ERR("Invalid amount of extraction DMAs specified = %d",
 			    dma_provided);
 		return -EINVAL;
 	}
@@ -829,7 +818,7 @@ static inline int ipc_probe_init(uint32_t header)
 
 static inline int ipc_probe_deinit(uint32_t header)
 {
-	tr_dbg(&ipc_tr, "entry");
+	LOG_DBG("entry");
 
 	return probe_deinit();
 }
@@ -839,17 +828,17 @@ static inline int ipc_probe_dma_add(uint32_t header)
 	struct sof_ipc_probe_dma_add_params *params = ipc_get()->comp_data;
 	int dmas_count = params->num_elems;
 
-	tr_dbg(&ipc_tr, "entry");
+	LOG_DBG("entry");
 
 	if (dmas_count > CONFIG_PROBE_DMA_MAX) {
-		ipc_cmd_err(&ipc_tr, "Invalid amount of injection DMAs specified = %d. Max is "
+		LOG_ERR("Invalid amount of injection DMAs specified = %d. Max is "
 			    STRINGIFY(CONFIG_PROBE_DMA_MAX) ".",
 			    dmas_count);
 		return -EINVAL;
 	}
 
 	if (dmas_count <= 0) {
-		ipc_cmd_err(&ipc_tr, "Inferred amount of incjection DMAs in payload is %d. This could indicate corrupt size reported in header or invalid IPC payload.",
+		LOG_ERR("Inferred amount of incjection DMAs in payload is %d. This could indicate corrupt size reported in header or invalid IPC payload.",
 			    dmas_count);
 		return -EINVAL;
 	}
@@ -862,17 +851,17 @@ static inline int ipc_probe_dma_remove(uint32_t header)
 	struct sof_ipc_probe_dma_remove_params *params = ipc_get()->comp_data;
 	int tags_count = params->num_elems;
 
-	tr_dbg(&ipc_tr, "entry");
+	LOG_DBG("entry");
 
 	if (tags_count > CONFIG_PROBE_DMA_MAX) {
-		ipc_cmd_err(&ipc_tr, "Invalid amount of injection DMAs specified = %d. Max is "
+		LOG_ERR("Invalid amount of injection DMAs specified = %d. Max is "
 			    STRINGIFY(CONFIG_PROBE_DMA_MAX) ".",
 			    tags_count);
 		return -EINVAL;
 	}
 
 	if (tags_count <= 0) {
-		ipc_cmd_err(&ipc_tr, "Inferred amount of incjection DMAs in payload is %d. This could indicate corrupt size reported in header or invalid IPC payload.",
+		LOG_ERR("Inferred amount of incjection DMAs in payload is %d. This could indicate corrupt size reported in header or invalid IPC payload.",
 			    tags_count);
 		return -EINVAL;
 	}
@@ -885,17 +874,17 @@ static inline int ipc_probe_point_add(uint32_t header)
 	struct sof_ipc_probe_point_add_params *params = ipc_get()->comp_data;
 	int probes_count = params->num_elems;
 
-	tr_dbg(&ipc_tr, "entry");
+	LOG_DBG("entry");
 
 	if (probes_count > CONFIG_PROBE_POINTS_MAX) {
-		ipc_cmd_err(&ipc_tr, "Invalid amount of Probe Points specified = %d. Max is "
+		LOG_ERR("Invalid amount of Probe Points specified = %d. Max is "
 			    STRINGIFY(CONFIG_PROBE_POINT_MAX) ".",
 			    probes_count);
 		return -EINVAL;
 	}
 
 	if (probes_count <= 0) {
-		ipc_cmd_err(&ipc_tr, "Inferred amount of Probe Points in payload is %d. This could indicate corrupt size reported in header or invalid IPC payload.",
+		LOG_ERR("Inferred amount of Probe Points in payload is %d. This could indicate corrupt size reported in header or invalid IPC payload.",
 			    probes_count);
 		return -EINVAL;
 	}
@@ -908,17 +897,17 @@ static inline int ipc_probe_point_remove(uint32_t header)
 	struct sof_ipc_probe_point_remove_params *params = ipc_get()->comp_data;
 	int probes_count = params->num_elems;
 
-	tr_dbg(&ipc_tr, "entry");
+	LOG_DBG("entry");
 
 	if (probes_count > CONFIG_PROBE_POINTS_MAX) {
-		ipc_cmd_err(&ipc_tr, "Invalid amount of Probe Points specified = %d. Max is "
+		LOG_ERR("Invalid amount of Probe Points specified = %d. Max is "
 			    STRINGIFY(CONFIG_PROBE_POINT_MAX) ".",
 			    probes_count);
 		return -EINVAL;
 	}
 
 	if (probes_count <= 0) {
-		ipc_cmd_err(&ipc_tr, "Inferred amount of Probe Points in payload is %d. This could indicate corrupt size reported in header or invalid IPC payload.",
+		LOG_ERR("Inferred amount of Probe Points in payload is %d. This could indicate corrupt size reported in header or invalid IPC payload.",
 			    probes_count);
 		return -EINVAL;
 	}
@@ -931,7 +920,7 @@ static int ipc_probe_info(uint32_t header)
 	struct sof_ipc_probe_info_params *params = ipc_get()->comp_data;
 	int ret;
 
-	tr_dbg(&ipc_tr, "entry");
+	LOG_DBG("entry");
 
 	switch (cmd) {
 	case SOF_IPC_PROBE_DMA_INFO:
@@ -941,13 +930,13 @@ static int ipc_probe_info(uint32_t header)
 		ret = probe_point_info(params, SOF_IPC_MSG_MAX_SIZE);
 		break;
 	default:
-		ipc_cmd_err(&ipc_tr, "Invalid probe INFO command = %u",
+		LOG_ERR("Invalid probe INFO command = %u",
 			    cmd);
 		ret = -EINVAL;
 	}
 
 	if (ret < 0) {
-		ipc_cmd_err(&ipc_tr, "cmd %u failed", cmd);
+		LOG_ERR("cmd %u failed", cmd);
 		return ret;
 	}
 
@@ -958,7 +947,7 @@ static int ipc_probe_info(uint32_t header)
 		mailbox_hostbox_write(0, params, params->rhdr.hdr.size);
 		ret = 1;
 	} else {
-		ipc_cmd_err(&ipc_tr, "probes module returned too much payload for cmd %u - returned %d bytes, max %d",
+		LOG_ERR("probes module returned too much payload for cmd %u - returned %d bytes, max %d",
 			    cmd, params->rhdr.hdr.size,
 			    MIN(MAILBOX_HOSTBOX_SIZE, SOF_IPC_MSG_MAX_SIZE));
 		ret = -EINVAL;
@@ -971,7 +960,7 @@ static int ipc_glb_probe(uint32_t header)
 {
 	uint32_t cmd = iCS(header);
 
-	tr_dbg(&ipc_tr, "ipc: probe cmd 0x%x", cmd);
+	LOG_DBG("ipc: probe cmd 0x%x", cmd);
 
 	switch (cmd) {
 	case SOF_IPC_PROBE_INIT:
@@ -990,14 +979,14 @@ static int ipc_glb_probe(uint32_t header)
 	case SOF_IPC_PROBE_POINT_INFO:
 		return ipc_probe_info(header);
 	default:
-		ipc_cmd_err(&ipc_tr, "ipc: unknown probe cmd 0x%x", cmd);
+		LOG_ERR("ipc: unknown probe cmd 0x%x", cmd);
 		return -EINVAL;
 	}
 }
 #else /* CONFIG_PROBE */
 static inline int ipc_glb_probe(uint32_t header)
 {
-	ipc_cmd_err(&ipc_tr, "Probes not enabled by Kconfig.");
+	LOG_ERR("Probes not enabled by Kconfig.");
 
 	return -EINVAL;
 }
@@ -1018,7 +1007,7 @@ static int ipc_comp_value(uint32_t header, uint32_t cmd)
 	/* get the component */
 	comp_dev = ipc_get_comp_by_id(ipc, data->comp_id);
 	if (!comp_dev) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d not found", data->comp_id);
+		LOG_ERR("ipc: comp %d not found", data->comp_id);
 		return -ENODEV;
 	}
 
@@ -1026,7 +1015,7 @@ static int ipc_comp_value(uint32_t header, uint32_t cmd)
 	if (!cpu_is_me(comp_dev->core))
 		return ipc_process_on_core(comp_dev->core, false);
 
-	tr_dbg(&ipc_tr, "ipc: comp %d -> cmd %d", data->comp_id, data->cmd);
+	LOG_DBG("ipc: comp %d -> cmd %d", data->comp_id, data->cmd);
 
 	/*
 	 * Components use max_data_size as the memcpy_s() destination size for
@@ -1037,7 +1026,7 @@ static int ipc_comp_value(uint32_t header, uint32_t cmd)
 		       SOF_IPC_MSG_MAX_SIZE - offsetof(struct sof_ipc_ctrl_data, data) -
 		       sizeof(struct sof_abi_hdr));
 	if (ret < 0) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d cmd %u failed %d", data->comp_id,
+		LOG_ERR("ipc: comp %d cmd %u failed %d", data->comp_id,
 			    data->cmd, ret);
 		return ret;
 	}
@@ -1048,7 +1037,7 @@ static int ipc_comp_value(uint32_t header, uint32_t cmd)
 		mailbox_hostbox_write(0, data, data->rhdr.hdr.size);
 		ret = 1;
 	} else {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d cmd %u returned %d bytes max %d",
+		LOG_ERR("ipc: comp %d cmd %u returned %d bytes max %d",
 			    data->comp_id, data->cmd, data->rhdr.hdr.size,
 			    MIN(MAILBOX_HOSTBOX_SIZE, SOF_IPC_MSG_MAX_SIZE));
 		ret = -EINVAL;
@@ -1071,7 +1060,7 @@ static int ipc_glb_comp_message(uint32_t header)
 	case SOF_IPC_COMP_GET_DATA:
 		return ipc_comp_value(header, COMP_CMD_GET_DATA);
 	default:
-		ipc_cmd_err(&ipc_tr, "ipc: unknown comp cmd 0x%x", cmd);
+		LOG_ERR("ipc: unknown comp cmd 0x%x", cmd);
 		return -EINVAL;
 	}
 }
@@ -1092,13 +1081,13 @@ static int ipc_glb_tplg_comp_new(uint32_t header)
 	if (!cpu_is_me(comp->core))
 		return ipc_process_on_core(comp->core, false);
 
-	tr_dbg(&ipc_tr, "ipc: pipe %d comp %d -> new (type %d)",
+	LOG_DBG("ipc: pipe %d comp %d -> new (type %d)",
 	       comp->pipeline_id, comp->id, comp->type);
 
 	/* register component */
 	ret = ipc_comp_new(ipc, ipc_to_comp_new(comp));
 	if (ret < 0) {
-		ipc_cmd_err(&ipc_tr, "ipc: pipe %d comp %d creation failed %d",
+		LOG_ERR("ipc: pipe %d comp %d creation failed %d",
 			    comp->pipeline_id, comp->id, ret);
 		return ret;
 	}
@@ -1128,13 +1117,13 @@ static int ipc_glb_tplg_buffer_new(uint32_t header)
 	if (!cpu_is_me(ipc_buffer.comp.core))
 		return ipc_process_on_core(ipc_buffer.comp.core, false);
 
-	tr_dbg(&ipc_tr, "ipc: pipe %d buffer %d -> new (0x%x bytes)",
+	LOG_DBG("ipc: pipe %d buffer %d -> new (0x%x bytes)",
 	       ipc_buffer.comp.pipeline_id, ipc_buffer.comp.id,
 	       ipc_buffer.size);
 
 	ret = ipc_buffer_new(ipc, (struct sof_ipc_buffer *)ipc->comp_data);
 	if (ret < 0) {
-		ipc_cmd_err(&ipc_tr, "ipc: pipe %d buffer %d creation failed %d",
+		LOG_ERR("ipc: pipe %d buffer %d creation failed %d",
 			    ipc_buffer.comp.pipeline_id,
 			    ipc_buffer.comp.id, ret);
 		return ret;
@@ -1165,11 +1154,11 @@ static int ipc_glb_tplg_pipe_new(uint32_t header)
 	if (!cpu_is_me(ipc_pipeline.core))
 		return ipc_process_on_core(ipc_pipeline.core, false);
 
-	tr_dbg(&ipc_tr, "ipc: pipe %d -> new", ipc_pipeline.pipeline_id);
+	LOG_DBG("ipc: pipe %d -> new", ipc_pipeline.pipeline_id);
 
 	ret = ipc_pipeline_new(ipc, ipc->comp_data);
 	if (ret < 0) {
-		ipc_cmd_err(&ipc_tr, "ipc: pipe %d creation failed %d",
+		LOG_ERR("ipc: pipe %d creation failed %d",
 			    ipc_pipeline.pipeline_id, ret);
 		return ret;
 	}
@@ -1212,13 +1201,13 @@ static int ipc_glb_tplg_free(uint32_t header,
 	/* copy message with ABI safe method */
 	IPC_COPY_CMD(ipc_free_msg, ipc->comp_data);
 
-	tr_info(&ipc_tr, "ipc: comp %d -> free", ipc_free_msg.id);
+	LOG_INF("ipc: comp %d -> free", ipc_free_msg.id);
 
 	/* free the object */
 	ret = free_func(ipc, ipc_free_msg.id);
 
 	if (ret < 0) {
-		ipc_cmd_err(&ipc_tr, "ipc: comp %d free failed %d",
+		LOG_ERR("ipc: comp %d free failed %d",
 			    ipc_free_msg.id, ret);
 	}
 
@@ -1247,7 +1236,7 @@ static int ipc_glb_tplg_message(uint32_t header)
 	case SOF_IPC_TPLG_BUFFER_FREE:
 		return ipc_glb_tplg_free(header, ipc_buffer_free);
 	default:
-		ipc_cmd_err(&ipc_tr, "ipc: unknown tplg header 0x%x", header);
+		LOG_ERR("ipc: unknown tplg header 0x%x", header);
 		return -EINVAL;
 	}
 }
@@ -1259,7 +1248,7 @@ static int ipc_glb_debug_message(uint32_t header)
 	switch (cmd) {
 	/* TODO: Zephyr heap debug needs to added for IPC3 using Zephyr APIs. */
 	default:
-		ipc_cmd_err(&ipc_tr, "ipc: unknown debug header 0x%x", header);
+		LOG_ERR("ipc: unknown debug header 0x%x", header);
 		return -EINVAL;
 	}
 }
@@ -1273,7 +1262,7 @@ static int ipc_glb_test_message(uint32_t header)
 	case SOF_IPC_TEST_IPC_FLOOD:
 		return 0; /* just return so next IPC can be sent */
 	default:
-		ipc_cmd_err(&ipc_tr, "ipc: unknown test header 0x%x", header);
+		LOG_ERR("ipc: unknown test header 0x%x", header);
 		return -EINVAL;
 	}
 }
@@ -1384,7 +1373,7 @@ void ipc_cmd(struct ipc_cmd_hdr *_hdr)
 	int ret;
 
 	if (!hdr) {
-		ipc_cmd_err(&ipc_tr, "ipc: invalid IPC header.");
+		LOG_ERR("ipc: invalid IPC header.");
 		ret = -EINVAL;
 		goto out;
 	}
@@ -1392,7 +1381,7 @@ void ipc_cmd(struct ipc_cmd_hdr *_hdr)
 	if (cpu_is_primary(cpu_get_id())) {
 		/* A new IPC from the host, delivered to the primary core */
 		ipc->core = PLATFORM_PRIMARY_CORE_ID;
-		tr_info(&ipc_tr, "ipc: new cmd 0x%x", hdr->cmd);
+		LOG_INF("ipc: new cmd 0x%x", hdr->cmd);
 	}
 
 	type = iGS(hdr->cmd);
@@ -1440,13 +1429,13 @@ void ipc_cmd(struct ipc_cmd_hdr *_hdr)
 		break;
 #endif
 	default:
-		ipc_cmd_err(&ipc_tr, "ipc: unknown command type %u", type);
+		LOG_ERR("ipc: unknown command type %u", type);
 		ret = -EINVAL;
 		break;
 	}
 
 out:
-	tr_dbg(&ipc_tr, "ipc: last request 0x%x returned %d", type, ret);
+	LOG_DBG("ipc: last request 0x%x returned %d", type, ret);
 
 	/* if ret > 0, reply created and copied by cmd() */
 	if (ret <= 0) {

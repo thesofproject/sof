@@ -31,7 +31,7 @@
 #include <sof/schedule/schedule.h>
 #include <rtos/spinlock.h>
 #include <sof/math/numbers.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <user/trace.h>
 #include <errno.h>
@@ -43,7 +43,6 @@
 SOF_DEFINE_REG_UUID(acp_clk);
 LOG_MODULE_REGISTER(acp_clk, CONFIG_SOF_LOG_LEVEL);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(acp_clk_tr, SOF_UUID(acp_clk_uuid), LOG_LEVEL_INFO);
 
 /* Frequency tables */
 /* Not const: updated at runtime with the clock read back from registers */
@@ -233,7 +232,7 @@ uint32_t mp1_mailbox_send(uint32_t _reg_id, uint32_t _value)
 		}
 		wait_cnt++;
 	}
-		tr_info(&acp_clk_tr, "MP1 send msg 0x%x arg 0x%x: C2PMSG_38 before 0x%x (%s) after %u polls",
+		LOG_INF("MP1 send msg 0x%x arg 0x%x: C2PMSG_38 before 0x%x (%s) after %u polls",
 		_reg_id, _value, ready, mp1_resp_name(ready), wait_cnt);
 	if (ready == 0) {
 		return 0;
@@ -256,7 +255,7 @@ uint32_t mp1_mailbox_send(uint32_t _reg_id, uint32_t _value)
 			break;
 		}
 	} while (resp == 0);
-	tr_info(&acp_clk_tr, "PllPowerState msg 0x%x arg 0x%x response 0x%x (%s) after %d polls, "
+	LOG_INF("PllPowerState msg 0x%x arg 0x%x response 0x%x (%s) after %d polls, "
 		"expect 0x1 (OK)",
 		_reg_id, _value, resp, mp1_resp_name(resp), count);
 
@@ -310,7 +309,7 @@ static uint32_t acp_pmfw_poll_response(uint32_t msg, uint32_t arg)
 	} while (sof_cycle_get_64() < deadline);
 
 	elapsed_us = (uint32_t)k_cyc_to_us_floor64(sof_cycle_get_64() - start);
-	tr_info(&acp_clk_tr,
+	LOG_INF(
 		"PMFW mailbox response: msg=0x%x arg=0x%x resp=0x%x tries=%d elapsed_us=%u limit_us=%u",
 		msg, arg, resp, try, elapsed_us, ACP_PMFW_POLL_US);
 
@@ -346,7 +345,7 @@ static void acp_clk_dfsbypass_request(uint32_t req_bit, uint32_t timeout_cnt)
 		k_busy_wait(CLK_POLL_DELAY_US);
 	}
 
-	tr_warn(&acp_clk_tr, "DFS bypass request 0x%x still pending: cntl 0x%x",
+	LOG_WRN("DFS bypass request 0x%x still pending: cntl 0x%x",
 		req_bit, value);
 }
 
@@ -406,7 +405,7 @@ void acp_clk_d0_sequence(uint32_t clock_freq)
 	uint32_t retry;
 
 	if (!mp1_mailbox_send(ACPSMC_MSG_PllPowerState, ACP_AUDIOPLL_POWER_ON_REQ)) {
-		tr_err(&acp_clk_tr, "Audio PLL power on failed, staying on bypass clock");
+		LOG_ERR("Audio PLL power on failed, staying on bypass clock");
 		return;
 	}
 
@@ -463,7 +462,7 @@ static void acp_clk_publish_rate(uint32_t hz)
 		return;
 
 	if (hz != old_hz) {
-		tr_info(&acp_clk_tr, "timebase update %u Hz -> %u Hz", old_hz, hz);
+		LOG_INF("timebase update %u Hz -> %u Hz", old_hz, hz);
 		z_sys_clock_hw_cycles_per_sec_update(hz);
 	}
 
@@ -474,7 +473,7 @@ static void acp_clk_publish_rate(uint32_t hz)
 	log_output_timestamp_freq_set(hz);
 #endif
 
-	tr_info(&acp_clk_tr, "timebase %u Hz", sys_clock_hw_cycles_per_sec());
+	LOG_INF("timebase %u Hz", sys_clock_hw_cycles_per_sec());
 }
 
 /*
@@ -515,8 +514,8 @@ void change_clock_notify(uint32_t clock_freq)
 
 	acp_7_x_get_boot_ref_clock(&boot_ref_clk);
 
-	tr_info(&acp_clk_tr, "acp_change_clock_notify clock_freq : %d clock_type : %d", clock_freq, clock_type);
-	tr_info(&acp_clk_tr, "boot_ref_clk SMN: ACP_ERROR_STATUS 0x%x -> 0x%x smn_refused %u",
+	LOG_INF("acp_change_clock_notify clock_freq : %d clock_type : %d", clock_freq, clock_type);
+	LOG_INF("boot_ref_clk SMN: ACP_ERROR_STATUS 0x%x -> 0x%x smn_refused %u",
 		err_before, io_reg_read(PU_REGISTER_BASE + ACP_ERROR_STATUS),
 		(io_reg_read(PU_REGISTER_BASE + ACP_ERROR_STATUS) >> 20) & 1);
 
@@ -525,7 +524,7 @@ void change_clock_notify(uint32_t clock_freq)
 
 	did  = (float)(boot_ref_clk/(float)fraction_val);
 	raw_did_x100 = (uint32_t)(did * 100.0f);
-	tr_info(&acp_clk_tr, "aclk req %d MHz boot_ref_clk %d MHz raw_did %d/%dMHz",
+	LOG_INF("aclk req %d MHz boot_ref_clk %d MHz raw_did %d/%dMHz",
 		clock_freq, (uint32_t)boot_ref_clk, raw_did_x100, clock_freq);
 	if (did > 62.0f) {
 		final_did = 0x7F;
@@ -567,7 +566,7 @@ void change_clock_notify(uint32_t clock_freq)
 		}
 	}
 
-	tr_info(&acp_clk_tr, "aclk final_did 0x%x", final_did);
+	LOG_INF("aclk final_did 0x%x", final_did);
 	acp_clk_update_dfs_did((uint32_t)final_did, clock_type);
 
 	/* Actual ACLK from registers: PLL boot_ref / divider held in the DFS */
@@ -575,11 +574,11 @@ void change_clock_notify(uint32_t clock_freq)
 	div_x4 = acp_did_to_div_x4((uint32_t)dfs1_cntl.bitfields.PLL0_DFS0_DIVIDER);
 	if (div_x4) {
 		actual_hz = (uint32_t)((boot_ref_clk * 4.0f * 1000000.0f) / (float)div_x4);
-		tr_info(&acp_clk_tr, "aclk actual %u MHz (boot_ref %u MHz / div x4 %u)",
+		LOG_INF("aclk actual %u MHz (boot_ref %u MHz / div x4 %u)",
 			actual_hz / 1000000U, (uint32_t)boot_ref_clk, div_x4);
 		acp_clk_publish_rate(actual_hz);
 	} else {
-		tr_err(&acp_clk_tr, "invalid ACLK divider code %u, timebase not updated",
+		LOG_ERR("invalid ACLK divider code %u, timebase not updated",
 		       (uint32_t)dfs1_cntl.bitfields.PLL0_DFS0_DIVIDER);
 	}
 }
@@ -726,7 +725,7 @@ static void acp_log_agt_clk(const char *state, const char *name, acp_clock_type_
 	threshold = clk_tick_config.bitfields.TIMER_THRESHOLD;
 
 	if (count < 0 || !threshold) {
-		tr_warn(&acp_clk_tr, "%s Current %s: measurement unavailable count %d threshold %u",
+		LOG_WRN("%s Current %s: measurement unavailable count %d threshold %u",
 			state, name, count, threshold);
 		return;
 	}
@@ -734,7 +733,7 @@ static void acp_log_agt_clk(const char *state, const char *name, acp_clock_type_
 	/* AGT: MHz = CURRENT_CNT * 48 MHz / TIMER_THRESHOLD, printed to 0.01 MHz. */
 	clk_mhz_x100 = (uint32_t)(((uint64_t)count * ACP_CLK_MEASURE_REFCLK_MHZ * 100U +
 				   (threshold / 2U)) / threshold);
-	tr_info(&acp_clk_tr, "%s Current %s: %u.%02u MHz (count %u threshold %u)",
+	LOG_INF("%s Current %s: %u.%02u MHz (count %u threshold %u)",
 		state, name, clk_mhz_x100 / 100U, clk_mhz_x100 % 100U,
 		(uint32_t)count, threshold);
 }

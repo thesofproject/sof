@@ -22,7 +22,6 @@ LOG_MODULE_REGISTER(notification_pool, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(notification_pool);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(notif_tr, SOF_UUID(notification_pool_uuid), LOG_LEVEL_INFO);
 
 struct ipc_notif_pool_item {
 	struct ipc_msg msg;
@@ -49,7 +48,7 @@ static struct ipc_msg *ipc_notif_new(size_t size)
 
 	item = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT, sizeof(*item));
 	if (!item) {
-		tr_err(&notif_tr, "Unable to allocate memory for notification message");
+		LOG_ERR("Unable to allocate memory for notification message");
 		return NULL;
 	}
 
@@ -67,7 +66,7 @@ struct ipc_msg *ipc_notification_pool_get(size_t size)
 	struct ipc_msg *new_msg;
 
 	if (size > NOTIFICATION_POOL_MAX_PAYLOAD_SIZE) {
-		tr_err(&notif_tr, "Requested size %zu exceeds maximum payload size %u",
+		LOG_ERR("Requested size %zu exceeds maximum payload size %u",
 		       size, NOTIFICATION_POOL_MAX_PAYLOAD_SIZE);
 		return NULL;
 	}
@@ -78,7 +77,7 @@ struct ipc_msg *ipc_notification_pool_get(size_t size)
 		/* allocate a new message */
 		if (pool_depth >= NOTIFICATION_POOL_MAX_DEPTH) {
 			k_spin_unlock(&pool_free_list_lock, key);
-			tr_err(&notif_tr, "Pool depth exceeded");
+			LOG_ERR("Pool depth exceeded");
 			return NULL;
 		}
 		++pool_depth;

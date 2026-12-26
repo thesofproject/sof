@@ -62,7 +62,6 @@ LOG_MODULE_REGISTER(ipc, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(ipc);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(ipc_tr, SOF_UUID(ipc_uuid), LOG_LEVEL_INFO);
 
 #ifdef CONFIG_SOF_USERSPACE_LL
 K_APPMEM_PARTITION_DEFINE(ipc_context_part);
@@ -91,7 +90,7 @@ int ipc_process_on_core(uint32_t core, bool blocking)
 
 	/* check if requested core is enabled */
 	if (!cpu_is_core_enabled(core)) {
-		tr_err(&ipc_tr, "core #%d is disabled", core);
+		LOG_ERR("core #%d is disabled", core);
 		return -EACCES;
 	}
 
@@ -841,7 +840,7 @@ __cold int ipc_init(struct sof *sof)
 
 	assert_can_be_cold();
 
-	tr_dbg(&ipc_tr, "entry");
+	LOG_DBG("entry");
 
 #ifdef CONFIG_SOF_USERSPACE_LL
 	heap = zephyr_ll_user_heap();
@@ -852,7 +851,7 @@ __cold int ipc_init(struct sof *sof)
 	ipc->ll_alloc = zephyr_ll_karea_alloc(ZEPHYR_LL_KAREA_RO, SOF_MEM_FLAG_COHERENT,
 					      sizeof(*ipc->ll_alloc), 0);
 	if (!ipc->ll_alloc) {
-		tr_err(&ipc_tr, "Unable to allocate IPC ll_alloc");
+		LOG_ERR("Unable to allocate IPC ll_alloc");
 		k_panic();
 	}
 	ipc->ll_alloc->heap = heap;
@@ -864,7 +863,7 @@ __cold int ipc_init(struct sof *sof)
 	/* init ipc data */
 	ipc = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT, sizeof(*ipc));
 	if (!ipc) {
-		tr_err(&ipc_tr, "Unable to allocate IPC data");
+		LOG_ERR("Unable to allocate IPC data");
 		return -ENOMEM;
 	}
 	sof->ipc = ipc;
@@ -878,7 +877,7 @@ __cold int ipc_init(struct sof *sof)
 					SOF_IPC_MSG_MAX_SIZE, 0);
 #endif
 	if (!ipc->comp_data) {
-		tr_err(&ipc_tr, "Unable to allocate IPC component data");
+		LOG_ERR("Unable to allocate IPC component data");
 		k_panic();
 	}
 	memset(ipc->comp_data, 0, SOF_IPC_MSG_MAX_SIZE);

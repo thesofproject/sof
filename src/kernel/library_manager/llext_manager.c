@@ -51,7 +51,6 @@
 
 LOG_MODULE_DECLARE(lib_manager, CONFIG_SOF_LOG_LEVEL);
 
-extern struct tr_ctx lib_manager_tr;
 
 #define PAGE_SZ		CONFIG_MM_DRV_PAGE_SIZE
 
@@ -136,7 +135,7 @@ llext_manager_load_data_from_storage(const struct sys_mm_drv_region *virtual_reg
 	int ret = llext_manager_align_map(virtual_region, vma, size, SYS_MM_MEM_PERM_RW);
 
 	if (ret < 0) {
-		tr_err(&lib_manager_tr, "cannot map %u of %p", size, (__sparse_force void *)vma);
+		LOG_ERR("cannot map %u of %p", size, (__sparse_force void *)vma);
 		return ret;
 	}
 
@@ -150,7 +149,7 @@ llext_manager_load_data_from_storage(const struct sys_mm_drv_region *virtual_reg
 		int ret = llext_get_section_info(ldr, ext, i, &shdr, &s_region, &s_offset);
 
 		if (ret < 0) {
-			tr_err(&lib_manager_tr, "no section info: %d", ret);
+			LOG_ERR("no section info: %d", ret);
 			continue;
 		}
 
@@ -205,7 +204,7 @@ static int llext_manager_add_partition(struct k_mem_domain *domain,
 		.attr = attr,
 	};
 
-	tr_dbg(&lib_manager_tr, "add %#zx @ %lx partition", part.size, part.start);
+	LOG_DBG("add %#zx @ %lx partition", part.size, part.start);
 	return k_mem_domain_add_partition(domain, &part);
 }
 
@@ -220,7 +219,7 @@ static int llext_manager_rm_partition(struct k_mem_domain *domain,
 		.attr = attr,
 	};
 
-	tr_dbg(&lib_manager_tr, "remove %#zx @ %lx partition", part.size, part.start);
+	LOG_DBG("remove %#zx @ %lx partition", part.size, part.start);
 	return k_mem_domain_remove_partition(domain, &part);
 }
 
@@ -346,7 +345,7 @@ __cold static int llext_manager_load_module(struct lib_manager_module *mctx)
 			/* .bss directly behind writable data, append */
 			data_size += bss_size;
 		} else {
-			tr_err(&lib_manager_tr, ".bss %#x @%p isn't within writable data %#x @%p!",
+			LOG_ERR(".bss %#x @%p isn't within writable data %#x @%p!",
 			       bss_size, (__sparse_force void *)bss_addr,
 			       data_size, (__sparse_force void *)va_base_data);
 			return -EPROTO;
@@ -411,7 +410,7 @@ __cold static int llext_manager_load_module(struct lib_manager_module *mctx)
 #ifdef CONFIG_SOF_USERSPACE_LL
 	ret = llext_manager_add_mod_domain(mctx, zephyr_ll_mem_domain());
 	if (ret < 0) {
-		tr_err(&lib_manager_tr, "failed to add domain: %d", ret);
+		LOG_ERR("failed to add domain: %d", ret);
 		goto e_data;
 	}
 #endif
@@ -553,12 +552,12 @@ __cold static int llext_manager_place(struct lib_manager_module *mctx)
 	 * all addresses will be assigned when modules are linked.
 	 */
 	if (ehdr->e_type != ET_REL) {
-		tr_warn(&lib_manager_tr, "not a relocatable module, using build-time addresses");
+		LOG_WRN("not a relocatable module, using build-time addresses");
 		return 0;
 	}
 
 	if (!vpage_get_region()) {
-		tr_warn(&lib_manager_tr, "no virtual page region, using build-time addresses");
+		LOG_WRN("no virtual page region, using build-time addresses");
 		return 0;
 	}
 
@@ -571,7 +570,7 @@ __cold static int llext_manager_place(struct lib_manager_module *mctx)
 	if (ehdr->e_shentsize != sizeof(*shdr) || ehdr->e_shoff < sizeof(*ehdr) ||
 	    ehdr->e_shoff > len || shnum > (len - ehdr->e_shoff) / sizeof(*shdr) ||
 	    !IS_ALIGNED(elf + ehdr->e_shoff, sizeof(uint32_t))) {
-		tr_err(&lib_manager_tr, "invalid section header table");
+		LOG_ERR("invalid section header table");
 		return -ENOEXEC;
 	}
 
@@ -585,7 +584,7 @@ __cold static int llext_manager_place(struct lib_manager_module *mctx)
 
 		if (shdr[i].sh_addr + shdr[i].sh_size < shdr[i].sh_addr ||
 		    !is_power_of_two(shdr[i].sh_addralign ? : 1)) {
-			tr_err(&lib_manager_tr, "invalid section %u", i);
+			LOG_ERR("invalid section %u", i);
 			return -ENOEXEC;
 		}
 
@@ -608,7 +607,7 @@ __cold static int llext_manager_place(struct lib_manager_module *mctx)
 
 	vma = vpage_reserve(size / PAGE_SZ);
 	if (!vma) {
-		tr_err(&lib_manager_tr, "cannot reserve %#zx bytes of virtual memory", size);
+		LOG_ERR("cannot reserve %#zx bytes of virtual memory", size);
 		return -ENOMEM;
 	}
 
@@ -630,7 +629,7 @@ __cold static int llext_manager_place(struct lib_manager_module *mctx)
 	mctx->vma.addr = (uintptr_t)vma;
 	mctx->vma.size = size;
 
-	tr_dbg(&lib_manager_tr, "placed %#lx-%#lx at %#lx", start, end, base);
+	LOG_DBG("placed %#lx-%#lx at %#lx", start, end, base);
 
 	return 0;
 }
@@ -695,7 +694,7 @@ __cold static int llext_manager_link(const char *name,
 	mctx->segment[LIB_MANAGER_TEXT].addr = hdr->sh_addr;
 	mctx->segment[LIB_MANAGER_TEXT].size = hdr->sh_size;
 
-	tr_dbg(&lib_manager_tr, ".text: start: %#lx size %#x",
+	LOG_DBG(".text: start: %#lx size %#x",
 	       mctx->segment[LIB_MANAGER_TEXT].addr,
 	       mctx->segment[LIB_MANAGER_TEXT].size);
 
@@ -704,7 +703,7 @@ __cold static int llext_manager_link(const char *name,
 	mctx->segment[LIB_MANAGER_RODATA].addr = hdr->sh_addr;
 	mctx->segment[LIB_MANAGER_RODATA].size = hdr->sh_size;
 
-	tr_dbg(&lib_manager_tr, ".rodata: start: %#lx size %#x",
+	LOG_DBG(".rodata: start: %#lx size %#x",
 	       mctx->segment[LIB_MANAGER_RODATA].addr,
 	       mctx->segment[LIB_MANAGER_RODATA].size);
 
@@ -713,7 +712,7 @@ __cold static int llext_manager_link(const char *name,
 	mctx->segment[LIB_MANAGER_DATA].addr = hdr->sh_addr;
 	mctx->segment[LIB_MANAGER_DATA].size = hdr->sh_size;
 
-	tr_dbg(&lib_manager_tr, ".data: start: %#lx size %#x",
+	LOG_DBG(".data: start: %#lx size %#x",
 	       mctx->segment[LIB_MANAGER_DATA].addr,
 	       mctx->segment[LIB_MANAGER_DATA].size);
 
@@ -722,7 +721,7 @@ __cold static int llext_manager_link(const char *name,
 	mctx->segment[LIB_MANAGER_BSS].addr = hdr->sh_addr;
 	mctx->segment[LIB_MANAGER_BSS].size = hdr->sh_size;
 
-	tr_dbg(&lib_manager_tr, ".bss: start: %#lx size %#x",
+	LOG_DBG(".bss: start: %#lx size %#x",
 	       mctx->segment[LIB_MANAGER_BSS].addr,
 	       mctx->segment[LIB_MANAGER_BSS].size);
 
@@ -762,7 +761,7 @@ __cold static int llext_manager_mod_init(struct lib_manager_mod_ctx *ctx,
 
 	if (mod_end_addr < (uintptr_t)mod_array || img_end_addr < (uintptr_t)desc ||
 	    mod_end_addr >= img_end_addr) {
-		tr_err(&lib_manager_tr, "invalid module entry count: %u",
+		LOG_ERR("invalid module entry count: %u",
 		       desc->header.num_module_entries);
 		return -EOVERFLOW;
 	}
@@ -775,7 +774,7 @@ __cold static int llext_manager_mod_init(struct lib_manager_mod_ctx *ctx,
 		}
 
 	if (!n_mod) {
-		tr_err(&lib_manager_tr, "no module segments in %u entries",
+		LOG_ERR("no module segments in %u entries",
 		       desc->header.num_module_entries);
 		return -EINVAL;
 	}
@@ -830,7 +829,7 @@ static int llext_manager_mod_find(const struct lib_manager_mod_ctx *ctx, unsigne
 			break;
 
 	if (i == ctx->n_mod && ctx->mod[i - 1].start_idx + ctx->mod[i - 1].n_mod <= idx) {
-		tr_err(&lib_manager_tr, "%u beyond %u + %u after %u", idx,
+		LOG_ERR("%u beyond %u + %u after %u", idx,
 		       ctx->mod[i - 1].start_idx, ctx->mod[i - 1].n_mod, i);
 		return -ENOENT;
 	}
@@ -850,10 +849,10 @@ __cold static int llext_manager_link_single(uint32_t module_id, const struct sof
 
 	assert_can_be_cold();
 
-	tr_dbg(&lib_manager_tr, "mod_id: %u", module_id);
+	LOG_DBG("mod_id: %u", module_id);
 
 	if (entry_index >= desc->header.num_module_entries) {
-		tr_err(&lib_manager_tr, "Invalid driver index %u exceeds %d",
+		LOG_ERR("Invalid driver index %u exceeds %d",
 		       entry_index, desc->header.num_module_entries - 1);
 		return -EINVAL;
 	}
@@ -908,7 +907,7 @@ __cold static int llext_manager_link_single(uint32_t module_id, const struct sof
 		mctx->ebl = rmalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT,
 				    sizeof(struct llext_buf_loader));
 		if (!mctx->ebl) {
-			tr_err(&lib_manager_tr, "loader alloc failed");
+			LOG_ERR("loader alloc failed");
 			return -ENOMEM;
 		}
 
@@ -927,7 +926,7 @@ __cold static int llext_manager_link_single(uint32_t module_id, const struct sof
 	ret = llext_manager_link(mod_array[entry_index - inst_idx].name, mctx,
 				 buildinfo, mod_manifest);
 	if (ret < 0) {
-		tr_err(&lib_manager_tr, "linking failed: %d", ret);
+		LOG_ERR("linking failed: %d", ret);
 		return ret;
 	}
 
@@ -941,7 +940,7 @@ __cold static int llext_manager_link_single(uint32_t module_id, const struct sof
 
 	if (strncmp(mod_array[entry_index].name, (*mod_manifest)->module.name,
 		    sizeof(mod_array[0].name))) {
-		tr_err(&lib_manager_tr, "Name mismatch %s vs. %s",
+		LOG_ERR("Name mismatch %s vs. %s",
 		       mod_array[entry_index].name, (*mod_manifest)->module.name);
 		return -ENOEXEC;
 	}
@@ -981,7 +980,7 @@ __cold static void llext_manager_depend_unlink_rollback(struct lib_manager_modul
 
 	for (; n >= 0; n--)
 		if (!dep_ctx[n])
-			tr_err(&lib_manager_tr, "dependency %d NULL", n);
+			LOG_ERR("dependency %d NULL", n);
 		else if (!--dep_ctx[n]->n_dependent)
 			llext_manager_unload_module(dep_ctx[n]);
 }
@@ -999,7 +998,7 @@ __cold uintptr_t llext_manager_allocate_module(const struct comp_ipc_config *ipc
 	assert_can_be_cold();
 
 	if (!ctx || !desc) {
-		tr_err(&lib_manager_tr, "failed to get module descriptor");
+		LOG_ERR("failed to get module descriptor");
 		return 0;
 	}
 
@@ -1020,7 +1019,7 @@ __cold uintptr_t llext_manager_allocate_module(const struct comp_ipc_config *ipc
 		/* First instance: check that the module is native */
 		if (buildinfo->format != SOF_MODULE_API_BUILD_INFO_FORMAT ||
 		    buildinfo->api_version_number.full != SOF_MODULE_API_CURRENT_VERSION) {
-			tr_err(&lib_manager_tr, "Unsupported module API version");
+			LOG_ERR("Unsupported module API version");
 			return 0;
 		}
 	}
@@ -1043,12 +1042,12 @@ __cold uintptr_t llext_manager_allocate_module(const struct comp_ipc_config *ipc
 
 			ret = llext_lib_find(mctx->llext->dependency[i], &dep);
 			if (ret < 0) {
-				tr_err(&lib_manager_tr,
+				LOG_ERR(
 				       "Unmet dependency: cannot find dependency %u", i);
 				continue;
 			}
 
-			tr_dbg(&lib_manager_tr, "%s depending on %s index %u, %u users",
+			LOG_DBG("%s depending on %s index %u, %u users",
 			       mctx->llext->name, mctx->llext->dependency[i]->name,
 			       dep->start_idx, dep->n_dependent);
 
@@ -1144,18 +1143,18 @@ static int llext_manager_add_mod_domain(struct lib_manager_module *mctx, struct 
 	/* .cold and .coldrodata are detached sections, they stay in the ELF buffer */
 	ret = llext_get_section_header(ldr, ext, ".cold", &shdr_cold);
 	if (ret < 0)
-		tr_warn(&lib_manager_tr, "couldn't get .cold header");
+		LOG_WRN("couldn't get .cold header");
 	else if (shdr_cold.sh_size)
 		text_addr = llext_peek(ldr, shdr_cold.sh_offset);
 
 	ret = llext_get_section_header(ldr, ext, ".coldrodata", &shdr_coldrodata);
 	if (ret < 0)
-		tr_warn(&lib_manager_tr, "couldn't get .coldrodata header");
+		LOG_WRN("couldn't get .coldrodata header");
 	else if (shdr_coldrodata.sh_size)
 		rodata_addr = llext_peek(ldr, shdr_coldrodata.sh_offset);
 
 	if (text_addr) {
-		tr_dbg(&lib_manager_tr, ".cold %#x @ %#lx",
+		LOG_DBG(".cold %#x @ %#lx",
 		       shdr_cold.sh_size, (uintptr_t)text_addr);
 		ret = llext_manager_add_partition(domain, (uintptr_t)text_addr,
 						  shdr_cold.sh_size,
@@ -1177,7 +1176,7 @@ static int llext_manager_add_mod_domain(struct lib_manager_module *mctx, struct 
 	}
 
 	if (rodata_addr) {
-		tr_dbg(&lib_manager_tr, ".coldrodata %#x @ %#lx",
+		LOG_DBG(".coldrodata %#x @ %#lx",
 		       shdr_coldrodata.sh_size, (uintptr_t)rodata_addr);
 		ret = llext_manager_add_partition(domain, (uintptr_t)rodata_addr,
 						  shdr_coldrodata.sh_size,
@@ -1250,13 +1249,13 @@ static int llext_manager_rm_mod_domain(struct lib_manager_module *mctx, struct k
 						  K_MEM_PARTITION_P_RX_U_RX | XTENSA_MMU_CACHED_WB);
 
 	if (ret < 0)
-		tr_err(&lib_manager_tr, "failed to remove .text memory partition: %d", ret);
+		LOG_ERR("failed to remove .text memory partition: %d", ret);
 
 	if (rodata_size) {
 		err = llext_manager_rm_partition(domain, va_base_rodata, rodata_size,
 						 K_MEM_PARTITION_P_RO_U_RO | XTENSA_MMU_CACHED_WB);
 		if (err < 0) {
-			tr_err(&lib_manager_tr, "failed to remove .rodata memory partition: %d",
+			LOG_ERR("failed to remove .rodata memory partition: %d",
 			       err);
 			if (!ret)
 				ret = err;
@@ -1267,7 +1266,7 @@ static int llext_manager_rm_mod_domain(struct lib_manager_module *mctx, struct k
 		err = llext_manager_rm_partition(domain, va_base_data, data_size,
 						 K_MEM_PARTITION_P_RW_U_RW | XTENSA_MMU_CACHED_WB);
 		if (err < 0) {
-			tr_err(&lib_manager_tr, "failed to remove .data memory partition: %d", err);
+			LOG_ERR("failed to remove .data memory partition: %d", err);
 			if (!ret)
 				ret = err;
 		}
@@ -1310,7 +1309,7 @@ __cold int llext_manager_free_module(const uint32_t component_id)
 	assert_can_be_cold();
 
 	if (!ctx->mod) {
-		tr_err(&lib_manager_tr, "NULL module array: ID %#x ctx %p", component_id, ctx);
+		LOG_ERR("NULL module array: ID %#x ctx %p", component_id, ctx);
 		return -ENOENT;
 	}
 
@@ -1334,7 +1333,7 @@ __cold int llext_manager_free_module(const uint32_t component_id)
 		int ret = llext_unload(&mctx->llext);
 
 		if (ret <= 0) {
-			tr_err(&lib_manager_tr,
+			LOG_ERR(
 			       "mod_id: %#x: invalid return code from llext_unload(): %d",
 			       component_id, ret);
 			return ret ? : -EPROTO;
@@ -1359,7 +1358,7 @@ __cold int llext_manager_free_module(const uint32_t component_id)
 	 * The last instance of the module has been destroyed and it can now be
 	 * unloaded from SRAM
 	 */
-	tr_dbg(&lib_manager_tr, "mod_id: %#x", component_id);
+	LOG_DBG("mod_id: %#x", component_id);
 
 	/* Since the LLEXT context now is preserved, we have to flush logs ourselves */
 	log_flush();
@@ -1520,7 +1519,7 @@ __cold int llext_manager_add_library(uint32_t module_id)
 	assert_can_be_cold();
 
 	if (ctx->mod) {
-		tr_err(&lib_manager_tr, "module_id: %#x: repeated load!", module_id);
+		LOG_ERR("module_id: %#x: repeated load!", module_id);
 		return -EBUSY;
 	}
 

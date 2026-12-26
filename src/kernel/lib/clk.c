@@ -13,7 +13,7 @@
 #include <sof/lib/uuid.h>
 #include <sof/kernel/platform.h>
 #include <rtos/spinlock.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <stdint.h>
 
@@ -22,7 +22,6 @@ LOG_MODULE_REGISTER(clock, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(clock);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(clock_tr, SOF_UUID(clock_uuid), LOG_LEVEL_INFO);
 
 struct k_spinlock clk_lock;
 
@@ -65,7 +64,7 @@ void clock_set_freq(int clock, uint32_t hz)
 	if (clk_info->current_freq_idx != idx &&
 	    (!clk_info->set_freq ||
 	     clk_info->set_freq(clock, idx) == 0)) {
-		tr_info(&clock_tr, "clock %d set freq %dHz freq_idx %d old %d",
+		LOG_INF("clock %d set freq %dHz freq_idx %d old %d",
 			clock, hz, idx, clk_info->current_freq_idx);
 
 		/* update clock frequency */

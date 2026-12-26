@@ -27,7 +27,6 @@
 SOF_DEFINE_REG_UUID(afe_dai);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(afe_dai_tr, SOF_UUID(afe_dai_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_DECLARE(mtk_afe, CONFIG_SOF_LOG_LEVEL);
 
 static int afe_dai_drv_trigger(struct dai *dai, int cmd, int direction)
@@ -71,7 +70,7 @@ static int afe_dai_drv_probe(struct dai *dai)
 {
 	struct mtk_base_afe *afe = afe_get();
 
-	dai_info(dai, "afe_dai_probe()");
+	LOG_INF_DAI(dai, "afe_dai_probe()");
 
 	if (dai_get_drvdata(dai))
 		return -EEXIST;
@@ -83,7 +82,7 @@ static int afe_dai_drv_probe(struct dai *dai)
 
 static int afe_dai_drv_remove(struct dai *dai)
 {
-	dai_info(dai, "afe_dai_remove()");
+	LOG_INF_DAI(dai, "afe_dai_remove()");
 
 	return 0;
 }

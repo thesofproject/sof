@@ -53,7 +53,6 @@ LOG_MODULE_REGISTER(basefw, CONFIG_SOF_LOG_LEVEL);
 
 SOF_DEFINE_REG_UUID(basefw);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(basefw_comp_tr, SOF_UUID(basefw_uuid), LOG_LEVEL_INFO);
 
 static struct ipc4_system_time_info global_system_time_info;
 static uint64_t global_cycle_delta;
@@ -487,7 +486,7 @@ __cold static int basefw_register_kcps(bool first_block, bool last_block,
 
 #if CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
 	if (data_offset_or_size < sizeof(int32_t)) {
-		tr_err(&ipc_tr, "basefw_register_kcps: payload too small: %u", data_offset_or_size);
+		LOG_ERR("basefw_register_kcps: payload too small: %u", data_offset_or_size);
 		return IPC4_ERROR_INVALID_PARAM;
 	}
 
@@ -505,7 +504,7 @@ __cold static int basefw_kcps_allocation_request(struct ipc4_resource_kcps *requ
 
 #if CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
 	if (request->core_id >= CONFIG_CORE_COUNT) {
-		tr_err(&ipc_tr, "invalid core_id %u",
+		LOG_ERR("invalid core_id %u",
 		       request->core_id);
 		return IPC4_ERROR_INVALID_PARAM;
 	}
@@ -528,7 +527,7 @@ __cold static int basefw_resource_allocation_request(bool first_block, bool last
 		return IPC4_ERROR_INVALID_PARAM;
 
 	if (data_offset_or_size < sizeof(struct ipc4_resource_request)) {
-		tr_err(&ipc_tr, "basefw_resource_allocation_request: payload too small: %u < %zu",
+		LOG_ERR("basefw_resource_allocation_request: payload too small: %u < %zu",
 		       data_offset_or_size, sizeof(struct ipc4_resource_request));
 		return IPC4_ERROR_INVALID_PARAM;
 	}
@@ -578,7 +577,7 @@ __cold static int basefw_libraries_info_get(uint32_t *data_offset, char *data)
 	if (sizeof(struct ipc4_libraries_info) +
 		    LIB_MANAGER_MAX_LIBS * sizeof(struct ipc4_library_props) >
 	    SOF_IPC_MSG_MAX_SIZE) {
-		tr_err(&basefw_comp_tr, "Error with message size");
+		LOG_ERR("Error with message size");
 		return IPC4_OUT_OF_MEMORY;
 	}
 
@@ -685,7 +684,7 @@ __cold static int basefw_pipeline_list_info_get(uint32_t *data_offset, char *dat
 	ppl_data->pipelines_count = 0;
 
 	if (pipeline_data->pipelines_count > UINT8_MAX + 1U) {
-		tr_err(&ipc_tr, "pipelines_count %u exceeds instance ID scan limit %u",
+		LOG_ERR("pipelines_count %u exceeds instance ID scan limit %u",
 		       pipeline_data->pipelines_count, UINT8_MAX + 1U);
 		return IPC4_ERROR_INVALID_PARAM;
 	}
@@ -693,7 +692,7 @@ __cold static int basefw_pipeline_list_info_get(uint32_t *data_offset, char *dat
 	for (uint32_t ppl = 0; ppl < pipeline_data->pipelines_count; ppl++) {
 		ipc_pipe = ipc_get_pipeline_by_id(ipc, ppl);
 		if (!ipc_pipe)
-			tr_err(&ipc_tr, "No pipeline with instance_id = %u", ppl);
+			LOG_ERR("No pipeline with instance_id = %u", ppl);
 		else
 			ppl_data->ppl_id[ppl_data->pipelines_count++] =
 				ipc_pipe->pipeline->pipeline_id;
@@ -710,7 +709,7 @@ __cold int set_perf_meas_state(uint32_t data_size, const uint8_t *data)
 
 #ifdef CONFIG_SOF_TELEMETRY
 	if (data_size < sizeof(*data)) {
-		tr_err(&ipc_tr, "set_perf_meas_state: payload too small: %u", data_size);
+		LOG_ERR("set_perf_meas_state: payload too small: %u", data_size);
 		return IPC4_ERROR_INVALID_PARAM;
 	}
 
@@ -828,7 +827,7 @@ __cold static int io_perf_monitor_state_set(uint32_t data_size, const uint8_t *d
 
 #ifdef CONFIG_SOF_TELEMETRY_IO_PERFORMANCE_MEASUREMENTS
 	if (data_size < sizeof(*data)) {
-		tr_err(&ipc_tr, "io_perf_monitor_state_set: payload too small: %u", data_size);
+		LOG_ERR("io_perf_monitor_state_set: payload too small: %u", data_size);
 		return IPC4_ERROR_INVALID_PARAM;
 	}
 
@@ -909,7 +908,7 @@ __cold static int basefw_notification_mask_info(uint32_t data_size, const void *
 	assert_can_be_cold();
 
 	if (data_size < sizeof(struct ipc4_notification_mask_info)) {
-		tr_err(&ipc_tr, "basefw_notification_mask_info: payload too small: %u < %zu",
+		LOG_ERR("basefw_notification_mask_info: payload too small: %u < %zu",
 		       data_size, sizeof(struct ipc4_notification_mask_info));
 		return IPC4_ERROR_INVALID_PARAM;
 	}
@@ -949,7 +948,7 @@ __cold static int basefw_dma_control(bool first_block, bool last_block, uint32_t
 
 	/* Ensure that the message is atomic and contains all necessary information */
 	if (!first_block || !last_block) {
-		tr_err(&ipc_tr, "Non-atomic DMA Control message received");
+		LOG_ERR("Non-atomic DMA Control message received");
 		return IPC4_ERROR_INVALID_PARAM;
 	}
 
@@ -957,14 +956,14 @@ __cold static int basefw_dma_control(bool first_block, bool last_block, uint32_t
 
 	/* data_offset must cover the fixed header before computing the payload size */
 	if (data_offset < sizeof(struct ipc4_dma_control)) {
-		tr_err(&ipc_tr, "DMA Control message too short: %u", data_offset);
+		LOG_ERR("DMA Control message too short: %u", data_offset);
 		return IPC4_ERROR_INVALID_PARAM;
 	}
 
 	data_size = data_offset - sizeof(struct ipc4_dma_control);
 
 	if (data_size < (dma_control->config_length * sizeof(uint32_t))) {
-		tr_err(&ipc_tr, "DMA Control data too short: got %u, expected %u",
+		LOG_ERR("DMA Control data too short: got %u, expected %u",
 		       data_size, dma_control->config_length);
 		return IPC4_ERROR_INVALID_PARAM;
 	}
@@ -973,7 +972,7 @@ __cold static int basefw_dma_control(bool first_block, bool last_block, uint32_t
 					(const char *)dma_control->config_data,
 					data_size);
 	if (ret > 0) {
-		tr_err(&ipc_tr, "DMA gateway configuration failed, error: %d", ret);
+		LOG_ERR("DMA gateway configuration failed, error: %d", ret);
 		return ret;
 	}
 

@@ -22,7 +22,7 @@
 #include <sof/schedule/schedule.h>
 #include <rtos/spinlock.h>
 #include <sof/math/numbers.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/topology.h>
 #include <user/trace.h>
 #include <errno.h>
@@ -38,7 +38,6 @@ struct acp_dmic_silence acp_initsilence;
 
 SOF_DEFINE_REG_UUID(acp_dmic_dma_common);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(acp_dmic_dma_tr, SOF_UUID(acp_dmic_dma_common_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_REGISTER(acp_dmic_dma, CONFIG_SOF_LOG_LEVEL);
 
 /* allocate next free DMA channel */
@@ -51,14 +50,14 @@ static struct dma_chan_data *acp_dmic_dma_channel_get(struct dma *dma,
 	key = k_spin_lock(&dma->lock);
 	if (req_chan >= dma->plat_data.channels) {
 		k_spin_unlock(&dma->lock, key);
-		tr_err(&acp_dmic_dma_tr, "Channel %d out of range",
+		LOG_ERR("Channel %d out of range",
 		       req_chan);
 		return NULL;
 	}
 	channel = &dma->chan[req_chan];
 	if (channel->status != COMP_STATE_INIT) {
 		k_spin_unlock(&dma->lock, key);
-		tr_err(&acp_dmic_dma_tr, "Cannot reuse channel %d",
+		LOG_ERR("Cannot reuse channel %d",
 		       req_chan);
 		return NULL;
 	}
@@ -82,14 +81,14 @@ static void acp_dmic_dma_channel_put(struct dma_chan_data *channel)
 static int acp_dmic_dma_release(struct dma_chan_data *channel)
 {
 	/* nothing to do on rembrandt */
-	tr_dbg(&acp_dmic_dma_tr, "dmic dma release()");
+	LOG_DBG("dmic dma release()");
 	return 0;
 }
 
 static int acp_dmic_dma_pause(struct dma_chan_data *channel)
 {
 	/* nothing to do on rembrandt */
-	tr_dbg(&acp_dmic_dma_tr, "dmic dma pause()");
+	LOG_DBG("dmic dma pause()");
 	return 0;
 }
 
@@ -151,14 +150,14 @@ static int acp_dmic_dma_probe(struct dma *dma)
 	int channel;
 
 	if (dma->chan) {
-		tr_err(&acp_dmic_dma_tr, "Repeated probe");
+		LOG_ERR("Repeated probe");
 		return -EEXIST;
 	}
 	dma->chan = rzalloc(SOF_MEM_FLAG_KERNEL,
 			    dma->plat_data.channels *
 			    sizeof(struct dma_chan_data));
 	if (!dma->chan) {
-		tr_err(&acp_dmic_dma_tr, "unable to allocate channel descriptors");
+		LOG_ERR("unable to allocate channel descriptors");
 		return -ENOMEM;
 	}
 	for (channel = 0; channel < dma->plat_data.channels; channel++) {
@@ -173,7 +172,7 @@ static int acp_dmic_dma_probe(struct dma *dma)
 static int acp_dmic_dma_remove(struct dma *dma)
 {
 	if (!dma->chan) {
-		tr_err(&acp_dmic_dma_tr, "remove called without probe");
+		LOG_ERR("remove called without probe");
 		return 0;
 	}
 	rfree(dma->chan);
@@ -188,11 +187,11 @@ static int acp_dmic_dma_get_data_size(struct dma_chan_data *channel,
 		*avail = dmic_rngbuff_size >> 1;
 		*free = dmic_rngbuff_size >> 1;
 	} else {
-		tr_err(&acp_dmic_dma_tr, "Channel direction Not defined %d",
+		LOG_ERR("Channel direction Not defined %d",
 		       channel->direction);
 	}
 
-	tr_info(&acp_dmic_dma_tr, "avail %d and free %d",
+	LOG_INF("avail %d and free %d",
 		avail[0], free[0]);
 	return 0;
 }

@@ -15,7 +15,7 @@
 #define __SOF_AUDIO_SELECTOR_H__
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc/stream.h>
 #if CONFIG_IPC_MAJOR_4
 #include <ipc4/base-config.h>

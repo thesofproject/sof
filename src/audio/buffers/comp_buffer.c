@@ -29,7 +29,6 @@ LOG_MODULE_REGISTER(buffer, CONFIG_SOF_LOG_LEVEL);
 
 SOF_DEFINE_REG_UUID(buffer);
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(buffer_tr, SOF_UUID(buffer_uuid), LOG_LEVEL_INFO);
 
 static size_t comp_buffer_get_data_available(struct sof_source *source)
 {
@@ -175,7 +174,7 @@ static void comp_buffer_free(struct sof_audio_buffer *audio_buffer)
 
 	struct comp_buffer *buffer = container_of(audio_buffer, struct comp_buffer, audio_buffer);
 
-	buf_dbg(buffer, "entry");
+	LOG_DBG_BUF(buffer, "entry");
 
 #if CONFIG_PROBE
 	if (buffer->probe_cb_free)
@@ -242,7 +241,7 @@ static struct comp_buffer *buffer_alloc_struct(struct mod_alloc_ctx *alloc,
 {
 	struct comp_buffer *buffer;
 
-	tr_dbg(&buffer_tr, "entry");
+	LOG_DBG("entry");
 
 	/* allocate new buffer, but add coherent if shared with other cores */
 	if (is_shared)
@@ -250,7 +249,7 @@ static struct comp_buffer *buffer_alloc_struct(struct mod_alloc_ctx *alloc,
 
 	buffer = sof_ctx_alloc(alloc, flags, sizeof(*buffer), 0);
 	if (!buffer) {
-		tr_err(&buffer_tr, "could not alloc structure");
+		LOG_ERR("could not alloc structure");
 		return NULL;
 	}
 
@@ -284,11 +283,11 @@ struct comp_buffer *buffer_alloc(struct mod_alloc_ctx *alloc, size_t size, uint3
 	struct comp_buffer *buffer;
 	void *stream_addr;
 
-	tr_dbg(&buffer_tr, "entry");
+	LOG_DBG("entry");
 
 	/* validate request */
 	if (size == 0) {
-		tr_err(&buffer_tr, "new size = %zu is invalid", size);
+		LOG_ERR("new size = %zu is invalid", size);
 		return NULL;
 	}
 
@@ -301,14 +300,14 @@ struct comp_buffer *buffer_alloc(struct mod_alloc_ctx *alloc, size_t size, uint3
 					     flags | SOF_MEM_FLAG_LARGE_BUFFER, size, align);
 
 	if (!stream_addr) {
-		tr_err(&buffer_tr, "could not alloc size = %zu bytes of flags = 0x%x",
+		LOG_ERR("could not alloc size = %zu bytes of flags = 0x%x",
 		       size, flags);
 		return NULL;
 	}
 
 	buffer = buffer_alloc_struct(alloc, stream_addr, size, flags, is_shared);
 	if (!buffer) {
-		tr_err(&buffer_tr, "could not alloc buffer structure");
+		LOG_ERR("could not alloc buffer structure");
 
 		if (alloc)
 			sof_ctx_free(alloc, stream_addr);
@@ -327,11 +326,11 @@ struct comp_buffer *buffer_alloc_range(struct mod_alloc_ctx *alloc, size_t prefe
 	size_t size;
 	void *stream_addr = NULL;
 
-	tr_dbg(&buffer_tr, "%zu -- %zu bytes", minimum_size, preferred_size);
+	LOG_DBG("%zu -- %zu bytes", minimum_size, preferred_size);
 
 	/* validate request */
 	if (minimum_size == 0 || preferred_size < minimum_size) {
-		tr_err(&buffer_tr, "new size range %zu -- %zu is invalid",
+		LOG_ERR("new size range %zu -- %zu is invalid",
 		       minimum_size, preferred_size);
 		return NULL;
 	}
@@ -354,17 +353,17 @@ struct comp_buffer *buffer_alloc_range(struct mod_alloc_ctx *alloc, size_t prefe
 			break;
 	}
 
-	tr_dbg(&buffer_tr, "allocated %zu bytes", size);
+	LOG_DBG("allocated %zu bytes", size);
 
 	if (!stream_addr) {
-		tr_err(&buffer_tr, "could not alloc size = %zu bytes of type = 0x%x",
+		LOG_ERR("could not alloc size = %zu bytes of type = 0x%x",
 		       minimum_size, flags);
 		return NULL;
 	}
 
 	buffer = buffer_alloc_struct(alloc, stream_addr, size, flags, is_shared);
 	if (!buffer) {
-		tr_err(&buffer_tr, "could not alloc buffer structure");
+		LOG_ERR("could not alloc buffer structure");
 
 		if (alloc)
 			sof_ctx_free(alloc, stream_addr);
@@ -377,7 +376,7 @@ struct comp_buffer *buffer_alloc_range(struct mod_alloc_ctx *alloc, size_t prefe
 
 void buffer_zero(struct comp_buffer *buffer)
 {
-	buf_dbg(buffer, "entry");
+	LOG_DBG_BUF(buffer, "entry");
 	CORE_CHECK_STRUCT(&buffer->audio_buffer);
 
 	bzero(audio_stream_get_addr(&buffer->stream), audio_stream_get_size(&buffer->stream));
@@ -396,7 +395,7 @@ int buffer_set_size(struct comp_buffer *buffer, uint32_t size, uint32_t alignmen
 
 	/* validate request */
 	if (size == 0) {
-		buf_err(buffer, "resize size = %u is invalid", size);
+		LOG_ERR_BUF(buffer, "resize size = %u is invalid", size);
 		return -EINVAL;
 	}
 
@@ -414,7 +413,7 @@ int buffer_set_size(struct comp_buffer *buffer, uint32_t size, uint32_t alignmen
 
 	/* we couldn't allocate bigger chunk */
 	if (!new_ptr && size > audio_stream_get_size(&buffer->stream)) {
-		buf_err(buffer, "resize can't alloc %u bytes of flags 0x%x",
+		LOG_ERR_BUF(buffer, "resize can't alloc %u bytes of flags 0x%x",
 			audio_stream_get_size(&buffer->stream), buffer->flags);
 		return -ENOMEM;
 	}
@@ -446,7 +445,7 @@ int buffer_set_size_range(struct comp_buffer *buffer, size_t preferred_size, siz
 
 	/* validate request */
 	if (minimum_size == 0 || preferred_size < minimum_size) {
-		buf_err(buffer, "resize size range %zu -- %zu is invalid", minimum_size,
+		LOG_ERR_BUF(buffer, "resize size range %zu -- %zu is invalid", minimum_size,
 			preferred_size);
 		return -EINVAL;
 	}
@@ -475,7 +474,7 @@ int buffer_set_size_range(struct comp_buffer *buffer, size_t preferred_size, siz
 
 	/* we couldn't allocate bigger chunk */
 	if (!new_ptr && new_size > actual_size) {
-		buf_err(buffer, "resize can't alloc %zu bytes of flags 0x%x", new_size,
+		LOG_ERR_BUF(buffer, "resize can't alloc %zu bytes of flags 0x%x", new_size,
 			buffer->flags);
 		return -ENOMEM;
 	}
@@ -504,7 +503,7 @@ int buffer_set_params(struct comp_buffer *buffer,
 	CORE_CHECK_STRUCT(&buffer->audio_buffer);
 
 	if (!params) {
-		buf_err(buffer, "!params");
+		LOG_ERR_BUF(buffer, "!params");
 		return -EINVAL;
 	}
 
@@ -513,7 +512,7 @@ int buffer_set_params(struct comp_buffer *buffer,
 
 	ret = audio_stream_set_params(&buffer->stream, params);
 	if (ret < 0) {
-		buf_err(buffer, "audio_stream_set_params failed");
+		LOG_ERR_BUF(buffer, "audio_stream_set_params failed");
 		return -EINVAL;
 	}
 
@@ -556,7 +555,7 @@ void comp_update_buffer_produce(struct comp_buffer *buffer, uint32_t bytes)
 		struct comp_dev *src_component = comp_buffer_get_source_component(buffer);
 		struct comp_dev *sink_component = comp_buffer_get_sink_component(buffer);
 
-		buf_dbg(buffer, "no bytes to produce, source->comp.id = %u, source->comp.type = %u, sink->comp.id = %u, sink->comp.type = %u",
+		LOG_DBG_BUF(buffer, "no bytes to produce, source->comp.id = %u, source->comp.type = %u, sink->comp.id = %u, sink->comp.type = %u",
 			src_component ? dev_comp_id(src_component) : (unsigned int)UINT32_MAX,
 			src_component ? dev_comp_type(src_component) : (unsigned int)UINT32_MAX,
 			sink_component ? dev_comp_id(sink_component) : (unsigned int)UINT32_MAX,
@@ -584,11 +583,11 @@ void comp_update_buffer_produce(struct comp_buffer *buffer, uint32_t bytes)
 #endif
 
 #if CONFIG_SOF_LOG_DBG_BUFFER
-	buf_dbg(buffer, "((buffer->avail << 16) | buffer->free) = %08x, ((buffer->id << 16) | buffer->size) = %08x",
+	LOG_DBG_BUF(buffer, "((buffer->avail << 16) | buffer->free) = %08x, ((buffer->id << 16) | buffer->size) = %08x",
 		(audio_stream_get_avail_bytes(&buffer->stream) << 16) |
 		 audio_stream_get_free_bytes(&buffer->stream),
 		(buffer->id << 16) | audio_stream_get_size(&buffer->stream));
-	buf_dbg(buffer, "((buffer->r_ptr - buffer->addr) << 16 | (buffer->w_ptr - buffer->addr)) = %08x",
+	LOG_DBG_BUF(buffer, "((buffer->r_ptr - buffer->addr) << 16 | (buffer->w_ptr - buffer->addr)) = %08x",
 		((char *)audio_stream_get_rptr(&buffer->stream) -
 		 (char *)audio_stream_get_addr(&buffer->stream)) << 16 |
 		((char *)audio_stream_get_wptr(&buffer->stream) -
@@ -606,7 +605,7 @@ void comp_update_buffer_consume(struct comp_buffer *buffer, uint32_t bytes)
 		struct comp_dev *src_component = comp_buffer_get_source_component(buffer);
 		struct comp_dev *sink_component = comp_buffer_get_sink_component(buffer);
 
-		buf_dbg(buffer, "no bytes to consume, source->comp.id = %u, source->comp.type = %u, sink->comp.id = %u, sink->comp.type = %u",
+		LOG_DBG_BUF(buffer, "no bytes to consume, source->comp.id = %u, source->comp.type = %u, sink->comp.id = %u, sink->comp.type = %u",
 			src_component ? dev_comp_id(src_component) : (unsigned int)UINT32_MAX,
 			src_component ? dev_comp_type(src_component) : (unsigned int)UINT32_MAX,
 			sink_component ? dev_comp_id(sink_component) : (unsigned int)UINT32_MAX,
@@ -618,7 +617,7 @@ void comp_update_buffer_consume(struct comp_buffer *buffer, uint32_t bytes)
 	audio_stream_consume(&buffer->stream, bytes);
 
 #if CONFIG_SOF_LOG_DBG_BUFFER
-	buf_dbg(buffer, "(buffer->avail << 16) | buffer->free = %08x, (buffer->id << 16) | buffer->size = %08x, (buffer->r_ptr - buffer->addr) << 16 | (buffer->w_ptr - buffer->addr)) = %08x",
+	LOG_DBG_BUF(buffer, "(buffer->avail << 16) | buffer->free = %08x, (buffer->id << 16) | buffer->size = %08x, (buffer->r_ptr - buffer->addr) << 16 | (buffer->w_ptr - buffer->addr)) = %08x",
 		(audio_stream_get_avail_bytes(&buffer->stream) << 16) |
 		 audio_stream_get_free_bytes(&buffer->stream),
 		(buffer->id << 16) | audio_stream_get_size(&buffer->stream),

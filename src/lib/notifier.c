@@ -24,7 +24,6 @@ LOG_MODULE_REGISTER(notifier, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(notifier);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(nt_tr, SOF_UUID(notifier_uuid), LOG_LEVEL_INFO);
 
 static struct notify_data notify_data_shared[CONFIG_CORE_COUNT];
 
@@ -51,7 +50,7 @@ int notifier_register(void *receiver, void *caller, enum notify_id type,
 	handle = rzalloc(SOF_MEM_FLAG_USER, sizeof(*handle));
 
 	if (!handle) {
-		tr_err(&nt_tr, "callback handle allocation failed.");
+		LOG_ERR("callback handle allocation failed.");
 		ret = -ENOMEM;
 		goto out;
 	}
@@ -188,7 +187,7 @@ __cold void init_system_notify(struct sof *sof)
 	*notify = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
 			  sizeof(**notify));
 	if (!*notify) {
-		tr_err(&nt_tr, "allocation failed");
+		LOG_ERR("allocation failed");
 		sof_panic(SOF_IPC_PANIC_IPC);
 	}
 

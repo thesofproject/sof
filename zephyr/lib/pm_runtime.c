@@ -6,7 +6,7 @@
 #include <sof/lib/pm_runtime.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/uuid.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <sof_versions.h>
 #include <stdint.h>

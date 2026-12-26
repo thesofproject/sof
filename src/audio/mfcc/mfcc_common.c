@@ -16,7 +16,7 @@
 #include <sof/math/sqrt.h>
 #include <sof/math/trig.h>
 #include <sof/math/window.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/mfcc.h>
 #include <errno.h>
 #include <stddef.h>
@@ -298,7 +298,7 @@ int mfcc_stft_process(struct processing_module *mod, struct mfcc_comp_data *cd)
 	 * first output cepstral coefficients originate from streamed data and not
 	 * from buffers with zero data.
 	 */
-	comp_dbg(dev, "avail = %d", buf->s_avail);
+	LOG_DBG_COMP(dev, "avail = %d", buf->s_avail);
 	if (state->waiting_fill) {
 		if (buf->s_avail < fft->fft_size)
 			return 0;
@@ -396,7 +396,7 @@ int mfcc_stft_process(struct processing_module *mod, struct mfcc_comp_data *cd)
 			}
 
 			/* Enable this to check mmax decay */
-			comp_dbg(dev, "state->mmax = %d", state->mmax);
+			LOG_DBG_COMP(dev, "state->mmax = %d", state->mmax);
 		} else {
 			/* Convert Q9.23 to Q9.7 for 16-bit DCT */
 			for (j = 0; j < state->dct.num_in; j++)

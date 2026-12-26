@@ -21,7 +21,7 @@
 #include <sof/lib/mailbox.h>
 #include <sof/math/numbers.h>
 #include <sof/tlv.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <ipc4/error_status.h>
 #include <ipc/header.h>
 #include <ipc4/module.h>
@@ -39,17 +39,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-/* Command format errors during fuzzing are reported for virtually all
- * commands, and the resulting flood of logging becomes a severe
- * performance penalty (i.e. we get a lot less fuzzing done per CPU
- * cycle).
- */
-#ifdef CONFIG_ARCH_POSIX_LIBFUZZER
-#define ipc_cmd_err(...)
-#else
-#define ipc_cmd_err(...) LOG_ERR(__VA_ARGS__)
-#endif
 
 /* The IPC4 routers, which run in kernel mode, are in
  * src/kernel/ipc/ipc4/handler-user-kernel.c
@@ -76,14 +65,14 @@ static int ipc4_pcm_params(struct ipc_comp_dev *pcm_dev)
 
 	/* sanity check comp */
 	if (!pcm_dev->cd->pipeline) {
-		ipc_cmd_err("ipc: comp %d pipeline not found", pcm_dev->id);
+		LOG_ERR("ipc: comp %d pipeline not found", pcm_dev->id);
 		return -EINVAL;
 	}
 
 	/* prepare pipeline audio params */
 	err = pipeline_prepare(pcm_dev->cd->pipeline, pcm_dev->cd);
 	if (err < 0) {
-		ipc_cmd_err("ipc: pipe %d comp %d prepare failed %d",
+		LOG_ERR("ipc: pipe %d comp %d prepare failed %d",
 			    pcm_dev->cd->pipeline->pipeline_id,
 			    pcm_dev->cd->pipeline->comp_id, err);
 		goto error;
@@ -94,7 +83,7 @@ static int ipc4_pcm_params(struct ipc_comp_dev *pcm_dev)
 error:
 	reset_err = pipeline_reset(pcm_dev->cd->pipeline, pcm_dev->cd);
 	if (reset_err < 0)
-		ipc_cmd_err("ipc: pipe %d comp %d reset failed %d",
+		LOG_ERR("ipc: pipe %d comp %d reset failed %d",
 			    pcm_dev->cd->pipeline->pipeline_id,
 			    pcm_dev->cd->pipeline->comp_id, reset_err);
 
@@ -108,7 +97,7 @@ static struct ipc_comp_dev *pipeline_get_host_dev(struct ipc_comp_dev *ppl_icd)
 	int host_id;
 
 	if (!ppl_icd->pipeline->source_comp || !ppl_icd->pipeline->sink_comp) {
-		ipc_cmd_err("pipeline %d: source/sink comp freed", ppl_icd->id);
+		LOG_ERR("pipeline %d: source/sink comp freed", ppl_icd->id);
 		return NULL;
 	}
 
@@ -141,7 +130,7 @@ static struct ipc_comp_dev *pipeline_get_host_dev(struct ipc_comp_dev *ppl_icd)
 
 	host_dev = ipc_get_comp_by_id(ipc, host_id);
 	if (!host_dev)
-		ipc_cmd_err("comp host with ID %d not found", host_id);
+		LOG_ERR("comp host with ID %d not found", host_id);
 
 	return host_dev;
 }
@@ -189,7 +178,7 @@ int ipc4_pipeline_prepare(struct ipc_comp_dev *ppl_icd, uint32_t cmd)
 	switch (cmd) {
 	case SOF_IPC4_PIPELINE_STATE_RUNNING:
 		if (ppl_icd->pipeline->source_comp && ppl_icd->pipeline->source_comp->expect_eos) {
-			ipc_cmd_err("pipeline %d: Can't transition from EOS to RUNNING",
+			LOG_ERR("pipeline %d: Can't transition from EOS to RUNNING",
 				    ppl_icd->id);
 			return IPC4_INVALID_REQUEST;
 		}
@@ -209,7 +198,7 @@ int ipc4_pipeline_prepare(struct ipc_comp_dev *ppl_icd, uint32_t cmd)
 			ret = ipc4_pcm_params(host);
 			break;
 		default:
-			ipc_cmd_err(
+			LOG_ERR(
 				    "pipeline %d: Invalid state for RUNNING: %d",
 				    ppl_icd->id, status);
 			return IPC4_INVALID_REQUEST;
@@ -227,7 +216,7 @@ int ipc4_pipeline_prepare(struct ipc_comp_dev *ppl_icd, uint32_t cmd)
 			/* No action needed */
 			break;
 		default:
-			ipc_cmd_err(
+			LOG_ERR(
 				    "pipeline %d: Invalid state for RESET: %d",
 				    ppl_icd->id, status);
 			return IPC4_INVALID_REQUEST;
@@ -248,7 +237,7 @@ int ipc4_pipeline_prepare(struct ipc_comp_dev *ppl_icd, uint32_t cmd)
 		break;
 	case SOF_IPC4_PIPELINE_STATE_EOS:
 		if (status != COMP_STATE_ACTIVE) {
-			ipc_cmd_err("pipeline %d: Invalid state for EOS: %d",
+			LOG_ERR("pipeline %d: Invalid state for EOS: %d",
 				    ppl_icd->id, status);
 			return IPC4_INVALID_REQUEST;
 		}
@@ -258,7 +247,7 @@ int ipc4_pipeline_prepare(struct ipc_comp_dev *ppl_icd, uint32_t cmd)
 	case SOF_IPC4_PIPELINE_STATE_SAVED:
 	case SOF_IPC4_PIPELINE_STATE_ERROR_STOP:
 	default:
-		ipc_cmd_err("pipeline %d: unsupported trigger cmd: %d",
+		LOG_ERR("pipeline %d: unsupported trigger cmd: %d",
 			    ppl_icd->id, cmd);
 		return IPC4_INVALID_REQUEST;
 	}
@@ -303,7 +292,7 @@ int ipc4_pipeline_trigger(struct ipc_comp_dev *ppl_icd, uint32_t cmd, bool *dela
 			cmd = COMP_TRIGGER_PRE_RELEASE;
 			break;
 		default:
-			ipc_cmd_err(
+			LOG_ERR(
 				    "pipeline %d: Invalid state for RUNNING: %d",
 				    ppl_icd->id, status);
 			return IPC4_INVALID_REQUEST;
@@ -335,7 +324,7 @@ int ipc4_pipeline_trigger(struct ipc_comp_dev *ppl_icd, uint32_t cmd, bool *dela
 		/* EOS handled in ipc4_pipeline_prepare */
 		return 0;
 	default:
-		ipc_cmd_err("pipeline %d: unsupported trigger cmd: %d",
+		LOG_ERR("pipeline %d: unsupported trigger cmd: %d",
 			    ppl_icd->id, cmd);
 		return IPC4_INVALID_REQUEST;
 	}
@@ -352,7 +341,7 @@ int ipc4_pipeline_trigger(struct ipc_comp_dev *ppl_icd, uint32_t cmd, bool *dela
 	/* trigger the component */
 	ret = pipeline_trigger(host->cd->pipeline, host->cd, cmd);
 	if (ret < 0) {
-		ipc_cmd_err("pipeline %d: trigger cmd %d failed with: %d",
+		LOG_ERR("pipeline %d: trigger cmd %d failed with: %d",
 			    ppl_icd->id, cmd, ret);
 		ret = IPC4_PIPELINE_STATE_NOT_SET;
 	} else if (ret == PPL_STATUS_SCHEDULED) {
@@ -406,7 +395,7 @@ int ipc4_pipeline_id_get(struct ipc4_message_request *ipc4,
 	 */
 	if (cnt > (MAILBOX_HOSTBOX_SIZE - sizeof(struct ipc4_pipeline_set_state_data)) /
 	    sizeof(uint32_t)) {
-		ipc_cmd_err("ipc: pipelines_count %u exceeds mailbox bound",
+		LOG_ERR("ipc: pipelines_count %u exceeds mailbox bound",
 			    cnt);
 		return -EINVAL;
 	}
@@ -472,7 +461,7 @@ int ipc4_set_pipeline_state(struct ipc4_message_request *ipc4)
 		ppl_icd = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE,
 						 ppl_id[i], IPC_COMP_IGNORE_REMOTE);
 		if (!ppl_icd) {
-			ipc_cmd_err("ipc: comp %d not found", ppl_id[i]);
+			LOG_ERR("ipc: comp %d not found", ppl_id[i]);
 			return IPC4_INVALID_RESOURCE_ID;
 		}
 
@@ -506,7 +495,7 @@ int ipc4_set_pipeline_state(struct ipc4_message_request *ipc4)
 		ppl_icd = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE,
 						 ppl_id[i], IPC_COMP_IGNORE_REMOTE);
 		if (!ppl_icd) {
-			ipc_cmd_err("ipc: comp %d not found", ppl_id[i]);
+			LOG_ERR("ipc: comp %d not found", ppl_id[i]);
 			return IPC4_INVALID_RESOURCE_ID;
 		}
 
@@ -558,7 +547,7 @@ static int ipc4_set_pipeline_state_phase(struct ipc4_message_request *ipc4, uint
 	ppl_icd = ipc_get_comp_by_ppl_id(ipc_get(), COMP_TYPE_PIPELINE,
 					 state.primary.r.ppl_id, IPC_COMP_IGNORE_REMOTE);
 	if (!ppl_icd) {
-		ipc_cmd_err("ipc: comp %d not found", state.primary.r.ppl_id);
+		LOG_ERR("ipc: comp %d not found", state.primary.r.ppl_id);
 		return IPC4_INVALID_RESOURCE_ID;
 	}
 
@@ -700,7 +689,7 @@ __cold int ipc4_process_module_config(struct ipc4_message_request *ipc4,
 
 	ret = function(dev, COMP_ATTR_IPC4_CONFIG, &config->extension.dat);
 	if (ret < 0) {
-		ipc_cmd_err("%x : %x failed %d, set %u, param %x",
+		LOG_ERR("%x : %x failed %d, set %u, param %x",
 			    (uint32_t)config->primary.r.module_id,
 			    (uint32_t)config->primary.r.instance_id, ret, !!set,
 			    (uint32_t)config->extension.dat);
@@ -789,7 +778,7 @@ __cold int ipc4_get_vendor_config_module_instance(struct comp_dev *dev,
 				error->param_idx = input_tl[i].type;
 				error->err_code = IPC4_FAILURE;
 				*data_off_size = sizeof(*error);
-				ipc_cmd_err("error: get_large_config returned %d", ret);
+				LOG_ERR("error: get_large_config returned %d", ret);
 				return IPC4_FAILURE;
 			}
 
@@ -823,7 +812,7 @@ __cold int ipc4_get_vendor_config_module_instance(struct comp_dev *dev,
 			error->param_idx = input_tl->type;
 			error->err_code = IPC4_FAILURE;
 			*data_off_size = sizeof(*error);
-			ipc_cmd_err("error: get_large_config returned %d", ret);
+			LOG_ERR("error: get_large_config returned %d", ret);
 			return IPC4_FAILURE;
 		}
 
@@ -895,7 +884,7 @@ __cold static int ipc4_process_large_config_get(struct ipc4_message_request *ipc
 		 * claim far more than the hostbox can physically hold.
 		 */
 		if (data_offset > MAILBOX_HOSTBOX_SIZE) {
-			ipc_cmd_err("data_off_size %u exceeds mailbox bound",
+			LOG_ERR("data_off_size %u exceeds mailbox bound",
 				    data_offset);
 			return IPC4_INVALID_CONFIG_DATA_STRUCT;
 		}
@@ -940,7 +929,7 @@ __cold static int ipc4_process_large_config_get(struct ipc4_message_request *ipc
 
 	/* A module must not report more reply data than the DSP mailbox can hold. */
 	if (data_offset > MAILBOX_DSPBOX_SIZE) {
-		ipc_cmd_err("reply size %u exceeds mailbox bound", data_offset);
+		LOG_ERR("reply size %u exceeds mailbox bound", data_offset);
 		return IPC4_INVALID_CONFIG_DATA_STRUCT;
 	}
 
@@ -1013,7 +1002,7 @@ __cold int ipc4_set_vendor_config_module_instance(struct comp_dev *dev,
 			ret = drv->ops.set_large_config(dev, tlv->type, init_block,
 				final_block, tlv->length, tlv->value);
 			if (ret < 0) {
-				ipc_cmd_err("failed to set large_config_module_instance %x : %x",
+				LOG_ERR("failed to set large_config_module_instance %x : %x",
 					    (uint32_t)module_id, (uint32_t)instance_id);
 				return IPC4_INVALID_RESOURCE_ID;
 			}
@@ -1092,7 +1081,7 @@ __cold int ipc4_process_large_config_set(struct ipc4_message_request *ipc4)
 			config->extension.r.init_block, config->extension.r.final_block,
 			config->extension.r.data_off_size, data);
 		if (ret < 0) {
-			ipc_cmd_err("failed to set large_config_module_instance %x : %x",
+			LOG_ERR("failed to set large_config_module_instance %x : %x",
 				    (uint32_t)config->primary.r.module_id,
 				    (uint32_t)config->primary.r.instance_id);
 			ret = IPC4_INVALID_RESOURCE_ID;

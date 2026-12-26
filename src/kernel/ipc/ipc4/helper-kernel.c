@@ -67,7 +67,6 @@
 
 LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 
-extern struct tr_ctx comp_tr;
 
 static const struct comp_driver *ipc4_get_drv(const void *uuid);
 
@@ -100,7 +99,7 @@ __cold struct comp_dev *comp_new_ipc4(const struct ipc4_module_init_instance *mo
 		return NULL;
 
 	if (!drv->ops.create) {
-		tr_err(&ipc_tr, "comp 0x%x: module %u is not instantiable", comp_id,
+		LOG_ERR("comp 0x%x: module %u is not instantiable", comp_id,
 		       (uint32_t)IPC4_MOD_ID(comp_id));
 		return NULL;
 	}
@@ -236,7 +235,7 @@ __cold static const struct comp_driver *ipc4_search_for_drv(const void *uuid)
 	list_for_item(clist, &drivers->list) {
 		info = container_of(clist, struct comp_driver_info, list);
 		if (!memcmp(info->drv->uid, uuid, UUID_SIZE)) {
-			tr_dbg(&comp_tr, "found type %d, uuid %pU",
+			LOG_DBG("found type %d, uuid %pU",
 			       info->drv->type, SOF_DRV_UID_NAME(info->drv));
 			drv = info->drv;
 			break;
@@ -255,7 +254,7 @@ __cold static const struct comp_driver *ipc4_get_drv(const void *uuid)
 
 	drv = ipc4_search_for_drv(uuid);
 	if (!drv)
-		tr_err(&comp_tr,
+		LOG_ERR(
 		       "the provided UUID (%08x-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x) can't be found!",
 		       sof_uuid->a, sof_uuid->b, sof_uuid->c, sof_uuid->d[0], sof_uuid->d[1],
 		       sof_uuid->d[2], sof_uuid->d[3], sof_uuid->d[4], sof_uuid->d[5],
@@ -316,7 +315,7 @@ static const struct comp_driver *ipc4_get_fuzzer_drv(uint32_t module_id)
 			return inf->drv;
 	}
 
-	tr_err(&comp_tr, "no instantiable driver at module_id %u (%u available)",
+	LOG_ERR("no instantiable driver at module_id %u (%u available)",
 	       module_id, idx);
 	return NULL;
 }
@@ -358,7 +357,7 @@ __cold const struct comp_driver *ipc4_get_comp_drv(uint32_t module_id)
 			entry_index = module_id;
 
 		if (entry_index >= desc->header.num_module_entries) {
-			tr_err(&comp_tr, "Error: entry index %d out of bounds.", entry_index);
+			LOG_ERR("Error: entry index %d out of bounds.", entry_index);
 			return NULL;
 		}
 
@@ -372,12 +371,12 @@ __cold const struct comp_driver *ipc4_get_comp_drv(uint32_t module_id)
 		mod = lib_manager_get_module_manifest(module_id);
 
 		if (!mod) {
-			tr_err(&comp_tr, "Error: Couldn't find loadable module with id %#x.",
+			LOG_ERR("Error: Couldn't find loadable module with id %#x.",
 			       module_id);
 			return NULL;
 		}
 #else
-		tr_err(&comp_tr, "Error: lib index:%d, while loadable libraries are not supported!!!",
+		LOG_ERR("Error: lib index:%d, while loadable libraries are not supported!!!",
 		       lib_idx);
 		return NULL;
 #endif

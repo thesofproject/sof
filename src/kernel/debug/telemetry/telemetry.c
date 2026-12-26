@@ -1177,7 +1177,7 @@ __cold int telemetry_init(void)
 	window->descs[slot_num].resource_id = 0;
 #endif
 
-	tr_info(&ipc_tr, "Telemetry enabled. May affect performance");
+	LOG_INF("Telemetry enabled. May affect performance");
 
 	wnd_data->separator_1 = 0x0000C0DE;
 

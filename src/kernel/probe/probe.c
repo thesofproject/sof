@@ -8,7 +8,7 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/probe/probe.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>
@@ -41,7 +41,6 @@ SOF_DEFINE_REG_UUID(probe);
 #endif /* CONFIG_IPC_MAJOR_4 */
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(pr_tr, SOF_UUID(PROBE_UUID), LOG_LEVEL_INFO);
 
 SOF_DEFINE_REG_UUID(probe_task);
 
@@ -111,7 +110,7 @@ __cold static int probe_dma_buffer_init(struct probe_dma_buf *buffer, uint32_t s
 						size, align);
 
 	if (!buffer->addr) {
-		tr_err(&pr_tr, "alloc failed");
+		LOG_ERR("alloc failed");
 		return -ENOMEM;
 	}
 
@@ -156,7 +155,7 @@ __cold static int probe_dma_init(struct probe_dma_ext *dma, uint32_t direction)
 	dma->dc.dmac = dma_get(direction, 0, SOF_DMA_DEV_HOST,
 			       SOF_DMA_ACCESS_SHARED);
 	if (!dma->dc.dmac) {
-		tr_err(&pr_tr, "dma->dc.dmac = NULL");
+		LOG_ERR("dma->dc.dmac = NULL");
 		return -ENODEV;
 	}
 	dma->dc.dmac->priv_data = &dma->dc.dmac->chan->index;
@@ -219,7 +218,7 @@ __cold static int probe_dma_init(struct probe_dma_ext *dma, uint32_t direction)
 	dma->dc.dmac = sof_dma_get(direction, 0, SOF_DMA_DEV_HOST,
 				   SOF_DMA_ACCESS_SHARED);
 	if (!dma->dc.dmac) {
-		tr_err(&pr_tr, "dma->dc.dmac = NULL");
+		LOG_ERR("dma->dc.dmac = NULL");
 		return -ENODEV;
 	}
 
@@ -251,7 +250,7 @@ __cold static int probe_dma_init(struct probe_dma_ext *dma, uint32_t direction)
 
 	err = dma_request_channel(dma->dc.dmac->z_dev, &channel);
 	if (err < 0) {
-		tr_err(&pr_tr, "dma_request_channel() failed");
+		LOG_ERR("dma_request_channel() failed");
 		return -EINVAL;
 	}
 	dma->dc.chan = &dma->dc.dmac->chan[err];
@@ -307,7 +306,7 @@ __cold static int probe_dma_deinit(struct probe_dma_ext *dma)
 	err = dma_stop_legacy(dma->dc.chan);
 #endif
 	if (err < 0) {
-		tr_err(&pr_tr, "dma_stop() failed");
+		LOG_ERR("dma_stop() failed");
 		return err;
 	}
 #if CONFIG_ZEPHYR_NATIVE_DRIVERS
@@ -409,7 +408,7 @@ static enum task_state probe_task(void *data)
 				       &copy_align);
 #endif
 	if (err < 0) {
-		tr_err(&pr_tr, "dma_get_attribute failed.");
+		LOG_ERR("dma_get_attribute failed.");
 		return SOF_TASK_STATE_COMPLETED;
 	}
 
@@ -423,7 +422,7 @@ static enum task_state probe_task(void *data)
 #if CONFIG_PROBE_IMX_HOST_DMA
 	err = probe_host_reconfig(&_probe->ext_dma, avail);
 	if (err < 0) {
-		tr_err(&pr_tr, "host dma reconfig failed.");
+		LOG_ERR("host dma reconfig failed.");
 		return SOF_TASK_STATE_COMPLETED;
 	}
 #endif
@@ -437,7 +436,7 @@ static enum task_state probe_task(void *data)
 				      avail);
 #endif
 	if (err < 0) {
-		tr_err(&pr_tr, "dma_copy_to_host() failed.");
+		LOG_ERR("dma_copy_to_host() failed.");
 		return err;
 	}
 
@@ -475,7 +474,7 @@ __cold static void probe_auto_enable_logs(uint32_t stream_tag)
 	ret = probe_point_add(1, &log_point);
 
 	if (ret)
-		tr_err(&pr_tr, "failed");
+		LOG_ERR("failed");
 }
 #endif
 
@@ -487,10 +486,10 @@ __cold int probe_init(const struct probe_dma *probe_dma)
 
 	assert_can_be_cold();
 
-	tr_dbg(&pr_tr, "entry");
+	LOG_DBG("entry");
 
 	if (_probe) {
-		tr_err(&pr_tr, "Probes already initialized.");
+		LOG_ERR("Probes already initialized.");
 		return -EINVAL;
 	}
 
@@ -502,7 +501,7 @@ __cold int probe_init(const struct probe_dma *probe_dma)
 	 */
 	if (probe_dma && (probe_dma->dma_buffer_size < PROBE_BUFFER_LOCAL_SIZE ||
 			  (probe_dma->dma_buffer_size & (probe_dma->dma_buffer_size - 1)))) {
-		tr_err(&pr_tr, "bad host ring size %u", probe_dma->dma_buffer_size);
+		LOG_ERR("bad host ring size %u", probe_dma->dma_buffer_size);
 		return -EINVAL;
 	}
 #endif
@@ -511,13 +510,13 @@ __cold int probe_init(const struct probe_dma *probe_dma)
 	sof_get()->probe = rzalloc(SOF_MEM_FLAG_USER,
 				   sizeof(*_probe));
 	if (!sof_get()->probe) {
-		tr_err(&pr_tr, "Alloc failed.");
+		LOG_ERR("Alloc failed.");
 		return -ENOMEM;
 	}
 	_probe = probe_get();
 
 	if (!_probe) {
-		tr_err(&pr_tr, "Alloc failed.");
+		LOG_ERR("Alloc failed.");
 		return -ENOMEM;
 	}
 
@@ -531,7 +530,7 @@ __cold int probe_init(const struct probe_dma *probe_dma)
 
 	/* setup extraction dma if requested */
 	if (probe_dma) {
-		tr_dbg(&pr_tr, "\tstream_tag = %u, dma_buffer_size = %u",
+		LOG_DBG("\tstream_tag = %u, dma_buffer_size = %u",
 		       probe_dma->stream_tag, probe_dma->dma_buffer_size);
 
 		_probe->ext_dma.stream_tag = probe_dma->stream_tag;
@@ -545,7 +544,7 @@ __cold int probe_init(const struct probe_dma *probe_dma)
 
 		err = probe_dma_init(&_probe->ext_dma, SOF_DMA_DIR_LMEM_TO_HMEM);
 		if (err < 0) {
-			tr_err(&pr_tr, "probe_dma_init() failed");
+			LOG_ERR("probe_dma_init() failed");
 			_probe->ext_dma.stream_tag = PROBE_DMA_INVALID;
 			return err;
 		}
@@ -555,7 +554,7 @@ __cold int probe_init(const struct probe_dma *probe_dma)
 		err = dma_start_legacy(_probe->ext_dma.dc.chan);
 #endif
 		if (err < 0) {
-			tr_err(&pr_tr, "failed to start extraction dma");
+			LOG_ERR("failed to start extraction dma");
 
 			return -EBUSY;
 		}
@@ -569,7 +568,7 @@ __cold int probe_init(const struct probe_dma *probe_dma)
 		probe_auto_enable_logs(probe_dma->stream_tag);
 #endif
 	} else {
-		tr_dbg(&pr_tr, "\tno extraction DMA setup");
+		LOG_DBG("\tno extraction DMA setup");
 
 		_probe->ext_dma.stream_tag = PROBE_DMA_INVALID;
 	}
@@ -585,10 +584,10 @@ __cold int probe_deinit(void)
 
 	assert_can_be_cold();
 
-	tr_dbg(&pr_tr, "entry");
+	LOG_DBG("entry");
 
 	if (!_probe) {
-		tr_err(&pr_tr, "Not initialized.");
+		LOG_ERR("Not initialized.");
 
 		return -EINVAL;
 	}
@@ -596,7 +595,7 @@ __cold int probe_deinit(void)
 	/* check for attached injection probe DMAs */
 	for (i = 0; i < CONFIG_PROBE_DMA_MAX; i++) {
 		if (_probe->inject_dma[i].stream_tag != PROBE_DMA_INVALID) {
-			tr_err(&pr_tr, "Cannot deinitialize with injection DMAs attached.");
+			LOG_ERR("Cannot deinitialize with injection DMAs attached.");
 			return -EINVAL;
 		}
 	}
@@ -604,13 +603,13 @@ __cold int probe_deinit(void)
 	/* check for connected probe points */
 	for (i = 0; i < CONFIG_PROBE_POINTS_MAX; i++) {
 		if (_probe->probe_points[i].stream_tag != PROBE_POINT_INVALID) {
-			tr_err(&pr_tr, "Cannot deinitialize with probe points connected.");
+			LOG_ERR("Cannot deinitialize with probe points connected.");
 			return -EINVAL;
 		}
 	}
 
 	if (_probe->ext_dma.stream_tag != PROBE_DMA_INVALID) {
-		tr_dbg(&pr_tr, "Freeing task and extraction DMA.");
+		LOG_DBG("Freeing task and extraction DMA.");
 		schedule_task_free(&_probe->dmap_work);
 		err = probe_dma_deinit(&_probe->ext_dma);
 		if (err < 0)
@@ -634,10 +633,10 @@ __cold int probe_dma_add(uint32_t count, const struct probe_dma *probe_dma)
 
 	assert_can_be_cold();
 
-	tr_dbg(&pr_tr, "count = %u", count);
+	LOG_DBG("count = %u", count);
 
 	if (!_probe) {
-		tr_err(&pr_tr, "Not initialized.");
+		LOG_ERR("Not initialized.");
 
 		return -EINVAL;
 	}
@@ -645,7 +644,7 @@ __cold int probe_dma_add(uint32_t count, const struct probe_dma *probe_dma)
 	/* Iterate over all (DMA) fields if there are multiple of them */
 	/* add them if there is free place and they are not already attached */
 	for (i = 0; i < count; i++) {
-		tr_dbg(&pr_tr, "\tprobe_dma[%u] stream_tag = %u, dma_buffer_size = %u",
+		LOG_DBG("\tprobe_dma[%u] stream_tag = %u, dma_buffer_size = %u",
 		       i, probe_dma[i].stream_tag,
 		       probe_dma[i].dma_buffer_size);
 
@@ -663,14 +662,14 @@ __cold int probe_dma_add(uint32_t count, const struct probe_dma *probe_dma)
 			}
 
 			if (stream_tag == probe_dma[i].stream_tag) {
-				tr_err(&pr_tr, "Probe DMA %u already attached.",
+				LOG_ERR("Probe DMA %u already attached.",
 				       stream_tag);
 				return -EINVAL;
 			}
 		}
 
 		if (first_free == CONFIG_PROBE_DMA_MAX) {
-			tr_err(&pr_tr, "Exceeded maximum number of DMAs attached = "
+			LOG_ERR("Exceeded maximum number of DMAs attached = "
 			       STRINGIFY(CONFIG_PROBE_DMA_MAX));
 			return -EINVAL;
 		}
@@ -683,7 +682,7 @@ __cold int probe_dma_add(uint32_t count, const struct probe_dma *probe_dma)
 		err = probe_dma_init(&_probe->inject_dma[first_free],
 				     SOF_DMA_DIR_HMEM_TO_LMEM);
 		if (err < 0) {
-			tr_err(&pr_tr, "probe_dma_init() failed");
+			LOG_ERR("probe_dma_init() failed");
 			_probe->inject_dma[first_free].stream_tag =
 				PROBE_DMA_INVALID;
 			return err;
@@ -720,17 +719,17 @@ __cold int probe_dma_remove(uint32_t count, const uint32_t *stream_tag)
 
 	assert_can_be_cold();
 
-	tr_dbg(&pr_tr, "count = %u", count);
+	LOG_DBG("count = %u", count);
 
 	if (!_probe) {
-		tr_err(&pr_tr, "Not initialized.");
+		LOG_ERR("Not initialized.");
 
 		return -EINVAL;
 	}
 
 	/* remove each DMA if they are not used */
 	for (i = 0; i < count; i++) {
-		tr_dbg(&pr_tr, "\tstream_tag[%u] = %u", i, stream_tag[i]);
+		LOG_DBG("\tstream_tag[%u] = %u", i, stream_tag[i]);
 
 		if (is_probe_stream_used(stream_tag[i]))
 			return -EINVAL;
@@ -778,7 +777,7 @@ static int copy_to_pbuffer(struct probe_dma_buf *pbuf, void *data,
 
 	/* copy data to probe buffer */
 	if (memcpy_s((void *)pbuf->w_ptr, pbuf->end_addr - pbuf->w_ptr, data, head)) {
-		tr_err(&pr_tr, "memcpy_s() failed");
+		LOG_ERR("memcpy_s() failed");
 		return -EINVAL;
 	}
 	sys_cache_data_flush_range((void *)pbuf->w_ptr, head);
@@ -788,7 +787,7 @@ static int copy_to_pbuffer(struct probe_dma_buf *pbuf, void *data,
 		pbuf->w_ptr = pbuf->addr;
 		if (memcpy_s((void *)pbuf->w_ptr, (char *)pbuf->end_addr - (char *)pbuf->w_ptr,
 			     (char *)data + head, tail)) {
-			tr_err(&pr_tr, "memcpy_s() failed");
+			LOG_ERR("memcpy_s() failed");
 			return -EINVAL;
 		}
 		sys_cache_data_flush_range((void *)pbuf->w_ptr, tail);
@@ -835,7 +834,7 @@ static int copy_from_pbuffer(struct probe_dma_buf *pbuf, void *data,
 	/* data from DMA so invalidate it */
 	sys_cache_data_invd_range((void *)pbuf->r_ptr, head);
 	if (memcpy_s(data, bytes, (void *)pbuf->r_ptr, head)) {
-		tr_err(&pr_tr, "memcpy_s() failed");
+		LOG_ERR("memcpy_s() failed");
 		return -EINVAL;
 	}
 
@@ -845,7 +844,7 @@ static int copy_from_pbuffer(struct probe_dma_buf *pbuf, void *data,
 		pbuf->r_ptr = pbuf->addr;
 		sys_cache_data_invd_range((void *)pbuf->r_ptr, tail);
 		if (memcpy_s((char *)data + head, tail, (void *)pbuf->r_ptr, tail)) {
-			tr_err(&pr_tr, "memcpy_s() failed");
+			LOG_ERR("memcpy_s() failed");
 			return -EINVAL;
 		}
 		pbuf->r_ptr = pbuf->r_ptr + tail;
@@ -934,7 +933,7 @@ static uint32_t probe_gen_format(uint32_t frame_fmt, uint32_t rate,
 		float_fmt = 1;
 		break;
 	default:
-		tr_err(&pr_tr, "Invalid frame format specified = 0x%08x",
+		LOG_ERR("Invalid frame format specified = 0x%08x",
 		       frame_fmt);
 		return 0;
 	}
@@ -1072,7 +1071,7 @@ static void probe_cb_produce(void *arg, struct buffer_cb_transact *cb_data)
 			break;
 
 	if (i == CONFIG_PROBE_POINTS_MAX) {
-		tr_err(&pr_tr, "probe not found for buffer id: %d",
+		LOG_ERR("probe not found for buffer id: %d",
 		       buffer_id);
 		return;
 	}
@@ -1129,7 +1128,7 @@ static void probe_cb_produce(void *arg, struct buffer_cb_transact *cb_data)
 			}
 		}
 		if (j == CONFIG_PROBE_DMA_MAX) {
-			tr_err(&pr_tr, "dma not found");
+			LOG_ERR("dma not found");
 			return;
 		}
 		dma = &_probe->inject_dma[j];
@@ -1139,7 +1138,7 @@ static void probe_cb_produce(void *arg, struct buffer_cb_transact *cb_data)
 
 		ret = dma_get_status(dma->dc.dmac->z_dev, dma->dc.chan->index, &stat);
 		if (ret < 0) {
-			tr_err(&pr_tr, "dma_get_status() failed, ret = %d", ret);
+			LOG_ERR("dma_get_status() failed, ret = %d", ret);
 			goto err;
 		}
 		dma->dmapb.avail = stat.pending_length;
@@ -1149,7 +1148,7 @@ static void probe_cb_produce(void *arg, struct buffer_cb_transact *cb_data)
 					       &dma->dmapb.avail,
 					       &free_bytes);
 		if (ret < 0) {
-			tr_err(&pr_tr, "dma_get_data_size() failed, ret = %d",
+			LOG_ERR("dma_get_data_size() failed, ret = %d",
 			       ret);
 			goto err;
 		}
@@ -1210,7 +1209,7 @@ static void probe_cb_produce(void *arg, struct buffer_cb_transact *cb_data)
 	}
 	return;
 err:
-	tr_err(&pr_tr, "failed to generate probe data");
+	LOG_ERR("failed to generate probe data");
 }
 
 /**
@@ -1224,11 +1223,11 @@ __cold static void probe_cb_free(void *arg)
 
 	assert_can_be_cold();
 
-	tr_dbg(&pr_tr, "buffer_id = %u", buffer_id);
+	LOG_DBG("buffer_id = %u", buffer_id);
 
 	ret = probe_point_remove(1, &buffer_id);
 	if (ret < 0)
-		tr_err(&pr_tr, "probe_point_remove() failed");
+		LOG_ERR("probe_point_remove() failed");
 }
 
 static bool probe_purpose_needs_ext_dma(uint32_t purpose)
@@ -1305,10 +1304,10 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 
 	assert_can_be_cold();
 
-	tr_dbg(&pr_tr, "count = %u", count);
+	LOG_DBG("count = %u", count);
 
 	if (!_probe) {
-		tr_err(&pr_tr, "Not initialized.");
+		LOG_ERR("Not initialized.");
 
 		return -EINVAL;
 	}
@@ -1318,12 +1317,12 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 		const probe_point_id_t *buf_id = &probe[i].buffer_id;
 		uint32_t stream_tag;
 
-		tr_dbg(&pr_tr, "\tprobe[%u] buffer_id = %u, purpose = %u, stream_tag = %u",
+		LOG_DBG("\tprobe[%u] buffer_id = %u, purpose = %u, stream_tag = %u",
 		       i, buf_id->full_id, probe[i].purpose,
 		       probe[i].stream_tag);
 
 		if (!verify_purpose(probe[i].purpose)) {
-			tr_err(&pr_tr, "error: invalid purpose %d",
+			LOG_ERR("error: invalid purpose %d",
 			       probe[i].purpose);
 
 			return -EINVAL;
@@ -1331,7 +1330,7 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 
 		if (_probe->ext_dma.stream_tag == PROBE_DMA_INVALID &&
 		    probe_purpose_needs_ext_dma(probe[i].purpose)) {
-			tr_err(&pr_tr, "extraction DMA not enabled.");
+			LOG_ERR("extraction DMA not enabled.");
 			return -EINVAL;
 		}
 
@@ -1349,7 +1348,7 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 #endif
 			/* check if buffer exists */
 			if (!dev) {
-				tr_err(&pr_tr, "No device with ID %u found.",
+				LOG_ERR("No device with ID %u found.",
 				       buf_id->full_id);
 
 				return -EINVAL;
@@ -1357,14 +1356,14 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 #if CONFIG_IPC_MAJOR_4
 			buf = ipc4_get_buffer(dev, *buf_id);
 			if (!buf) {
-				tr_err(&pr_tr, "buffer %u not found.",
+				LOG_ERR("buffer %u not found.",
 				       buf_id->full_id);
 
 				return -EINVAL;
 			}
 #else
 			if (dev->type != COMP_TYPE_BUFFER) {
-				tr_err(&pr_tr, "Device ID %u is not a buffer.",
+				LOG_ERR("Device ID %u is not a buffer.",
 				       buf_id->full_id);
 
 				return -EINVAL;
@@ -1388,7 +1387,7 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 			if (buffer_id == buf_id->full_id) {
 				if (_probe->probe_points[j].purpose ==
 				    probe[i].purpose) {
-					tr_err(&pr_tr, "Probe already attached to buffer %u with purpose %u",
+					LOG_ERR("Probe already attached to buffer %u with purpose %u",
 					       buffer_id,
 					       probe[i].purpose);
 
@@ -1398,7 +1397,7 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 		}
 
 		if (first_free == CONFIG_PROBE_POINTS_MAX) {
-			tr_err(&pr_tr, "Maximum number of probe points connected aleady: "
+			LOG_ERR("Maximum number of probe points connected aleady: "
 			       STRINGIFY(CONFIG_PROBE_POINTS_MAX));
 
 			return -EINVAL;
@@ -1419,7 +1418,7 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 			}
 
 			if (!dma_found) {
-				tr_err(&pr_tr, "No DMA with stream tag %u found for injection.",
+				LOG_ERR("No DMA with stream tag %u found for injection.",
 				       probe[i].stream_tag);
 
 				return -EINVAL;
@@ -1430,7 +1429,7 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 #else
 			if (dma_start_legacy(_probe->inject_dma[j].dc.chan) < 0) {
 #endif
-				tr_err(&pr_tr, "failed to start dma");
+				LOG_ERR("failed to start dma");
 
 				return -EBUSY;
 			}
@@ -1445,7 +1444,7 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 			}
 
 			if (j == CONFIG_PROBE_POINTS_MAX) {
-				tr_dbg(&pr_tr, "start probe task");
+				LOG_DBG("start probe task");
 				schedule_task(&_probe->dmap_work, 1000, 1000);
 			}
 			/* ignore probe stream tag for extraction probes */
@@ -1489,10 +1488,10 @@ __cold int probe_dma_info(struct sof_ipc_probe_info_params *data, uint32_t max_s
 
 	assert_can_be_cold();
 
-	tr_dbg(&pr_tr, "entry");
+	LOG_DBG("entry");
 
 	if (!_probe) {
-		tr_err(&pr_tr, "Not initialized.");
+		LOG_ERR("Not initialized.");
 
 		return -EINVAL;
 	}
@@ -1529,10 +1528,10 @@ __cold int probe_point_info(struct sof_ipc_probe_info_params *data, uint32_t max
 
 	assert_can_be_cold();
 
-	tr_dbg(&pr_tr, "entry");
+	LOG_DBG("entry");
 
 	if (!_probe) {
-		tr_err(&pr_tr, "Not initialized.");
+		LOG_ERR("Not initialized.");
 
 		return -EINVAL;
 	}
@@ -1573,15 +1572,15 @@ __cold int probe_point_remove(uint32_t count, const uint32_t *buffer_id)
 
 	assert_can_be_cold();
 
-	tr_dbg(&pr_tr, "count = %u", count);
+	LOG_DBG("count = %u", count);
 
 	if (!_probe) {
-		tr_err(&pr_tr, "Not initialized.");
+		LOG_ERR("Not initialized.");
 		return -EINVAL;
 	}
 	/* remove each requested probe point */
 	for (i = 0; i < count; i++) {
-		tr_dbg(&pr_tr, "\tbuffer_id[%u] = %u", i, buffer_id[i]);
+		LOG_DBG("\tbuffer_id[%u] = %u", i, buffer_id[i]);
 
 		for (j = 0; j < CONFIG_PROBE_POINTS_MAX; j++) {
 			probe_point_id_t *buf_id = &_probe->probe_points[j].buffer_id;
@@ -1630,7 +1629,7 @@ __cold int probe_point_remove(uint32_t count, const uint32_t *buffer_id)
 			break;
 	}
 	if (j == CONFIG_PROBE_POINTS_MAX) {
-		tr_dbg(&pr_tr, "cancel probe task");
+		LOG_DBG("cancel probe task");
 		schedule_task_cancel(&_probe->dmap_work);
 	}
 
@@ -1647,7 +1646,7 @@ __cold static int probe_mod_init(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	ret = probe_init(&probe_cfg->gtw_cfg);
 	if (ret < 0)
@@ -1662,7 +1661,7 @@ __cold static int probe_free(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	probe_deinit();
 
@@ -1681,7 +1680,7 @@ __cold static int probe_set_config(struct processing_module *mod, uint32_t param
 
 	assert_can_be_cold();
 
-	comp_info(dev, "entry");
+	LOG_INF_COMP(dev, "entry");
 
 	switch (param_id) {
 	case IPC4_PROBE_MODULE_PROBE_POINTS_ADD:
@@ -1780,7 +1779,7 @@ __cold static int probe_get_config(struct processing_module *mod,
 
 	assert_can_be_cold();
 
-	comp_dbg(dev, "config_id %u", config_id);
+	LOG_DBG_COMP(dev, "config_id %u", config_id);
 	switch (config_id) {
 	case IPC4_PROBE_MODULE_PROBE_POINTS_ADD:
 		for (i = 0, j = 0; i < ARRAY_SIZE(_probe->probe_points); i++) {
@@ -1792,15 +1791,15 @@ __cold static int probe_get_config(struct processing_module *mod,
 			info->probe_point[j++] = _probe->probe_points[i];
 		}
 		info->num_elems = j;
-		comp_info(dev, "%u probe points sent", j);
+		LOG_INF_COMP(dev, "%u probe points sent", j);
 		break;
 	case IPC4_PROBE_MODULE_AVAILABLE_PROBE_POINTS:
 		probe_get_available_points(mod, info, fragment_size);
-		comp_info(dev, "%u available probe points sent",
+		LOG_INF_COMP(dev, "%u available probe points sent",
 			  info->num_elems);
 		break;
 	default:
-		comp_err(dev, "unknown config_id %u", config_id);
+		LOG_ERR_COMP(dev, "unknown config_id %u", config_id);
 		return -EINVAL;
 	}
 	return 0;
@@ -1812,7 +1811,7 @@ static int probe_dummy_process(struct processing_module *mod,
 {
 	struct comp_dev *dev = mod->dev;
 
-	comp_warn(dev, "called");
+	LOG_WRN_COMP(dev, "called");
 
 	return 0;
 }

@@ -21,14 +21,14 @@ static void *dts_effect_allocate_codec_memory(void *mod_void, unsigned int lengt
 	struct comp_dev *dev = mod->dev;
 	void *pMem;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	pMem = mod_alloc_align(mod, (uint32_t)length, (uint32_t)alignment);
 
 	if (pMem == NULL)
-		comp_err(dev, "failed to allocate %d bytes", length);
+		LOG_ERR_COMP(dev, "failed to allocate %d bytes", length);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 	return pMem;
 }
 
@@ -37,14 +37,14 @@ static void dts_effect_free_codec_memory(void *mod_void, void *pMem)
 	struct processing_module *mod = mod_void;
 	struct comp_dev *dev = mod->dev;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	int ret = mod_free(mod, pMem);
 
 	if (ret)
-		comp_err(dev, "mod_free failed %d", ret);
+		LOG_ERR_COMP(dev, "mod_free failed %d", ret);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 }
 
 static int dts_effect_convert_sof_interface_result(struct comp_dev *dev,
@@ -77,7 +77,7 @@ static int dts_effect_populate_buffer_configuration(struct comp_dev *dev, struct
 	DtsSofInterfaceBufferFormat buffer_format;
 	unsigned int buffer_fmt, frame_fmt, rate, channels;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	buffer_fmt = source_get_buffer_fmt(source);
 	frame_fmt = source_get_frm_fmt(source);
@@ -118,7 +118,7 @@ static int dts_effect_populate_buffer_configuration(struct comp_dev *dev, struct
 	buffer_config->numChannels = channels;
 	buffer_config->periodInFrames = dev->frames;
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return 0;
 }
@@ -132,27 +132,27 @@ static int dts_codec_init(struct processing_module *mod)
 	DtsSofInterfaceVersionInfo interface_version;
 	DtsSofInterfaceVersionInfo sdk_version;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	dts_result = dtsSofInterfaceInit((DtsSofInterfaceInst **)&(codec->private),
 		dts_effect_allocate_codec_memory, dts_effect_free_codec_memory, mod);
 	ret = dts_effect_convert_sof_interface_result(dev, dts_result);
 
 	if (ret)
-		comp_err(dev, "dtsSofInterfaceInit failed %d %d", ret, dts_result);
+		LOG_ERR_COMP(dev, "dtsSofInterfaceInit failed %d %d", ret, dts_result);
 
 	/* Obtain the current versions of DTS interface and SDK */
 	dts_result = dtsSofInterfaceGetVersion(&interface_version, &sdk_version);
 
 	/* Not necessary to fail initialisation if only get version failed */
 	if (dts_result == DTS_SOF_INTERFACE_RESULT_SUCCESS) {
-		comp_info(dev,
+		LOG_INF_COMP(dev,
 			"DTS SOF Interface version %d.%d.%d.%d",
 			interface_version.major,
 			interface_version.minor,
 			interface_version.patch,
 			interface_version.build);
-		comp_info(dev,
+		LOG_INF_COMP(dev,
 			"DTS SDK version %d.%d.%d.%d",
 			sdk_version.major,
 			sdk_version.minor,
@@ -161,9 +161,9 @@ static int dts_codec_init(struct processing_module *mod)
 	}
 
 	if (ret)
-		comp_err(dev, "failed %d %d", ret, dts_result);
+		LOG_ERR_COMP(dev, "failed %d %d", ret, dts_result);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return ret;
 }
@@ -178,16 +178,16 @@ static int dts_codec_prepare(struct processing_module *mod,
 	DtsSofInterfaceBufferConfiguration buffer_configuration;
 	DtsSofInterfaceResult dts_result;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	if (num_of_sources < 1) {
-		comp_err(dev, "invalid number of sources %d", num_of_sources);
+		LOG_ERR_COMP(dev, "invalid number of sources %d", num_of_sources);
 		return -EINVAL;
 	}
 
 	ret = dts_effect_populate_buffer_configuration(dev, sources[0], &buffer_configuration);
 	if (ret) {
-		comp_err(dev, "dts_effect_populate_buffer_configuration failed %d", ret);
+		LOG_ERR_COMP(dev, "dts_effect_populate_buffer_configuration failed %d", ret);
 		return ret;
 	}
 
@@ -201,9 +201,9 @@ static int dts_codec_prepare(struct processing_module *mod,
 	ret = dts_effect_convert_sof_interface_result(dev, dts_result);
 
 	if (ret)
-		comp_err(dev, "failed %d", ret);
+		LOG_ERR_COMP(dev, "failed %d", ret);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return ret;
 }
@@ -215,7 +215,7 @@ static int dts_codec_init_process(struct processing_module *mod)
 	struct module_data *codec = &mod->priv;
 	DtsSofInterfaceResult dts_result;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	dts_result = dtsSofInterfaceInitProcess(codec->private);
 	ret = dts_effect_convert_sof_interface_result(dev, dts_result);
@@ -225,9 +225,9 @@ static int dts_codec_init_process(struct processing_module *mod)
 	codec->mpd.init_done = 1;
 
 	if (ret)
-		comp_err(dev, "failed %d %d", ret, dts_result);
+		LOG_ERR_COMP(dev, "failed %d %d", ret, dts_result);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return ret;
 }
@@ -245,11 +245,11 @@ static int dts_codec_process(struct processing_module *mod,
 	void *snk_ptr, *snk_buf_start;
 	size_t buf_size, size_to_wrap;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	/* Proceed only if we have enough data to fill the module buffer completely */
 	if (source_get_data_available(sources[0]) < codec->mpd.in_buff_size) {
-		comp_dbg(dev, "not enough data to process");
+		LOG_DBG_COMP(dev, "not enough data to process");
 		return -ENODATA;
 	}
 
@@ -282,7 +282,7 @@ static int dts_codec_process(struct processing_module *mod,
 
 	if (ret) {
 		source_release_data(sources[0], 0);
-		comp_err(dev, "failed %d %d", ret, dts_result);
+		LOG_ERR_COMP(dev, "failed %d %d", ret, dts_result);
 		return ret;
 	}
 	source_release_data(sources[0], bytes_processed);
@@ -304,7 +304,7 @@ static int dts_codec_process(struct processing_module *mod,
 	}
 	sink_commit_buffer(sinks[0], bytes_processed);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return ret;
 }
@@ -324,17 +324,17 @@ static int dts_codec_apply_config(struct processing_module *mod)
 	uint32_t param_number = 0;
 	DtsSofInterfaceResult dts_result;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	config = &codec->cfg;
 
 	/* Check that config->data isn't invalid and has size greater than 0 */
 	config_header_size = sizeof(config->size) + sizeof(config->avail);
 	if (config->size < config_header_size) {
-		comp_warn(dev, "config->data is invalid");
+		LOG_WRN_COMP(dev, "config->data is invalid");
 		return 0;
 	} else if (config->size == config_header_size) {
-		comp_warn(dev, "size of config->data is 0");
+		LOG_WRN_COMP(dev, "size of config->data is 0");
 		return 0;
 	}
 
@@ -343,7 +343,7 @@ static int dts_codec_apply_config(struct processing_module *mod)
 
 	/* Check that config->data is not greater than the max expected for DTS data */
 	if (config_data_size > MAX_EXPECTED_DTS_CONFIG_DATA_SIZE) {
-		comp_err(dev,
+		LOG_ERR_COMP(dev,
 			"size of config->data is larger than max for DTS data");
 		return -EINVAL;
 	}
@@ -354,7 +354,7 @@ static int dts_codec_apply_config(struct processing_module *mod)
 	for (i = 0; i < config_data_size; param_number++) {
 		/* Need at least a param header in the remaining bytes to read id/size */
 		if (config_data_size - i < param_header_size) {
-			comp_err(dev, "param header truncated");
+			LOG_ERR_COMP(dev, "param header truncated");
 			return -EINVAL;
 		}
 
@@ -362,13 +362,13 @@ static int dts_codec_apply_config(struct processing_module *mod)
 
 		/* If param->size is less than param_header_size, then this param is not valid */
 		if (param->size < param_header_size) {
-			comp_err(dev, "param is invalid");
+			LOG_ERR_COMP(dev, "param is invalid");
 			return -EINVAL;
 		}
 
 		/* The whole param (header + data) must fit in the remaining config data */
 		if (param->size > config_data_size - i) {
-			comp_err(dev, "param size %u exceeds remaining %u",
+			LOG_ERR_COMP(dev, "param size %u exceeds remaining %u",
 				 param->size, config_data_size - i);
 			return -EINVAL;
 		}
@@ -378,7 +378,7 @@ static int dts_codec_apply_config(struct processing_module *mod)
 			/* Calculate size of param->data */
 			param_data_size = param->size - param_header_size;
 
-			comp_dbg(dev, "id %d size %d",
+			LOG_DBG_COMP(dev, "id %d size %d",
 					param->id, param_data_size);
 
 			if (param_data_size) {
@@ -386,7 +386,7 @@ static int dts_codec_apply_config(struct processing_module *mod)
 					param->data, param_data_size);
 				ret = dts_effect_convert_sof_interface_result(dev, dts_result);
 				if (ret) {
-					comp_err(dev,
+					LOG_ERR_COMP(dev,
 						"dtsSofInterfaceApplyConfig failed %d",
 						dts_result);
 					return ret;
@@ -398,7 +398,7 @@ static int dts_codec_apply_config(struct processing_module *mod)
 		i += param->size;
 	}
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return ret;
 }
@@ -410,15 +410,15 @@ static int dts_codec_reset(struct processing_module *mod)
 	struct module_data *codec = &mod->priv;
 	DtsSofInterfaceResult dts_result;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	dts_result = dtsSofInterfaceReset(codec->private);
 	ret = dts_effect_convert_sof_interface_result(dev, dts_result);
 
 	if (ret)
-		comp_err(dev, "failed %d %d", ret, dts_result);
+		LOG_ERR_COMP(dev, "failed %d %d", ret, dts_result);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return ret;
 }
@@ -430,15 +430,15 @@ static int dts_codec_free(struct processing_module *mod)
 	struct module_data *codec = &mod->priv;
 	DtsSofInterfaceResult dts_result;
 
-	comp_dbg(dev, "start");
+	LOG_DBG_COMP(dev, "start");
 
 	dts_result = dtsSofInterfaceFree(codec->private);
 	ret = dts_effect_convert_sof_interface_result(dev, dts_result);
 
 	if (ret)
-		comp_err(dev, "failed %d %d", ret, dts_result);
+		LOG_ERR_COMP(dev, "failed %d %d", ret, dts_result);
 
-	comp_dbg(dev, "done");
+	LOG_DBG_COMP(dev, "done");
 
 	return ret;
 }
@@ -458,21 +458,21 @@ dts_codec_set_configuration(struct processing_module *mod, uint32_t config_id,
 	ret = module_set_configuration(mod, config_id, pos, data_offset_size, fragment,
 				       fragment_size, response, response_size);
 	if (ret < 0) {
-		comp_err(dev, "error %x from module_set_configuration()",
+		LOG_ERR_COMP(dev, "error %x from module_set_configuration()",
 			 ret);
 		return ret;
 	}
 
 	/* return if more fragments are expected */
 	if (pos != MODULE_CFG_FRAGMENT_LAST && pos != MODULE_CFG_FRAGMENT_SINGLE) {
-		comp_err(dev, "pos %d error", pos);
+		LOG_ERR_COMP(dev, "pos %d error", pos);
 		return 0;
 	}
 
 #if CONFIG_IPC_MAJOR_3
 	// return if the module is not prepared
 	if (md->state < MODULE_INITIALIZED) {
-		comp_err(dev, "state %d error", md->state);
+		LOG_ERR_COMP(dev, "state %d error", md->state);
 		return 0;
 	}
 #endif
@@ -480,12 +480,12 @@ dts_codec_set_configuration(struct processing_module *mod, uint32_t config_id,
 	/* whole configuration received, apply it now */
 	ret = dts_codec_apply_config(mod);
 	if (ret) {
-		comp_err(dev, "error %x: runtime config apply failed",
+		LOG_ERR_COMP(dev, "error %x: runtime config apply failed",
 			 ret);
 		return ret;
 	}
 
-	comp_dbg(dev, "config applied");
+	LOG_DBG_COMP(dev, "config applied");
 
 	return 0;
 }
@@ -514,7 +514,6 @@ SOF_LLEXT_BUILDINFO;
 #else
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(dts_tr, SOF_UUID(dts_uuid), LOG_LEVEL_INFO);
 DECLARE_MODULE_ADAPTER(dts_interface, dts_uuid, dts_tr);
 SOF_MODULE_INIT(dts, sys_comp_module_dts_interface_init);
 

@@ -13,7 +13,7 @@
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/twb_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
-#include <sof/trace/trace.h>
+#include <zephyr/logging/log.h>
 #include <rtos/wait.h>
 #include <rtos/interrupt.h>
 #include <zephyr/init.h>
@@ -25,7 +25,6 @@ LOG_MODULE_REGISTER(twb_schedule, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(twb_sched);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(twb_tr, SOF_UUID(twb_sched_uuid), LOG_LEVEL_INFO);
 
 struct scheduler_twb_data {
 	struct list_item tasks;		/* list of active TWB tasks */
@@ -67,7 +66,7 @@ static inline void scheduler_twb_unlock(unsigned int key)
  */
 static void scheduler_twb_task_cb(struct k_thread *thread, void *data)
 {
-	tr_dbg(&twb_tr, "TWB task %p out of budget, lowering priority", data);
+	LOG_DBG("TWB task %p out of budget, lowering priority", data);
 
 	k_thread_priority_set(thread, CONFIG_TWB_THREAD_LOW_PRIORITY);
 	k_thread_time_slice_set(thread, 0, &scheduler_twb_task_cb, data);
@@ -290,7 +289,7 @@ static int scheduler_twb_task_shedule(void *data, struct task *task, uint64_t st
 		k_thread_time_slice_set(pdata->thread_id, budget_left, &scheduler_twb_task_cb, task);
 	}
 
-	tr_dbg(&twb_tr, "TWB task %p scheduled with budget %d/%d", task, budget_left, pdata->cycles_granted);
+	LOG_DBG("TWB task %p scheduled with budget %d/%d", task, budget_left, pdata->cycles_granted);
 
 	/* start the thread */
 	if (!thread_started)
@@ -399,7 +398,7 @@ int scheduler_twb_task_init(struct task **task,
 
 	twb_sch = scheduler_get_data(SOF_SCHEDULE_TWB);
 	if (!twb_sch) {
-		tr_err(&twb_tr, "TWB not initialized");
+		LOG_ERR("TWB not initialized");
 		return -EINVAL;
 	}
 
@@ -407,7 +406,7 @@ int scheduler_twb_task_init(struct task **task,
 	__ASSERT_NO_MSG(cpu_get_id() == core);
 
 	if (thread_priority < 0) {
-		tr_err(&twb_tr, "non preemptible priority");
+		LOG_ERR("non preemptible priority");
 		return -EINVAL;
 	}
 
@@ -421,7 +420,7 @@ int scheduler_twb_task_init(struct task **task,
 	task_memory = rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT,
 			      sizeof(*task_memory));
 	if (!task_memory) {
-		tr_err(&twb_tr, "memory alloc failed");
+		LOG_ERR("memory alloc failed");
 		return -ENOMEM;
 	}
 
@@ -430,7 +429,7 @@ int scheduler_twb_task_init(struct task **task,
 	p_stack = (__sparse_force void __sparse_cache *)
 		rballoc_align(SOF_MEM_FLAG_KERNEL, stack_size, Z_KERNEL_STACK_OBJ_ALIGN);
 	if (!p_stack) {
-		tr_err(&twb_tr, "stack alloc failed");
+		LOG_ERR("stack alloc failed");
 		ret = -ENOMEM;
 		goto err;
 	}
@@ -441,7 +440,7 @@ int scheduler_twb_task_init(struct task **task,
 				    thread_priority, K_USER, K_FOREVER);
 	if (!thread_id)	{
 		ret = -EFAULT;
-		tr_err(&twb_tr, "zephyr thread create failed");
+		LOG_ERR("zephyr thread create failed");
 		goto err;
 	}
 
@@ -450,7 +449,7 @@ int scheduler_twb_task_init(struct task **task,
 	ret = k_thread_cpu_pin(thread_id, core);
 	if (ret < 0) {
 		ret = -EFAULT;
-		tr_err(&twb_tr, "zephyr task pin to core %d failed", core);
+		LOG_ERR("zephyr task pin to core %d failed", core);
 		goto err;
 	}
 #endif
@@ -459,14 +458,14 @@ int scheduler_twb_task_init(struct task **task,
 	if (name) {
 		ret = k_thread_name_set(thread_id, name);
 		if (ret < 0)
-			tr_warn(&twb_tr, "failed to set thread name");
+			LOG_WRN("failed to set thread name");
 	}
 
 	/* internal SOF task init */
 	ret = schedule_task_init(&task_memory->task, uid, SOF_SCHEDULE_TWB, thread_priority,
 				 ops->run, data, core, 0);
 	if (ret < 0) {
-		tr_err(&twb_tr, "schedule_task_init failed");
+		LOG_ERR("schedule_task_init failed");
 		goto err;
 	}
 
@@ -490,7 +489,7 @@ int scheduler_twb_task_init(struct task **task,
 
 	k_sem_init(&task_memory->pdata.sem, 0, 10);
 
-	tr_dbg(&twb_tr, "TWB task %p initialized: thread: %p, core: %d, prio: %d, budget: %d",
+	LOG_DBG("TWB task %p initialized: thread: %p, core: %d, prio: %d, budget: %d",
 	       task, thread_id, core, thread_priority, cycles_granted);
 
 	return 0;
