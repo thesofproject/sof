@@ -126,7 +126,7 @@ int mod_psy_get_mel_filterbank(struct processing_module *mod, struct psy_mel_fil
 	 * meaningful.
 	 */
 	if (fb->mel_bins <= 0 || fb->mel_bins > AUDITORY_MAX_MEL_BANDS) {
-		comp_cl_err(mod->dev, "Invalid mel_bins %d", fb->mel_bins);
+		LOG_ERR("Invalid mel_bins %d", fb->mel_bins);
 		return -EINVAL;
 	}
 
@@ -168,7 +168,7 @@ int mod_psy_get_mel_filterbank(struct processing_module *mod, struct psy_mel_fil
 	 * divisors.
 	 */
 	if (mel_step <= 0) {
-		comp_cl_err(mod->dev, "Invalid mel_step %d (start_freq=%d end_freq=%d mel_bins=%d)",
+		LOG_ERR("Invalid mel_step %d (start_freq=%d end_freq=%d mel_bins=%d)",
 			    mel_step, fb->start_freq, fb->end_freq, fb->mel_bins);
 		return -EINVAL;
 	}
@@ -185,7 +185,7 @@ int mod_psy_get_mel_filterbank(struct processing_module *mod, struct psy_mel_fil
 			left_hz = psy_mel_to_hz(left_mel);
 			right_hz = psy_mel_to_hz(right_mel);
 			if (right_hz <= left_hz) {
-				comp_cl_err(mod->dev, "Invalid Hz range left=%d right=%d at mel bin %d",
+				LOG_ERR("Invalid Hz range left=%d right=%d at mel bin %d",
 					    left_hz, right_hz, i);
 				return -EINVAL;
 			}

@@ -42,7 +42,6 @@ LOG_MODULE_REGISTER(zephyr_idc, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(zephyr_idc);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(zephyr_idc_tr, SOF_UUID(zephyr_idc_uuid), LOG_LEVEL_INFO);
 
 /*
  * Inter-CPU communication is only used in
@@ -139,7 +138,7 @@ static int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode)
 	int idc_send_memcpy_err __unused;
 
 	if (!cpu_is_core_enabled(target_cpu)) {
-		tr_err(&zephyr_idc_tr, "Core %u is down, cannot send IDC message", target_cpu);
+		LOG_ERR("Core %u is down, cannot send IDC message", target_cpu);
 		return -EACCES;
 	}
 

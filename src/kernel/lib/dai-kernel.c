@@ -25,7 +25,6 @@
 #endif
 LOG_MODULE_DECLARE(dai, CONFIG_SOF_LOG_LEVEL);
 
-extern struct tr_ctx dai_tr;
 
 /* Kernel part of the DAI library: the Zephyr DAI device table, the kernel half of the
  * dai_get_device() system call and the DAI getters, which probe and remove the DAI
@@ -137,7 +136,7 @@ __cold const struct device *z_impl_dai_get_device(enum sof_ipc_dai_type type, ui
 
 	z_type = sof_dai_type_to_zephyr(type);
 	if (z_type < 0) {
-		tr_err(&dai_tr, "dai_get_device: no matching zephyr DAI type for %d ret = %d",
+		LOG_ERR("dai_get_device: no matching zephyr DAI type for %d ret = %d",
 		       type, z_type);
 		return NULL;
 	}
@@ -228,7 +227,7 @@ __cold struct dai *dai_get(uint32_t type, uint32_t index, uint32_t flags)
 
 	dev = dai_get_device(type, index);
 	if (!dev) {
-		tr_err(&dai_tr, "dai_get: failed to get dai with index %d type %d",
+		LOG_ERR("dai_get: failed to get dai with index %d type %d",
 		       index, type);
 		return NULL;
 	}
@@ -246,7 +245,7 @@ __cold struct dai *dai_get(uint32_t type, uint32_t index, uint32_t flags)
 	dai_set_device_params(d);
 
 	if (dai_probe(d->dev)) {
-		tr_err(&dai_tr, "dai_get: failed to probe dai with index %d type %d",
+		LOG_ERR("dai_get: failed to probe dai with index %d type %d",
 		       index, type);
 		sof_heap_free(heap, d);
 		return NULL;
@@ -269,7 +268,7 @@ __cold void dai_put(struct dai *dai)
 
 	ret = dai_remove(dai->dev);
 	if (ret < 0) {
-		tr_err(&dai_tr, "index %d failed ret = %d",
+		LOG_ERR("index %d failed ret = %d",
 		       dai->index, ret);
 	}
 
@@ -317,14 +316,14 @@ __cold struct dai *dai_get(uint32_t type, uint32_t index, uint32_t flags)
 		if (!ret)
 			d->sref++;
 
-		tr_info(&dai_tr, "dai_get type %d index %d new sref %d",
+		LOG_INF("dai_get type %d index %d new sref %d",
 			type, index, d->sref);
 
 		k_spin_unlock(&d->lock, key);
 
 		return !ret ? d : NULL;
 	}
-	tr_err(&dai_tr, "dai_get: type %d index %d not found", type, index);
+	LOG_ERR("dai_get: type %d index %d not found", type, index);
 	return NULL;
 }
 
@@ -339,11 +338,11 @@ __cold void dai_put(struct dai *dai)
 	if (--dai->sref == 0) {
 		ret = dai_remove(dai);
 		if (ret < 0) {
-			tr_err(&dai_tr, "type %d index %d dai_remove() failed ret = %d",
+			LOG_ERR("type %d index %d dai_remove() failed ret = %d",
 			       dai->drv->type, dai->index, ret);
 		}
 	}
-	tr_info(&dai_tr, "type %d index %d new sref %d",
+	LOG_INF("type %d index %d new sref %d",
 		dai->drv->type, dai->index, dai->sref);
 	k_spin_unlock(&dai->lock, key);
 }

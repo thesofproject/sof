@@ -25,7 +25,6 @@ extern struct acp_dmic_silence acp_initsilence;
 SOF_DEFINE_REG_UUID(acp_dmic_dai);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(acp_dmic_dai_tr, SOF_UUID(acp_dmic_dai_uuid), LOG_LEVEL_INFO);
 LOG_MODULE_REGISTER(acp_dmic_dai, CONFIG_SOF_LOG_LEVEL);
 
 static inline int acp_dmic_dai_set_config(struct dai *dai, struct ipc_config_dai *common_config,
@@ -52,7 +51,7 @@ static inline int acp_dmic_dai_set_config(struct dai *dai, struct ipc_config_dai
 		clk_ctrl.bits.brm_clk_ctrl = 1;
 		break;
 	default:
-		dai_err(dai, "unsupported samplerate");
+		LOG_ERR_DAI(dai, "unsupported samplerate");
 		return -EINVAL;
 	}
 	io_reg_write(PU_REGISTER_BASE + ACP_WOV_CLK_CTRL, clk_ctrl.u32all);
@@ -65,7 +64,7 @@ static inline int acp_dmic_dai_set_config(struct dai *dai, struct ipc_config_dai
 		pdm_channels.bits.pdm_no_of_channels = 1;
 		break;
 	default:
-		dai_err(dai, "acp_dmic_set_config unsupported channels");
+		LOG_ERR_DAI(dai, "acp_dmic_set_config unsupported channels");
 		return -EINVAL;
 	}
 	io_reg_write(PU_REGISTER_BASE + ACP_WOV_PDM_NO_OF_CHANNELS,
@@ -88,11 +87,11 @@ static int acp_dmic_dai_probe(struct dai *dai)
 {
 	struct acp_pdata *acp;
 
-	dai_info(dai, "dmic dai probe");
+	LOG_INF_DAI(dai, "dmic dai probe");
 	/* allocate private data */
 	acp = rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT, sizeof(*acp));
 	if (!acp) {
-		dai_err(dai, "dmic dai probe alloc failed");
+		LOG_ERR_DAI(dai, "dmic dai probe alloc failed");
 		return -ENOMEM;
 	}
 	dai_set_drvdata(dai, acp);
@@ -115,7 +114,7 @@ static int acp_dmic_dai_get_fifo(struct dai *dai, int direction, int stream_id)
 	case DAI_DIR_CAPTURE:
 		return dai_fifo(dai, direction);
 	default:
-		dai_err(dai, "Invalid direction");
+		LOG_ERR_DAI(dai, "Invalid direction");
 		return -EINVAL;
 	}
 }
@@ -138,7 +137,7 @@ static int acp_dmic_dai_get_hw_params(struct dai *dai,
 		params->rate = acpdata->dmic_params.pdm_rate;
 		break;
 	default:
-		dai_err(dai, "unsupported samplerate %d", acpdata->dmic_params.pdm_rate);
+		LOG_ERR_DAI(dai, "unsupported samplerate %d", acpdata->dmic_params.pdm_rate);
 		return -EINVAL;
 	}
 	switch (acpdata->dmic_params.pdm_ch) {
@@ -147,7 +146,7 @@ static int acp_dmic_dai_get_hw_params(struct dai *dai,
 		params->channels = acpdata->dmic_params.pdm_ch;
 		break;
 	default:
-		dai_err(dai, "unsupported channels %d", acpdata->dmic_params.pdm_ch);
+		LOG_ERR_DAI(dai, "unsupported channels %d", acpdata->dmic_params.pdm_ch);
 		return -EINVAL;
 	}
 	params->buffer_fmt = SOF_IPC_BUFFER_INTERLEAVED;

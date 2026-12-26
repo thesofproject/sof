@@ -23,7 +23,6 @@ LOG_MODULE_REGISTER(schedule, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(schedule);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(sch_tr, SOF_UUID(schedule_uuid), LOG_LEVEL_INFO);
 
 /* Scheduler registration, which runs in kernel mode, is in
  * src/kernel/schedule/schedule-kernel.c
@@ -39,7 +38,7 @@ int schedule_task_init(struct task *task,
 	struct list_item *slist;
 
 	if (type >= SOF_SCHEDULE_COUNT) {
-		tr_err(&sch_tr, "invalid task type");
+		LOG_ERR("invalid task type");
 		return -EINVAL;
 	}
 
@@ -61,7 +60,7 @@ int schedule_task_init(struct task *task,
 	}
 
 	if (!task->sch) {
-		tr_err(&sch_tr, "unable to bind scheduler to task %p (type %d)", task, type);
+		LOG_ERR("unable to bind scheduler to task %p (type %d)", task, type);
 		return -ENODEV;
 	}
 

@@ -19,17 +19,6 @@
 struct ipc4_message_request;
 struct ipc_msg;
 
-/* Command format errors during fuzzing are reported for virtually all
- * commands, and the resulting flood of logging becomes a severe
- * performance penalty (i.e. we get a lot less fuzzing done per CPU
- * cycle).
- */
-#ifdef CONFIG_ARCH_POSIX_LIBFUZZER
-#define ipc_cmd_err(...)
-#else
-#define ipc_cmd_err(...) tr_err(__VA_ARGS__)
-#endif
-
 /* Handlers in handler-user-kernel.c, used by both routing variants */
 int ipc4_init_module_instance(struct ipc4_message_request *ipc4);
 int ipc4_get_large_config_module_instance(struct ipc4_message_request *ipc4);

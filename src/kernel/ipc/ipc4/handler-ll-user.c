@@ -116,7 +116,7 @@ __cold static int ipc4_user_set_pipeline_state_multicore(struct ipc4_message_req
 			ppl_icd = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE, ppl_id[i],
 							 IPC_COMP_ALL);
 			if (!ppl_icd) {
-				ipc_cmd_err(&ipc_tr, "ipc: comp %d not found", ppl_id[i]);
+				LOG_ERR("ipc: comp %d not found", ppl_id[i]);
 				return IPC4_INVALID_RESOURCE_ID;
 			}
 
@@ -250,7 +250,7 @@ int ipc4_route_set_pipeline_state(struct ipc4_message_request *ipc4)
 								  ppl_id[i], IPC_COMP_ALL);
 
 		if (!icd) {
-			ipc_cmd_err(&ipc_tr, "ipc: comp %d not found", ppl_id[i]);
+			LOG_ERR("ipc: comp %d not found", ppl_id[i]);
 			return IPC4_INVALID_RESOURCE_ID;
 		}
 
@@ -350,7 +350,7 @@ __cold int ipc4_route_large_config_get(struct ipc4_message_request *ipc4, struct
 		uint32_t size = pdata->reply_tx_size;
 
 		if (size > SOF_IPC_MSG_MAX_SIZE || size > MAILBOX_DSPBOX_SIZE) {
-			ipc_cmd_err(&ipc_tr, "reply size %u too large", size);
+			LOG_ERR("reply size %u too large", size);
 			return IPC4_INVALID_CONFIG_DATA_STRUCT;
 		}
 

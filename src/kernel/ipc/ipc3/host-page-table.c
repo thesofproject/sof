@@ -57,14 +57,14 @@ static int ipc_parse_page_descriptors(uint8_t *page_table,
 	if ((ring->size <= HOST_PAGE_SIZE * (ring->pages - 1)) ||
 	    (ring->size > HOST_PAGE_SIZE * ring->pages)) {
 		/* error buffer size */
-		tr_err(&ipc_tr, "error buffer size");
+		LOG_ERR("error buffer size");
 		return -EINVAL;
 	}
 
 	elem_array->elems = rzalloc(SOF_MEM_FLAG_USER,
 				    sizeof(struct dma_sg_elem) * ring->pages);
 	if (!elem_array->elems) {
-		tr_err(&ipc_tr, "There is no heap free with this block size: %zu",
+		LOG_ERR("There is no heap free with this block size: %zu",
 		       sizeof(struct dma_sg_elem) * ring->pages);
 		return -ENOMEM;
 	}
@@ -119,20 +119,20 @@ static int ipc_get_page_descriptors(struct sof_dma *dmac, uint8_t *page_table,
 	 */
 	if (!IS_ENABLED(CONFIG_DMA_NXP_SOF_HOST_DMA) &&
 	    !IS_ENABLED(CONFIG_DMA_MTK_SOF_HOST_DMA)) {
-		tr_err(&ipc_tr, "DMAC not supported for page transfer");
+		LOG_ERR("DMAC not supported for page transfer");
 		return -ENOTSUP;
 	}
 
 	channel = dma_request_channel(dmac->z_dev, 0);
 	if (channel < 0) {
-		tr_err(&ipc_tr, "failed to request channel");
+		LOG_ERR("failed to request channel");
 		return channel;
 	}
 
 	/* fetch copy alignment */
 	ret = dma_get_attribute(dmac->z_dev, DMA_ATTR_COPY_ALIGNMENT, &align);
 	if (ret < 0) {
-		tr_err(&ipc_tr, "failed to fetch copy alignment");
+		LOG_ERR("failed to fetch copy alignment");
 		goto out_release_channel;
 	}
 
@@ -150,14 +150,14 @@ static int ipc_get_page_descriptors(struct sof_dma *dmac, uint8_t *page_table,
 	/* commit configuration */
 	ret = dma_config(dmac->z_dev, channel, &cfg);
 	if (ret < 0) {
-		tr_err(&ipc_tr, "failed to commit configuration");
+		LOG_ERR("failed to commit configuration");
 		goto out_release_channel;
 	}
 
 	/* do transfer */
 	ret = dma_reload(dmac->z_dev, channel, 0, 0, 0);
 	if (ret < 0)
-		tr_err(&ipc_tr, "failed to perform transfer");
+		LOG_ERR("failed to perform transfer");
 
 out_release_channel:
 	dma_release_channel(dmac->z_dev, channel);
@@ -177,7 +177,7 @@ static int ipc_get_page_descriptors(struct dma *dmac, uint8_t *page_table,
 	/* get DMA channel from DMAC */
 	chan = dma_channel_get_legacy(dmac, 0);
 	if (!chan) {
-		tr_err(&ipc_tr, "chan is NULL");
+		LOG_ERR("chan is NULL");
 		return -ENODEV;
 	}
 
@@ -198,7 +198,7 @@ static int ipc_get_page_descriptors(struct dma *dmac, uint8_t *page_table,
 	/* 20 bits for each page, round up to minimum DMA copy size */
 	ret = dma_get_attribute_legacy(dmac, DMA_ATTR_COPY_ALIGNMENT, &dma_copy_align);
 	if (ret < 0) {
-		tr_err(&ipc_tr, "dma_get_attribute() failed");
+		LOG_ERR("dma_get_attribute() failed");
 		goto out;
 	}
 	elem.size = SOF_DIV_ROUND_UP(ring->pages * 20, 8);
@@ -208,14 +208,14 @@ static int ipc_get_page_descriptors(struct dma *dmac, uint8_t *page_table,
 
 	ret = dma_set_config_legacy(chan, &config);
 	if (ret < 0) {
-		tr_err(&ipc_tr, "dma_set_config() failed");
+		LOG_ERR("dma_set_config() failed");
 		goto out;
 	}
 
 	/* start the copy of page table to DSP */
 	ret = dma_copy_legacy(chan, elem.size, DMA_COPY_ONE_SHOT | DMA_COPY_BLOCKING);
 	if (ret < 0) {
-		tr_err(&ipc_tr, "dma_start() failed");
+		LOG_ERR("dma_start() failed");
 		goto out;
 	}
 
@@ -244,7 +244,7 @@ int ipc_process_host_buffer(struct ipc *ipc,
 	 * the ring->size sanity check in ipc_parse_page_descriptors().
 	 */
 	if (ring->pages == 0 || ring->pages > HOST_PAGE_TABLE_MAX_PAGES) {
-		tr_err(&ipc_tr, "ipc: invalid page count %u", ring->pages);
+		LOG_ERR("ipc: invalid page count %u", ring->pages);
 		return -EINVAL;
 	}
 
@@ -256,7 +256,7 @@ int ipc_process_host_buffer(struct ipc *ipc,
 				       data_host_buffer->page_table,
 				       ring);
 	if (err < 0) {
-		tr_err(&ipc_tr, "ipc: get descriptors failed %d", err);
+		LOG_ERR("ipc: get descriptors failed %d", err);
 		goto error;
 	}
 
@@ -266,7 +266,7 @@ int ipc_process_host_buffer(struct ipc *ipc,
 					 ring,
 					 elem_array, direction);
 	if (err < 0) {
-		tr_err(&ipc_tr, "ipc: parse descriptors failed %d", err);
+		LOG_ERR("ipc: parse descriptors failed %d", err);
 		goto error;
 	}
 

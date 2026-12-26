@@ -39,7 +39,6 @@ LOG_MODULE_REGISTER(dp_schedule, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(dp_sched);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(dp_tr, SOF_UUID(dp_sched_uuid), LOG_LEVEL_INFO);
 
 /* Kernel part of the DP scheduler: the scheduler locks, their access grants, the LL
  * tick system call and the scheduler initialization. The rest is in

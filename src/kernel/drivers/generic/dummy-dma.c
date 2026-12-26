@@ -51,7 +51,6 @@ LOG_MODULE_REGISTER(dummy_dma, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(dummy_dma);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(ddma_tr, SOF_UUID(dummy_dma_uuid), LOG_LEVEL_INFO);
 
 struct dma_chan_pdata {
 	struct dma_sg_elem_array *elems;
@@ -241,7 +240,7 @@ static struct dma_chan_data *dummy_dma_channel_get(struct dma *dma,
 		}
 	}
 	k_spin_unlock(&dma->lock, key);
-	tr_err(&ddma_tr, "dummy-dmac: %d no free channel",
+	LOG_ERR("dummy-dmac: %d no free channel",
 	       dma->plat_data.id);
 	return NULL;
 }
@@ -339,7 +338,7 @@ static int dummy_dma_set_config(struct dma_chan_data *channel,
 	key = k_spin_lock(&channel->dma->lock);
 
 	if (!config->elem_array.count) {
-		tr_err(&ddma_tr, "dummy-dmac: %d channel %d no DMA descriptors",
+		LOG_ERR("dummy-dmac: %d channel %d no DMA descriptors",
 		       channel->dma->plat_data.id,
 		       channel->index);
 
@@ -352,7 +351,7 @@ static int dummy_dma_set_config(struct dma_chan_data *channel,
 	if (config->direction != SOF_DMA_DIR_HMEM_TO_LMEM &&
 	    config->direction != SOF_DMA_DIR_LMEM_TO_HMEM) {
 		/* Shouldn't even happen though */
-		tr_err(&ddma_tr, "dummy-dmac: %d channel %d invalid direction %d",
+		LOG_ERR("dummy-dmac: %d channel %d invalid direction %d",
 		       channel->dma->plat_data.id, channel->index,
 		       config->direction);
 		ret = -EINVAL;
@@ -417,7 +416,7 @@ static int dummy_dma_probe(struct dma *dma)
 	int i;
 
 	if (dma->chan) {
-		tr_err(&ddma_tr, "dummy-dmac %d already created!",
+		LOG_ERR("dummy-dmac %d already created!",
 		       dma->plat_data.id);
 		return -EEXIST; /* already created */
 	}
@@ -425,7 +424,7 @@ static int dummy_dma_probe(struct dma *dma)
 	dma->chan = rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT,
 			    dma->plat_data.channels * sizeof(dma->chan[0]));
 	if (!dma->chan) {
-		tr_err(&ddma_tr, "dummy-dmac %d: Out of memory!",
+		LOG_ERR("dummy-dmac %d: Out of memory!",
 		       dma->plat_data.id);
 		return -ENOMEM;
 	}
@@ -434,7 +433,7 @@ static int dummy_dma_probe(struct dma *dma)
 			dma->plat_data.channels * sizeof(chanp[0]));
 	if (!chanp) {
 		rfree(dma->chan);
-		tr_err(&ddma_tr, "dummy-dmac %d: Out of memory!",
+		LOG_ERR("dummy-dmac %d: Out of memory!",
 		       dma->plat_data.id);
 		dma->chan = NULL;
 		return -ENOMEM;
@@ -465,7 +464,7 @@ static int dummy_dma_probe(struct dma *dma)
  */
 static int dummy_dma_remove(struct dma *dma)
 {
-	tr_dbg(&ddma_tr, "dummy_dma %d -> remove", dma->plat_data.id);
+	LOG_DBG("dummy_dma %d -> remove", dma->plat_data.id);
 	if (!dma->chan)
 		return 0;
 
@@ -498,7 +497,7 @@ static int dummy_dma_get_data_size(struct dma_chan_data *channel,
 		*free = size;
 		break;
 	default:
-		tr_err(&ddma_tr, "get_data_size direction: %d",
+		LOG_ERR("get_data_size direction: %d",
 		       channel->direction);
 		return -EINVAL;
 	}

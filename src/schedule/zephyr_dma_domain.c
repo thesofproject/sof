@@ -120,7 +120,7 @@ struct ll_schedule_domain *zephyr_dma_domain_init(struct dma *dma_array,
 			     true,
 			     &zephyr_dma_domain_ops);
 	if (!domain) {
-		tr_err(&ll_tr, "domain init failed");
+		LOG_ERR("domain init failed");
 		return NULL;
 	}
 
@@ -128,7 +128,7 @@ struct ll_schedule_domain *zephyr_dma_domain_init(struct dma *dma_array,
 	zephyr_dma_domain = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
 				    sizeof(*zephyr_dma_domain));
 	if (!zephyr_dma_domain) {
-		tr_err(&ll_tr, "allocation failed");
+		LOG_ERR("allocation failed");
 		rfree(domain);
 		return NULL;
 	}
@@ -388,7 +388,7 @@ static int zephyr_dma_domain_register(struct ll_schedule_domain *domain,
 	dt = zephyr_dma_domain->domain_thread + core;
 	pipe_task = pipeline_task_get(task);
 
-	tr_info(&ll_tr, "entry");
+	LOG_INF("entry");
 
 	/* don't even bother trying to register DMA IRQ for
 	 * non-registrable tasks.
@@ -413,7 +413,7 @@ static int zephyr_dma_domain_register(struct ll_schedule_domain *domain,
 			       core);
 
 	if (ret < 0) {
-		tr_err(&ll_tr,
+		LOG_ERR(
 		       "failed to register DMA IRQ for pipe task %p on core %d",
 		       pipe_task, core);
 
@@ -479,7 +479,7 @@ static int zephyr_dma_domain_register(struct ll_schedule_domain *domain,
 		ret = enable_dma_irq(irq_data);
 		irq_local_enable(flags);
 		if (ret < 0) {
-			tr_err(&ll_tr,
+			LOG_ERR(
 			       "failed to enable DMA IRQ for pipe task %p on core %d",
 			       pipe_task,
 			       core);
@@ -494,7 +494,7 @@ static int zephyr_dma_domain_register(struct ll_schedule_domain *domain,
 	 * already enabled even though the Zephyr thread wasn't started
 	 */
 
-	tr_err(&ll_tr, "failed to register pipeline task %p on core %d",
+	LOG_ERR("failed to register pipeline task %p on core %d",
 	       pipe_task,
 	       core);
 
@@ -562,7 +562,7 @@ static int zephyr_dma_domain_unregister(struct ll_schedule_domain *domain,
 	core = cpu_get_id();
 	dt = zephyr_dma_domain->domain_thread + core;
 
-	tr_info(&ll_tr, "entry");
+	LOG_INF("entry");
 
 	/* unregister the DMA IRQ only for PPL tasks marked as "registrable"
 	 *
@@ -581,12 +581,12 @@ static int zephyr_dma_domain_unregister(struct ll_schedule_domain *domain,
 	chan_data = fetch_channel_by_ptask(zephyr_dma_domain, pipe_task);
 	if (!chan_data) {
 		irq_local_enable(flags);
-		tr_err(&ll_tr, "pipeline task %p doesn't have an associated channel.", pipe_task);
+		LOG_ERR("pipeline task %p doesn't have an associated channel.", pipe_task);
 		return -EINVAL;
 	}
 
 	if (chan_data->channel->status == COMP_STATE_ACTIVE) {
-		tr_warn(&ll_tr, "trying to unregister ptask %p while channel still active.",
+		LOG_WRN("trying to unregister ptask %p while channel still active.",
 			pipe_task);
 	}
 

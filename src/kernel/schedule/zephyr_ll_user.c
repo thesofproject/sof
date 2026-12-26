@@ -97,7 +97,7 @@ static void ll_region_map_cached(uint8_t *start, size_t size, k_mem_partition_at
 	part.attr = attr | XTENSA_MMU_CACHED_WB;
 
 	ret = k_mem_domain_add_partition(&ll_mem_resources.mem_domain, &part);
-	tr_dbg(&ll_tr, "map %p size %#zx (cached), ret %d", (void *)part.start, size, ret);
+	LOG_DBG("map %p size %#zx (cached), ret %d", (void *)part.start, size, ret);
 	if (ret)
 		k_panic();
 }
@@ -115,7 +115,7 @@ static void ll_region_map(uint8_t *start, size_t size, k_mem_partition_attr_t at
 	part.attr = attr;
 
 	ret = k_mem_domain_add_partition(&ll_mem_resources.mem_domain, &part);
-	tr_dbg(&ll_tr, "map %p size %#zx (uncached), ret %d", (void *)part.start, size, ret);
+	LOG_DBG("map %p size %#zx (uncached), ret %d", (void *)part.start, size, ret);
 	if (ret)
 		k_panic();
 #endif
@@ -130,7 +130,7 @@ static void ll_region_init(void)
 	mem = rballoc_align(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT, LL_REGION_SIZE,
 			    CONFIG_MM_DRV_PAGE_SIZE);
 	if (!mem) {
-		tr_err(&ll_tr, "region alloc fail");
+		LOG_ERR("region alloc fail");
 		k_panic();
 	}
 
@@ -159,7 +159,7 @@ static void ll_region_init(void)
 	/* the kernel RW area and the heap are adjacent, map them together */
 	ll_region_map(rw->base, rw->size + LL_HEAP_SIZE, K_MEM_PARTITION_P_RW_U_RW);
 
-	tr_info(&ll_tr, "LL region: RO area %p %#zx, fast_get area %p %#zx, RW area %p %#zx, heap %p %#zx",
+	LOG_INF("LL region: RO area %p %#zx, fast_get area %p %#zx, RW area %p %#zx, heap %p %#zx",
 		(void *)ro->base, ro->size, (void *)ll_mem_resources.fg_base,
 		(size_t)LL_FG_SIZE, (void *)rw->base, rw->size, (void *)mem,
 		(size_t)LL_HEAP_SIZE);
@@ -203,12 +203,12 @@ void *zephyr_ll_karea_alloc(enum zephyr_ll_karea area, uint32_t flags, size_t by
 	k_spin_unlock(&ll_karea_lock, key);
 
 	if (!ptr) {
-		tr_err(&ll_tr, "kernel area %d full: %zu bytes requested, %zu of %zu used",
+		LOG_ERR("kernel area %d full: %zu bytes requested, %zu of %zu used",
 		       area, bytes, ka->used, ka->size);
 		return NULL;
 	}
 
-	tr_dbg(&ll_tr, "kernel area %d: %zu bytes at %p, %zu of %zu used", area, bytes, ptr,
+	LOG_DBG("kernel area %d: %zu bytes at %p, %zu of %zu used", area, bytes, ptr,
 	       ka->used, ka->size);
 
 	if (!(flags & SOF_MEM_FLAG_COHERENT))
@@ -256,7 +256,7 @@ void *zephyr_ll_fg_alloc(size_t bytes)
 
 	ret = sys_bitarray_alloc(&ll_fg_blocks, DIV_ROUND_UP(bytes, LL_FG_BLOCK_SIZE), &offset);
 	if (ret) {
-		tr_warn(&ll_tr, "fast_get area full: %zu bytes requested, %zu of %zu used", bytes,
+		LOG_WRN("fast_get area full: %zu bytes requested, %zu of %zu used", bytes,
 			zephyr_ll_fg_used(), (size_t)LL_FG_SIZE);
 		return NULL;
 	}
@@ -278,7 +278,7 @@ void zephyr_ll_fg_free(void *ptr, size_t bytes)
 		ret = sys_bitarray_free(&ll_fg_blocks, DIV_ROUND_UP(bytes, LL_FG_BLOCK_SIZE),
 					start / LL_FG_BLOCK_SIZE);
 	if (ret)
-		tr_err(&ll_tr, "bad fast_get area free of %zu bytes at %p: %d", bytes, ptr, ret);
+		LOG_ERR("bad fast_get area free of %zu bytes at %p: %d", bytes, ptr, ret);
 }
 
 size_t zephyr_ll_fg_used(void)

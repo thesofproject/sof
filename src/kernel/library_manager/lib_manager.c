@@ -60,7 +60,6 @@ LOG_MODULE_REGISTER(lib_manager, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(lib_manager);
 
 /* unused with Zephyr, generates no output */
-DECLARE_TR_CTX(lib_manager_tr, SOF_UUID(lib_manager_uuid), LOG_LEVEL_INFO);
 
 struct lib_manager_dma_ext {
 	struct sof_dma *dma;
@@ -79,7 +78,7 @@ __cold static int lib_manager_auth_init(struct auth_api_ctx *auth_ctx, void **au
 	assert_can_be_cold();
 
 	if (auth_api_version().major != AUTH_API_VERSION_MAJOR) {
-		tr_err(&lib_manager_tr, "auth API version %u, expected %u",
+		LOG_ERR("auth API version %u, expected %u",
 		       auth_api_version().major, AUTH_API_VERSION_MAJOR);
 		return -EINVAL;
 	}
@@ -87,14 +86,14 @@ __cold static int lib_manager_auth_init(struct auth_api_ctx *auth_ctx, void **au
 	*auth_buffer = rballoc_align(SOF_MEM_FLAG_KERNEL,
 				     AUTH_SCRATCH_BUFF_SZ, CONFIG_MM_DRV_PAGE_SIZE);
 	if (!*auth_buffer) {
-		tr_err(&lib_manager_tr, "failed to allocate %u bytes auth buffer",
+		LOG_ERR("failed to allocate %u bytes auth buffer",
 		       AUTH_SCRATCH_BUFF_SZ);
 		return -ENOMEM;
 	}
 
 	ret = auth_api_init(auth_ctx, *auth_buffer, AUTH_SCRATCH_BUFF_SZ, IMG_TYPE_LIB);
 	if (ret != 0) {
-		tr_err(&lib_manager_tr, "auth_api_init() failed with error: %d", ret);
+		LOG_ERR("auth_api_init() failed with error: %d", ret);
 		rfree(*auth_buffer);
 		return -EACCES;
 	}
@@ -118,7 +117,7 @@ __cold static int lib_manager_auth_proc(const void *buffer_data, size_t buffer_s
 	ret = auth_api_init_auth_proc(auth_ctx, buffer_data, buffer_size, phase);
 
 	if (ret != 0) {
-		tr_err(&lib_manager_tr, "auth_api_init_auth_proc() failed with error: %d", ret);
+		LOG_ERR("auth_api_init_auth_proc() failed with error: %d", ret);
 		return -ENOTSUP;
 	}
 
@@ -133,7 +132,7 @@ __cold static int lib_manager_auth_proc(const void *buffer_data, size_t buffer_s
 	auth_api_cleanup(auth_ctx);
 
 	if (ret != AUTH_IMAGE_TRUSTED) {
-		tr_err(&lib_manager_tr, "Untrusted library!");
+		LOG_ERR("Untrusted library!");
 		return -EACCES;
 	}
 
@@ -205,7 +204,7 @@ __cold static int lib_manager_load_module(const struct sof_man_fw_desc *const de
 
 		/* Reject segments that would read outside the loaded library image. */
 		if (file_offset > lib_size || size > lib_size - file_offset) {
-			tr_err(&lib_manager_tr,
+			LOG_ERR(
 			       "segment %d out of bounds: file_offset %#zx, size %#zx, total %#zx",
 			       idx, file_offset, size, lib_size);
 			ret = -ENOSPC;
@@ -336,7 +335,7 @@ void lib_manager_get_instance_bss_address(uint32_t instance_id,
 	*va_addr = (void __sparse_cache *)(mod->segment[SOF_MAN_SEGMENT_BSS].v_base_addr +
 					   inst_offset);
 
-	tr_dbg(&lib_manager_tr, "instance_bss_size: %#zx, pointer: %p", *size,
+	LOG_DBG("instance_bss_size: %#zx, pointer: %p", *size,
 	       (__sparse_force void *)*va_addr);
 }
 
@@ -351,7 +350,7 @@ __cold static int lib_manager_allocate_module_instance(uint32_t instance_id, uin
 	lib_manager_get_instance_bss_address(instance_id, mod, &va_base, &bss_size);
 
 	if ((is_pages * PAGE_SZ) > bss_size) {
-		tr_err(&lib_manager_tr, "invalid is_pages: %u, required: %u",
+		LOG_ERR("invalid is_pages: %u, required: %u",
 		       is_pages, bss_size / PAGE_SZ);
 		return -ENOMEM;
 	}
@@ -400,7 +399,7 @@ __cold static uintptr_t lib_manager_allocate_module(const struct sof_man_fw_desc
 
 	assert_can_be_cold();
 
-	tr_dbg(&lib_manager_tr, "mod_id: %#x", ipc_config->id);
+	LOG_DBG("mod_id: %#x", ipc_config->id);
 
 	if (module_is_llext(mod))
 		return llext_manager_allocate_module(ipc_config, ipc_specific_config);
@@ -418,7 +417,7 @@ __cold static uintptr_t lib_manager_allocate_module(const struct sof_man_fw_desc
 	ret = lib_manager_allocate_module_instance(IPC4_INST_ID(ipc_config->id), base_cfg->is_pages,
 						   mod);
 	if (ret < 0) {
-		tr_err(&lib_manager_tr, "module allocation failed: %d", ret);
+		LOG_ERR("module allocation failed: %d", ret);
 #ifdef CONFIG_LIBCODE_MODULE_SUPPORT
 		lib_manager_unload_libcode_modules(module_id);
 #endif /* CONFIG_LIBCODE_MODULE_SUPPORT */
@@ -447,13 +446,13 @@ __cold int z_impl_lib_manager_free_module(const uint32_t component_id)
 
 	assert_can_be_cold();
 
-	tr_dbg(&lib_manager_tr, "mod_id: %#x", component_id);
+	LOG_DBG("mod_id: %#x", component_id);
 
 	const struct lib_manager_mod_ctx *const ctx = lib_manager_get_mod_ctx(module_id);
 
 	/* component_id can come from a user thread via the system call */
 	if (!ctx) {
-		tr_err(&lib_manager_tr, "no library for mod_id %#x", component_id);
+		LOG_ERR("no library for mod_id %#x", component_id);
 		return -EINVAL;
 	}
 
@@ -463,7 +462,7 @@ __cold int z_impl_lib_manager_free_module(const uint32_t component_id)
 
 	mod = lib_manager_get_module_manifest(module_id);
 	if (!mod) {
-		tr_err(&lib_manager_tr, "failed to get module descriptor");
+		LOG_ERR("failed to get module descriptor");
 		return -EINVAL;
 	}
 
@@ -479,7 +478,7 @@ __cold int z_impl_lib_manager_free_module(const uint32_t component_id)
 
 	ret = lib_manager_free_module_instance(IPC4_INST_ID(component_id), mod);
 	if (ret < 0) {
-		tr_err(&lib_manager_tr, "free module instance failed: %d", ret);
+		LOG_ERR("free module instance failed: %d", ret);
 		return ret;
 	}
 	return 0;
@@ -493,14 +492,14 @@ static uintptr_t lib_manager_allocate_module(const struct sof_man_fw_desc *const
 					const struct comp_ipc_config *ipc_config,
 					const void *ipc_specific_config, const void **buildinfo)
 {
-	tr_err(&lib_manager_tr, "Dynamic module allocation is not supported");
+	LOG_ERR("Dynamic module allocation is not supported");
 	return 0;
 }
 
 static int z_impl_lib_manager_free_module(const uint32_t component_id)
 {
 	/* Since we cannot allocate the freeing is not considered to be an error */
-	tr_warn(&lib_manager_tr, "Dynamic module freeing is not supported");
+	LOG_WRN("Dynamic module freeing is not supported");
 	return 0;
 }
 #endif /* CONFIG_MM_DRV */
@@ -533,7 +532,7 @@ __cold static void lib_manager_update_sof_ctx(void *base_addr, uint32_t lib_id)
 	assert_can_be_cold();
 
 	if (!ctx) {
-		tr_err(&lib_manager_tr, "allocation failed");
+		LOG_ERR("allocation failed");
 		k_panic();
 	}
 
@@ -557,7 +556,7 @@ const struct sof_man_module *lib_manager_get_module_manifest(const uint32_t modu
 							      SOF_MAN_ELF_TEXT_OFFSET);
 
 	if (entry_index >= desc->header.num_module_entries) {
-		tr_err(&lib_manager_tr, "Entry index %d out of bounds.", entry_index);
+		LOG_ERR("Entry index %d out of bounds.", entry_index);
 		return NULL;
 	}
 
@@ -617,13 +616,13 @@ __cold static int lib_manager_start_agent(const struct comp_driver *drv,
 		ret = userspace_proxy_create(userspace, drv, mod_manifest, agent, &agent_params,
 					     agent_interface, ops);
 		if (ret)
-			tr_err(&lib_manager_tr, "userspace_proxy_create failed! %d", ret);
+			LOG_ERR("userspace_proxy_create failed! %d", ret);
 	} else
 #endif /* CONFIG_SOF_USERSPACE_PROXY */
 	if (agent) {
 		ret = agent(&agent_params, agent_interface);
 		if (ret)
-			tr_err(&lib_manager_tr, "System agent start failed %d!", ret);
+			LOG_ERR("System agent start failed %d!", ret);
 	}
 
 	return ret;
@@ -663,12 +662,12 @@ lib_manager_get_module_type(const struct sof_man_fw_desc *const desc,
 	 * offset cannot read outside the library buffer.
 	 */
 	if (text_off > lib_size || lib_size - text_off < sizeof(*build_info)) {
-		tr_err(&lib_manager_tr, "Invalid TEXT file_offset %u, lib_size %zu",
+		LOG_ERR("Invalid TEXT file_offset %u, lib_size %zu",
 		       text_off, lib_size);
 		return MOD_TYPE_INVALID;
 	}
 
-	tr_info(&lib_manager_tr, "Module API version: %u.%u.%u, format: 0x%x",
+	LOG_INF("Module API version: %u.%u.%u, format: 0x%x",
 		build_info->api_version_number.fields.major,
 		build_info->api_version_number.fields.middle,
 		build_info->api_version_number.fields.minor,
@@ -684,7 +683,7 @@ lib_manager_get_module_type(const struct sof_man_fw_desc *const desc,
 		/* Check if module is NOT native */
 		if (build_info->format != SOF_MODULE_API_BUILD_INFO_FORMAT ||
 		    build_info->api_version_number.full != SOF_MODULE_API_CURRENT_VERSION) {
-			tr_err(&lib_manager_tr, "Unsupported module API version");
+			LOG_ERR("Unsupported module API version");
 			return MOD_TYPE_INVALID;
 		}
 
@@ -722,20 +721,20 @@ __cold int lib_manager_mod_create_priv(const struct comp_driver *drv,
 
 #ifdef CONFIG_SOF_USERSPACE_PROXY
 	if (drv->user_heap && config->proc_domain != COMP_PROCESSING_DOMAIN_DP) {
-		tr_err(&lib_manager_tr, "Userspace supports only DP modules.");
+		LOG_ERR("Userspace supports only DP modules.");
 		return -EOPNOTSUPP;
 	}
 #endif
 
-	tr_dbg(&lib_manager_tr, "start");
+	LOG_DBG("start");
 	if (!desc) {
-		tr_err(&lib_manager_tr, "Error: Couldn't find loadable module with id %u.",
+		LOG_ERR("Error: Couldn't find loadable module with id %u.",
 		       config->id);
 		return -ENOENT;
 	}
 
 	if (entry_index >= desc->header.num_module_entries) {
-		tr_err(&lib_manager_tr, "Entry index %u out of bounds.", entry_index);
+		LOG_ERR("Entry index %u out of bounds.", entry_index);
 		return -EINVAL;
 	}
 
@@ -746,7 +745,7 @@ __cold int lib_manager_mod_create_priv(const struct comp_driver *drv,
 									 args->data);
 
 	if (!module_entry_point) {
-		tr_err(&lib_manager_tr, "lib_manager_allocate_module() failed!");
+		LOG_ERR("lib_manager_allocate_module() failed!");
 		return -ENOENT;
 	}
 
@@ -879,7 +878,7 @@ __cold static void lib_manager_module_free(struct comp_dev *dev)
 	/* Free module resources allocated in L2 memory. */
 	ret = lib_manager_free_module(component_id);
 	if (ret < 0)
-		tr_err(&lib_manager_tr, "lib_manager_free_module() failed!");
+		LOG_ERR("lib_manager_free_module() failed!");
 }
 
 static void lib_manager_prepare_module_adapter(struct comp_driver *drv, const struct sof_uuid *uuid)
@@ -924,7 +923,7 @@ __cold int lib_manager_register_module(const uint32_t component_id)
 	assert_can_be_cold();
 
 	if (!mod) {
-		tr_err(&lib_manager_tr, "Error: Couldn't find loadable module with id %u.",
+		LOG_ERR("Error: Couldn't find loadable module with id %u.",
 		       component_id);
 		return -ENOENT;
 	}
@@ -934,7 +933,7 @@ __cold int lib_manager_register_module(const uint32_t component_id)
 			       sizeof(struct comp_driver_info));
 
 	if (!new_drv_info) {
-		tr_err(&lib_manager_tr, "failed to allocate comp_driver_info");
+		LOG_ERR("failed to allocate comp_driver_info");
 		return -ENOMEM;
 	}
 
@@ -942,7 +941,7 @@ __cold int lib_manager_register_module(const uint32_t component_id)
 	if (mod->type.user_mode) {
 		drv_heap = module_driver_heap_init();
 		if (!drv_heap) {
-			tr_err(&lib_manager_tr, "failed to allocate driver heap!");
+			LOG_ERR("failed to allocate driver heap!");
 			goto cleanup;
 		}
 	}
@@ -965,7 +964,7 @@ __cold int lib_manager_register_module(const uint32_t component_id)
 			     sizeof(struct comp_driver), 0);
 #endif
 	if (!drv) {
-		tr_err(&lib_manager_tr, "failed to allocate comp_driver");
+		LOG_ERR("failed to allocate comp_driver");
 		goto cleanup;
 	}
 
@@ -1009,11 +1008,11 @@ __cold static int lib_manager_dma_buffer_alloc(struct lib_manager_dma_ext *dma_e
 	dma_ext->dma_addr = (uintptr_t)rballoc_align(SOF_MEM_FLAG_COHERENT | SOF_MEM_FLAG_DMA, size,
 						     dma_ext->addr_align);
 	if (!dma_ext->dma_addr) {
-		tr_err(&lib_manager_tr, "alloc failed");
+		LOG_ERR("alloc failed");
 		return -ENOMEM;
 	}
 
-	tr_dbg(&lib_manager_tr, "address: %#lx, size: %u", dma_ext->dma_addr, size);
+	LOG_DBG("address: %#lx, size: %u", dma_ext->dma_addr, size);
 
 	return 0;
 }
@@ -1035,7 +1034,7 @@ __cold static int lib_manager_dma_init(struct lib_manager_dma_ext *dma_ext, uint
 	dma_ext->dma = sof_dma_get(SOF_DMA_DIR_HMEM_TO_LMEM, 0, SOF_DMA_DEV_HOST,
 				   SOF_DMA_ACCESS_EXCLUSIVE);
 	if (!dma_ext->dma) {
-		tr_err(&lib_manager_tr, "dma_ext->dma = NULL");
+		LOG_ERR("dma_ext->dma = NULL");
 		return -ENODEV;
 	}
 
@@ -1090,7 +1089,7 @@ __cold static int lib_manager_load_data_from_host(struct lib_manager_dma_ext *dm
 		k_usleep(100);
 	}
 
-	tr_err(&lib_manager_tr, "timeout during DMA transfer");
+	LOG_ERR("timeout during DMA transfer");
 	return -ETIMEDOUT;
 }
 
@@ -1141,7 +1140,7 @@ __cold static void __sparse_cache *lib_manager_allocate_store_mem(uint32_t size,
 	local_add = (__sparse_force void __sparse_cache *)rballoc_align(flags, size, addr_align);
 
 	if (!local_add) {
-		tr_err(&lib_manager_tr, "alloc failed");
+		LOG_ERR("alloc failed");
 		return NULL;
 	}
 
@@ -1161,7 +1160,7 @@ __cold static int lib_manager_store_library(struct lib_manager_dma_ext *dma_ext,
 
 	/* Zephyr UINT_MAX is explicitly 32 bits, and so is preload_page_count */
 	if (man_desc->header.preload_page_count >= UINT_MAX / PAGE_SZ) {
-		tr_err(&lib_manager_tr, "Invalid preload page count %u.",
+		LOG_ERR("Invalid preload page count %u.",
 		       man_desc->header.preload_page_count);
 		return -EINVAL;
 	}
@@ -1173,7 +1172,7 @@ __cold static int lib_manager_store_library(struct lib_manager_dma_ext *dma_ext,
 	 * the actual size of the manifest.
 	 */
 	if (preload_size < MAN_MAX_SIZE_V1_8) {
-		tr_err(&lib_manager_tr, "Invalid preload_size value %x.", preload_size);
+		LOG_ERR("Invalid preload_size value %x.", preload_size);
 		return -EINVAL;
 	}
 
@@ -1189,7 +1188,7 @@ __cold static int lib_manager_store_library(struct lib_manager_dma_ext *dma_ext,
 	if (man_desc->header.num_module_entries >
 	    (preload_size - SOF_MAN_ELF_TEXT_OFFSET - SOF_MAN_MODULE_OFFSET(0)) /
 	    sizeof(struct sof_man_module)) {
-		tr_err(&lib_manager_tr, "Invalid module entry count %u.",
+		LOG_ERR("Invalid module entry count %u.",
 		       man_desc->header.num_module_entries);
 		return -EINVAL;
 	}
@@ -1203,7 +1202,7 @@ __cold static int lib_manager_store_library(struct lib_manager_dma_ext *dma_ext,
 	if (!library_base_address)
 		return -ENOMEM;
 
-	tr_dbg(&lib_manager_tr, "pointer: %p", (__sparse_force void *)library_base_address);
+	LOG_DBG("pointer: %p", (__sparse_force void *)library_base_address);
 
 #if CONFIG_LIBRARY_AUTH_SUPPORT
 	/* AUTH_PHASE_FIRST - checks library manifest only. */
@@ -1334,7 +1333,7 @@ __cold int lib_manager_load_library(uint32_t dma_id, uint32_t lib_id, uint32_t t
 
 	if (type == SOF_IPC4_GLB_LOAD_LIBRARY &&
 	    (lib_id == 0 || lib_id >= LIB_MANAGER_MAX_LIBS)) {
-		tr_err(&lib_manager_tr, "invalid lib_id: %u", lib_id);
+		LOG_ERR("invalid lib_id: %u", lib_id);
 		return -EINVAL;
 	}
 
@@ -1358,7 +1357,7 @@ __cold int lib_manager_load_library(uint32_t dma_id, uint32_t lib_id, uint32_t t
 			rballoc_align(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_DMA,
 				      MAN_MAX_SIZE_V1_8, CONFIG_MM_DRV_PAGE_SIZE);
 	if (!man_tmp_buffer) {
-		tr_err(&lib_manager_tr, "failed to allocate manifest buffer");
+		LOG_ERR("failed to allocate manifest buffer");
 		ret = -ENOMEM;
 		goto cleanup;
 	}
@@ -1387,7 +1386,7 @@ __cold int lib_manager_load_library(uint32_t dma_id, uint32_t lib_id, uint32_t t
 stop_dma:
 	ret2 = sof_dma_stop(dma_ext->dma, dma_ext->chan);
 	if (ret2 < 0) {
-		tr_err(&lib_manager_tr, "error stopping DMA: %d", ret);
+		LOG_ERR("error stopping DMA: %d", ret);
 		if (!ret)
 			ret = ret2;
 	}
@@ -1412,9 +1411,9 @@ cleanup:
 #endif
 
 	if (!ret)
-		tr_info(&lib_manager_tr, "loaded library id: %u", lib_id);
+		LOG_INF("loaded library id: %u", lib_id);
 	else
-		tr_err(&lib_manager_tr, "failed to load library id: %u, error %d", lib_id, ret);
+		LOG_ERR("failed to load library id: %u, error %d", lib_id, ret);
 
 	return ret;
 }

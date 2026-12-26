@@ -114,14 +114,14 @@ static int ipc_device_suspend_handler(const struct device *dev, void *arg)
 	int ret = 0;
 
 	if (!(ipc_ks(ipc)->task_mask & IPC_TASK_POWERDOWN)) {
-		tr_err(&ipc_tr,
+		LOG_ERR(
 		       "ipc task mask not set to IPC_TASK_POWERDOWN. Current value: %u",
 		       ipc_ks(ipc)->task_mask);
 		ret = -ENOMSG;
 	}
 
 	if (!ipc_ks(ipc)->pm_prepare_D3) {
-		tr_err(&ipc_tr, "power state D3 not requested");
+		LOG_ERR("power state D3 not requested");
 		ret = -EBADMSG;
 	}
 
@@ -142,9 +142,9 @@ static int ipc_device_suspend_handler(const struct device *dev, void *arg)
 		}
 
 		if (only_buff_status) {
-			tr_warn(&ipc_tr, "continuing D3 procedure with the msg in the queue");
+			LOG_WRN("continuing D3 procedure with the msg in the queue");
 		} else {
-			tr_err(&ipc_tr, "there are queued IPC messages to be sent");
+			LOG_ERR("there are queued IPC messages to be sent");
 			ret = -EINPROGRESS;
 		}
 	}
@@ -258,7 +258,7 @@ void ipc_platform_complete_cmd(struct ipc *ipc)
 	int ret = ipc_service_release_rx_buffer(&sof_ipc_ept, NULL);
 
 	if (ret < 0)
-		tr_warn(&ipc_tr, "ipc_service_release_rx_buffer() failed: %d", ret);
+		LOG_WRN("ipc_service_release_rx_buffer() failed: %d", ret);
 
 #if CONFIG_DEBUG_IPC_COUNTERS
 	increment_ipc_processed_counter();
@@ -283,7 +283,7 @@ void ipc_platform_send_msg_direct(const struct ipc_msg *msg)
 	int ret = ipc_service_send_critical(&sof_ipc_ept, hdr, sizeof(*hdr));
 
 	if (ret < 0)
-		tr_err(&ipc_tr, "ipc_service_send_critical() failed: %d", ret);
+		LOG_ERR("ipc_service_send_critical() failed: %d", ret);
 }
 
 int ipc_platform_poll_is_host_ready(void)
@@ -349,7 +349,7 @@ void ipc_platform_wait_ack(struct ipc *ipc)
 	intel_adsp_ipc_set_done_handler(INTEL_ADSP_IPC_HOST_DEV, ipc_wait_complete, &ipc_wait_sem);
 
 	if (k_sem_take(&ipc_wait_sem, Z_TIMEOUT_MS(10)) == -EAGAIN)
-		tr_err(&ipc_tr, "Timeout waiting for host ack!");
+		LOG_ERR("Timeout waiting for host ack!");
 
 	intel_adsp_ipc_set_done_handler(INTEL_ADSP_IPC_HOST_DEV, NULL, NULL);
 }

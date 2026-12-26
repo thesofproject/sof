@@ -39,7 +39,7 @@ static inline void stats_report(unsigned int runs, int core, unsigned int cycles
 	if (runs & BIT(CYCLES_WINDOW_SIZE))
 		return;
 #endif
-	tr_info(&ll_tr, "ll core %u timer avg %u, max %u, overruns %u",
+	LOG_INF("ll core %u timer avg %u, max %u, overruns %u",
 		core, cycles_sum, cycles_max, overruns);
 }
 #endif /* CONFIG_SCHEDULE_LL_STATS_LOG */
@@ -54,7 +54,7 @@ void zephyr_domain_thread_fn(void *p1, void *p2, void *p3)
 	unsigned int cycles0, cycles1, diff, timer_fired;
 #endif
 
-	tr_dbg(&ll_tr, "ll core %u thread starting", core);
+	LOG_DBG("ll core %u thread starting", core);
 
 	for (;;) {
 		/* immediately go to sleep, waiting to be woken up by the timer */
@@ -123,7 +123,7 @@ int zephyr_domain_register_user(struct ll_schedule_domain *domain,
 	struct zephyr_domain_thread *dt;
 	int core;
 
-	tr_dbg(&ll_tr, "register_user entry");
+	LOG_DBG("register_user entry");
 
 	if (task->core >= CONFIG_CORE_COUNT)
 		return -EINVAL;
@@ -132,7 +132,7 @@ int zephyr_domain_register_user(struct ll_schedule_domain *domain,
 	dt = zephyr_domain->domain_thread + core;
 
 	if (!dt->ll_thread) {
-		tr_err(&ll_tr, "domain_thread_init() not called for core %d", core);
+		LOG_ERR("domain_thread_init() not called for core %d", core);
 		return -EINVAL;
 	}
 
@@ -143,7 +143,7 @@ int zephyr_domain_register_user(struct ll_schedule_domain *domain,
 	dt->handler = handler;
 	dt->arg = arg;
 
-	tr_info(&ll_tr, "task registered on core %d", core);
+	LOG_INF("task registered on core %d", core);
 
 	return 0;
 }
@@ -154,7 +154,7 @@ int zephyr_domain_unregister_user(struct ll_schedule_domain *domain,
 	struct zephyr_domain *zephyr_domain = ll_sch_domain_get_pdata(domain);
 	int core = task->core;
 
-	tr_dbg(&ll_tr, "entry");
+	LOG_DBG("entry");
 
 	/* tasks still registered on this core */
 	if (num_tasks)
@@ -172,7 +172,7 @@ int zephyr_domain_unregister_user(struct ll_schedule_domain *domain,
 	 * to clean up resources.
 	 */
 
-	tr_dbg(&ll_tr, "exit");
+	LOG_DBG("exit");
 
 	return 0;
 }
@@ -183,7 +183,7 @@ void zephyr_domain_block(struct ll_schedule_domain *domain)
 {
 	struct zephyr_domain *zephyr_domain = ll_sch_domain_get_pdata(domain);
 
-	tr_dbg(&ll_tr, "Blocking LL scheduler");
+	LOG_DBG("Blocking LL scheduler");
 
 	k_mutex_lock(&zephyr_domain->block_mutex, K_FOREVER);
 	atomic_set(&zephyr_domain->block, 1);
@@ -194,7 +194,7 @@ void zephyr_domain_unblock(struct ll_schedule_domain *domain)
 {
 	struct zephyr_domain *zephyr_domain = ll_sch_domain_get_pdata(domain);
 
-	tr_dbg(&ll_tr, "Unblocking LL scheduler");
+	LOG_DBG("Unblocking LL scheduler");
 
 	k_mutex_lock(&zephyr_domain->block_mutex, K_FOREVER);
 	atomic_set(&zephyr_domain->block, 0);
