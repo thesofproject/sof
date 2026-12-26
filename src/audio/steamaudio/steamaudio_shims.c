@@ -11,6 +11,10 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <rtos/alloc.h>
 
+#if defined(__ZEPHYR__)
+LOG_MODULE_DECLARE(steamaudio, CONFIG_SOF_LOG_LEVEL);
+#endif
+
 #if defined(UNIT_TEST) || defined(CONFIG_ZEPHYR_POSIX)
 #include <stdlib.h>
 #endif
@@ -124,9 +128,29 @@ static void *sa_aligned_alloc_for(struct processing_module *mod, size_t alignmen
 		size = 1;
 
 	total = size + align + SA_ALLOC_HDR_SIZE;
-	raw = mod ? mod_alloc(mod, total) : rmalloc(SOF_MEM_FLAG_USER, total);
-	if (!raw)
+	/*
+	 * Hybrid allocator with bidirectional fallback:
+	 * - Small allocations (< 4 KB): mod_alloc() -> sub-page sys_heap (sof_heap),
+	 *   avoiding 4 KB MMU page waste per tiny C++ object / std::unique_ptr.
+	 * - Large allocations (>= 4 KB): mod_balloc() -> 1.25 MB VMH (4 KB pages),
+	 *   falling back to mod_alloc() if a single object (e.g., 113 KB ReverbEffect)
+	 *   exceeds VMH's max contiguous block size.
+	 */
+	if (total >= 4096U) {
+		raw = mod ? mod_balloc(mod, total) : rballoc(SOF_MEM_FLAG_USER, total);
+		if (!raw)
+			raw = mod ? mod_alloc(mod, total) : rmalloc(SOF_MEM_FLAG_USER, total);
+	} else {
+		raw = mod ? mod_alloc(mod, total) : rmalloc(SOF_MEM_FLAG_USER, total);
+		if (!raw)
+			raw = mod ? mod_balloc(mod, total) : rballoc(SOF_MEM_FLAG_USER, total);
+	}
+	if (!raw) {
+		if (mod)
+			comp_err(mod->dev, "steamaudio: OOM alloc size=%u total=%u",
+				 (unsigned int)size, (unsigned int)total);
 		return NULL;
+	}
 
 	aligned_addr = ((uintptr_t)raw + SA_ALLOC_HDR_SIZE + align - 1U) & ~(align - 1U);
 	hdr = (struct sa_alloc_hdr *)(aligned_addr - SA_ALLOC_HDR_SIZE);
