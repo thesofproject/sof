@@ -18,7 +18,7 @@
 #include <sof/list.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <rtos/kernel.h>
+#include <zephyr/kernel.h>
 #include <sof/lib/perf_cnt_data.h>
 
 /** \addtogroup scheduling_api

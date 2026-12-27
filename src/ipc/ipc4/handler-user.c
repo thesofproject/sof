@@ -32,7 +32,7 @@
 #include <user/trace.h>
 
 #include <zephyr/sys/atomic.h>
-#include <rtos/kernel.h>
+#include <zephyr/kernel.h>
 #include <sof/lib_manager.h>
 
 #include <errno.h>

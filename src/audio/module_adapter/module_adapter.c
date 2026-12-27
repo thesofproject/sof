@@ -30,7 +30,7 @@
 #include <ipc4/header.h>
 #include <ipc4/module.h>
 #endif
-#include <rtos/kernel.h>
+#include <zephyr/kernel.h>
 #include <limits.h>
 #include <stdint.h>
 

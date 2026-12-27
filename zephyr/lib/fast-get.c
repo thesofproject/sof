@@ -21,7 +21,7 @@
 #include <sof/objpool.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
-#include <rtos/kernel.h>
+#include <zephyr/kernel.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/llext/symbol.h>
 #include <ipc/topology.h>
@@ -219,7 +219,7 @@ const void *fast_get(struct mod_alloc_ctx *alloc, const void *dram_ptr, size_t s
 {
 	struct k_heap *heap = alloc ? alloc->heap : NULL;
 #if CONFIG_USERSPACE
-	bool current_is_userspace = thread_is_userspace(k_current_get());
+	bool current_is_userspace = k_thread_is_user_thread(k_current_get());
 #endif
 	uint32_t alloc_flags = SOF_MEM_FLAG_USER;
 	struct sof_fast_get_entry *entry;

@@ -5,7 +5,7 @@
 // Author: Ranjani Sridharan <ranjani.sridharan@linux.intel.com>
 
 #include <zephyr/sys/atomic.h>
-#include <rtos/kernel.h>
+#include <zephyr/kernel.h>
 #include <sof/audio/audio_stream.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
