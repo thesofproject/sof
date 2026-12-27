@@ -22,7 +22,7 @@
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <sof/lib/pm_runtime.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/schedule.h>
@@ -85,18 +85,18 @@ static int acp_reg_read_via_smn(uint32_t reg_offset,
 	uint32_t apertureid = ((reg_offset >> 20) & 0xFFF);
 	acp_srbm_cycle_sts_t  acp_srbm_cycle_sts;
 
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG), apertureid);
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR), smn_client_base_addr);
-	reg_value = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+	sys_write32(apertureid, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG));
+	sys_write32(smn_client_base_addr, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR));
+	reg_value = (uint32_t)sys_read32(PU_REGISTER_BASE +
 	(ACP_MASTER_REG_ACCESS_ADDRESS + reg_offset - region_start_addr + ACP_FIRST_REG_OFFSET));
 	if (reg_value)
 		reg_value = 0;
-	acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE +
+	acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE +
 							       ACP_SRBM_CYCLE_STS);
 	while (delay_cnt > 0) {
 		if (!acp_srbm_cycle_sts.bits.srbm_clients_sts)
-			return (uint32_t)io_reg_read(PU_REGISTER_BASE + ACP_SRBM_CLIENT_RDDATA);
-		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE +
+			return (uint32_t)sys_read32(PU_REGISTER_BASE + ACP_SRBM_CLIENT_RDDATA);
+		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE +
 									ACP_SRBM_CYCLE_STS);
 		delay_cnt--;
 	}
@@ -112,16 +112,15 @@ static void acp_reg_write_via_smn(uint32_t reg_offset,
 	uint32_t	apertureid = ((reg_offset >> 20) & 0xFFF);
 	acp_srbm_cycle_sts_t      acp_srbm_cycle_sts;
 
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG), apertureid);
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR), smn_client_base_addr);
-	io_reg_write((PU_REGISTER_BASE +
+	sys_write32(apertureid, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG));
+	sys_write32(smn_client_base_addr, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR));
+	sys_write32(value, (PU_REGISTER_BASE +
 		(ACP_MASTER_REG_ACCESS_ADDRESS + reg_offset - region_start_addr +
-		 ACP_FIRST_REG_OFFSET)),
-		value);
+		 ACP_FIRST_REG_OFFSET)));
 	acp_srbm_cycle_sts =
-		(acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE + ACP_SRBM_CYCLE_STS);
+		(acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE + ACP_SRBM_CYCLE_STS);
 	while (delay_cnt > 0) {
-		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE +
+		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE +
 								ACP_SRBM_CYCLE_STS);
 		if (!acp_srbm_cycle_sts.bits.srbm_clients_sts)
 			return;

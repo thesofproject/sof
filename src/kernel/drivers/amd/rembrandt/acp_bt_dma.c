@@ -15,7 +15,7 @@
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <sof/lib/pm_runtime.h>
 #include <sof/lib/notifier.h>
 #include <sof/kernel/platform.h>
@@ -95,12 +95,12 @@ static int acp_dai_bt_dma_start(struct dma_chan_data *channel)
 	acp_bttdm_irer_t        bt_tdm_irer;
 	uint32_t		acp_pdm_en;
 
-	bt_tdm_iter = (acp_bttdm_iter_t)io_reg_read((PU_REGISTER_BASE + ACP_BTTDM_ITER));
-	bt_tdm_irer = (acp_bttdm_irer_t)io_reg_read((PU_REGISTER_BASE + ACP_BTTDM_IRER));
-	acp_pdm_en = (uint32_t)io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
+	bt_tdm_iter = (acp_bttdm_iter_t)sys_read32((PU_REGISTER_BASE + ACP_BTTDM_ITER));
+	bt_tdm_irer = (acp_bttdm_irer_t)sys_read32((PU_REGISTER_BASE + ACP_BTTDM_IRER));
+	acp_pdm_en = (uint32_t)sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
 
 	if (!bt_tdm_iter.bits.bttdm_txen && !bt_tdm_irer.bits.bttdm_rx_en && !acp_pdm_en) {
-		io_reg_write((PU_REGISTER_BASE + ACP_CLKMUX_SEL), ACP_ACLK_CLK_SEL);
+		sys_write32(ACP_ACLK_CLK_SEL, (PU_REGISTER_BASE + ACP_CLKMUX_SEL));
 		/* Request SMU to set aclk to 600 Mhz */
 		acp_change_clock_notify(600000000);
 	}
@@ -108,27 +108,27 @@ static int acp_dai_bt_dma_start(struct dma_chan_data *channel)
 	if (channel->direction == DMA_DIR_MEM_TO_DEV) {
 		channel->status = COMP_STATE_ACTIVE;
 		prev_tx_pos = 0;
-		bt_ier = (acp_bttdm_ier_t)io_reg_read(PU_REGISTER_BASE + ACP_BTTDM_IER);
+		bt_ier = (acp_bttdm_ier_t)sys_read32(PU_REGISTER_BASE + ACP_BTTDM_IER);
 		bt_ier.bits.bttdm_ien = 1;
-		io_reg_write((PU_REGISTER_BASE + ACP_BTTDM_IER), bt_ier.u32all);
+		sys_write32(bt_ier.u32all, (PU_REGISTER_BASE + ACP_BTTDM_IER));
 		bt_tdm_iter.u32all = 0;
 		bt_tdm_iter.bits.bttdm_txen = 1;
 		bt_tdm_iter.bits.bttdm_tx_protocol_mode  = 0;
 		bt_tdm_iter.bits.bttdm_tx_data_path_mode = 1;
 		bt_tdm_iter.bits.bttdm_tx_samp_len = 2;
-		io_reg_write((PU_REGISTER_BASE + ACP_BTTDM_ITER), bt_tdm_iter.u32all);
+		sys_write32(bt_tdm_iter.u32all, (PU_REGISTER_BASE + ACP_BTTDM_ITER));
 	} else if (channel->direction == DMA_DIR_DEV_TO_MEM) {
 		channel->status = COMP_STATE_ACTIVE;
 		prev_rx_pos = 0;
-		bt_ier = (acp_bttdm_ier_t)io_reg_read(PU_REGISTER_BASE + ACP_BTTDM_IER);
+		bt_ier = (acp_bttdm_ier_t)sys_read32(PU_REGISTER_BASE + ACP_BTTDM_IER);
 		bt_ier.bits.bttdm_ien = 1;
-		io_reg_write((PU_REGISTER_BASE + ACP_BTTDM_IER), bt_ier.u32all);
+		sys_write32(bt_ier.u32all, (PU_REGISTER_BASE + ACP_BTTDM_IER));
 		bt_tdm_irer.u32all = 0;
 		bt_tdm_irer.bits.bttdm_rx_en = 1;
 		bt_tdm_irer.bits.bttdm_rx_protocol_mode  = 0;
 		bt_tdm_irer.bits.bttdm_rx_data_path_mode = 1;
 		bt_tdm_irer.bits.bttdm_rx_samplen = 2;
-		io_reg_write((PU_REGISTER_BASE + ACP_BTTDM_IRER), bt_tdm_irer.u32all);
+		sys_write32(bt_tdm_irer.u32all, (PU_REGISTER_BASE + ACP_BTTDM_IRER));
 	} else {
 		LOG_ERR("Start direction not defined %d", channel->direction);
 		return -EINVAL;
@@ -167,28 +167,28 @@ static int acp_dai_bt_dma_stop(struct dma_chan_data *channel)
 	}
 	channel->status = COMP_STATE_READY;
 	if (channel->direction == DMA_DIR_MEM_TO_DEV) {
-		bt_tdm_iter = (acp_bttdm_iter_t)io_reg_read(PU_REGISTER_BASE + ACP_BTTDM_ITER);
+		bt_tdm_iter = (acp_bttdm_iter_t)sys_read32(PU_REGISTER_BASE + ACP_BTTDM_ITER);
 		bt_tdm_iter.bits.bttdm_txen = 0;
-		io_reg_write(PU_REGISTER_BASE + ACP_BTTDM_ITER, bt_tdm_iter.u32all);
+		sys_write32(bt_tdm_iter.u32all, PU_REGISTER_BASE + ACP_BTTDM_ITER);
 	} else if (channel->direction == DMA_DIR_DEV_TO_MEM) {
-		bt_tdm_irer = (acp_bttdm_irer_t)io_reg_read(PU_REGISTER_BASE + ACP_BTTDM_IRER);
+		bt_tdm_irer = (acp_bttdm_irer_t)sys_read32(PU_REGISTER_BASE + ACP_BTTDM_IRER);
 		bt_tdm_irer.bits.bttdm_rx_en = 0;
-		io_reg_write(PU_REGISTER_BASE + ACP_BTTDM_IRER, bt_tdm_irer.u32all);
+		sys_write32(bt_tdm_irer.u32all, PU_REGISTER_BASE + ACP_BTTDM_IRER);
 	} else {
 		LOG_ERR("direction not defined %d", channel->direction);
 		return -EINVAL;
 	}
 
-	bt_tdm_iter = (acp_bttdm_iter_t)io_reg_read(PU_REGISTER_BASE + ACP_BTTDM_ITER);
-	bt_tdm_irer = (acp_bttdm_irer_t)io_reg_read(PU_REGISTER_BASE + ACP_BTTDM_IRER);
-	acp_pdm_en = (uint32_t)io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
+	bt_tdm_iter = (acp_bttdm_iter_t)sys_read32(PU_REGISTER_BASE + ACP_BTTDM_ITER);
+	bt_tdm_irer = (acp_bttdm_irer_t)sys_read32(PU_REGISTER_BASE + ACP_BTTDM_IRER);
+	acp_pdm_en = (uint32_t)sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
 
 	if (!bt_tdm_iter.bits.bttdm_txen && !bt_tdm_irer.bits.bttdm_rx_en) {
-		io_reg_write((PU_REGISTER_BASE + ACP_BTTDM_IER), BT_IER_DISABLE);
+		sys_write32(BT_IER_DISABLE, (PU_REGISTER_BASE + ACP_BTTDM_IER));
 		/* Request SMU to scale down aclk to minimum clk */
 		if (!acp_pdm_en) {
 			acp_change_clock_notify(0);
-			io_reg_write((PU_REGISTER_BASE + ACP_CLKMUX_SEL), ACP_INTERNAL_CLK_SEL);
+			sys_write32(ACP_INTERNAL_CLK_SEL, (PU_REGISTER_BASE + ACP_CLKMUX_SEL));
 		}
 	}
 
@@ -232,43 +232,39 @@ static int acp_dai_bt_dma_set_config(struct dma_chan_data *channel,
 
 		/* BT Transmit FIFO Address and FIFO Size */
 		bt_fifo_addr = BT_TX_FIFO_ADDR;
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_TX_FIFOADDR), bt_fifo_addr);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_TX_FIFOSIZE), (uint32_t)(BT_FIFO_SIZE));
+		sys_write32(bt_fifo_addr, (PU_REGISTER_BASE + ACP_P1_BT_TX_FIFOADDR));
+		sys_write32((uint32_t)(BT_FIFO_SIZE), (PU_REGISTER_BASE + ACP_P1_BT_TX_FIFOSIZE));
 
 		/* Transmit RINGBUFFER Address and size */
 		config->elem_array.elems[0].src =
 			(config->elem_array.elems[0].src & ACP_DRAM_ADDRESS_MASK);
 		bt_ringbuff_addr = (config->elem_array.elems[0].src | ACP_SRAM);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_TX_RINGBUFADDR), bt_ringbuff_addr);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_TX_RINGBUFSIZE), bt_buff_size);
+		sys_write32(bt_ringbuff_addr, (PU_REGISTER_BASE + ACP_P1_BT_TX_RINGBUFADDR));
+		sys_write32(bt_buff_size, (PU_REGISTER_BASE + ACP_P1_BT_TX_RINGBUFSIZE));
 
 		/* Transmit DMA transfer size in bytes */
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_TX_DMA_SIZE),
-			     (uint32_t)(ACP_DMA_TRANS_SIZE_128));
+		sys_write32((uint32_t)(ACP_DMA_TRANS_SIZE_128), (PU_REGISTER_BASE + ACP_P1_BT_TX_DMA_SIZE));
 		/* Watermark size for BT transfer fifo */
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_TX_INTR_WATERMARK_SIZE),
-				(bt_buff_size >> 1));
+		sys_write32((bt_buff_size >> 1), (PU_REGISTER_BASE + ACP_P1_BT_TX_INTR_WATERMARK_SIZE));
 		break;
 	case DMA_DIR_DEV_TO_MEM:
 
 		/* BT Receive FIFO Address and FIFO Size*/
 		bt_fifo_addr = BT_RX_FIFO_ADDR;
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_RX_FIFOADDR), bt_fifo_addr);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_RX_FIFOSIZE), (uint32_t)(BT_FIFO_SIZE));
+		sys_write32(bt_fifo_addr, (PU_REGISTER_BASE + ACP_P1_BT_RX_FIFOADDR));
+		sys_write32((uint32_t)(BT_FIFO_SIZE), (PU_REGISTER_BASE + ACP_P1_BT_RX_FIFOSIZE));
 
 		/* Receive RINGBUFFER Address and size */
 		config->elem_array.elems[0].dest =
 			(config->elem_array.elems[0].dest & ACP_DRAM_ADDRESS_MASK);
 		bt_ringbuff_addr = (config->elem_array.elems[0].dest | ACP_SRAM);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_RX_RINGBUFADDR), bt_ringbuff_addr);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_RX_RINGBUFSIZE), bt_buff_size);
+		sys_write32(bt_ringbuff_addr, (PU_REGISTER_BASE + ACP_P1_BT_RX_RINGBUFADDR));
+		sys_write32(bt_buff_size, (PU_REGISTER_BASE + ACP_P1_BT_RX_RINGBUFSIZE));
 
 		/* Receive DMA transfer size in bytes */
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_RX_DMA_SIZE),
-				(uint32_t)(ACP_DMA_TRANS_SIZE_128));
+		sys_write32((uint32_t)(ACP_DMA_TRANS_SIZE_128), (PU_REGISTER_BASE + ACP_P1_BT_RX_DMA_SIZE));
 		/* Watermark size for BT receive fifo */
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_BT_RX_INTR_WATERMARK_SIZE),
-				(bt_buff_size >> 1));
+		sys_write32((bt_buff_size >> 1), (PU_REGISTER_BASE + ACP_P1_BT_RX_INTR_WATERMARK_SIZE));
 		break;
 	default:
 		LOG_ERR("unsupported config direction");
@@ -332,9 +328,9 @@ static int acp_dai_bt_dma_get_data_size(struct dma_chan_data *channel,
 	if (channel->direction == DMA_DIR_MEM_TO_DEV) {
 #if CONFIG_DISABLE_DESCRIPTOR_SPLIT
 		uint64_t tx_low, curr_tx_pos, tx_high;
-		tx_low = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+		tx_low = (uint32_t)sys_read32(PU_REGISTER_BASE +
 				ACP_P1_BT_TX_LINEARPOSITIONCNTR_LOW);
-		tx_high = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+		tx_high = (uint32_t)sys_read32(PU_REGISTER_BASE +
 				ACP_P1_BT_TX_LINEARPOSITIONCNTR_HIGH);
 		curr_tx_pos = (uint64_t)((tx_high << 32) | tx_low);
 		*free = (curr_tx_pos - prev_tx_pos) > bt_buff_size ?
@@ -349,9 +345,9 @@ static int acp_dai_bt_dma_get_data_size(struct dma_chan_data *channel,
 	} else if (channel->direction == DMA_DIR_DEV_TO_MEM) {
 #if CONFIG_DISABLE_DESCRIPTOR_SPLIT
 		uint64_t rx_low, curr_rx_pos, rx_high;
-		rx_low = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+		rx_low = (uint32_t)sys_read32(PU_REGISTER_BASE +
 				ACP_P1_BT_RX_LINEARPOSITIONCNTR_LOW);
-		rx_high = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+		rx_high = (uint32_t)sys_read32(PU_REGISTER_BASE +
 				ACP_P1_BT_RX_LINEARPOSITIONCNTR_HIGH);
 		curr_rx_pos = (uint64_t)((rx_high << 32) | rx_low);
 		*free = (curr_rx_pos - prev_rx_pos) > bt_buff_size ?

@@ -13,7 +13,7 @@
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
 #include <sof/lib/dma.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <sof/lib/notifier.h>
 #include <sof/lib/uuid.h>
 #include <sof/math/numbers.h>
@@ -85,8 +85,7 @@ static struct dma_chan_data *acp_dma_channel_get(struct dma *dma,
 			/*probe update pos & flag*/
 			probe_pos_update = 0;
 			probe_pos = 0;
-			io_reg_write(PU_REGISTER_BASE + ACP_FUTURE_REG_ACLK_0,
-				     PROBE_UPDATE_POS_MASK);
+			sys_write32(PROBE_UPDATE_POS_MASK, PU_REGISTER_BASE + ACP_FUTURE_REG_ACLK_0);
 		}
 	}
 	return channel;
@@ -110,8 +109,7 @@ static void acp_dma_channel_put(struct dma_chan_data *channel)
 		probe_pos_update = 0;
 		probe_pos = 0;
 		/*probe update pos & flag*/
-		io_reg_write(PU_REGISTER_BASE + ACP_FUTURE_REG_ACLK_0,
-			     PROBE_UPDATE_POS_MASK);
+		sys_write32(PROBE_UPDATE_POS_MASK, PU_REGISTER_BASE + ACP_FUTURE_REG_ACLK_0);
 	}
 }
 
@@ -246,8 +244,7 @@ static int acp_dma_copy(struct dma_chan_data *channel, int bytes, uint32_t flags
 		probe_pos_update += bytes;
 		probe_pos += bytes;
 		if (probe_pos >= PROBE_BUFFER_WATERMARK) {
-			io_reg_write(PU_REGISTER_BASE + ACP_FUTURE_REG_ACLK_0,
-				     PROBE_UPDATE_POS_MASK | probe_pos_update);
+			sys_write32(PROBE_UPDATE_POS_MASK | probe_pos_update, PU_REGISTER_BASE + ACP_FUTURE_REG_ACLK_0);
 			acp_dsp_to_host_intr_trig();
 			probe_pos = 0;
 		}

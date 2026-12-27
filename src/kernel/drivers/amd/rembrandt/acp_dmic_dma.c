@@ -15,7 +15,7 @@
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <sof/lib/pm_runtime.h>
 #include <sof/lib/notifier.h>
 #include <sof/kernel/platform.h>
@@ -49,14 +49,14 @@ int acp_dmic_dma_start(struct dma_chan_data *channel)
 	acp_hstdm_irer_t	hs_irer;
 	uint32_t		acp_pdm_en;
 	uint64_t deadline = sof_cycle_get_64() + k_us_to_cyc_ceil64(500);
-	hs_iter = (acp_hstdm_iter_t)io_reg_read((PU_REGISTER_BASE + ACP_HSTDM_ITER));
-	hs_irer = (acp_hstdm_irer_t)io_reg_read((PU_REGISTER_BASE + ACP_HSTDM_IRER));
-	acp_pdm_en = (uint32_t)io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
+	hs_iter = (acp_hstdm_iter_t)sys_read32((PU_REGISTER_BASE + ACP_HSTDM_ITER));
+	hs_irer = (acp_hstdm_irer_t)sys_read32((PU_REGISTER_BASE + ACP_HSTDM_IRER));
+	acp_pdm_en = (uint32_t)sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
 	acp_initsilence.silence_incr = 0;
 	acp_initsilence.coeff = 0;
 
 	if (!hs_iter.bits.hstdm_txen && !hs_irer.bits.hstdm_rx_en && !acp_pdm_en) {
-		io_reg_write((PU_REGISTER_BASE + ACP_CLKMUX_SEL), ACP_ACLK_CLK_SEL);
+		sys_write32(ACP_ACLK_CLK_SEL, (PU_REGISTER_BASE + ACP_CLKMUX_SEL));
 		/* Request SMU to set aclk to 600 Mhz */
 		acp_change_clock_notify(600000000);
 	}
@@ -64,21 +64,19 @@ int acp_dmic_dma_start(struct dma_chan_data *channel)
 	if (channel->direction == DMA_DIR_DEV_TO_MEM) {
 		/* Decimation Factor */
 		deci_fctr.u32all = 2;
-		io_reg_write(PU_REGISTER_BASE + ACP_WOV_PDM_DECIMATION_FACTOR,
-							deci_fctr.u32all);
+		sys_write32(deci_fctr.u32all, PU_REGISTER_BASE + ACP_WOV_PDM_DECIMATION_FACTOR);
 		/* PDM Control */
 		wov_misc_ctrl = (acp_wov_misc_ctrl_t)
-			io_reg_read(PU_REGISTER_BASE + ACP_WOV_MISC_CTRL);
+			sys_read32(PU_REGISTER_BASE + ACP_WOV_MISC_CTRL);
 		wov_misc_ctrl.u32all |= 0x10;
-		io_reg_write(PU_REGISTER_BASE + ACP_WOV_MISC_CTRL,
-						wov_misc_ctrl.u32all);
+		sys_write32(wov_misc_ctrl.u32all, PU_REGISTER_BASE + ACP_WOV_MISC_CTRL);
 		/* PDM Enable */
-		io_reg_write(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE, 1);
+		sys_write32(1, PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
 		/* PDM DMA Enable */
-		io_reg_write(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE, 1);
+		sys_write32(1, PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
 		/* Check the PDM DMA Enable status bit */
 		pdm_dma_enable = (acp_wov_pdm_dma_enable_t)
-			io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
+			sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
 		while (!(uint32_t)pdm_dma_enable.bits.pdm_dma_en_status) {
 			if (deadline < sof_cycle_get_64())
 			
@@ -90,7 +88,7 @@ int acp_dmic_dma_start(struct dma_chan_data *channel)
 				return -ETIME;
 			}
 			pdm_dma_enable = (acp_wov_pdm_dma_enable_t)
-					io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
+					sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
 		}
 	}
 	return 0;
@@ -115,10 +113,10 @@ int acp_dmic_dma_stop(struct dma_chan_data *channel)
 	}
 	channel->status = COMP_STATE_READY;
 	/* Disable PDM DMA */
-	io_reg_write(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE, 0);
+	sys_write32(0, PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
 	/* Disable PDM */
 	pdm_dma_enable = (acp_wov_pdm_dma_enable_t)
-		io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
+		sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
 	/* Check PDM DMA Status */
 	while ((uint32_t)pdm_dma_enable.bits.pdm_dma_en_status) {
 		if (deadline < sof_cycle_get_64())
@@ -130,20 +128,20 @@ int acp_dmic_dma_stop(struct dma_chan_data *channel)
 			return -ETIME;
 		}
 		pdm_dma_enable = (acp_wov_pdm_dma_enable_t)
-			io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
+			sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
 	}
 	/* Disable  PDM */
-	io_reg_write(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE, 0);
+	sys_write32(0, PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
 	/* Clear PDM FIFO */
-	io_reg_write(PU_REGISTER_BASE + ACP_WOV_PDM_FIFO_FLUSH, 1);
-	hs_iter = (acp_hstdm_iter_t)io_reg_read((PU_REGISTER_BASE + ACP_HSTDM_ITER));
-	hs_irer = (acp_hstdm_irer_t)io_reg_read((PU_REGISTER_BASE + ACP_HSTDM_IRER));
-	acp_pdm_en = (uint32_t)io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
+	sys_write32(1, PU_REGISTER_BASE + ACP_WOV_PDM_FIFO_FLUSH);
+	hs_iter = (acp_hstdm_iter_t)sys_read32((PU_REGISTER_BASE + ACP_HSTDM_ITER));
+	hs_irer = (acp_hstdm_irer_t)sys_read32((PU_REGISTER_BASE + ACP_HSTDM_IRER));
+	acp_pdm_en = (uint32_t)sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
 
 	if (!hs_iter.bits.hstdm_txen && !hs_irer.bits.hstdm_rx_en && !acp_pdm_en) {
 		/* Request SMU to set aclk to minimum aclk */
 		acp_change_clock_notify(0);
-		io_reg_write((PU_REGISTER_BASE + ACP_CLKMUX_SEL), ACP_INTERNAL_CLK_SEL);
+		sys_write32(ACP_INTERNAL_CLK_SEL, (PU_REGISTER_BASE + ACP_CLKMUX_SEL));
 	}
 	return 0;
 }
@@ -167,18 +165,18 @@ int acp_dmic_dma_set_config(struct dma_chan_data *channel,
 			(config->elem_array.elems[0].dest & ACP_DRAM_ADDRESS_MASK);
 		ring_buff_addr = (config->elem_array.elems[0].dest | ACP_SRAM);
 		/* Load Ring buffer address */
-		io_reg_write(PU_REGISTER_BASE +
-			ACP_WOV_RX_RINGBUFADDR, ring_buff_addr);
+		sys_write32(ring_buff_addr, PU_REGISTER_BASE +
+			ACP_WOV_RX_RINGBUFADDR);
 		/* Load Ring buffer Size */
 		dmic_rngbuff_size = (config->elem_array.elems[0].size *
 				config->elem_array.count);
 		dmic_ringbuff_size.bits.rx_ringbufsize = dmic_rngbuff_size;
-		io_reg_write(PU_REGISTER_BASE +
-			ACP_WOV_RX_RINGBUFSIZE, dmic_ringbuff_size.u32all);
+		sys_write32(dmic_ringbuff_size.u32all, PU_REGISTER_BASE +
+			ACP_WOV_RX_RINGBUFSIZE);
 		/* Write the ring buffer size to register */
 		watermark.bits.rx_intr_watermark_size = (dmic_rngbuff_size >> 1);
-		io_reg_write(PU_REGISTER_BASE +
-			ACP_WOV_RX_INTR_WATERMARK_SIZE, watermark.u32all);
+		sys_write32(watermark.u32all, PU_REGISTER_BASE +
+			ACP_WOV_RX_INTR_WATERMARK_SIZE);
 
 		timeperiod_ms = dmic_rngbuff_size / (acp_initsilence.num_chs *
 			acp_initsilence.samplerate_khz * acp_initsilence.bytes_per_sample *

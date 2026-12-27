@@ -15,7 +15,7 @@
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <sof/lib/pm_runtime.h>
 #include <sof/lib/notifier.h>
 #include <sof/kernel/platform.h>
@@ -90,36 +90,36 @@ static int acp_dai_hs_dma_start(struct dma_chan_data *channel)
 	acp_hstdm_irer_t	hs_irer;
 	uint32_t		acp_pdm_en;
 
-	hs_iter = (acp_hstdm_iter_t)io_reg_read((PU_REGISTER_BASE + ACP_HSTDM_ITER));
-	hs_irer = (acp_hstdm_irer_t)io_reg_read((PU_REGISTER_BASE + ACP_HSTDM_IRER));
-	acp_pdm_en = (uint32_t)io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
+	hs_iter = (acp_hstdm_iter_t)sys_read32((PU_REGISTER_BASE + ACP_HSTDM_ITER));
+	hs_irer = (acp_hstdm_irer_t)sys_read32((PU_REGISTER_BASE + ACP_HSTDM_IRER));
+	acp_pdm_en = (uint32_t)sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
 
 	if (!hs_iter.bits.hstdm_txen && !hs_irer.bits.hstdm_rx_en && !acp_pdm_en) {
 		/* Request SMU to set aclk to 600 Mhz */
 		acp_change_clock_notify(600000000);
-		io_reg_write((PU_REGISTER_BASE + ACP_CLKMUX_SEL), ACP_ACLK_CLK_SEL);
+		sys_write32(ACP_ACLK_CLK_SEL, (PU_REGISTER_BASE + ACP_CLKMUX_SEL));
 	}
 
 	if (channel->direction == DMA_DIR_MEM_TO_DEV) {
 		channel->status = COMP_STATE_ACTIVE;
 		prev_tx_pos = 0;
-		hs_ier = (acp_hstdm_ier_t)io_reg_read(PU_REGISTER_BASE + ACP_HSTDM_IER);
+		hs_ier = (acp_hstdm_ier_t)sys_read32(PU_REGISTER_BASE + ACP_HSTDM_IER);
 		hs_ier.bits.hstdm_ien = 1;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_IER), hs_ier.u32all);
+		sys_write32(hs_ier.u32all, (PU_REGISTER_BASE + ACP_HSTDM_IER));
 		hs_iter.bits.hstdm_txen = 1;
 		hs_iter.bits.hstdm_tx_data_path_mode = 1;
 		hs_iter.bits.hstdm_tx_samp_len = 2;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_ITER), hs_iter.u32all);
+		sys_write32(hs_iter.u32all, (PU_REGISTER_BASE + ACP_HSTDM_ITER));
 	} else if (channel->direction == DMA_DIR_DEV_TO_MEM) {
 		channel->status = COMP_STATE_ACTIVE;
 		prev_rx_pos = 0;
-		hs_ier = (acp_hstdm_ier_t)io_reg_read(PU_REGISTER_BASE + ACP_HSTDM_IER);
+		hs_ier = (acp_hstdm_ier_t)sys_read32(PU_REGISTER_BASE + ACP_HSTDM_IER);
 		hs_ier.bits.hstdm_ien = 1;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_IER), hs_ier.u32all);
+		sys_write32(hs_ier.u32all, (PU_REGISTER_BASE + ACP_HSTDM_IER));
 		hs_irer.bits.hstdm_rx_en = 1;
 		hs_irer.bits.hstdm_rx_data_path_mode = 1;
 		hs_irer.bits.hstdm_rx_samplen = 2;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_IRER), hs_irer.u32all);
+		sys_write32(hs_irer.u32all, (PU_REGISTER_BASE + ACP_HSTDM_IRER));
 	} else {
 		LOG_ERR("Start direction not defined %d", channel->direction);
 		return -EINVAL;
@@ -159,27 +159,27 @@ static int acp_dai_hs_dma_stop(struct dma_chan_data *channel)
 	}
 	channel->status = COMP_STATE_READY;
 	if (channel->direction == DMA_DIR_MEM_TO_DEV) {
-		hs_iter = (acp_hstdm_iter_t)io_reg_read(PU_REGISTER_BASE + ACP_HSTDM_ITER);
+		hs_iter = (acp_hstdm_iter_t)sys_read32(PU_REGISTER_BASE + ACP_HSTDM_ITER);
 		hs_iter.bits.hstdm_txen = 0;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_ITER), hs_iter.u32all);
+		sys_write32(hs_iter.u32all, (PU_REGISTER_BASE + ACP_HSTDM_ITER));
 	} else if (channel->direction == DMA_DIR_DEV_TO_MEM) {
 		channel->status = COMP_STATE_READY;
-		hs_irer = (acp_hstdm_irer_t)io_reg_read(PU_REGISTER_BASE + ACP_HSTDM_IRER);
+		hs_irer = (acp_hstdm_irer_t)sys_read32(PU_REGISTER_BASE + ACP_HSTDM_IRER);
 		hs_irer.bits.hstdm_rx_en = 0;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_IRER), hs_irer.u32all);
+		sys_write32(hs_irer.u32all, (PU_REGISTER_BASE + ACP_HSTDM_IRER));
 	} else {
 		LOG_ERR("Stop direction not defined %d", channel->direction);
 		return -EINVAL;
 	}
-	hs_iter = (acp_hstdm_iter_t)io_reg_read((PU_REGISTER_BASE + ACP_HSTDM_ITER));
-	hs_irer = (acp_hstdm_irer_t)io_reg_read((PU_REGISTER_BASE + ACP_HSTDM_IRER));
-	acp_pdm_en = (uint32_t)io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
+	hs_iter = (acp_hstdm_iter_t)sys_read32((PU_REGISTER_BASE + ACP_HSTDM_ITER));
+	hs_irer = (acp_hstdm_irer_t)sys_read32((PU_REGISTER_BASE + ACP_HSTDM_IRER));
+	acp_pdm_en = (uint32_t)sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_ENABLE);
 
 	if (!hs_iter.bits.hstdm_txen && !hs_irer.bits.hstdm_rx_en) {
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_IER), HS_IER_DISABLE);
+		sys_write32(HS_IER_DISABLE, (PU_REGISTER_BASE + ACP_HSTDM_IER));
 		/* Request SMU to scale down aclk to minimum clk */
 		if (!acp_pdm_en) {
-			io_reg_write((PU_REGISTER_BASE + ACP_CLKMUX_SEL), ACP_INTERNAL_CLK_SEL);
+			sys_write32(ACP_INTERNAL_CLK_SEL, (PU_REGISTER_BASE + ACP_CLKMUX_SEL));
 			acp_change_clock_notify(0);
 		}
 	}
@@ -218,46 +218,41 @@ static int acp_dai_hs_dma_set_config(struct dma_chan_data *channel,
 		hs_buff_size_playback = config->elem_array.elems[0].size * config->elem_array.count;
 		/* HS Transmit FIFO Address and FIFO Size*/
 		hs_fifo_addr = HS_TX_FIFO_ADDR;
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_TX_FIFOADDR), hs_fifo_addr);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_TX_FIFOSIZE), (uint32_t)(HS_FIFO_SIZE));
+		sys_write32(hs_fifo_addr, (PU_REGISTER_BASE + ACP_P1_HS_TX_FIFOADDR));
+		sys_write32((uint32_t)(HS_FIFO_SIZE), (PU_REGISTER_BASE + ACP_P1_HS_TX_FIFOSIZE));
 
 		/* Transmit RINGBUFFER Address and size*/
 		config->elem_array.elems[0].src = (config->elem_array.elems[0].src & ACP_DRAM_ADDRESS_MASK);
 		hs_buff_addr = (config->elem_array.elems[0].src | ACP_SRAM);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_TX_RINGBUFADDR), hs_buff_addr);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_TX_RINGBUFSIZE), hs_buff_size_playback);
+		sys_write32(hs_buff_addr, (PU_REGISTER_BASE + ACP_P1_HS_TX_RINGBUFADDR));
+		sys_write32(hs_buff_size_playback, (PU_REGISTER_BASE + ACP_P1_HS_TX_RINGBUFSIZE));
 
 		/* Transmit DMA transfer size in bytes */
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_TX_DMA_SIZE),
-			     (uint32_t)(ACP_DMA_TRANS_SIZE_128));
+		sys_write32((uint32_t)(ACP_DMA_TRANS_SIZE_128), (PU_REGISTER_BASE + ACP_P1_HS_TX_DMA_SIZE));
 
 		/* Watermark size for HS transmit FIFO - Half of HS buffer size */
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_TX_INTR_WATERMARK_SIZE),
-			     (hs_buff_size_playback >> 1));
+		sys_write32((hs_buff_size_playback >> 1), (PU_REGISTER_BASE + ACP_P1_HS_TX_INTR_WATERMARK_SIZE));
 
 	} else if (config->direction == DMA_DIR_DEV_TO_MEM) {
 
 		hs_buff_size_capture = config->elem_array.elems[0].size * config->elem_array.count;
 		/* HS Receive FIFO Address and FIFO Size*/
 		hs_fifo_addr = HS_RX_FIFO_ADDR;
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_RX_FIFOADDR), hs_fifo_addr);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_RX_FIFOSIZE),
-			     (uint32_t)(HS_FIFO_SIZE));
+		sys_write32(hs_fifo_addr, (PU_REGISTER_BASE + ACP_P1_HS_RX_FIFOADDR));
+		sys_write32((uint32_t)(HS_FIFO_SIZE), (PU_REGISTER_BASE + ACP_P1_HS_RX_FIFOSIZE));
 
 		/* Receive RINGBUFFER Address and size*/
 		config->elem_array.elems[0].dest =
 			(config->elem_array.elems[0].dest & ACP_DRAM_ADDRESS_MASK);
 		hs_buff_addr = (config->elem_array.elems[0].dest | ACP_SRAM);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_RX_RINGBUFADDR), hs_buff_addr);
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_RX_RINGBUFSIZE), hs_buff_size_capture);
+		sys_write32(hs_buff_addr, (PU_REGISTER_BASE + ACP_P1_HS_RX_RINGBUFADDR));
+		sys_write32(hs_buff_size_capture, (PU_REGISTER_BASE + ACP_P1_HS_RX_RINGBUFSIZE));
 
 		/* Receive DMA transfer size in bytes */
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_RX_DMA_SIZE),
-			     (uint32_t)(ACP_DMA_TRANS_SIZE_128));
+		sys_write32((uint32_t)(ACP_DMA_TRANS_SIZE_128), (PU_REGISTER_BASE + ACP_P1_HS_RX_DMA_SIZE));
 
 		/* Watermark size for  receive fifo - Half of HS buffer size*/
-		io_reg_write((PU_REGISTER_BASE + ACP_P1_HS_RX_INTR_WATERMARK_SIZE),
-			     (hs_buff_size_capture >> 1));
+		sys_write32((hs_buff_size_capture >> 1), (PU_REGISTER_BASE + ACP_P1_HS_RX_INTR_WATERMARK_SIZE));
 
 	} else {
 		LOG_ERR("Config channel direction undefined %d", channel->direction);
@@ -321,9 +316,9 @@ static int acp_dai_hs_dma_get_data_size(struct dma_chan_data *channel,
 	if (channel->direction == DMA_DIR_MEM_TO_DEV) {
 #if CONFIG_DISABLE_DESCRIPTOR_SPLIT
 		uint64_t tx_low, curr_tx_pos, tx_high;
-		tx_low = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+		tx_low = (uint32_t)sys_read32(PU_REGISTER_BASE +
 				ACP_P1_HS_TX_LINEARPOSITIONCNTR_LOW);
-		tx_high = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+		tx_high = (uint32_t)sys_read32(PU_REGISTER_BASE +
 				ACP_P1_HS_TX_LINEARPOSITIONCNTR_HIGH);
 		curr_tx_pos = (uint64_t)((tx_high<<32) | tx_low);
 		*free = (curr_tx_pos - prev_tx_pos) > hs_buff_size_playback ?
@@ -338,9 +333,9 @@ static int acp_dai_hs_dma_get_data_size(struct dma_chan_data *channel,
 	} else if (channel->direction == DMA_DIR_DEV_TO_MEM) {
 #if CONFIG_DISABLE_DESCRIPTOR_SPLIT
 		uint64_t rx_low, curr_rx_pos, rx_high;
-		rx_low = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+		rx_low = (uint32_t)sys_read32(PU_REGISTER_BASE +
 				ACP_P1_HS_RX_LINEARPOSITIONCNTR_LOW);
-		rx_high = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+		rx_high = (uint32_t)sys_read32(PU_REGISTER_BASE +
 				ACP_P1_HS_RX_LINEARPOSITIONCNTR_HIGH);
 		curr_rx_pos = (uint64_t)((rx_high<<32) | rx_low);
 		*free = (curr_rx_pos - prev_rx_pos) > hs_buff_size_capture ?

@@ -13,7 +13,6 @@
 #include <sof/kernel/drivers/interrupt-map.h>
 #include <sof/lib/dma.h>
 #include <sof/schedule/schedule.h>
-#include <sof/lib/io.h>
 #include <sof/lib/memory.h>
 #include <sof/kernel/platform.h>
 #include <sof/lib/notifier.h>
@@ -231,7 +230,7 @@ int poll_for_register_delay(uint32_t reg, uint32_t mask,
 		tries = tick;
 	}
 
-	while ((io_reg_read(reg) & mask) != val) {
+	while ((sys_read32(reg) & mask) != val) {
 		if (!tries--) {
 			LOG_DBG("poll timeout reg %u mask %u val %u us %u",
 			       reg, mask, val, (uint32_t)us);

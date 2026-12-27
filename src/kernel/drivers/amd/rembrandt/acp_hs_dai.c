@@ -16,7 +16,7 @@
 #include <ipc/dai.h>
 #include <ipc/topology.h>
 #include <platform/fw_scratch_mem.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <platform/chip_offset_byte.h>
 #include <platform/chip_registers.h>
 
@@ -38,7 +38,7 @@ static inline int hsdai_set_config(struct dai *dai, struct ipc_config_dai *commo
 
 	acpdata->config = *config;
 	acpdata->params = config->acphs;
-	i2stdm_mstrclkgen.u32all = io_reg_read(PU_REGISTER_BASE + ACP_I2STDM2_MSTRCLKGEN);
+	i2stdm_mstrclkgen.u32all = sys_read32(PU_REGISTER_BASE + ACP_I2STDM2_MSTRCLKGEN);
 	i2stdm_mstrclkgen.bits.i2stdm_master_mode = 1;
 	switch (config->format & SOF_DAI_FMT_FORMAT_MASK) {
 	case SOF_DAI_FMT_DSP_A:
@@ -75,39 +75,39 @@ static inline int hsdai_set_config(struct dai *dai, struct ipc_config_dai *commo
 		return -EINVAL;
 	}
 
-	hs_iter = (acp_hstdm_iter_t)io_reg_read((PU_REGISTER_BASE + ACP_HSTDM_ITER));
-	hs_irer = (acp_hstdm_irer_t)io_reg_read((PU_REGISTER_BASE + ACP_HSTDM_IRER));
+	hs_iter = (acp_hstdm_iter_t)sys_read32((PU_REGISTER_BASE + ACP_HSTDM_ITER));
+	hs_irer = (acp_hstdm_irer_t)sys_read32((PU_REGISTER_BASE + ACP_HSTDM_IRER));
 	/* set master clk for hs dai */
-	io_reg_write(PU_REGISTER_BASE + ACP_I2STDM2_MSTRCLKGEN, i2stdm_mstrclkgen.u32all);
+	sys_write32(i2stdm_mstrclkgen.u32all, PU_REGISTER_BASE + ACP_I2STDM2_MSTRCLKGEN);
 	switch (config->format & SOF_DAI_FMT_FORMAT_MASK) {
 	case SOF_DAI_FMT_DSP_A:
 		{
 		acp_hstdm_txfrmt_t i2stdm_txfrmt;
 		acp_hstdm_rxfrmt_t i2stdm_rxfrmt;
 
-		i2stdm_txfrmt.u32all = io_reg_read(PU_REGISTER_BASE + ACP_HSTDM_TXFRMT);
+		i2stdm_txfrmt.u32all = sys_read32(PU_REGISTER_BASE + ACP_HSTDM_TXFRMT);
 		i2stdm_txfrmt.bits.hstdm_num_slots = acpdata->params.tdm_slots;
 		i2stdm_txfrmt.bits.hstdm_slot_len = 16;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_TXFRMT), i2stdm_txfrmt.u32all);
+		sys_write32(i2stdm_txfrmt.u32all, (PU_REGISTER_BASE + ACP_HSTDM_TXFRMT));
 
 		hs_iter.bits.hstdm_tx_protocol_mode = 1;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_ITER), hs_iter.u32all);
+		sys_write32(hs_iter.u32all, (PU_REGISTER_BASE + ACP_HSTDM_ITER));
 
-		i2stdm_rxfrmt.u32all = io_reg_read(PU_REGISTER_BASE + ACP_HSTDM_RXFRMT);
+		i2stdm_rxfrmt.u32all = sys_read32(PU_REGISTER_BASE + ACP_HSTDM_RXFRMT);
 		i2stdm_rxfrmt.bits.hstdm_num_slots = acpdata->params.tdm_slots;
 		i2stdm_rxfrmt.bits.hstdm_slot_len = 16;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_RXFRMT), i2stdm_rxfrmt.u32all);
+		sys_write32(i2stdm_rxfrmt.u32all, (PU_REGISTER_BASE + ACP_HSTDM_RXFRMT));
 
 		hs_irer.bits.hstdm_rx_protocol_mode = 1;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_IRER), hs_irer.u32all);
+		sys_write32(hs_irer.u32all, (PU_REGISTER_BASE + ACP_HSTDM_IRER));
 		}
 		break;
 	case SOF_DAI_FMT_I2S:
 		hs_iter.bits.hstdm_tx_protocol_mode = 0;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_ITER), hs_iter.u32all);
+		sys_write32(hs_iter.u32all, (PU_REGISTER_BASE + ACP_HSTDM_ITER));
 
 		hs_irer.bits.hstdm_rx_protocol_mode = 0;
-		io_reg_write((PU_REGISTER_BASE + ACP_HSTDM_IRER), hs_irer.u32all);
+		sys_write32(hs_irer.u32all, (PU_REGISTER_BASE + ACP_HSTDM_IRER));
 		break;
 	default:
 		LOG_ERR_DAI(dai, "invalid format");

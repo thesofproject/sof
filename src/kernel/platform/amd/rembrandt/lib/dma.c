@@ -14,6 +14,7 @@
 #include <sof/lib/memory.h>
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>
+#include <zephyr/arch/cpu.h>
 
 extern struct dma_ops acp_dma_ops;
 extern struct dma_ops acp_dmic_dma_ops;
@@ -122,8 +123,8 @@ int acp_dma_init(struct sof *sof)
 		(volatile acp_scratch_mem_config_t *)(PU_SCRATCH_REG_BASE + SCRATCH_REG_OFFSET);
 	descr_base = (uint32_t)(&pscratch_mem_cfg->acp_cfg_dma_descriptor);
 	descr_base = (descr_base - 0x9C700000);
-	io_reg_write((PU_REGISTER_BASE + ACP_DMA_DESC_BASE_ADDR), descr_base);
-	io_reg_write((PU_REGISTER_BASE + ACP_DMA_DESC_MAX_NUM_DSCR), 0x1);
+	sys_write32(descr_base, (PU_REGISTER_BASE + ACP_DMA_DESC_BASE_ADDR));
+	sys_write32(0x1, (PU_REGISTER_BASE + ACP_DMA_DESC_MAX_NUM_DSCR));
 	sof->dma_info = &lib_dma;
 	return 0;
 }

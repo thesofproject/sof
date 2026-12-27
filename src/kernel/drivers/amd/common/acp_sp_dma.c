@@ -15,7 +15,6 @@
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
-#include <sof/lib/io.h>
 #include <sof/lib/pm_runtime.h>
 #include <sof/lib/notifier.h>
 #include <sof/kernel/platform.h>

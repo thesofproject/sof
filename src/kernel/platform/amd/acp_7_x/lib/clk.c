@@ -25,7 +25,7 @@
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <sof/lib/pm_runtime.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/schedule.h>
@@ -118,20 +118,20 @@ static int acp_reg_read_via_smn(uint32_t reg_offset,
 	uint32_t apertureid = ((reg_offset >> 20) & 0xFFF);
 	acp_srbm_cycle_sts_t acp_srbm_cycle_sts;
 
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG), apertureid);
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR), smn_client_base_addr);
-	reg_value = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+	sys_write32(apertureid, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG));
+	sys_write32(smn_client_base_addr, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR));
+	reg_value = (uint32_t)sys_read32(PU_REGISTER_BASE +
 	(ACP_MASTER_REG_ACCESS_ADDRESS + reg_offset - region_start_addr + ACP_FIRST_REG_OFFSET));
 	if (reg_value) {
 		reg_value = 0;
 	}
-	acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE +
+	acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE +
 				ACP_SRBM_CYCLE_STS);
 	while (delay_cnt > 0) {
 		if (!acp_srbm_cycle_sts.bits.srbm_clients_sts) {
-			return (uint32_t)io_reg_read(PU_REGISTER_BASE + ACP_SRBM_CLIENT_RDDATA);
+			return (uint32_t)sys_read32(PU_REGISTER_BASE + ACP_SRBM_CLIENT_RDDATA);
 		}
-		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE +
+		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE +
 				ACP_SRBM_CYCLE_STS);
 		delay_cnt--;
 	}
@@ -147,15 +147,15 @@ static void acp_reg_write_via_smn(uint32_t reg_offset,
 	uint32_t apertureid = ((reg_offset >> 20) & 0xFFF);
 	acp_srbm_cycle_sts_t acp_srbm_cycle_sts;
 
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG), apertureid);
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR), smn_client_base_addr);
-	io_reg_write((PU_REGISTER_BASE + (ACP_MASTER_REG_ACCESS_ADDRESS +
+	sys_write32(apertureid, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG));
+	sys_write32(smn_client_base_addr, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR));
+	sys_write32(value, (PU_REGISTER_BASE + (ACP_MASTER_REG_ACCESS_ADDRESS +
 		reg_offset - region_start_addr +
-				ACP_FIRST_REG_OFFSET)),	value);
+				ACP_FIRST_REG_OFFSET)));
 	acp_srbm_cycle_sts =
-		(acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE + ACP_SRBM_CYCLE_STS);
+		(acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE + ACP_SRBM_CYCLE_STS);
 	while (delay_cnt > 0) {
-		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE +
+		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE +
 				ACP_SRBM_CYCLE_STS);
 		if (!acp_srbm_cycle_sts.bits.srbm_clients_sts) {
 			return;
@@ -321,9 +321,9 @@ static void acp_clkmux_sel(uint32_t div_val)
 {
 	acp7x_clkmux_sel_t mux_sel;
 
-	mux_sel.u32All = (uint32_t)io_reg_read(PU_REGISTER_BASE + ACP_CLKMUX_SEL);
+	mux_sel.u32All = (uint32_t)sys_read32(PU_REGISTER_BASE + ACP_CLKMUX_SEL);
 	mux_sel.bitfields.DIV_SEL = div_val;
-	io_reg_write(PU_REGISTER_BASE + ACP_CLKMUX_SEL, mux_sel.u32All);
+	sys_write32(mux_sel.u32All, PU_REGISTER_BASE + ACP_CLKMUX_SEL);
 }
 
 /* Post a DFS bypass request and wait for CLK6 to clear it. */
@@ -374,7 +374,7 @@ static void acp_aclk_deepsleep_disable(void)
 {
 	clk6_clk_ds_cntl_u_t ds_cntl;
 
-	io_reg_write(PU_REGISTER_BASE + ACP_ACLK_AUDIOCLK_CTRL, ACP_DEEPSLEEP_DISABLE);
+	sys_write32(ACP_DEEPSLEEP_DISABLE, PU_REGISTER_BASE + ACP_ACLK_AUDIOCLK_CTRL);
 
 	ds_cntl.u32All = acp_reg_read_via_smn(ACP_CLK6_CLK1_DS_CNTL, sizeof(uint32_t));
 	ds_cntl.bitfields.CLK_ALLOW_DS = 0;
@@ -386,9 +386,9 @@ static void acp_aclk_deepsleep_disable(void)
 /* Restore the clock inputs used by PDM and SoundWire consumers. */
 static void acp_io_clk_sel_restore(void)
 {
-	io_reg_write(PU_REGISTER_BASE + ACP_SW_48MHz_CLK_SEL, ACP_SW_CLK_SEL_49152KHZ);
-	io_reg_write(PU_REGISTER_BASE + ACP_PDM_CORE_CLK_SEL, 0);
-	io_reg_write(PU_REGISTER_BASE + ACP_AUDIO_CLK_SEL, 0);
+	sys_write32(ACP_SW_CLK_SEL_49152KHZ, PU_REGISTER_BASE + ACP_SW_48MHz_CLK_SEL);
+	sys_write32(0, PU_REGISTER_BASE + ACP_PDM_CORE_CLK_SEL);
+	sys_write32(0, PU_REGISTER_BASE + ACP_AUDIO_CLK_SEL);
 }
 
 /**
@@ -507,7 +507,7 @@ void change_clock_notify(uint32_t clock_freq)
 	uint32_t raw_did_x100;
 	float boot_ref_clk = 0.0f;
 	acp_clock_type_t clock_type = acp_aclk_clock;
-	uint32_t err_before = io_reg_read(PU_REGISTER_BASE + ACP_ERROR_STATUS);
+	uint32_t err_before = sys_read32(PU_REGISTER_BASE + ACP_ERROR_STATUS);
 	uint32_t div_x4;
 	uint32_t actual_hz;
 	clk6_pll_dfs_cntl_u_t dfs1_cntl;
@@ -516,8 +516,8 @@ void change_clock_notify(uint32_t clock_freq)
 
 	LOG_INF("acp_change_clock_notify clock_freq : %d clock_type : %d", clock_freq, clock_type);
 	LOG_INF("boot_ref_clk SMN: ACP_ERROR_STATUS 0x%x -> 0x%x smn_refused %u",
-		err_before, io_reg_read(PU_REGISTER_BASE + ACP_ERROR_STATUS),
-		(io_reg_read(PU_REGISTER_BASE + ACP_ERROR_STATUS) >> 20) & 1);
+		err_before, sys_read32(PU_REGISTER_BASE + ACP_ERROR_STATUS),
+		(sys_read32(PU_REGISTER_BASE + ACP_ERROR_STATUS) >> 20) & 1);
 
 	fraction_val = (float)(clock_freq / (float)1000000.0f);   /*converting Hz to Mhz*/
 	clock_freq   = (clock_freq / 1000000);                    /*converting Hz to Mhz*/

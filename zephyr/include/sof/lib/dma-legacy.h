@@ -6,7 +6,7 @@
 #ifndef __SOF_LIB_DMA_LEGACY_H__
 #define __SOF_LIB_DMA_LEGACY_H__
 
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 
 /* DMA attributes */
 #define DMA_ATTR_BUFFER_ALIGNMENT		0
@@ -216,70 +216,73 @@ static inline int dma_interrupt_legacy(struct dma_chan_data *channel,
 /* DMA hardware register operations */
 static inline uint32_t dma_reg_read(struct dma *dma, uint32_t reg)
 {
-	return io_reg_read(dma_base(dma) + reg);
+	return sys_read32(dma_base(dma) + reg);
 }
 
 static inline uint16_t dma_reg_read16(struct dma *dma, uint32_t reg)
 {
-	return io_reg_read16(dma_base(dma) + reg);
+	return sys_read16(dma_base(dma) + reg);
 }
 
 static inline void dma_reg_write(struct dma *dma, uint32_t reg, uint32_t value)
 {
-	io_reg_write(dma_base(dma) + reg, value);
+	sys_write32(value, dma_base(dma) + reg);
 }
 
 static inline void dma_reg_write16(struct dma *dma, uint32_t reg,
 				   uint16_t value)
 {
-	io_reg_write16(dma_base(dma) + reg, value);
+	sys_write16(value, dma_base(dma) + reg);
 }
 
 static inline void dma_reg_update_bits(struct dma *dma, uint32_t reg,
 				       uint32_t mask, uint32_t value)
 {
-	io_reg_update_bits(dma_base(dma) + reg, mask, value);
+	mm_reg_t addr = dma_base(dma) + reg;
+
+	sys_write32((sys_read32(addr) & ~mask) | (value & mask), addr);
 }
 
 static inline uint32_t dma_chan_reg_read(struct dma_chan_data *channel,
 					 uint32_t reg)
 {
-	return io_reg_read(dma_chan_base(channel->dma, channel->index) + reg);
+	return sys_read32(dma_chan_base(channel->dma, channel->index) + reg);
 }
 
 static inline uint16_t dma_chan_reg_read16(struct dma_chan_data *channel,
 					   uint32_t reg)
 {
-	return io_reg_read16(dma_chan_base(channel->dma, channel->index) + reg);
+	return sys_read16(dma_chan_base(channel->dma, channel->index) + reg);
 }
 
 static inline void dma_chan_reg_write(struct dma_chan_data *channel,
 				      uint32_t reg, uint32_t value)
 {
-	io_reg_write(dma_chan_base(channel->dma, channel->index) + reg, value);
+	sys_write32(value, dma_chan_base(channel->dma, channel->index) + reg);
 }
 
 static inline void dma_chan_reg_write16(struct dma_chan_data *channel,
 					uint32_t reg, uint16_t value)
 {
-	io_reg_write16(dma_chan_base(channel->dma, channel->index) + reg,
-		       value);
+	sys_write16(value, dma_chan_base(channel->dma, channel->index) + reg);
 }
 
 static inline void dma_chan_reg_update_bits(struct dma_chan_data *channel,
 					    uint32_t reg, uint32_t mask,
 					    uint32_t value)
 {
-	io_reg_update_bits(dma_chan_base(channel->dma, channel->index) + reg,
-			   mask, value);
+	mm_reg_t addr = dma_chan_base(channel->dma, channel->index) + reg;
+
+	sys_write32((sys_read32(addr) & ~mask) | (value & mask), addr);
 }
 
 static inline void dma_chan_reg_update_bits16(struct dma_chan_data *channel,
 					      uint32_t reg, uint16_t mask,
 					      uint16_t value)
 {
-	io_reg_update_bits16(dma_chan_base(channel->dma, channel->index) + reg,
-			     mask, value);
+	mm_reg_t addr = dma_chan_base(channel->dma, channel->index) + reg;
+
+	sys_write16((sys_read16(addr) & ~mask) | (value & mask), addr);
 }
 
 /* init dma copy context */

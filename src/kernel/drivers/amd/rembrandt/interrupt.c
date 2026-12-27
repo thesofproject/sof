@@ -9,7 +9,7 @@
 #include <platform/chip_registers.h>
 #include <rtos/interrupt.h>
 #include <sof/lib/cpu.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
@@ -35,13 +35,15 @@ LOG_MODULE_REGISTER(acp_rmb_irq, CONFIG_SOF_LOG_LEVEL);
 
 static inline uint32_t acp_irq_status_read(uint32_t reg)
 {
-	return io_reg_read(PU_REGISTER_BASE + reg);
+	return sys_read32(PU_REGISTER_BASE + reg);
 }
 
 static inline void acp_irq_update_bits(uint32_t reg, uint32_t mask,
 				      uint32_t value)
 {
-	io_reg_update_bits(PU_REGISTER_BASE + reg, mask, value);
+	mm_reg_t addr = PU_REGISTER_BASE + reg;
+
+	sys_write32((sys_read32(addr) & ~mask) | (value & mask), addr);
 }
 
 static uint32_t acp_irq_get_status(uint32_t index)
@@ -52,7 +54,7 @@ static uint32_t acp_irq_get_status(uint32_t index)
 		return 0;
 	if (index == IRQ_NUM_EXT_LEVEL5) {
 		acp_intr_stat1 =  (acp_dsp0_intr_stat1_t)
-			io_reg_read(PU_REGISTER_BASE + ACP_DSP0_INTR_STAT1);
+			sys_read32(PU_REGISTER_BASE + ACP_DSP0_INTR_STAT1);
 		if (acp_intr_stat1.bits.audio_buffer_int_stat)
 			return acp_irq_status_read(ACP_DSP0_INTR_STAT1);
 		else
@@ -304,20 +306,18 @@ void acp_intr_route(void)
 	dsp_interrupt_routing_ctrl_0_t interrupt_rout_cntl_0;
 	dsp_interrupt_routing_ctrl_1_t interrupt_rout_cntl_1;
 	/* Routing the particular interrupts to the particular level */
-	interrupt_rout_cntl_0 = (dsp_interrupt_routing_ctrl_0_t) io_reg_read(
+	interrupt_rout_cntl_0 = (dsp_interrupt_routing_ctrl_0_t) sys_read32(
 			(PU_REGISTER_BASE + DSP_INTERRUPT_ROUTING_CTRL_0));
 	interrupt_rout_cntl_0.bits.dma_intr_level	= acp_interrupt_level_5;
 	interrupt_rout_cntl_0.bits.az_sw_i2s_intr_level	 = acp_interrupt_level_5;
-	io_reg_write((PU_REGISTER_BASE + DSP_INTERRUPT_ROUTING_CTRL_0),
-					interrupt_rout_cntl_0.u32all);
+	sys_write32(interrupt_rout_cntl_0.u32all, (PU_REGISTER_BASE + DSP_INTERRUPT_ROUTING_CTRL_0));
 
-	interrupt_rout_cntl_1 = (dsp_interrupt_routing_ctrl_1_t) io_reg_read(
+	interrupt_rout_cntl_1 = (dsp_interrupt_routing_ctrl_1_t) sys_read32(
 			(PU_REGISTER_BASE + DSP_INTERRUPT_ROUTING_CTRL_1));
 	interrupt_rout_cntl_1.bits.host_to_dsp_intr1_level = acp_interrupt_level_3;
 	interrupt_rout_cntl_1.bits.wov_intr_level	 = acp_interrupt_level_4;
 	interrupt_rout_cntl_1.bits.p1_sw_i2s_intr_level = acp_interrupt_level_5;
-	io_reg_write((PU_REGISTER_BASE + DSP_INTERRUPT_ROUTING_CTRL_1),
-						interrupt_rout_cntl_1.u32all);
+	sys_write32(interrupt_rout_cntl_1.u32all, (PU_REGISTER_BASE + DSP_INTERRUPT_ROUTING_CTRL_1));
 }
 
 void acp_dsp_sw_intr_enable(void)
@@ -325,11 +325,11 @@ void acp_dsp_sw_intr_enable(void)
 	acp_dsp_sw_intr_cntl_t  sw_intr_ctrl_reg;
 
 	xthal_set_intclear(IRQ_NUM_EXT_LEVEL5);
-	sw_intr_ctrl_reg = (acp_dsp_sw_intr_cntl_t) io_reg_read((PU_REGISTER_BASE +
+	sw_intr_ctrl_reg = (acp_dsp_sw_intr_cntl_t) sys_read32((PU_REGISTER_BASE +
 							ACP_DSP_SW_INTR_CNTL));
 	sw_intr_ctrl_reg.bits.dsp0_to_host_intr_mask   = INTERRUPT_ENABLE;
 	/* Write the Software Interrupt controller register */
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP_SW_INTR_CNTL), sw_intr_ctrl_reg.u32all);
+	sys_write32(sw_intr_ctrl_reg.u32all, (PU_REGISTER_BASE + ACP_DSP_SW_INTR_CNTL));
 	/* Enabling software interuppts */
 	platform_interrupt_set(IRQ_NUM_EXT_LEVEL3);
 }
@@ -349,29 +349,26 @@ void acp_intr_enable(void)
 	interrupt_sts.bits.dmaiocstat		 = 0xFF;
 	interrupt_sts.bits.audio_buffer_int_stat = 0x3F;
 	interrupt_sts.bits.wov_dma_stat		 = INTERRUPT_ENABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP0_INTR_STAT),
-					interrupt_sts.u32all);
+	sys_write32(interrupt_sts.u32all, (PU_REGISTER_BASE + ACP_DSP0_INTR_STAT));
 	interrupt_sts1.u32all = 0;
 	interrupt_sts1.bits.audio_buffer_int_stat = 0x3F;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP0_INTR_STAT1),
-					interrupt_sts1.u32all);
+	sys_write32(interrupt_sts1.u32all, (PU_REGISTER_BASE + ACP_DSP0_INTR_STAT1));
 	/* Disable the ACP to Host interrupts */
 	ext_interrupt_enb.bits.acpextintrenb = INTERRUPT_ENABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_EXTERNAL_INTR_ENB),
-					ext_interrupt_enb.u32all);
-	interrupt_cntl = (acp_dsp0_intr_cntl_t) io_reg_read((PU_REGISTER_BASE +
+	sys_write32(ext_interrupt_enb.u32all, (PU_REGISTER_BASE + ACP_EXTERNAL_INTR_ENB));
+	interrupt_cntl = (acp_dsp0_intr_cntl_t) sys_read32((PU_REGISTER_BASE +
 							ACP_DSP0_INTR_CNTL));
 	interrupt_cntl.u32all = 0;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL), interrupt_cntl.u32all);
+	sys_write32(interrupt_cntl.u32all, (PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL));
 	interrupt_cntl.bits.dmaiocmask			= 0xFF;
 	interrupt_cntl.bits.wov_dma_intr_mask		= INTERRUPT_DISABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL), interrupt_cntl.u32all);
-	interrupt_cntl1 = (acp_dsp0_intr_cntl1_t) io_reg_read((PU_REGISTER_BASE +
+	sys_write32(interrupt_cntl.u32all, (PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL));
+	interrupt_cntl1 = (acp_dsp0_intr_cntl1_t) sys_read32((PU_REGISTER_BASE +
 							ACP_DSP0_INTR_CNTL1));
 	interrupt_cntl1.u32all = 0;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL1), interrupt_cntl1.u32all);
+	sys_write32(interrupt_cntl1.u32all, (PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL1));
 	interrupt_cntl1.bits.audio_buffer_int_mask       = INTERRUPT_DISABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL1), interrupt_cntl1.u32all);
+	sys_write32(interrupt_cntl1.u32all, (PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL1));
 	platform_interrupt_set(IRQ_NUM_EXT_LEVEL5);
 	platform_interrupt_set(IRQ_NUM_EXT_LEVEL4);
 }
@@ -384,33 +381,33 @@ void acp_intr_disable(void)
 	acp_dsp0_intr_cntl_t interrupt_cntl;
 	acp_dsp0_intr_cntl1_t interrupt_cntl1;
 
-	interrupt_status = (acp_dsp0_intr_stat_t) io_reg_read((PU_REGISTER_BASE +
+	interrupt_status = (acp_dsp0_intr_stat_t) sys_read32((PU_REGISTER_BASE +
 							ACP_DSP0_INTR_STAT));
 	/* Check and Clear all the Interrupt status bits */
 	interrupt_status.bits.dmaiocstat		= 0xFF;
 	interrupt_status.bits.wov_dma_stat		= INTERRUPT_ENABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP0_INTR_STAT), interrupt_status.u32all);
-	interrupt_status1 = (acp_dsp0_intr_stat1_t) io_reg_read((PU_REGISTER_BASE +
+	sys_write32(interrupt_status.u32all, (PU_REGISTER_BASE + ACP_DSP0_INTR_STAT));
+	interrupt_status1 = (acp_dsp0_intr_stat1_t) sys_read32((PU_REGISTER_BASE +
 							ACP_DSP0_INTR_STAT1));
 	/* Check and Clear all the Interrupt status bits */
 	interrupt_status1.bits.audio_buffer_int_stat	= 0x3F;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP0_INTR_STAT1), interrupt_status1.u32all);
+	sys_write32(interrupt_status1.u32all, (PU_REGISTER_BASE + ACP_DSP0_INTR_STAT1));
 
 	/* Disable the ACP to Host interrupts */
 	ext_interrupt_enb.bits.acpextintrenb = INTERRUPT_CLEAR;
-	io_reg_write((PU_REGISTER_BASE + ACP_EXTERNAL_INTR_ENB),  ext_interrupt_enb.u32all);
+	sys_write32(ext_interrupt_enb.u32all, (PU_REGISTER_BASE + ACP_EXTERNAL_INTR_ENB));
 	/* Disable all the required ACP interrupts
 	 * in acp_dsp0_intr_cntl_t register
 	 */
-	interrupt_cntl = (acp_dsp0_intr_cntl_t) io_reg_read((PU_REGISTER_BASE +
+	interrupt_cntl = (acp_dsp0_intr_cntl_t) sys_read32((PU_REGISTER_BASE +
 							ACP_DSP0_INTR_CNTL));
 	interrupt_cntl.bits.dmaiocmask			= INTERRUPT_DISABLE;
 	interrupt_cntl.bits.wov_dma_intr_mask		= INTERRUPT_DISABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL),  interrupt_cntl.u32all);
-	interrupt_cntl1 = (acp_dsp0_intr_cntl1_t) io_reg_read((PU_REGISTER_BASE +
+	sys_write32(interrupt_cntl.u32all, (PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL));
+	interrupt_cntl1 = (acp_dsp0_intr_cntl1_t) sys_read32((PU_REGISTER_BASE +
 							ACP_DSP0_INTR_CNTL1));
 	interrupt_cntl1.bits.audio_buffer_int_mask       = INTERRUPT_DISABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL1), interrupt_cntl1.u32all);
+	sys_write32(interrupt_cntl1.u32all, (PU_REGISTER_BASE + ACP_DSP0_INTR_CNTL1));
 	platform_interrupt_clear(IRQ_NUM_EXT_LEVEL5, 0);
 	platform_interrupt_clear(IRQ_NUM_EXT_LEVEL3, 0);
 	platform_interrupt_clear(IRQ_NUM_EXT_LEVEL4, 0);
@@ -423,11 +420,11 @@ void acp_dsp_to_host_intr_trig(void)
 {
 	acp_sw_intr_trig_t  sw_intr_trig;
 	/* Read the Software Interrupt controller register and update */
-	sw_intr_trig = (acp_sw_intr_trig_t) io_reg_read(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
+	sw_intr_trig = (acp_sw_intr_trig_t) sys_read32(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
 	/* Configures the trigger bit in ACP_DSP_SW_INTR_TRIG register */
 	sw_intr_trig.bits.trig_dsp0_to_host_intr = INTERRUPT_ENABLE;
 	/* Write the Software Interrupt controller register */
-	io_reg_write((PU_REGISTER_BASE + ACP_SW_INTR_TRIG), sw_intr_trig.u32all);
+	sys_write32(sw_intr_trig.u32all, (PU_REGISTER_BASE + ACP_SW_INTR_TRIG));
 }
 
 /* Clear the Acknowledge ( status) for the host to DSP interrupt */
@@ -438,5 +435,5 @@ void acp_ack_intr_from_host(void)
 
 	sw_intr_stat.u32all = 0;
 	sw_intr_stat.bits.host_to_dsp0_intr1_stat = INTERRUPT_ENABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP_SW_INTR_STAT), sw_intr_stat.u32all);
+	sys_write32(sw_intr_stat.u32all, (PU_REGISTER_BASE + ACP_DSP_SW_INTR_STAT));
 }

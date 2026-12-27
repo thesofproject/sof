@@ -50,7 +50,6 @@ zephyr/include/rtos/interrupt.h
 zephyr/include/rtos/interrupt-legacy.h
 zephyr/include/rtos/userspace_helper.h
 zephyr/include/sof/lib/dma-legacy.h
-zephyr/include/sof/lib/io.h
 zephyr/include/sof/lib/memory.h
 zephyr/include/sof/lib/pm_runtime.h
 

@@ -10,7 +10,6 @@
 #ifndef __PLATFORM_LIB_CLK_H__
 #define __PLATFORM_LIB_CLK_H__
 
-#include <sof/lib/io.h>
 #include <stdint.h>
 
 struct sof;
