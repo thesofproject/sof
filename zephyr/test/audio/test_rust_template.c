@@ -11,9 +11,8 @@
  * the C `struct module_interface` layout from
  * <module/module/interface.h>.
  *
- * Note: the rust_template skeleton ignores its `struct
- * processing_module *` argument, so passing NULL is safe and lets
- * the test stay self-contained (no module-adapter setup required).
+ * The module only needs memory from its `struct processing_module`, so
+ * the test sets up the allocator and nothing else.
  */
 
 #include <errno.h>
@@ -22,11 +21,36 @@
 #include <zephyr/ztest.h>
 
 #include <module/module/interface.h>
+#include <rtos/alloc.h>
+#include <sof/audio/component.h>
+#include <sof/audio/module_adapter/module/generic.h>
 
 /* Provided by the Rust staticlib built from rust_template/rust. */
 extern struct module_interface rust_template_interface;
 extern void rust_template_swap_lr_s16(const int16_t *src, int16_t *dst,
 				      size_t n_samples);
+
+static struct mod_alloc_ctx test_alloc;
+static struct comp_dev test_dev;
+static struct processing_module test_mod;
+
+static void before(void *fixture)
+{
+	memset(&test_mod, 0, sizeof(test_mod));
+	memset(&test_dev, 0, sizeof(test_dev));
+	test_alloc.heap = sof_sys_heap_get();
+	test_mod.dev = &test_dev;
+	test_dev.mod = &test_mod;
+	test_mod.priv.resources.alloc = &test_alloc;
+	mod_resource_init(&test_mod);
+
+	zassert_ok(rust_template_interface.init(&test_mod));
+}
+
+static void after(void *fixture)
+{
+	rust_template_interface.free(&test_mod);
+}
 
 ZTEST(sof_rust_template_suite, test_rust_template_interface_populated)
 {
@@ -55,19 +79,12 @@ ZTEST(sof_rust_template_suite, test_rust_template_interface_populated)
 			"trigger slot must be NULL");
 }
 
-ZTEST(sof_rust_template_suite, test_rust_template_init)
-{
-	int rc = rust_template_interface.init(NULL);
-
-	zassert_equal(rc, 0, "rust_template init() must return 0, got %d", rc);
-}
-
 ZTEST(sof_rust_template_suite, test_rust_template_process_no_streams)
 {
 	/* process() needs one source and one sink. Without them it must
 	 * fail cleanly, also when the arrays are NULL.
 	 */
-	int rc = rust_template_interface.process(NULL, NULL, 0, NULL, 0);
+	int rc = rust_template_interface.process(&test_mod, NULL, 0, NULL, 0);
 
 	zassert_equal(rc, -EINVAL,
 		      "rust_template process() must return -EINVAL, got %d", rc);
@@ -75,16 +92,17 @@ ZTEST(sof_rust_template_suite, test_rust_template_process_no_streams)
 
 ZTEST(sof_rust_template_suite, test_rust_template_reset)
 {
-	int rc = rust_template_interface.reset(NULL);
+	int rc = rust_template_interface.reset(&test_mod);
 
 	zassert_equal(rc, 0, "rust_template reset() must return 0, got %d", rc);
 }
 
 ZTEST(sof_rust_template_suite, test_rust_template_free)
 {
-	int rc = rust_template_interface.free(NULL);
+	int rc = rust_template_interface.free(&test_mod);
 
 	zassert_equal(rc, 0, "rust_template free() must return 0, got %d", rc);
+	zassert_is_null(module_get_private_data(&test_mod), "free() must drop the state");
 }
 
 ZTEST(sof_rust_template_suite, test_rust_template_swap_lr_s16_basic)
@@ -200,4 +218,4 @@ ZTEST(sof_rust_template_suite, test_rust_template_swap_lr_s16_block_copy)
 	}
 }
 
-ZTEST_SUITE(sof_rust_template_suite, NULL, NULL, NULL, NULL, NULL);
+ZTEST_SUITE(sof_rust_template_suite, NULL, NULL, before, after, NULL);

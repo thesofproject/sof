@@ -124,29 +124,29 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     unsafe { sof_rust_template_panic(b.as_cstr_ptr()) }
 }
 
-/// L/R swap enable, driven by the IPC4 switch kcontrol delivered to
-/// [`RustTemplate::set_configuration`]. Mirrors the `cd->enable`
-/// field that the C `template` component keeps in its per-instance
-/// `template_comp_data`; this skeleton uses a single static atomic
-/// because it only ever has one live instance.
-static SWAP_ENABLE: AtomicBool = AtomicBool::new(false);
-
-pub struct RustTemplate;
+/// State of one instance.
+pub struct RustTemplate {
+    /// L/R swap enable, driven by the IPC4 switch kcontrol delivered to
+    /// [`RustTemplate::set_configuration`]. Same as the `cd->enable` field
+    /// of the C `template` component. Atomic because `process()` can run
+    /// while the control is being set.
+    swap: AtomicBool,
+}
 
 impl ProcessingModule for RustTemplate {
     // Opt into the slots we actually implement; everything else stays
     // NULL in the resulting `struct module_interface`.
     const HAS_PROCESS: bool = true;
     const HAS_RESET:   bool = true;
-    const HAS_FREE:    bool = true;
     const HAS_SET_CONFIGURATION: bool = true;
     const HAS_GET_CONFIGURATION: bool = true;
 
-    fn init(_handle: &ModuleHandle) -> Result<(), i32> {
-        // Real modules would allocate per-instance state here via
-        // a SOF-provided allocator; this skeleton keeps it stateless.
+    // The swap needs nothing from the previous block.
+    type Stream = ();
+
+    fn init(_handle: &ModuleHandle) -> Result<(Self, ()), i32> {
         log::info(c"rust_template init");
-        Ok(())
+        Ok((Self { swap: AtomicBool::new(false) }, ()))
     }
 
     /// Process one buffer: when the kcontrol switch is enabled, swap
@@ -154,7 +154,12 @@ impl ProcessingModule for RustTemplate {
     /// otherwise straight-copy the source through to the sink. Uses
     /// the helpers in `sof_module::audio` so the FFI to `source_*` /
     /// `sink_*` lives in one place.
-    fn process(_handle: &ModuleHandle, mut ctx: StreamCtx) -> Result<(), i32> {
+    fn process(
+        &self,
+        _stream: &mut (),
+        _handle: &ModuleHandle,
+        mut ctx: StreamCtx,
+    ) -> Result<(), i32> {
         // The SOF module adapter always invokes `process` with at
         // least one source and one sink wired up; missing wiring is
         // a topology bug, not a runtime data condition.
@@ -162,7 +167,7 @@ impl ProcessingModule for RustTemplate {
         // Only stereo can be swapped. The stereo helpers leave both
         // buffers untouched for any other channel count, which would
         // stall the stream, so copy those through instead.
-        if SWAP_ENABLE.load(Ordering::Relaxed) && src.channels() == 2 {
+        if self.swap.load(Ordering::Relaxed) && src.channels() == 2 {
             // Dispatch on the source frame format: s16 uses a
             // 2-byte stride, s32 / s24-in-32 a 4-byte stride. Any
             // other format falls through to the passthrough below
@@ -182,6 +187,7 @@ impl ProcessingModule for RustTemplate {
     /// switch / enum / bytes controls via the `config_id` parameter,
     /// matching the C template's `template_set_config()`.
     fn set_configuration(
+        &self,
         _handle: &ModuleHandle,
         frag: ConfigFragmentIn<'_>,
     ) -> Result<(), i32> {
@@ -195,7 +201,7 @@ impl ProcessingModule for RustTemplate {
                     return Err(err::EINVAL);
                 }
                 let v = pl.first_value()?;
-                SWAP_ENABLE.store(v != 0, Ordering::Relaxed);
+                self.swap.store(v != 0, Ordering::Relaxed);
                 if v != 0 {
                     log::info(c"rust_template: L/R swap enabled");
                 } else {
@@ -213,17 +219,14 @@ impl ProcessingModule for RustTemplate {
     /// Companion to [`set_configuration`]: the C template stubs this
     /// out (returns 0 with no fragment data), and we do the same.
     fn get_configuration(
+        &self,
         _handle: &ModuleHandle,
         _frag: ConfigFragmentOut<'_>,
     ) -> Result<(), i32> {
         Ok(())
     }
 
-    fn reset(_handle: &ModuleHandle) -> Result<(), i32> {
-        Ok(())
-    }
-
-    fn free(_handle: &ModuleHandle) -> Result<(), i32> {
+    fn reset(&self, _stream: &mut (), _handle: &ModuleHandle) -> Result<(), i32> {
         Ok(())
     }
 }

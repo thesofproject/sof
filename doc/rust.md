@@ -357,7 +357,8 @@ around SOF's processing-module ABI:
 - Opaque newtypes for the C handles (`ProcessingModuleHandle`,
   `SofSource`, `SofSink`, `BindInfo`).
 - A safe-Rust `ProcessingModule` trait whose methods return
-  `Result<(), i32>` (Ok → `0`, Err → negative errno).
+  `Result<(), i32>` (Ok → `0`, Err → negative errno). The type that
+  implements it holds the state of one module instance.
 - A `define_module!(MyType, my_iface_symbol)` macro that emits the
   C-ABI shim functions and a `#[unsafe(no_mangle)] pub static
   my_iface_symbol: ModuleInterface` symbol the C side can pick up.
@@ -371,35 +372,54 @@ SOF's C code expects for "not provided".
 
 ```rust
 #![no_std]
+use core::sync::atomic::{AtomicU32, Ordering};
 use sof_module::{
-    define_module, err, ProcessingModule, ProcessingModuleHandle, StreamCtx,
+    define_module, ModuleHandle, ProcessingModule, StreamCtx,
 };
 
 #[panic_handler] fn panic(_: &core::panic::PanicInfo) -> ! { loop {} }
 
-pub struct MyMod;
+/// Shared: written by the configuration, read by process().
+pub struct MyMod {
+    gain: AtomicU32,
+}
 
 impl ProcessingModule for MyMod {
     const HAS_PROCESS: bool = true;
-    const HAS_FREE:    bool = true;
 
-    fn init(_m: *mut ProcessingModuleHandle) -> Result<(), i32> {
-        Ok(())
+    /// Used only by the processing, here the last frame.
+    type Stream = [i32; 2];
+
+    fn init(_handle: &ModuleHandle) -> Result<(Self, Self::Stream), i32> {
+        Ok((MyMod { gain: AtomicU32::new(1) }, [0; 2]))
     }
 
-    fn process(_m: *mut ProcessingModuleHandle, _ctx: StreamCtx)
-        -> Result<(), i32>
-    {
-        Ok(())
-    }
-
-    fn free(_m: *mut ProcessingModuleHandle) -> Result<(), i32> {
+    fn process(
+        &self,
+        _last: &mut Self::Stream,
+        _handle: &ModuleHandle,
+        _ctx: StreamCtx,
+    ) -> Result<(), i32> {
+        let _gain = self.gain.load(Ordering::Relaxed);
         Ok(())
     }
 }
 
 define_module!(MyMod, my_module_interface);
 ```
+
+### State of an instance
+
+`init()` returns the state in two parts, because the audio processing can
+preempt the IPC thread that runs the configuration callbacks:
+
+- `Self` is shared by all callbacks, which get `&self`. What the
+  configuration changes must be atomic.
+- `Stream` is only for `prepare()`, `process()` and `reset()`, which get it
+  as `&mut`. Filter history and similar go here. Use `()` if there is none.
+
+The state is allocated with `mod_alloc()` and dropped after `free()`, so
+`free()` is only needed for other work.
 
 ### C side
 

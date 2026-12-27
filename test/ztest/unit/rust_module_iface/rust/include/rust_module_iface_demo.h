@@ -10,4 +10,7 @@
 
 extern const struct module_interface rust_demo_module_interface;
 
+/* number of instances that were not freed yet */
+extern uint32_t rust_demo_live;
+
 #endif /* RUST_MODULE_IFACE_DEMO_H */

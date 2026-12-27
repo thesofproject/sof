@@ -6,7 +6,8 @@
 // client API defined in `src/include/module/module/interface.h`.
 //
 // Authors are expected to:
-//   1. Implement the [`ProcessingModule`] trait on a unit / ZST.
+//   1. Implement the [`ProcessingModule`] trait on the type that holds
+//      the state of one module instance.
 //   2. Invoke the [`define_module!`] macro to emit the C-ABI shim functions
 //      and a `#[no_mangle] pub static <NAME>: ModuleInterface` symbol that
 //      the existing SOF C code (rimage manifest, llext loader, module
@@ -28,6 +29,8 @@
 extern crate alloc as rust_alloc;
 
 
+use core::alloc::Layout;
+use core::cell::UnsafeCell;
 use core::ffi::c_void;
 
 // -------------------------------------------------------------------------
@@ -367,12 +370,14 @@ pub mod alloc {
         /// need a per-CPU slot keyed off `arch_proc_id()`.
         pub(crate) static mut sof_rust_current_module: *mut ProcessingModuleHandle;
 
-        fn sof_rust_mod_alloc(
+        pub(crate) fn sof_rust_get_private_data(m: *mut ProcessingModuleHandle) -> *mut u8;
+        pub(crate) fn sof_rust_set_private_data(m: *mut ProcessingModuleHandle, data: *mut u8);
+        pub(crate) fn sof_rust_mod_alloc(
             m: *mut ProcessingModuleHandle,
             size: usize,
             align: usize,
         ) -> *mut u8;
-        fn sof_rust_mod_free(m: *mut ProcessingModuleHandle, ptr: *const u8) -> i32;
+        pub(crate) fn sof_rust_mod_free(m: *mut ProcessingModuleHandle, ptr: *const u8) -> i32;
     }
 
     /// Publish a new `processing_module *` to the global allocator,
@@ -1246,8 +1251,27 @@ pub mod large_config {
 /// for anything the module hasn't implemented; the macro then leaves the
 /// corresponding C function-pointer slot as `None`, matching what the C
 /// SOF code expects for "not provided".
+///
+/// # State
+/// Every module instance has its own state, in two parts that
+/// [`ProcessingModule::init`] returns. They differ in who can use them:
+///
+///   * `Self` is shared. SOF runs the configuration callbacks in the IPC
+///     thread, and the audio processing can preempt it, so
+///     [`ProcessingModule::process`] can run in the middle of
+///     [`ProcessingModule::set_configuration`]. All callbacks therefore
+///     get `&self`; use atomics for what the configuration changes.
+///   * [`ProcessingModule::Stream`] belongs to the processing, for example
+///     the history of a filter. Only `prepare()`, `process()` and
+///     `reset()` get it, as `&mut`. SOF never runs them at the same time
+///     for one instance.
+///
+/// Both are dropped after [`ProcessingModule::free`].
 #[allow(unused_variables)]
-pub trait ProcessingModule: 'static + Sync {
+pub trait ProcessingModule: Sized + Send + Sync + 'static {
+    /// State that only the processing uses. `()` if there is none.
+    type Stream: Send + 'static;
+
     /// Whether to populate the optional slot in the generated
     /// `ModuleInterface`. Override and return `true` to wire up the
     /// matching shim. (We can't ask "is this method overridden" directly,
@@ -1268,22 +1292,33 @@ pub trait ProcessingModule: 'static + Sync {
     const HAS_UNBIND: bool = false;
     const HAS_TRIGGER: bool = false;
 
-    /// Required: module-specific init.
-    fn init(handle: &ModuleHandle) -> Result<(), i32>;
+    /// Required: create the state of a new module instance.
+    fn init(handle: &ModuleHandle) -> Result<(Self, Self::Stream), i32>;
 
-    fn prepare(handle: &ModuleHandle, ctx: StreamCtx) -> Result<(), i32> {
+    fn prepare(
+        &self,
+        stream: &mut Self::Stream,
+        handle: &ModuleHandle,
+        ctx: StreamCtx,
+    ) -> Result<(), i32> {
         Err(err::ENOSYS)
     }
-    fn is_ready_to_process(handle: &ModuleHandle, ctx: StreamCtx) -> bool {
+    /// Called by the scheduler, possibly while `process()` runs.
+    fn is_ready_to_process(&self, handle: &ModuleHandle, ctx: StreamCtx) -> bool {
         true
     }
-    fn process(handle: &ModuleHandle, ctx: StreamCtx) -> Result<(), i32> {
+    fn process(
+        &self,
+        stream: &mut Self::Stream,
+        handle: &ModuleHandle,
+        ctx: StreamCtx,
+    ) -> Result<(), i32> {
         Err(err::ENOSYS)
     }
-    fn set_config_param(handle: &ModuleHandle, param_id_data: u32) -> Result<(), i32> {
+    fn set_config_param(&self, handle: &ModuleHandle, param_id_data: u32) -> Result<(), i32> {
         Err(err::ENOSYS)
     }
-    fn get_config_param(handle: &ModuleHandle, param_id_data: &mut u32) -> Result<(), i32> {
+    fn get_config_param(&self, handle: &ModuleHandle, param_id_data: &mut u32) -> Result<(), i32> {
         Err(err::ENOSYS)
     }
     /// Multi-fragment configuration blob set. Called once per
@@ -1292,6 +1327,7 @@ pub trait ProcessingModule: 'static + Sync {
     /// blob. The host driver guarantees `pos`/`data_offset_size`
     /// semantics described in `interface.h`.
     fn set_configuration(
+        &self,
         handle: &ModuleHandle,
         frag: ConfigFragmentIn<'_>,
     ) -> Result<(), i32> {
@@ -1302,6 +1338,7 @@ pub trait ProcessingModule: 'static + Sync {
     /// bytes and updates `*frag.data_offset_size` to report the
     /// total size of the configuration.
     fn get_configuration(
+        &self,
         handle: &ModuleHandle,
         frag: ConfigFragmentOut<'_>,
     ) -> Result<(), i32> {
@@ -1311,6 +1348,7 @@ pub trait ProcessingModule: 'static + Sync {
     /// modes. Default returns ENOSYS so the C side leaves the slot
     /// null and the module adapter applies its own fallback.
     fn set_processing_mode(
+        &self,
         handle: &ModuleHandle,
         mode: ModuleProcessingMode,
     ) -> Result<(), i32> {
@@ -1318,26 +1356,27 @@ pub trait ProcessingModule: 'static + Sync {
     }
     /// Report the currently-active processing mode. Default returns
     /// `Normal` for modules that don't track the bit themselves.
-    fn get_processing_mode(handle: &ModuleHandle) -> ModuleProcessingMode {
+    fn get_processing_mode(&self, handle: &ModuleHandle) -> ModuleProcessingMode {
         ModuleProcessingMode::Normal
     }
-    fn reset(handle: &ModuleHandle) -> Result<(), i32> {
+    fn reset(&self, stream: &mut Self::Stream, handle: &ModuleHandle) -> Result<(), i32> {
         Err(err::ENOSYS)
     }
-    fn free(handle: &ModuleHandle) -> Result<(), i32> {
+    /// Called before the state of the instance is dropped.
+    fn free(&self, handle: &ModuleHandle) -> Result<(), i32> {
         Err(err::ENOSYS)
     }
     /// Called when this module is bound to a peer. `data` describes
     /// which side is being connected (source or sink) and carries the
     /// associated [`audio::Source`] or [`audio::Sink`] pointer.
-    fn bind(handle: &ModuleHandle, data: &BindData<'_>) -> Result<(), i32> {
+    fn bind(&self, handle: &ModuleHandle, data: &BindData<'_>) -> Result<(), i32> {
         Err(err::ENOSYS)
     }
     /// Called when this module is unbound from a peer.
-    fn unbind(handle: &ModuleHandle, data: &BindData<'_>) -> Result<(), i32> {
+    fn unbind(&self, handle: &ModuleHandle, data: &BindData<'_>) -> Result<(), i32> {
         Err(err::ENOSYS)
     }
-    fn trigger(handle: &ModuleHandle, cmd: i32) -> Result<(), i32> {
+    fn trigger(&self, handle: &ModuleHandle, cmd: i32) -> Result<(), i32> {
         Err(err::ENOSYS)
     }
 }
@@ -1370,6 +1409,87 @@ unsafe fn slice_mut<'a, T>(ptr: *mut T, n: i32) -> &'a mut [T] {
     }
 }
 
+/// The state of one module instance, stored in the private data of
+/// `struct processing_module`. Used only by the [`define_module!`] shims.
+#[doc(hidden)]
+pub struct Instance<M: ProcessingModule> {
+    pub module: M,
+    stream: UnsafeCell<M::Stream>,
+}
+
+impl<M: ProcessingModule> Instance<M> {
+    /// Create the state with [`ProcessingModule::init`] and store it.
+    ///
+    /// # Safety
+    /// `m` must be the module pointer passed to the `init` callback.
+    pub unsafe fn init(m: *mut ProcessingModuleHandle) -> i32 {
+        let layout = Layout::new::<Self>();
+        // SAFETY: `m` is valid per the contract. The C side returns null for
+        // a size of 0, so ask for at least one byte.
+        unsafe {
+            let p = alloc::sof_rust_mod_alloc(m, layout.size().max(1), layout.align()) as *mut Self;
+            if p.is_null() {
+                return err::ENOMEM;
+            }
+            match M::init(&ModuleHandle::__from_raw(m)) {
+                Ok((module, stream)) => {
+                    p.write(Self { module, stream: UnsafeCell::new(stream) });
+                    alloc::sof_rust_set_private_data(m, p as *mut u8);
+                    0
+                }
+                Err(e) => {
+                    let _ = alloc::sof_rust_mod_free(m, p as *const u8);
+                    e
+                }
+            }
+        }
+    }
+
+    /// The state stored by [`Instance::init`], or `None` without one.
+    ///
+    /// # Safety
+    /// `m` must be the module pointer passed to the running callback, and
+    /// the reference must not outlive that callback.
+    pub unsafe fn get<'a>(m: *mut ProcessingModuleHandle) -> Option<&'a Self> {
+        // SAFETY: the private data is null or was set by `init`.
+        unsafe { (alloc::sof_rust_get_private_data(m) as *const Self).as_ref() }
+    }
+
+    /// The part of the state that only the processing uses.
+    ///
+    /// # Safety
+    /// Only for `prepare`, `process` and `reset`, which SOF never runs at
+    /// the same time for one instance.
+    #[allow(clippy::mut_from_ref)]
+    pub unsafe fn stream(&self) -> &mut M::Stream {
+        // SAFETY: no other reference exists per the contract.
+        unsafe { &mut *self.stream.get() }
+    }
+
+    /// Call [`ProcessingModule::free`] and drop the state.
+    ///
+    /// # Safety
+    /// `m` must be the module pointer passed to the `free` callback.
+    pub unsafe fn free(m: *mut ProcessingModuleHandle) -> i32 {
+        // SAFETY: `free` is the last callback, so nothing uses the state.
+        unsafe {
+            let p = alloc::sof_rust_get_private_data(m) as *mut Self;
+            if p.is_null() {
+                return 0;
+            }
+            let ret = if M::HAS_FREE {
+                to_c_int((*p).module.free(&ModuleHandle::__from_raw(m)))
+            } else {
+                0
+            };
+            alloc::sof_rust_set_private_data(m, core::ptr::null_mut());
+            p.drop_in_place();
+            let _ = alloc::sof_rust_mod_free(m, p as *const u8);
+            ret
+        }
+    }
+}
+
 // -------------------------------------------------------------------------
 // Macro: emit C-ABI shims and the static `ModuleInterface`.
 // -------------------------------------------------------------------------
@@ -1380,11 +1500,15 @@ unsafe fn slice_mut<'a, T>(ptr: *mut T, n: i32) -> &'a mut [T] {
 /// Usage:
 ///
 /// ```ignore
-/// pub struct MyMod;
+/// pub struct MyMod { gain: AtomicU32 }
 /// impl ProcessingModule for MyMod {
 ///     const HAS_PROCESS: bool = true;
-///     fn init(_handle: &ModuleHandle) -> Result<(), i32> { Ok(()) }
-///     fn process(_handle: &ModuleHandle, _c: StreamCtx) -> Result<(), i32> { Ok(()) }
+///     type Stream = [i32; 2]; // last frame
+///     fn init(_handle: &ModuleHandle) -> Result<(Self, Self::Stream), i32> {
+///         Ok((MyMod { gain: AtomicU32::new(1) }, [0; 2]))
+///     }
+///     fn process(&self, last: &mut Self::Stream, _handle: &ModuleHandle, _c: StreamCtx)
+///         -> Result<(), i32> { Ok(()) }
 /// }
 ///
 /// sof_module::define_module!(MyMod, my_module_interface);
@@ -1404,8 +1528,7 @@ macro_rules! define_module {
 
             unsafe extern "C" fn _init(m: *mut ProcessingModuleHandle) -> i32 {
                 let __sof_prev = $crate::alloc::enter(m);
-                let __handle = $crate::ModuleHandle::__from_raw(m);
-                let __sof_ret = to_c_int(<$ty as ProcessingModule>::init(&__handle));
+                let __sof_ret = $crate::Instance::<$ty>::init(m);
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
@@ -1414,10 +1537,11 @@ macro_rules! define_module {
                 sources: *mut *mut SofSource, n_src: i32,
                 sinks: *mut *mut SofSink, n_snk: i32,
             ) -> i32 {
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let ctx = StreamCtx::__from_raw(sources, n_src, sinks, n_snk);
-                let __sof_ret = to_c_int(<$ty as ProcessingModule>::prepare(&__handle, ctx));
+                let __sof_ret = to_c_int(<$ty as ProcessingModule>::prepare(&__inst.module, __inst.stream(), &__handle, ctx));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
@@ -1426,10 +1550,11 @@ macro_rules! define_module {
                 sources: *mut *mut SofSource, n_src: i32,
                 sinks: *mut *mut SofSink, n_snk: i32,
             ) -> bool {
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return false; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let ctx = StreamCtx::__from_raw(sources, n_src, sinks, n_snk);
-                let __sof_ret = <$ty as ProcessingModule>::is_ready_to_process(&__handle, ctx);
+                let __sof_ret = <$ty as ProcessingModule>::is_ready_to_process(&__inst.module, &__handle, ctx);
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
@@ -1438,25 +1563,28 @@ macro_rules! define_module {
                 sources: *mut *mut SofSource, n_src: i32,
                 sinks: *mut *mut SofSink, n_snk: i32,
             ) -> i32 {
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let ctx = StreamCtx::__from_raw(sources, n_src, sinks, n_snk);
-                let __sof_ret = to_c_int(<$ty as ProcessingModule>::process(&__handle, ctx));
+                let __sof_ret = to_c_int(<$ty as ProcessingModule>::process(&__inst.module, __inst.stream(), &__handle, ctx));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
             unsafe extern "C" fn _set_cfg_param(m: *mut ProcessingModuleHandle, p: u32) -> i32 {
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
-                let __sof_ret = to_c_int(<$ty as ProcessingModule>::set_config_param(&__handle, p));
+                let __sof_ret = to_c_int(<$ty as ProcessingModule>::set_config_param(&__inst.module, &__handle, p));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
             unsafe extern "C" fn _get_cfg_param(m: *mut ProcessingModuleHandle, p: *mut u32) -> i32 {
                 if p.is_null() { return err::EINVAL; }
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
-                let __sof_ret = to_c_int(<$ty as ProcessingModule>::get_config_param(&__handle, &mut *p));
+                let __sof_ret = to_c_int(<$ty as ProcessingModule>::get_config_param(&__inst.module, &__handle, &mut *p));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
@@ -1470,6 +1598,7 @@ macro_rules! define_module {
                 response: *mut u8,
                 response_size: usize,
             ) -> i32 {
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let frag_slice = if fragment.is_null() || fragment_size == 0 {
                     &[][..]
@@ -1490,7 +1619,7 @@ macro_rules! define_module {
                 };
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let __sof_ret =
-                    to_c_int(<$ty as ProcessingModule>::set_configuration(&__handle, frag));
+                    to_c_int(<$ty as ProcessingModule>::set_configuration(&__inst.module, &__handle, frag));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
@@ -1502,6 +1631,7 @@ macro_rules! define_module {
                 fragment_size: usize,
             ) -> i32 {
                 if data_offset_size.is_null() { return err::EINVAL; }
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let frag_slice = if fragment.is_null() || fragment_size == 0 {
                     &mut [][..]
@@ -1515,7 +1645,7 @@ macro_rules! define_module {
                 };
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let __sof_ret =
-                    to_c_int(<$ty as ProcessingModule>::get_configuration(&__handle, frag));
+                    to_c_int(<$ty as ProcessingModule>::get_configuration(&__inst.module, &__handle, frag));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
@@ -1523,33 +1653,35 @@ macro_rules! define_module {
                 m: *mut ProcessingModuleHandle,
                 mode: ModuleProcessingMode,
             ) -> i32 {
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let __sof_ret =
-                    to_c_int(<$ty as ProcessingModule>::set_processing_mode(&__handle, mode));
+                    to_c_int(<$ty as ProcessingModule>::set_processing_mode(&__inst.module, &__handle, mode));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
             unsafe extern "C" fn _get_processing_mode(
                 m: *mut ProcessingModuleHandle,
             ) -> ModuleProcessingMode {
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return ModuleProcessingMode::Normal; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
-                let __sof_ret = <$ty as ProcessingModule>::get_processing_mode(&__handle);
+                let __sof_ret = <$ty as ProcessingModule>::get_processing_mode(&__inst.module, &__handle);
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
             unsafe extern "C" fn _reset(m: *mut ProcessingModuleHandle) -> i32 {
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
-                let __sof_ret = to_c_int(<$ty as ProcessingModule>::reset(&__handle));
+                let __sof_ret = to_c_int(<$ty as ProcessingModule>::reset(&__inst.module, __inst.stream(), &__handle));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
             unsafe extern "C" fn _free(m: *mut ProcessingModuleHandle) -> i32 {
                 let __sof_prev = $crate::alloc::enter(m);
-                let __handle = $crate::ModuleHandle::__from_raw(m);
-                let __sof_ret = to_c_int(<$ty as ProcessingModule>::free(&__handle));
+                let __sof_ret = $crate::Instance::<$ty>::free(m);
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
@@ -1557,10 +1689,11 @@ macro_rules! define_module {
                 m: *mut ProcessingModuleHandle, bd: *mut BindInfo,
             ) -> i32 {
                 if bd.is_null() { return err::EINVAL; }
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let __bind = $crate::BindData::__from_raw(bd);
-                let __sof_ret = to_c_int(<$ty as ProcessingModule>::bind(&__handle, &__bind));
+                let __sof_ret = to_c_int(<$ty as ProcessingModule>::bind(&__inst.module, &__handle, &__bind));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
@@ -1568,17 +1701,19 @@ macro_rules! define_module {
                 m: *mut ProcessingModuleHandle, bd: *mut BindInfo,
             ) -> i32 {
                 if bd.is_null() { return err::EINVAL; }
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
                 let __bind = $crate::BindData::__from_raw(bd);
-                let __sof_ret = to_c_int(<$ty as ProcessingModule>::unbind(&__handle, &__bind));
+                let __sof_ret = to_c_int(<$ty as ProcessingModule>::unbind(&__inst.module, &__handle, &__bind));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
             unsafe extern "C" fn _trigger(m: *mut ProcessingModuleHandle, cmd: i32) -> i32 {
+                let Some(__inst) = $crate::Instance::<$ty>::get(m) else { return err::EINVAL; };
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
-                let __sof_ret = to_c_int(<$ty as ProcessingModule>::trigger(&__handle, cmd));
+                let __sof_ret = to_c_int(<$ty as ProcessingModule>::trigger(&__inst.module, &__handle, cmd));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
             }
@@ -1636,7 +1771,8 @@ macro_rules! define_module {
                 get_processing_mode:
                     if <$ty as ProcessingModule>::HAS_GET_PROCESSING_MODE { Some(_get_processing_mode) } else { None },
                 reset: if <$ty as ProcessingModule>::HAS_RESET { Some(_reset) } else { None },
-                free: if <$ty as ProcessingModule>::HAS_FREE { Some(_free) } else { None },
+                // Always set: it drops the state of the instance.
+                free: Some(_free),
                 bind: if <$ty as ProcessingModule>::HAS_BIND { Some(_bind) } else { None },
                 unbind: if <$ty as ProcessingModule>::HAS_UNBIND { Some(_unbind) } else { None },
                 trigger: if <$ty as ProcessingModule>::HAS_TRIGGER { Some(_trigger) } else { None },

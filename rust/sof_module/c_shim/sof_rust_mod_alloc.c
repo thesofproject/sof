@@ -48,3 +48,13 @@ int sof_rust_mod_free(struct processing_module *mod, const void *ptr)
 		return 0;
 	return mod_free(mod, ptr);
 }
+
+void *sof_rust_get_private_data(struct processing_module *mod)
+{
+	return module_get_private_data(mod);
+}
+
+void sof_rust_set_private_data(struct processing_module *mod, void *data)
+{
+	module_set_private_data(mod, data);
+}
