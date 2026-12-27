@@ -153,7 +153,7 @@ void zephyr_ll_user_heap_test_get(struct sys_heap **heap, struct sys_mutex **loc
  * connections, buffer lists, processing functions. With user-space LL it
  * takes the LL scheduler lock of the core, which is re-entrant. Otherwise
  * it disables the interrupts of the calling core, which must be that core,
- * as irq_local_disable() does.
+ * as arch_irq_lock() does.
  *
  * @param[in] core Core of the LL tasks.
  * @return Key for ll_sch_unlock().
