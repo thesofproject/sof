@@ -18,11 +18,16 @@ struct sof;
 
 #define CPU_DEFAULT_IDX		0
 
+#define CPU_LOWEST_FREQ_IDX	CPU_DEFAULT_IDX
+
+#define CLK_DEFAULT_CPU_HZ	800000000
 #define CLK_MAX_CPU_HZ		800000000
 
 #define NUM_CLOCKS	1
 
 #define NUM_CPU_FREQ	1
+
+#define HW_CFG_VERSION	0
 
 void platform_clock_init(struct sof *sof);
 

@@ -40,3 +40,7 @@
 	tx-dataline = <2>;
 	status = "okay";
 };
+
+&mu3 {
+	status = "okay";
+};
