@@ -217,10 +217,6 @@ rsource "smart_amp/Kconfig"
 rsource "sound_dose/Kconfig"
 rsource "src/Kconfig"
 rsource "stft_process/Kconfig"
-config COMP_TDFB_ZTEST
-	bool "TDFB ZTest component"
-	default y
-
 config RUST_HELLO_ZTEST
 	bool "Rust hello-world ZTest"
 	depends on ZTEST
