@@ -172,7 +172,7 @@ static int fast_get_access_grant(struct k_mem_domain *mdom, void *addr, size_t s
 {
 	struct k_mem_partition part = {
 		.start = (uintptr_t)addr,
-		.size = ALIGN_UP(size, CONFIG_MM_DRV_PAGE_SIZE),
+		.size = ROUND_UP(size, CONFIG_MM_DRV_PAGE_SIZE),
 		.attr = K_MEM_PARTITION_P_RO_U_RO | XTENSA_MMU_CACHED_WB,
 	};
 
@@ -230,7 +230,7 @@ const void *fast_get(struct mod_alloc_ctx *alloc, const void *dram_ptr, size_t s
 
 	key = fast_get_lock();
 	if (fast_get_is_large(size)) {
-		alloc_size = ALIGN_UP(size, PAGE_SZ);
+		alloc_size = ROUND_UP(size, PAGE_SZ);
 		alloc_align = PAGE_SZ;
 		alloc_flags |= SOF_MEM_FLAG_LARGE_BUFFER;
 	} else {
@@ -291,7 +291,7 @@ const void *fast_get(struct mod_alloc_ctx *alloc, const void *dram_ptr, size_t s
 		 */
 		if (current_is_userspace && size > FAST_GET_MAX_COPY_SIZE) {
 			if (!fast_get_partition_covers(mdom, ret,
-						       ALIGN_UP(size, CONFIG_MM_DRV_PAGE_SIZE))) {
+						       ROUND_UP(size, CONFIG_MM_DRV_PAGE_SIZE))) {
 				LOG_DBG("grant access to domain %p", mdom);
 
 				int err = fast_get_access_grant(mdom, ret, size);
@@ -307,7 +307,7 @@ const void *fast_get(struct mod_alloc_ctx *alloc, const void *dram_ptr, size_t s
 				 */
 				sys_cache_data_invd_range(ret, size);
 			} else if (fast_get_partition_exists(mdom, ret,
-							     ALIGN_UP(size, CONFIG_MM_DRV_PAGE_SIZE))) {
+							     ROUND_UP(size, CONFIG_MM_DRV_PAGE_SIZE))) {
 				LOG_WRN("Repeated access request by thread");
 			}
 		}
@@ -340,7 +340,7 @@ const void *fast_get(struct mod_alloc_ctx *alloc, const void *dram_ptr, size_t s
 	 * mapped to the thread's domain as a whole.
 	 */
 	if (size > FAST_GET_MAX_COPY_SIZE && current_is_userspace &&
-	    !fast_get_partition_covers(mdom, ret, ALIGN_UP(size, CONFIG_MM_DRV_PAGE_SIZE))) {
+	    !fast_get_partition_covers(mdom, ret, ROUND_UP(size, CONFIG_MM_DRV_PAGE_SIZE))) {
 		int err = fast_get_access_grant(mdom, ret, size);
 
 		if (err < 0) {
@@ -452,10 +452,10 @@ void fast_put(struct mod_alloc_ctx *alloc, struct k_mem_domain *mdom, const void
 	 */
 	if (entry->size > FAST_GET_MAX_COPY_SIZE && mdom &&
 	    fast_get_partition_exists(mdom, (void *)sram_ptr,
-				      ALIGN_UP(entry->size, CONFIG_MM_DRV_PAGE_SIZE))) {
+				      ROUND_UP(entry->size, CONFIG_MM_DRV_PAGE_SIZE))) {
 		struct k_mem_partition part = {
 			.start = (uintptr_t)sram_ptr,
-			.size = ALIGN_UP(entry->size, CONFIG_MM_DRV_PAGE_SIZE),
+			.size = ROUND_UP(entry->size, CONFIG_MM_DRV_PAGE_SIZE),
 			.attr = K_MEM_PARTITION_P_RO_U_RO | XTENSA_MMU_CACHED_WB,
 		};
 

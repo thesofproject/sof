@@ -137,7 +137,7 @@ extern char _mtk_adsp_sram_end;
 #else
 #define SRAM_START DT_REG_ADDR(DT_NODELABEL(sram0))
 #define SRAM_SIZE  DT_REG_SIZE(DT_NODELABEL(sram0))
-#define heapmem ((uint8_t *)ALIGN_UP((uintptr_t)&_mtk_adsp_sram_end, PLATFORM_DCACHE_ALIGN))
+#define heapmem ((uint8_t *)ROUND_UP((uintptr_t)&_mtk_adsp_sram_end, PLATFORM_DCACHE_ALIGN))
 #endif /* CONFIG_SOC_MT8365 */
 
 #define SRAM_END   (SRAM_START + SRAM_SIZE)
@@ -152,7 +152,7 @@ extern char _mtk_adsp_sram_end;
 #else
 
 extern char _end[], _heap_sentry[];
-#define heapmem ((uint8_t *)ALIGN_UP((uintptr_t)_end, PLATFORM_DCACHE_ALIGN))
+#define heapmem ((uint8_t *)ROUND_UP((uintptr_t)_end, PLATFORM_DCACHE_ALIGN))
 #define HEAPMEM_SIZE ((uint8_t *)_heap_sentry - heapmem)
 
 #endif
@@ -507,7 +507,7 @@ static void *heap_alloc_aligned(struct k_heap *h, size_t min_align, size_t bytes
 	 */
 #ifdef CONFIG_SOF_ZEPHYR_HEAP_CACHED
 	min_align = MAX(PLATFORM_DCACHE_ALIGN, min_align);
-	bytes = ALIGN_UP(bytes, PLATFORM_DCACHE_ALIGN);
+	bytes = ROUND_UP(bytes, PLATFORM_DCACHE_ALIGN);
 #endif
 
 	key = k_spin_lock(&h->lock);

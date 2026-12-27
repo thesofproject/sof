@@ -18,7 +18,7 @@ static void mute_channel_c16(struct cir_buf_sink *sink, uint32_t num_channels, u
 		ptr = cir_buf_wrap(ptr, sink->buf_start, sink->buf_end);
 
 		samples_wo_wrap = cir_buf_samples_without_wrap_s16(ptr, sink->buf_end);
-		n = SOF_DIV_ROUND_UP(samples_wo_wrap, num_channels);
+		n = DIV_ROUND_UP(samples_wo_wrap, num_channels);
 		n = MIN(n, frames);
 
 		for (i = 0; i < n; i++) {
@@ -41,7 +41,7 @@ static void mute_channel_c32(struct cir_buf_sink *sink, uint32_t num_channels, u
 		ptr = cir_buf_wrap(ptr, sink->buf_start, sink->buf_end);
 
 		samples_wo_wrap = cir_buf_samples_without_wrap_s32(ptr, sink->buf_end);
-		n = SOF_DIV_ROUND_UP(samples_wo_wrap, num_channels);
+		n = DIV_ROUND_UP(samples_wo_wrap, num_channels);
 		n = MIN(n, frames);
 
 		for (i = 0; i < n; i++) {
@@ -88,10 +88,10 @@ static int remap_c16(const struct cir_buf_source *source, uint32_t src_channels,
 			dst = cir_buf_wrap(dst, sink->buf_start, sink->buf_end);
 
 			samples_wo_wrap = cir_buf_samples_without_wrap_s16(src, source->buf_end);
-			n = SOF_DIV_ROUND_UP(samples_wo_wrap, src_channels);
+			n = DIV_ROUND_UP(samples_wo_wrap, src_channels);
 
 			samples_wo_wrap = cir_buf_samples_without_wrap_s16(dst, sink->buf_end);
-			n = MIN(n, SOF_DIV_ROUND_UP(samples_wo_wrap, sink_channels));
+			n = MIN(n, DIV_ROUND_UP(samples_wo_wrap, sink_channels));
 
 			n = MIN(n, frames_left);
 
@@ -146,10 +146,10 @@ static inline int remap_c32_left_shift(const struct cir_buf_source *source,
 			dst = cir_buf_wrap(dst, sink->buf_start, sink->buf_end);
 
 			samples_wo_wrap = cir_buf_samples_without_wrap_s32(src, source->buf_end);
-			n = SOF_DIV_ROUND_UP(samples_wo_wrap, num_src_channels);
+			n = DIV_ROUND_UP(samples_wo_wrap, num_src_channels);
 
 			samples_wo_wrap = cir_buf_samples_without_wrap_s32(dst, sink->buf_end);
-			n = MIN(n, SOF_DIV_ROUND_UP(samples_wo_wrap, num_sink_channels));
+			n = MIN(n, DIV_ROUND_UP(samples_wo_wrap, num_sink_channels));
 
 			n = MIN(n, frames_left);
 
@@ -204,10 +204,10 @@ static inline int remap_c32_right_shift(const struct cir_buf_source *source,
 			dst = cir_buf_wrap(dst, sink->buf_start, sink->buf_end);
 
 			samples_wo_wrap = cir_buf_samples_without_wrap_s32(src, source->buf_end);
-			n = SOF_DIV_ROUND_UP(samples_wo_wrap, num_src_channels);
+			n = DIV_ROUND_UP(samples_wo_wrap, num_src_channels);
 
 			samples_wo_wrap = cir_buf_samples_without_wrap_s32(dst, sink->buf_end);
-			n = MIN(n, SOF_DIV_ROUND_UP(samples_wo_wrap, num_sink_channels));
+			n = MIN(n, DIV_ROUND_UP(samples_wo_wrap, num_sink_channels));
 
 			n = MIN(n, frames_left);
 
@@ -262,10 +262,10 @@ static inline int remap_c16_to_c32(const struct cir_buf_source *source,
 			dst = cir_buf_wrap(dst, sink->buf_start, sink->buf_end);
 
 			samples_wo_wrap = cir_buf_samples_without_wrap_s16(src, source->buf_end);
-			n = SOF_DIV_ROUND_UP(samples_wo_wrap, num_src_channels);
+			n = DIV_ROUND_UP(samples_wo_wrap, num_src_channels);
 
 			samples_wo_wrap = cir_buf_samples_without_wrap_s32(dst, sink->buf_end);
-			n = MIN(n, SOF_DIV_ROUND_UP(samples_wo_wrap, num_sink_channels));
+			n = MIN(n, DIV_ROUND_UP(samples_wo_wrap, num_sink_channels));
 
 			n = MIN(n, frames_left);
 
@@ -320,10 +320,10 @@ static inline int remap_c32_to_c16(const struct cir_buf_source *source,
 			dst = cir_buf_wrap(dst, sink->buf_start, sink->buf_end);
 
 			samples_wo_wrap = cir_buf_samples_without_wrap_s32(src, source->buf_end);
-			n = SOF_DIV_ROUND_UP(samples_wo_wrap, num_src_channels);
+			n = DIV_ROUND_UP(samples_wo_wrap, num_src_channels);
 
 			samples_wo_wrap = cir_buf_samples_without_wrap_s16(dst, sink->buf_end);
-			n = MIN(n, SOF_DIV_ROUND_UP(samples_wo_wrap, num_sink_channels));
+			n = MIN(n, DIV_ROUND_UP(samples_wo_wrap, num_sink_channels));
 
 			n = MIN(n, frames_left);
 

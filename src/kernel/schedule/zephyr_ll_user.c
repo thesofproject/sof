@@ -186,7 +186,7 @@ void *zephyr_ll_karea_alloc(enum zephyr_ll_karea area, uint32_t flags, size_t by
 	/* never share a cache line between objects with different aliases */
 	alignment = MAX(alignment, PLATFORM_DCACHE_ALIGN);
 	/* area bases are page aligned, so offsets keep alignments up to a page */
-	if (!is_power_of_2(alignment) || alignment > CONFIG_MM_DRV_PAGE_SIZE ||
+	if (!IS_POWER_OF_TWO(alignment) || alignment > CONFIG_MM_DRV_PAGE_SIZE ||
 	    bytes > ka->size)
 		return NULL;
 	bytes = ROUND_UP(bytes, PLATFORM_DCACHE_ALIGN);

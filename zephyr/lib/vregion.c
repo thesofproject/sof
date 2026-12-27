@@ -285,7 +285,7 @@ __cold struct vregion *vregion_create(size_t memsize)
 	 * k_heap is created lazily from the remaining space when
 	 * initialization phase is ready.
 	 */
-	total_size = ALIGN_UP(memsize, CONFIG_MM_DRV_PAGE_SIZE);
+	total_size = ROUND_UP(memsize, CONFIG_MM_DRV_PAGE_SIZE);
 
 	/*
 	 * allocate vregion metadata separately to keep it inaccessible to the
@@ -537,7 +537,7 @@ static void interim_heap_init(struct vregion *vr)
 	}
 
 	/* interim heap starts right after current lifetime pointer, page-aligned */
-	interim_base = UINT_TO_POINTER(ALIGN_UP(POINTER_TO_UINT(vr->lifetime.ptr),
+	interim_base = UINT_TO_POINTER(ROUND_UP(POINTER_TO_UINT(vr->lifetime.ptr),
 						CONFIG_DCACHE_LINE_SIZE));
 	interim_size = (vr->base + vr->size) - interim_base;
 	/*
@@ -719,13 +719,13 @@ static void *lifetime_alloc(struct vlinear_heap *heap, size_t size, size_t align
 	size_t heap_obj_size;
 
 	/* align heap pointer to alignment requested */
-	aligned_ptr = UINT_TO_POINTER(ALIGN_UP(POINTER_TO_UINT(heap->ptr), align));
+	aligned_ptr = UINT_TO_POINTER(ROUND_UP(POINTER_TO_UINT(heap->ptr), align));
 
 	/* also align up size to D$ bytes if asked - allocation head and tail aligned */
 	if (align == CONFIG_DCACHE_LINE_SIZE) {
 		if (size > SIZE_MAX - CONFIG_DCACHE_LINE_SIZE)
 			return NULL;
-		size = ALIGN_UP(size, CONFIG_DCACHE_LINE_SIZE);
+		size = ROUND_UP(size, CONFIG_DCACHE_LINE_SIZE);
 	}
 
 	/* calculate new heap object size for object and alignment */
@@ -930,7 +930,7 @@ static void *vregion_alloc_coherent_mode(struct vregion *vr, size_t size, size_t
 		alignment = CONFIG_DCACHE_LINE_SIZE;
 	if (size > SIZE_MAX - CONFIG_DCACHE_LINE_SIZE)
 		return NULL;
-	size = ALIGN_UP(size, CONFIG_DCACHE_LINE_SIZE);
+	size = ROUND_UP(size, CONFIG_DCACHE_LINE_SIZE);
 
 	void *p = vregion_alloc_mode(vr, size, alignment, lifetime_only);
 

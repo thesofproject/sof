@@ -122,7 +122,7 @@ static uint32_t host_get_copy_bytes_one_shot(struct host_data *hd)
 	/* copy_bytes should be aligned to minimum possible chunk of
 	 * data to be copied by dma.
 	 */
-	return ALIGN_DOWN(copy_bytes, hd->dma_copy_align);
+	return ROUND_DOWN(copy_bytes, hd->dma_copy_align);
 }
 
 /**
@@ -184,7 +184,7 @@ static uint32_t host_get_copy_bytes_one_shot(struct host_data *hd)
 	/* copy_bytes should be aligned to minimum possible chunk of
 	 * data to be copied by dma.
 	 */
-	copy_bytes = ALIGN_DOWN(copy_bytes, hd->dma_copy_align);
+	copy_bytes = ROUND_DOWN(copy_bytes, hd->dma_copy_align);
 
 	split_value = host_dma_get_split(hd, copy_bytes);
 	if (split_value)
@@ -264,9 +264,13 @@ void host_common_update(struct host_data *hd, struct comp_dev *dev, uint32_t byt
 		    hd->total_data_processed < hd->drain_bytes) {
 			uint64_t remaining = hd->drain_bytes - hd->total_data_processed;
 
-			remaining = ALIGN_UP(remaining, (uint64_t)hd->config.src_width);
-			if (remaining < (uint64_t)copy_bytes)
-				copy_bytes = (uint32_t)remaining;
+			if (remaining < (uint64_t)copy_bytes) {
+				uint32_t rem_aligned = ROUND_UP((uint32_t)remaining,
+								hd->config.src_width);
+
+				if (rem_aligned < copy_bytes)
+					copy_bytes = rem_aligned;
+			}
 		}
 
 		source = hd->dma_buffer;
@@ -523,12 +527,15 @@ static uint32_t host_get_copy_bytes_normal(struct host_data *hd, struct comp_dev
 	if (dev->direction == SOF_IPC_STREAM_PLAYBACK && dev->expect_eos && hd->drain_bytes) {
 		if (hd->total_data_processed < hd->drain_bytes) {
 			uint64_t remaining = hd->drain_bytes - hd->total_data_processed;
-			uint64_t align = MAX((uint64_t)dma_sample_bytes,
-					     (uint64_t)hd->dma_copy_align);
 
-			remaining = ALIGN_UP(remaining, align);
-			if (remaining < (uint64_t)dma_copy_bytes)
-				dma_copy_bytes = (uint32_t)remaining;
+			if (remaining < (uint64_t)dma_copy_bytes) {
+				uint32_t align = MAX((uint32_t)dma_sample_bytes,
+						     hd->dma_copy_align);
+				uint32_t rem_aligned = ROUND_UP((uint32_t)remaining, align);
+
+				if (rem_aligned < dma_copy_bytes)
+					dma_copy_bytes = rem_aligned;
+			}
 		}
 	}
 
@@ -575,7 +582,7 @@ static uint32_t host_get_copy_bytes_normal(struct host_data *hd, struct comp_dev
 	 * copier sinks or additional mixin sources or sinks, causing them to start processing
 	 * from the wrong channel.
 	 */
-	return ALIGN_DOWN(dma_copy_bytes, hd->dma_copy_align);
+	return ROUND_DOWN(dma_copy_bytes, hd->dma_copy_align);
 }
 
 #if CONFIG_HOST_DMA_STREAM_SYNCHRONIZATION
@@ -1195,7 +1202,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 
 	/* minimal copied data shouldn't be less than alignment */
 	if (params->frame_fmt != SOF_IPC_FRAME_S24_3LE)
-		hd->period_bytes = ALIGN_UP(period_bytes, hd->dma_copy_align);
+		hd->period_bytes = ROUND_UP(period_bytes, hd->dma_copy_align);
 	else
 		hd->period_bytes = period_bytes;
 

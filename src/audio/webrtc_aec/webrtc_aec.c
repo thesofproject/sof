@@ -585,7 +585,7 @@ static void *webrtc_aec_take(uint8_t *base, size_t *off, size_t size)
 {
 	void *p = base ? base + *off : NULL;
 
-	*off += ALIGN_UP(size, WEBRTC_AEC_BUF_ALIGN);
+	*off += ROUND_UP(size, WEBRTC_AEC_BUF_ALIGN);
 	return p;
 }
 

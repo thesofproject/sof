@@ -65,7 +65,7 @@ static void ds_exception_drain(bool flush)
 
 	cs->buf.msg.hdr.id = DEBUG_STREAM_RECORD_ID_TEXT_MSG;
 	cs->buf.msg.hdr.size_words =
-		SOF_DIV_ROUND_UP(sizeof(cs->buf.msg) + cs->pos,
+		DIV_ROUND_UP(sizeof(cs->buf.msg) + cs->pos,
 				 sizeof(cs->buf.msg.hdr.data[0]));
 
 	/* Make sure the possible up to 3 extra bytes at end of msg are '\0' */

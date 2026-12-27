@@ -212,7 +212,7 @@ static void *webrtc_arena_get(size_t size)
 		return NULL;
 
 	arena = &mem->arena;
-	start = ALIGN_UP(arena->used, WEBRTC_AEC_ARENA_ALIGN);
+	start = ROUND_UP(arena->used, WEBRTC_AEC_ARENA_ALIGN);
 	if (start > arena->size || size > arena->size - start) {
 		arena->overflow += size;
 		return NULL;

@@ -1008,7 +1008,7 @@ __cold int ipc4_set_vendor_config_module_instance(struct comp_dev *dev,
 			}
 			/* Move pointer to the end of this tlv (aligned) */
 			tlv = (struct sof_tlv *)((const uint8_t *)tlv +
-				sizeof(struct sof_tlv) + ALIGN_UP(tlv->length, 4));
+				sizeof(struct sof_tlv) + ROUND_UP(tlv->length, 4));
 		}
 		return IPC4_SUCCESS;
 	}

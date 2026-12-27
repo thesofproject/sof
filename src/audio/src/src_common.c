@@ -540,7 +540,7 @@ int src_params_general(struct processing_module *mod,
 
 		return  -EINVAL;
 	}
-	delay_lines_size = ALIGN_UP(sizeof(int32_t) * cd->param.total, 8);
+	delay_lines_size = ROUND_UP(sizeof(int32_t) * cd->param.total, 8);
 
 	if (!cd->delay_lines || old_total != cd->param.total) {
 		/* free any existing delay lines */
@@ -557,7 +557,7 @@ int src_params_general(struct processing_module *mod,
 
 	/* Clear all delay lines here */
 	memset(cd->delay_lines, 0, delay_lines_size);
-	buffer_start = cd->delay_lines + ALIGN_UP(cd->param.sbuf_length, 2);
+	buffer_start = cd->delay_lines + ROUND_UP(cd->param.sbuf_length, 2);
 
 	/* Initialize SRC for actual sample rate */
 	n = src_polyphase_init(&cd->src, &cd->param, buffer_start);

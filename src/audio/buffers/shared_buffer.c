@@ -73,7 +73,7 @@ __cold struct shared_buffer_pool *shared_buffer_pool_create(struct mod_alloc_ctx
 	if (!slot_size)
 		return NULL;
 
-	stride = ALIGN_UP(slot_size, align);
+	stride = ROUND_UP(slot_size, align);
 
 	pool = shared_alloc(alloc, sizeof(*pool), 0);
 	if (!pool)
@@ -111,7 +111,7 @@ __cold int shared_buffer_pool_resize(struct shared_buffer_pool *pool, size_t new
 	if (new_slot_size <= pool->slot_size)
 		return 0;
 
-	new_stride = ALIGN_UP(new_slot_size, align);
+	new_stride = ROUND_UP(new_slot_size, align);
 	new_base = shared_alloc(pool->alloc, new_stride * SHARED_BUFFER_NUM_SLOTS, align);
 	if (!new_base)
 		return -ENOMEM;

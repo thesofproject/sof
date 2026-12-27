@@ -30,10 +30,10 @@ static int objpool_add(struct objpool_head *head, unsigned int n, size_t size, u
 	if (n > OBJPOOL_BITS)
 		return -ENOMEM;
 
-	if (!is_power_of_2(n))
+	if (!IS_POWER_OF_TWO(n))
 		return -EINVAL;
 
-	size_t aligned_size = n * ALIGN_UP(size, sizeof(int));
+	size_t aligned_size = n * ROUND_UP(size, sizeof(int));
 
 	if (!head->heap)
 		head->heap = sof_sys_heap_get();
@@ -64,7 +64,7 @@ static int objpool_add(struct objpool_head *head, unsigned int n, size_t size, u
 
 void *objpool_alloc(struct objpool_head *head, size_t size, uint32_t flags)
 {
-	size_t aligned_size = ALIGN_UP(size, sizeof(int));
+	size_t aligned_size = ROUND_UP(size, sizeof(int));
 	struct list_item *list;
 	struct objpool *pobjpool;
 
@@ -133,7 +133,7 @@ int objpool_free(struct objpool_head *head, void *data)
 	list_for_item(list, &head->list) {
 		pobjpool = container_of(list, struct objpool, list);
 
-		size_t aligned_size = ALIGN_UP(pobjpool->size, sizeof(int));
+		size_t aligned_size = ROUND_UP(pobjpool->size, sizeof(int));
 
 		if ((uint8_t *)data >= pobjpool->data &&
 		    (uint8_t *)data < pobjpool->data + aligned_size * pobjpool->n) {
@@ -172,7 +172,7 @@ int objpool_iterate(struct objpool_head *head, objpool_iterate_cb cb, void *arg)
 
 	list_for_item(list, &head->list) {
 		struct objpool *pobjpool = container_of(list, struct objpool, list);
-		size_t aligned_size = ALIGN_UP(pobjpool->size, sizeof(int));
+		size_t aligned_size = ROUND_UP(pobjpool->size, sizeof(int));
 		unsigned int bit;
 
 		for (uint32_t mask = pobjpool->mask; mask; mask &= ~BIT(bit)) {

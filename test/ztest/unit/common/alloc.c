@@ -37,7 +37,7 @@ void *__wrap_sof_heap_alloc(struct k_heap *heap, uint32_t flags, size_t bytes, s
 	(void)heap;
 
 	if (alignment)
-		ret = aligned_alloc(alignment, ALIGN_UP(bytes, alignment));
+		ret = aligned_alloc(alignment, ROUND_UP(bytes, alignment));
 	else
 		ret = malloc(bytes);
 

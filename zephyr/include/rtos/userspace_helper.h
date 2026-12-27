@@ -20,7 +20,7 @@
 #include <zephyr/cache.h>
 #include <zephyr/app_memory/app_memdomain.h>
 
-#define USER_MOD_HEAP_SIZE	ALIGN_UP(CONFIG_SOF_ZEPHYR_USERSPACE_MODULE_HEAP_SIZE, \
+#define USER_MOD_HEAP_SIZE	ROUND_UP(CONFIG_SOF_ZEPHYR_USERSPACE_MODULE_HEAP_SIZE, \
 					 CONFIG_MM_DRV_PAGE_SIZE)
 
 struct processing_module;

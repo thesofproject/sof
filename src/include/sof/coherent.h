@@ -231,7 +231,7 @@ static inline void *__coherent_init(size_t offset, const size_t size)
 	 * allocation
 	 */
 	void *object = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
-			       ALIGN_UP(size, PLATFORM_DCACHE_ALIGN));
+			       ROUND_UP(size, PLATFORM_DCACHE_ALIGN));
 	struct coherent *c;
 
 	if (!object)
@@ -373,7 +373,7 @@ static inline void *__coherent_init_thread(size_t offset, const size_t size)
 {
 	/* As above - prevent cache line sharing */
 	void *object = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
-			       ALIGN_UP(size, PLATFORM_DCACHE_ALIGN));
+			       ROUND_UP(size, PLATFORM_DCACHE_ALIGN));
 	struct coherent *c;
 
 	if (!object)
@@ -482,7 +482,7 @@ static inline void *__coherent_init(size_t offset, const size_t size)
 {
 	/* As in CONFIG_INCOHERENT case - prevent cache line sharing */
 	void *object = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
-			       ALIGN_UP(size, PLATFORM_DCACHE_ALIGN));
+			       ROUND_UP(size, PLATFORM_DCACHE_ALIGN));
 	struct coherent *c;
 
 	if (!object)
@@ -534,7 +534,7 @@ static inline void *__coherent_init_thread(size_t offset, const size_t size)
 {
 	/* As above - prevent cache line sharing */
 	void *object = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
-			       ALIGN_UP(size, PLATFORM_DCACHE_ALIGN));
+			       ROUND_UP(size, PLATFORM_DCACHE_ALIGN));
 	struct coherent *c;
 
 	if (!object)

@@ -826,7 +826,7 @@ static uint32_t get_one_ms_in_bytes(const struct ipc4_audio_format fmt)
 {
 	/* TODO Reference Firmware also has systick multiplier and divider in this equation */
 	return get_sample_group_size_in_bytes(fmt) *
-			SOF_DIV_ROUND_UP(fmt.sampling_frequency, 1000);
+			DIV_ROUND_UP(fmt.sampling_frequency, 1000);
 }
 #endif
 

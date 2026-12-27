@@ -123,7 +123,7 @@ int user_access_to_mailbox(struct k_mem_domain *domain, k_tid_t thread_id)
 	/* Uncached HOSTBOX partition */
 	hostbox_partition.start =
 		(uintptr_t)sys_cache_uncached_ptr_get((void __sparse_cache *)MAILBOX_HOSTBOX_BASE);
-	hostbox_partition.size = ALIGN_UP(MAILBOX_HOSTBOX_SIZE,
+	hostbox_partition.size = ROUND_UP(MAILBOX_HOSTBOX_SIZE,
 					  CONFIG_MMU_PAGE_SIZE);
 	hostbox_partition.attr = K_MEM_PARTITION_P_RO_U_RO;
 
@@ -137,7 +137,7 @@ int user_access_to_mailbox(struct k_mem_domain *domain, k_tid_t thread_id)
 	 */
 	hostbox_partition.start =
 		(uintptr_t)sys_cache_cached_ptr_get((void *)MAILBOX_HOSTBOX_BASE);
-	hostbox_partition.size = ALIGN_UP(MAILBOX_HOSTBOX_SIZE,
+	hostbox_partition.size = ROUND_UP(MAILBOX_HOSTBOX_SIZE,
 					  CONFIG_MMU_PAGE_SIZE);
 	hostbox_partition.attr = K_MEM_PARTITION_P_RW_U_RW;
 

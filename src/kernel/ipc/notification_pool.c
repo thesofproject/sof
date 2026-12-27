@@ -25,7 +25,7 @@ SOF_DEFINE_REG_UUID(notification_pool);
 
 struct ipc_notif_pool_item {
 	struct ipc_msg msg;
-	uint32_t payload[SOF_DIV_ROUND_UP(NOTIFICATION_POOL_MAX_PAYLOAD_SIZE, sizeof(uint32_t))];
+	uint32_t payload[DIV_ROUND_UP(NOTIFICATION_POOL_MAX_PAYLOAD_SIZE, sizeof(uint32_t))];
 };
 
 static struct list_item pool_free_list = LIST_INIT(pool_free_list);

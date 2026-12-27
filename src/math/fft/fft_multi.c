@@ -46,7 +46,7 @@ struct fft_multi_plan *mod_fft_multi_plan_new(struct processing_module *mod, voi
 	if (!plan)
 		return NULL;
 
-	if (is_power_of_2(size)) {
+	if (IS_POWER_OF_TWO(size)) {
 		plan->num_ffts = 1;
 	} else if (size_div3 * 3 == size) {
 		plan->num_ffts = 3;

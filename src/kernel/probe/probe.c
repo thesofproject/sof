@@ -415,7 +415,7 @@ static enum task_state probe_task(void *data)
 		return SOF_TASK_STATE_COMPLETED;
 	}
 
-	avail = ALIGN_DOWN(_probe->ext_dma.dmapb.avail, copy_align);
+	avail = ROUND_DOWN(_probe->ext_dma.dmapb.avail, copy_align);
 	if (avail + _probe->ext_dma.dmapb.r_ptr >= _probe->ext_dma.dmapb.end_addr)
 		avail = _probe->ext_dma.dmapb.end_addr - _probe->ext_dma.dmapb.r_ptr;
 
@@ -1187,7 +1187,7 @@ static void probe_cb_produce(struct sof_sink *sink, void *arg,
 			copy_bytes += dma->dmapb.size;
 
 		/* align down to request at least 32 */
-		copy_bytes = ALIGN_DOWN(copy_bytes, 32);
+		copy_bytes = ROUND_DOWN(copy_bytes, 32);
 
 		/* check if copy_bytes is still valid for dma copy */
 		if (copy_bytes > 0) {

@@ -92,7 +92,7 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 	}
 
 	/* max_frames needs to be even for buffer size allocation for Xtensa HiFi SIMD. */
-	max_frames = ALIGN_UP(max_frames, 2);
+	max_frames = ROUND_UP(max_frames, 2);
 	cd->max_frames = max_frames;
 	state->sample_rate = sample_rate;
 
