@@ -14,6 +14,7 @@
 #include <sof/audio/data_blob.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/mailbox.h>
+#include <zephyr/sys/__assert.h>
 
 LOG_MODULE_REGISTER(data_blob, CONFIG_SOF_LOG_LEVEL);
 
@@ -40,7 +41,7 @@ struct comp_data_blob_handler {
 
 static void comp_free_data_blob(struct comp_data_blob_handler *blob_handler)
 {
-	assert(blob_handler);
+	__ASSERT_NO_MSG(blob_handler);
 
 	/* data_new may hold a partially received blob even when no blob has
 	 * been committed to data yet, so the two must be released independently.
@@ -59,7 +60,7 @@ void comp_data_blob_set_validator(struct comp_data_blob_handler *blob_handler,
 				  int (*validator)(struct comp_dev *dev, void *new_data,
 						   uint32_t new_data_size))
 {
-	assert(blob_handler);
+	__ASSERT_NO_MSG(blob_handler);
 
 	blob_handler->validator = validator;
 }
@@ -68,7 +69,7 @@ EXPORT_SYMBOL(comp_data_blob_set_validator);
 void *comp_get_data_blob(struct comp_data_blob_handler *blob_handler,
 			 size_t *size, uint32_t *crc)
 {
-	assert(blob_handler);
+	__ASSERT_NO_MSG(blob_handler);
 
 	LOG_DBG_COMP(blob_handler->dev, "comp_get_data_blob()");
 
@@ -113,7 +114,7 @@ EXPORT_SYMBOL(comp_get_data_blob);
 bool comp_is_new_data_blob_available(struct comp_data_blob_handler
 					*blob_handler)
 {
-	assert(blob_handler);
+	__ASSERT_NO_MSG(blob_handler);
 
 	LOG_DBG_COMP(blob_handler->dev, "entry");
 
@@ -142,7 +143,7 @@ __cold int comp_init_data_blob(struct comp_data_blob_handler *blob_handler,
 
 	assert_can_be_cold();
 
-	assert(blob_handler);
+	__ASSERT_NO_MSG(blob_handler);
 
 	comp_free_data_blob(blob_handler);
 
@@ -161,7 +162,7 @@ __cold int comp_init_data_blob(struct comp_data_blob_handler *blob_handler,
 	 */
 	if (init_data) {
 		ret = memcpy_s(blob_handler->data, size, init_data, size);
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 	} else {
 		bzero(blob_handler->data, size);
 	}
@@ -335,7 +336,7 @@ __cold int ipc4_comp_data_blob_set(struct comp_data_blob_handler *blob_handler,
 
 	assert_can_be_cold();
 
-	assert(blob_handler);
+	__ASSERT_NO_MSG(blob_handler);
 
 	LOG_DBG_COMP(blob_handler->dev,
 		 "data_offset = %d",
@@ -477,7 +478,7 @@ __cold int comp_data_blob_set_cmd(struct comp_data_blob_handler *blob_handler,
 
 	assert_can_be_cold();
 
-	assert(blob_handler);
+	__ASSERT_NO_MSG(blob_handler);
 
 	LOG_DBG_COMP(blob_handler->dev, "msg_index = %d, num_elems = %d, remaining = %d ",
 		 cdata->msg_index, cdata->num_elems,
@@ -622,7 +623,7 @@ __cold int comp_data_blob_get_cmd(struct comp_data_blob_handler *blob_handler,
 
 	assert_can_be_cold();
 
-	assert(blob_handler);
+	__ASSERT_NO_MSG(blob_handler);
 
 	if (cdata->cmd != SOF_CTRL_CMD_BINARY) {
 		LOG_ERR_COMP(blob_handler->dev, "comp_data_blob_set_cmd(), illegal control command");
@@ -667,7 +668,7 @@ __cold int comp_data_blob_get_cmd(struct comp_data_blob_handler *blob_handler,
 		ret = memcpy_s(cdata->data->data, size,
 			       (char *)blob_handler->data + blob_handler->data_pos,
 			       cdata->num_elems);
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 
 		cdata->data->abi = SOF_ABI_VERSION;
 		cdata->data->size = blob_handler->data_size;

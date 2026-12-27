@@ -19,7 +19,6 @@
 #include <sof/audio/pipeline.h>
 #include <sof/math/numbers.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <sof/list.h>

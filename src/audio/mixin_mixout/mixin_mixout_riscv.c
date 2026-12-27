@@ -6,6 +6,7 @@
 
 #include <sof/common.h>
 #include <rtos/string.h>
+#include <zephyr/sys/__assert.h>
 
 #include "mixin_mixout.h"
 
@@ -81,7 +82,7 @@ static void mix_s16(struct cir_buf_ptr *sink, int32_t start_sample, int32_t mixe
 	const int16_t *src = source->ptr;
 
 	(void)gain;
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = mixed_samples - start_sample;
 	samples_to_mix = MIN(samples_to_mix, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
@@ -140,7 +141,7 @@ static void mix_s16_gain(struct cir_buf_ptr *sink, int32_t start_sample, int32_t
 	int16_t *dst = (int16_t *)sink->ptr + start_sample;
 	const int16_t *src = source->ptr;
 
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = mixed_samples - start_sample;
 	samples_to_mix = MIN(samples_to_mix, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
@@ -239,7 +240,7 @@ static void mix_s24(struct cir_buf_ptr *sink, int32_t start_sample, int32_t mixe
 	const int32_t *src = source->ptr;
 
 	(void)gain;
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = mixed_samples - start_sample;
 	samples_to_mix = MIN(samples_to_mix, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
@@ -303,7 +304,7 @@ static void mix_s24_gain(struct cir_buf_ptr *sink, int32_t start_sample, int32_t
 	int32_t *dst = (int32_t *)sink->ptr + start_sample;
 	const int32_t *src = source->ptr;
 
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = mixed_samples - start_sample;
 	samples_to_mix = MIN(samples_to_mix, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
@@ -406,7 +407,7 @@ static void mix_s32(struct cir_buf_ptr *sink, int32_t start_sample, int32_t mixe
 	const int32_t *src = source->ptr;
 
 	(void)gain;
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = mixed_samples - start_sample;
 	samples_to_mix = MIN(samples_to_mix, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
@@ -465,7 +466,7 @@ static void mix_s32_gain(struct cir_buf_ptr *sink, int32_t start_sample, int32_t
 	int32_t *dst = (int32_t *)sink->ptr + start_sample;
 	const int32_t *src = source->ptr;
 
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = mixed_samples - start_sample;
 	samples_to_mix = MIN(samples_to_mix, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
@@ -551,7 +552,7 @@ static void mix_float(struct cir_buf_ptr *sink, int32_t start_sample, int32_t mi
 	const float *src = (const float *)source->ptr;
 
 	(void)gain;
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = mixed_samples - start_sample;
 	samples_to_mix = MIN(samples_to_mix, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
@@ -601,7 +602,7 @@ static void mix_float_gain(struct cir_buf_ptr *sink, int32_t start_sample, int32
 	const float *src = (const float *)source->ptr;
 	const float gain_f = (float)gain * (1.0f / (float)IPC4_MIXIN_UNITY_GAIN);
 
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = mixed_samples - start_sample;
 	samples_to_mix = MIN(samples_to_mix, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;

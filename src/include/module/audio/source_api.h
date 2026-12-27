@@ -19,6 +19,7 @@
 #include <stddef.h>
 
 #include <sof/math/numbers.h>
+#include <zephyr/sys/util.h>
 
 #include "audio_stream.h"
 #include "format.h"

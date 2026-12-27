@@ -23,6 +23,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <ipc4/base_fw.h>
+#include <zephyr/sys/__assert.h>
+#include <zephyr/kernel.h>
 
 /** \addtogroup scheduling_api
  *  @{
@@ -298,7 +300,7 @@ static inline int schedule_task_running(struct task *task)
 {
 	struct schedule_data *sch;
 
-	assert(task);
+	__ASSERT_NO_MSG(task);
 	sch = task->sch;
 
 	if (!sch->ops->schedule_task_running)
@@ -397,7 +399,7 @@ static inline int reschedule_task(struct task *task, uint64_t start)
 {
 	struct schedule_data *sch;
 
-	assert(task);
+	__ASSERT_NO_MSG(task);
 	sch = task->sch;
 
 	/* optional operation */

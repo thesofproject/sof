@@ -18,7 +18,6 @@
 #include <sof/audio/sink_source_utils.h>
 #include <sof/lib/fast-get.h>
 #include <sof/lib/cold.h>
-#include <rtos/panic.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>

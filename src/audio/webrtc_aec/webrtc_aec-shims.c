@@ -16,7 +16,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/common.h>
 #include <rtos/alloc.h>
-#include <rtos/panic.h>
+#include <zephyr/kernel.h>
 #include "webrtc_aec.h"
 #if !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
 #include <rtos/userspace_helper.h>

@@ -14,7 +14,6 @@
 #include <sof/audio/source_api.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>

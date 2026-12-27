@@ -6,7 +6,6 @@
 //              SaiSurya, Ch <saisurya.chakkaveeravenkatanaga@amd.com>
 //              Sivasubramanian <sravisar@amd.com>
 
-#include <rtos/panic.h>
 #include <rtos/interrupt.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/msg.h>

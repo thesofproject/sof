@@ -7,7 +7,6 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/format.h>
 #include <sof/audio/pipeline.h>
-#include <rtos/panic.h>
 #include <sof/ipc/msg.h>
 #include <rtos/cache.h>
 #include <rtos/init.h>

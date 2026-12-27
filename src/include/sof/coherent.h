@@ -22,6 +22,8 @@
 #include <sof/list.h>
 #include <rtos/cache.h>
 #include <sof/lib/cpu.h>
+#include <zephyr/sys/__assert.h>
+#include <zephyr/kernel.h>
 
 /** \addtogroup memory_api
  *  @{
@@ -96,8 +98,8 @@ STATIC_ASSERT(sizeof(struct coherent) <= DCACHE_LINE_SIZE,  DCACHE_LINE_SIZE_too
 
 /* debug address aliases */
 #ifdef COHERENT_CHECK_ALIAS
-#define ADDR_IS_INCOHERENT(_c) assert(!is_uncached(_c))
-#define ADDR_IS_COHERENT(_c) assert(is_uncached(_c))
+#define ADDR_IS_INCOHERENT(_c) __ASSERT_NO_MSG(!is_uncached(_c))
+#define ADDR_IS_COHERENT(_c) __ASSERT_NO_MSG(is_uncached(_c))
 #else
 #define ADDR_IS_INCOHERENT(_c)
 #define ADDR_IS_COHERENT(_c)
@@ -109,10 +111,10 @@ STATIC_ASSERT(sizeof(struct coherent) <= DCACHE_LINE_SIZE,  DCACHE_LINE_SIZE_too
 #define CORE_CHECK_STRUCT_FIELD uint32_t __core; bool __is_shared
 #define CORE_CHECK_STRUCT_INIT(_c, is_shared) { (_c)->__core = cpu_get_id(); \
 						(_c)->__is_shared = is_shared; }
-#define CORE_CHECK_STRUCT(_c) { assert(!!(_c)->__is_shared == !!is_uncached(_c)); \
-				assert(cpu_get_id() == (_c)->__core || (_c)->__is_shared); }
+#define CORE_CHECK_STRUCT(_c) { __ASSERT_NO_MSG(!!(_c)->__is_shared == !!is_uncached(_c)); \
+				__ASSERT_NO_MSG(cpu_get_id() == (_c)->__core || (_c)->__is_shared); }
 
-#define CHECK_COHERENT_CORE(_c) assert((_c)->core == cpu_get_id())
+#define CHECK_COHERENT_CORE(_c) __ASSERT_NO_MSG((_c)->core == cpu_get_id())
 
 #else
 
@@ -131,9 +133,9 @@ STATIC_ASSERT(sizeof(struct coherent) <= DCACHE_LINE_SIZE,  DCACHE_LINE_SIZE_too
 #define CHECK_ATOMIC(_c)	__ASSERT(!(_c)->sleep_allowed, \
 				"This context has been initialized for sleeping!")
 #else
-#define CHECK_ISR()		assert(!k_is_in_isr())
-#define CHECK_SLEEP(_c)		assert((_c)->sleep_allowed)
-#define CHECK_ATOMIC(_c)	assert(!(_c)->sleep_allowed)
+#define CHECK_ISR()		__ASSERT_NO_MSG(!k_is_in_isr())
+#define CHECK_SLEEP(_c)		__ASSERT_NO_MSG((_c)->sleep_allowed)
+#define CHECK_ATOMIC(_c)	__ASSERT_NO_MSG(!(_c)->sleep_allowed)
 #endif
 
 #if CONFIG_INCOHERENT

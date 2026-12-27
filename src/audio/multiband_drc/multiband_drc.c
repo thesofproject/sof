@@ -18,7 +18,7 @@
 #include <ipc/topology.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <rtos/string.h>
 #include <sof/common.h>
 #include <sof/list.h>
@@ -76,7 +76,7 @@ static int multiband_drc_eq_init_coef_ch(struct processing_module *mod,
 	/* Coefficients of the first biquad and second biquad */
 	ret = memcpy_s(eq->coef, sizeof(struct sof_eq_iir_biquad) * SOF_EMP_DEEMP_BIQUADS,
 		       coef, sizeof(struct sof_eq_iir_biquad) * SOF_EMP_DEEMP_BIQUADS);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	/* EQ filters are two 2nd order filters, so only need 4 delay slots
 	 * delay[0..1] -> state for first biquad

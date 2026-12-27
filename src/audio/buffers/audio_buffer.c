@@ -7,7 +7,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <errno.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <rtos/alloc.h>
 #include <ipc/stream.h>
 #include <sof/audio/module_adapter/module/generic.h>
@@ -281,7 +281,7 @@ void audio_buffer_init(struct sof_audio_buffer *buffer, uint32_t buffer_type, bo
 	CORE_CHECK_STRUCT_INIT(buffer, is_shared);
 	buffer->buffer_type = buffer_type;
 	buffer->ops = audio_buffer_ops;
-	assert(audio_buffer_ops->free);
+	__ASSERT_NO_MSG(audio_buffer_ops->free);
 	buffer->audio_stream_params = audio_stream_params;
 	buffer->is_shared = is_shared;
 

@@ -16,7 +16,7 @@
 #include <sof/audio/ipc-config.h>
 #include <module/crossover/crossover_common.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/init.h>
 #include <sof/lib/uuid.h>
@@ -178,13 +178,13 @@ static int crossover_init_coef_lr4(struct processing_module *mod,
 	/* coefficients of the first biquad */
 	ret = memcpy_s(lr4->coef, sizeof(struct sof_eq_iir_biquad),
 		       coef, sizeof(struct sof_eq_iir_biquad));
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	/* coefficients of the second biquad */
 	ret = memcpy_s(lr4->coef + SOF_EQ_IIR_NBIQUAD,
 		       sizeof(struct sof_eq_iir_biquad),
 		       coef, sizeof(struct sof_eq_iir_biquad));
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	/* LR4 filters are two 2nd order filters, so only need 4 delay slots
 	 * delay[0..1] -> state for first biquad

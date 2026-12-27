@@ -22,6 +22,7 @@
 #include <rtos/idc_msg.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/schedule.h>
+#include <zephyr/sys/__assert.h>
 
 /** \addtogroup component_infra_api
  *  @{
@@ -65,7 +66,7 @@ static inline void comp_free(struct comp_dev *dev)
 {
 	const struct comp_driver *drv = dev->drv;
 
-	assert(drv->ops.free);
+	__ASSERT_NO_MSG(drv->ops.free);
 
 	/*
 	 * In DP case this will run in DP thread context, so the task can only
@@ -226,7 +227,7 @@ static inline int comp_trigger_local(struct comp_dev *dev, int cmd)
 static inline int comp_trigger(struct comp_dev *dev, int cmd)
 {
 	int ret;
-	assert(dev->drv->ops.trigger);
+	__ASSERT_NO_MSG(dev->drv->ops.trigger);
 
 	if (dev->is_shared && !cpu_is_me(dev->ipc_config.core))
 		ret = comp_trigger_remote(dev, cmd);

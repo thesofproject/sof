@@ -23,6 +23,7 @@
 
 #include "up_down_mixer_coef.h"
 #include "up_down_mixer.h"
+#include <zephyr/sys/__assert.h>
 
 LOG_MODULE_REGISTER(up_down_mixer, CONFIG_SOF_LOG_LEVEL);
 
@@ -194,7 +195,7 @@ static void udm_add(struct up_down_mixer_matrix *m, uint8_t out_slot, uint8_t in
 		return;
 	}
 
-	assert(row->num_terms < UP_DOWN_MIXER_MAX_CHANNELS);
+	__ASSERT_NO_MSG(row->num_terms < UP_DOWN_MIXER_MAX_CHANNELS);
 	row->in_slot[row->num_terms] = in_slot;
 	row->coef[row->num_terms] = coef;
 	row->num_terms++;

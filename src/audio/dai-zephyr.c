@@ -13,7 +13,8 @@
 #include <sof/debug/telemetry/telemetry.h>
 #include <module/module/base.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
@@ -543,7 +544,7 @@ dai_dma_multi_endpoint_cb(struct dai_data *dd, struct comp_dev *dev, uint32_t fr
 	if (dev->direction == SOF_IPC_STREAM_CAPTURE)
 		audio_stream_invalidate(&dd->dma_buffer->stream, bytes);
 
-	assert(dd->channel_copy);
+	__ASSERT_NO_MSG(dd->channel_copy);
 
 	/* copy all channels one by one */
 	for (i = 0; i < audio_stream_get_channels(&dd->dma_buffer->stream); i++) {
@@ -1927,8 +1928,8 @@ int dai_common_copy(struct dai_data *dd, struct comp_dev *dev, pcm_converter_fun
 		}
 	}
 
-	assert(audio_stream_get_channels(&dd->dma_buffer->stream));
-	assert(audio_stream_get_channels(&dd->local_buffer->stream));
+	__ASSERT_NO_MSG(audio_stream_get_channels(&dd->dma_buffer->stream));
+	__ASSERT_NO_MSG(audio_stream_get_channels(&dd->local_buffer->stream));
 
 	/* calculate minimum size to copy */
 	if (dev->direction == SOF_IPC_STREAM_PLAYBACK) {

@@ -11,7 +11,6 @@
 #ifndef __ACE_LIB_MAILBOX_H__
 #define __ACE_LIB_MAILBOX_H__
 
-#include <rtos/panic.h>
 #include <platform/lib/mailbox_layout.h>
 #include <rtos/cache.h>
 #include <rtos/string.h>

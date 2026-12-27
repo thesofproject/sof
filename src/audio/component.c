@@ -8,7 +8,7 @@
 #include <sof/audio/sink_source_utils.h>
 #include <sof/common.h>
 #include <sof/debug/telemetry/performance_monitor.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
@@ -46,7 +46,7 @@ static APP_SYSUSER_BSS struct comp_driver_list cd;
 #ifdef CONFIG_SOF_USERSPACE_LL
 struct comp_driver_list *comp_drivers_get(void)
 {
-	assert(!ll_sch_is_current());
+	__ASSERT_NO_MSG(!ll_sch_is_current());
 	return &cd;
 }
 #endif
@@ -711,7 +711,7 @@ int comp_copy(struct comp_dev *dev)
 {
 	int ret = 0;
 
-	assert(dev->drv->ops.copy);
+	__ASSERT_NO_MSG(dev->drv->ops.copy);
 
 	/* copy only if we are the owner of component OR this is DP component
 	 *

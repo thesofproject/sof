@@ -4,7 +4,7 @@
 //
 // Author: Daniel Baluta <daniel.baluta@nxp.com>
 
-#include <rtos/panic.h>
+#include <zephyr/kernel.h>
 #include <rtos/interrupt.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/msg.h>

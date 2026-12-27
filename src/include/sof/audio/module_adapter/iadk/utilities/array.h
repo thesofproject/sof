@@ -9,7 +9,7 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -135,7 +135,7 @@ void Init(T *ptr, size_t size)
  */
 void InitWithRange(T *ptr, T *ptr_end)
 {
-	assert(ptr_end >= ptr);
+	__ASSERT_NO_MSG(ptr_end >= ptr);
 	data_ = (T *)ptr;
 	size_ = ptr_end - ptr;
 }
@@ -215,9 +215,9 @@ T & operator[](size_t idx) {
  */
 void copyFrom(const T *src, size_t srcSize, size_t dst_offset = 0)
 {
-	assert(data() != NULL);
-	assert(size() > dst_offset);
-	assert((size() - dst_offset) >= srcSize);
+	__ASSERT_NO_MSG(data() != NULL);
+	__ASSERT_NO_MSG(size() > dst_offset);
+	__ASSERT_NO_MSG((size() - dst_offset) >= srcSize);
 	memcpy_s(data() + dst_offset, alloc_size() - dst_offset * sizeof(T),
 		src, srcSize * sizeof(T));
 }
@@ -231,9 +231,9 @@ void copyFrom(const T *src, size_t srcSize, size_t dst_offset = 0)
  */
 void copyFrom(const Array < T > &src, size_t dst_offset = 0)
 {
-	assert(data() != 0);
-	assert(size() > dst_offset);
-	assert((size() - dst_offset) >= src.size());
+	__ASSERT_NO_MSG(data() != 0);
+	__ASSERT_NO_MSG(size() > dst_offset);
+	__ASSERT_NO_MSG((size() - dst_offset) >= src.size());
 	memcpy_s(data() + dst_offset, alloc_size() - dst_offset * sizeof(T),
 		src.data(), src.alloc_size());
 }
@@ -244,8 +244,8 @@ void copyFrom(const Array < T > &src, size_t dst_offset = 0)
  * \param dstSize Size of the destination array.
  */
 void copyTo(T *dst, size_t dstSize) const {
-	assert(data() != 0);
-	assert(size() <= dstSize);
+	__ASSERT_NO_MSG(data() != 0);
+	__ASSERT_NO_MSG(size() <= dstSize);
 	memcpy_s(dst, dstSize * sizeof(T), data(), alloc_size());
 }
 
@@ -254,8 +254,8 @@ void copyTo(T *dst, size_t dstSize) const {
  * \param dst The destination array to be overwritten by this.
  */
 void copyTo(Array < T > &dst) const {
-	assert(data() != 0);
-	assert(size() <= dst.size());
+	__ASSERT_NO_MSG(data() != 0);
+	__ASSERT_NO_MSG(size() <= dst.size());
 	memcpy_s(dst.data(), dst.alloc_size(), data(), alloc_size());
 }
 
@@ -266,9 +266,9 @@ void copyTo(Array < T > &dst) const {
  * \param src_offset Offset in the source buffer (in number of items).
  */
 void copyFragmentTo(Array < T > &dst, size_t copy_size, size_t src_offset = 0) const {
-	assert(data() != 0);
-	assert((src_offset + copy_size) <= size());
-	assert(copy_size <= dst.size());
+	__ASSERT_NO_MSG(data() != 0);
+	__ASSERT_NO_MSG((src_offset + copy_size) <= size());
+	__ASSERT_NO_MSG(copy_size <= dst.size());
 	memcpy_s(dst.data(), dst.alloc_size(), data() + src_offset, copy_size * sizeof(T));
 }
 
@@ -282,7 +282,7 @@ template < class TC >
 TC *dataAs(void)
 {
 	if (alloc_size() < sizeof(TC)) {
-		assert(false);
+		__ASSERT_NO_MSG(false);
 		return NULL;
 	}
 	return reinterpret_cast < TC * > (data());
@@ -292,7 +292,7 @@ template < class TC >
 TC *dataAsArray(size_t size)
 {
 	if (alloc_size() < sizeof(TC)*size) {
-		assert(false);
+		__ASSERT_NO_MSG(false);
 		return NULL;
 	}
 	return reinterpret_cast < TC * > (data());
@@ -306,7 +306,7 @@ TC *dataAsArray(size_t size)
 template < class TC >
 const TC *dataAs(void) const {
 	if (alloc_size() < sizeof(TC)) {
-		assert(false);
+		__ASSERT_NO_MSG(false);
 		return NULL;
 	}
 	return reinterpret_cast < const TC * > (data());
@@ -322,7 +322,7 @@ void setDataAs(const TC & d)
 	TC *t = dataAs < TC > ();
 
 	if (t == NULL) {
-		assert(false);
+		__ASSERT_NO_MSG(false);
 		return;
 	}
 	*t = d; /* using operator=, not shallow copy */

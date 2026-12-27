@@ -46,6 +46,8 @@
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/debug/telemetry/performance_monitor.h>
 #include <sof/schedule/ll_schedule.h>
+#include <zephyr/sys/__assert.h>
+#include <zephyr/kernel.h>
 
 /* The IPC4 helpers that run in kernel mode are in src/kernel/ipc/ipc4/helper-kernel.c */
 
@@ -585,7 +587,7 @@ __cold static struct comp_buffer *ipc4_create_buffer(struct comp_dev *src, bool 
 	 * is privileged and so avoided here.
 	 */
 	ipc_buf.comp.core = cross_core ? PLATFORM_PRIMARY_CORE_ID : src->ipc_config.core;
-	assert(IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || ipc_buf.comp.core == cpu_get_id());
+	__ASSERT_NO_MSG(IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || ipc_buf.comp.core == cpu_get_id());
 
 #if CONFIG_PIPELINE_2_0
 	if (!buf_size) {

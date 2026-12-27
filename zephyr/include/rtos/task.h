@@ -14,7 +14,7 @@
 #ifndef __ZEPHYR_RTOS_TASK_H__
 #define __ZEPHYR_RTOS_TASK_H__
 
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/list.h>
 #include <stdbool.h>
 #include <stdint.h>

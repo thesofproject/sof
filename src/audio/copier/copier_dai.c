@@ -12,6 +12,7 @@
 #include "copier.h"
 #include "dai_copier.h"
 #include "copier_gain.h"
+#include <zephyr/sys/__assert.h>
 
 LOG_MODULE_DECLARE(copier, CONFIG_SOF_LOG_LEVEL);
 
@@ -551,7 +552,7 @@ void copier_dai_adjust_params(const struct copier_data *cd,
 	int dma_buf_container_bits, dma_buf_valid_bits;
 
 	/* Call this func only for DAI gateway with already setup DMA buffer */
-	assert(cd->dd[0] && cd->dd[0]->dma_buffer);
+	__ASSERT_NO_MSG(cd->dd[0] && cd->dd[0]->dma_buffer);
 	dma_buf = cd->dd[0]->dma_buffer;
 
 	/* Unfortunately, configuring the gateway DMA buffer format is somewhat confusing.

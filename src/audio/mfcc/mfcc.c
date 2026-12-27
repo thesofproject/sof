@@ -16,7 +16,6 @@
 #include <module/audio/source_api.h>
 #include <module/audio/sink_api.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
 #include <sof/ipc/msg.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>

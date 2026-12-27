@@ -13,6 +13,7 @@
 
 #include <zephyr/llext/symbol.h>
 #include <zephyr/kernel.h>
+#include <zephyr/sys/__assert.h>
 #include <zephyr/sys/mutex.h>
 #include <rtos/userspace_data.h>
 #include <sof/compiler_attributes.h>
@@ -189,7 +190,7 @@ __cold int module_load_config(struct comp_dev *dev, const void *cfg, size_t size
 	}
 
 	ret = memcpy_s(dst->data, size, cfg, size);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	/* Config loaded, mark it as valid */
 	dst->size = size;
@@ -1174,7 +1175,7 @@ int module_process_sink_src(struct processing_module *mod,
 	/* set state to processing */
 	md->state = MODULE_PROCESSING;
 #endif
-	assert(ops->process);
+	__ASSERT_NO_MSG(ops->process);
 	ret = ops->process(mod, sources, num_of_sources, sinks, num_of_sinks);
 
 	if (ret && ret != -ENOSPC && ret != -ENODATA) {

@@ -18,7 +18,7 @@
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
 #include <sof/compiler_attributes.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/math/numbers.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
@@ -404,7 +404,7 @@ static inline void *audio_stream_wrap(const struct audio_stream *buffer, void *p
 		ptr = (char *)buffer->addr +
 			((char *)ptr - (char *)buffer->end_addr);
 
-	assert((uintptr_t)ptr <= (uintptr_t)buffer->end_addr);
+	__ASSERT_NO_MSG((uintptr_t)ptr <= (uintptr_t)buffer->end_addr);
 
 	return ptr;
 }
@@ -421,7 +421,7 @@ static inline void *audio_stream_rewind_wrap(const struct audio_stream *buffer, 
 	if (ptr < buffer->addr)
 		ptr = (char *)buffer->end_addr - ((char *)buffer->addr - (char *)ptr);
 
-	assert((uintptr_t)ptr >= (uintptr_t)buffer->addr);
+	__ASSERT_NO_MSG((uintptr_t)ptr >= (uintptr_t)buffer->addr);
 
 	return ptr;
 }
@@ -774,7 +774,7 @@ static inline void audio_stream_writeback(struct audio_stream *buffer, uint32_t 
 static inline int
 audio_stream_bytes_without_wrap(const struct audio_stream *source, const void *ptr)
 {
-	assert((uintptr_t)source->end_addr >= (uintptr_t)ptr);
+	__ASSERT_NO_MSG((uintptr_t)source->end_addr >= (uintptr_t)ptr);
 	return (uintptr_t)source->end_addr - (uintptr_t)ptr;
 }
 
@@ -789,7 +789,7 @@ audio_stream_bytes_without_wrap(const struct audio_stream *source, const void *p
 static inline int
 audio_stream_rewind_bytes_without_wrap(const struct audio_stream *source, const void *ptr)
 {
-	assert((uintptr_t)ptr >= (uintptr_t)source->addr);
+	__ASSERT_NO_MSG((uintptr_t)ptr >= (uintptr_t)source->addr);
 	size_t to_begin = (uintptr_t)ptr - (uintptr_t)source->addr;
 	return to_begin;
 }
@@ -807,8 +807,8 @@ static inline uint32_t
 	void *wptr = audio_stream_get_wptr(source);
 	int to_begin = audio_stream_rewind_bytes_without_wrap(source, wptr);
 
-	assert((uintptr_t)wptr >= (uintptr_t)source->addr);
-	assert((uintptr_t)source->end_addr > (uintptr_t)wptr);
+	__ASSERT_NO_MSG((uintptr_t)wptr >= (uintptr_t)source->addr);
+	__ASSERT_NO_MSG((uintptr_t)source->end_addr > (uintptr_t)wptr);
 
 	if (to_begin > bytes)
 		return (uint32_t *)((intptr_t)wptr - bytes);
@@ -828,7 +828,7 @@ audio_stream_samples_without_wrap_s16(const struct audio_stream *source, const v
 {
 	int to_end = (int16_t *)source->end_addr - (int16_t *)ptr;
 
-	assert((uintptr_t)source->end_addr >= (uintptr_t)ptr);
+	__ASSERT_NO_MSG((uintptr_t)source->end_addr >= (uintptr_t)ptr);
 	return to_end;
 }
 
@@ -844,7 +844,7 @@ audio_stream_samples_without_wrap_s24(const struct audio_stream *source, const v
 {
 	int to_end = (int32_t *)source->end_addr - (int32_t *)ptr;
 
-	assert((uintptr_t)source->end_addr >= (uintptr_t)ptr);
+	__ASSERT_NO_MSG((uintptr_t)source->end_addr >= (uintptr_t)ptr);
 	return to_end;
 }
 
@@ -860,7 +860,7 @@ audio_stream_samples_without_wrap_s32(const struct audio_stream *source, const v
 {
 	int to_end = (int32_t *)source->end_addr - (int32_t *)ptr;
 
-	assert((uintptr_t)source->end_addr >= (uintptr_t)ptr);
+	__ASSERT_NO_MSG((uintptr_t)source->end_addr >= (uintptr_t)ptr);
 	return to_end;
 }
 

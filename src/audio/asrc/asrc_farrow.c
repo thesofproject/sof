@@ -5,7 +5,6 @@
 /* @brief    Implementation of the sample rate converter. */
 
 #include <sof/common.h>
-#include <rtos/panic.h>
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
 #include <zephyr/logging/log.h>

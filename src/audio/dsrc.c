@@ -6,6 +6,7 @@
 #include <rtos/string.h>
 #include <sof/audio/audio_stream.h>
 #include <sof/audio/dsrc.h>
+#include <zephyr/sys/__assert.h>
 
 void dsrc_init(struct dsrc *dsrc, size_t channels)
 {
@@ -20,7 +21,7 @@ void dsrc_set_rate(struct dsrc *dsrc, uint32_t in_rate, uint32_t out_rate)
 	if (out_rate > in_rate)
 		max_phase = ((uint64_t)in_rate << 32) / (out_rate - in_rate);
 	else
-		assert(out_rate == in_rate);
+		__ASSERT_NO_MSG(out_rate == in_rate);
 
 	if (max_phase == dsrc->max_phase)
 		return;
@@ -30,7 +31,7 @@ void dsrc_set_rate(struct dsrc *dsrc, uint32_t in_rate, uint32_t out_rate)
 		uint32_t new_32 = max_phase >> 32;
 
 		/* Used below as divisors, non-zero as long as out_rate <= 2 * in_rate */
-		assert(old_32 && new_32);
+		__ASSERT_NO_MSG(old_32 && new_32);
 
 		/* Keep the same fractional delay, and phase_acc below the new max_phase */
 		dsrc->phase_acc = ((dsrc->phase_acc >> 32) * new_32 / old_32) << 32;

@@ -16,7 +16,7 @@
 #include <sof/audio/kpb.h>
 #include <sof/audio/pipeline.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>
@@ -160,7 +160,7 @@ static ALWAYS_INLINE void source_to_float(struct sof_source *src, float **dst_bu
 		dst[i] = &dst_bufs[i][frame0];
 
 	err = source_get_data(src, bytes, (void *)&buf, (void *)&bufstart, &bufsz);
-	assert(err == 0);
+	__ASSERT_NO_MSG(err == 0);
 	bufend = &bufstart[bufsz];
 
 	while (frames) {
@@ -195,7 +195,7 @@ static ALWAYS_INLINE void float_to_sink(struct sof_sink *dst, float **src_bufs,
 		src[i] = &src_bufs[i][0];
 
 	err = sink_get_buffer(dst, bytes, (void *)&buf, (void *)&bufstart, &bufsz);
-	assert(err == 0);
+	__ASSERT_NO_MSG(err == 0);
 	bufend = &bufstart[bufsz];
 
 	while (frames) {

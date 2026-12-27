@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <sof/audio/smart_amp/smart_amp.h>
 #include "dsm_api_public.h"
+#include <zephyr/sys/__assert.h>
 
 LOG_MODULE_DECLARE(smart_amp, CONFIG_SOF_LOG_LEVEL);
 
@@ -341,7 +342,7 @@ static int maxim_dsm_get_param(struct smart_amp_mod_struct_t *hspk,
 			       (char *)caldata->data + caldata->data_pos,
 			       bs);
 
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 
 		cdata->data->abi = SOF_ABI_VERSION;
 		cdata->data->size = caldata->data_size;

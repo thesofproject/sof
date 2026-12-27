@@ -11,7 +11,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/init.h>
 #include <sof/lib/cpu.h>
@@ -455,7 +455,7 @@ void volume_update_current_vol_ipc4(struct vol_data *cd)
 {
 	int i;
 
-	assert(cd);
+	__ASSERT_NO_MSG(cd);
 
 	for (i = 0; i < cd->channels; i++)
 		cd->peak_regs.current_volume[i] = cd->volume[i];

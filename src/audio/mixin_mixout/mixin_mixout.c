@@ -10,7 +10,7 @@
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
 #include <sof/compiler_attributes.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/init.h>
 #include <sof/lib/uuid.h>
@@ -221,7 +221,7 @@ static void silence(struct cir_buf_ptr *stream, uint32_t start_offset,
 	uint8_t *ptr;
 	int n;
 
-	assert(mixed_bytes >= start_offset);
+	__ASSERT_NO_MSG(mixed_bytes >= start_offset);
 	skip_mixed_bytes = mixed_bytes - start_offset;
 
 	if (size <= skip_mixed_bytes)
@@ -385,7 +385,7 @@ static int mixin_process(struct processing_module *mod,
 		 * consumed and written there by mixin on previous mixin_process() run.
 		 * We do NOT want to overwrite that data.
 		 */
-		assert(free_frames >= pending_frames->frames);
+		__ASSERT_NO_MSG(free_frames >= pending_frames->frames);
 		sinks_free_frames = MIN(sinks_free_frames, free_frames - pending_frames->frames);
 	}
 
@@ -564,7 +564,7 @@ static int mixout_process(struct processing_module *mod,
 				pending_frames->frames = 0;
 		}
 
-		assert(md->mixed_frames >= frames_to_produce);
+		__ASSERT_NO_MSG(md->mixed_frames >= frames_to_produce);
 		md->mixed_frames -= frames_to_produce;
 
 		bytes_to_produce = frames_to_produce * sink_get_frame_bytes(sinks[0]);

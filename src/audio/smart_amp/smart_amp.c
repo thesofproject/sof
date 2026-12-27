@@ -18,6 +18,7 @@
 #include <user/smart_amp.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/audio/smart_amp/smart_amp.h>
+#include <zephyr/sys/__assert.h>
 
 /* NOTE: this code builds itself with one of two distinct UUIDs
  * depending on configuration!
@@ -297,7 +298,7 @@ static int smart_amp_get_config(struct processing_module *mod,
 		return -EINVAL;
 
 	ret = memcpy_s(cdata->data->data, size, &sad->config, bs);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	cdata->data->abi = SOF_ABI_VERSION;
 	cdata->data->size = bs;
@@ -314,7 +315,7 @@ static int smart_amp_ctrl_get_bin_data(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	int ret = 0;
 
-	assert(sad);
+	__ASSERT_NO_MSG(sad);
 	smod = sad->mod_data;
 
 	switch (cdata->data->type) {
@@ -366,7 +367,7 @@ static int smart_amp_ctrl_set_bin_data(struct processing_module *mod,
 	struct comp_dev *dev = mod->dev;
 	int ret = 0;
 
-	assert(sad);
+	__ASSERT_NO_MSG(sad);
 	smod = sad->mod_data;
 
 	if (dev->state < COMP_STATE_READY) {

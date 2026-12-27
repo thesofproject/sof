@@ -20,6 +20,7 @@
 #include <zephyr/kernel.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <zephyr/sys/__assert.h>
 
 /* per-scheduler data */
 struct zephyr_ll {
@@ -75,7 +76,7 @@ static inline void zephyr_ll_free(void *ptr)
 
 static inline void zephyr_ll_assert_core(const struct zephyr_ll *sch)
 {
-	assert(CONFIG_CORE_COUNT == 1 || IS_ENABLED(CONFIG_SOF_USERSPACE_LL) ||
+	__ASSERT_NO_MSG(CONFIG_CORE_COUNT == 1 || IS_ENABLED(CONFIG_SOF_USERSPACE_LL) ||
 	       sch->core == cpu_get_id());
 }
 

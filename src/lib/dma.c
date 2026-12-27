@@ -24,6 +24,7 @@
 #include <stdint.h>
 #include <module/module/base.h>
 #include "../audio/copier/copier.h"
+#include <zephyr/sys/__assert.h>
 
 /* The DMA controller lookup and its system calls, which run in kernel mode, are in
  * src/kernel/lib/dma-kernel.c
@@ -110,8 +111,8 @@ int dma_buffer_copy_from(struct comp_buffer *source,
 		 * remapping conversion -- it's safe to use frame-based calculations in this
 		 * context.
 		 */
-		assert(source_channels);
-		assert(sink_channels);
+		__ASSERT_NO_MSG(source_channels);
+		__ASSERT_NO_MSG(sink_channels);
 
 		frames = source_bytes / audio_stream_frame_bytes(istream);
 		sink_bytes = audio_stream_frame_bytes(&sink->stream) * frames;
@@ -185,8 +186,8 @@ int dma_buffer_copy_to(struct comp_buffer *source,
 		 * remapping conversion -- it's safe to use frame-based calculations in this
 		 * context.
 		 */
-		assert(source_channels);
-		assert(sink_channels);
+		__ASSERT_NO_MSG(source_channels);
+		__ASSERT_NO_MSG(sink_channels);
 
 		frames = sink_bytes / audio_stream_frame_bytes(ostream);
 		source_bytes = audio_stream_frame_bytes(&source->stream) * frames;
@@ -260,8 +261,8 @@ int stream_copy_from_no_consume(struct comp_dev *dev, struct comp_buffer *source
 		 * remapping conversion -- it's safe to use frame-based calculations in this
 		 * context.
 		 */
-		assert(source_channels);
-		assert(sink_channels);
+		__ASSERT_NO_MSG(source_channels);
+		__ASSERT_NO_MSG(sink_channels);
 
 		frames = source_bytes / audio_stream_frame_bytes(istream);
 		sink_bytes = audio_stream_frame_bytes(&sink->stream) * frames;

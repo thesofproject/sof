@@ -5,7 +5,8 @@
 // Author: Liam Girdwood <liam.r.girdwood@linux.intel.com>
 
 #include <sof/common.h>
-#include <rtos/panic.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/__assert.h>
 #include <rtos/idc_msg.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
@@ -43,7 +44,7 @@ int notifier_register(void *receiver, void *caller, enum notify_id type,
 	k_spinlock_key_t key;
 	int ret = 0;
 
-	assert((unsigned int)type < NOTIFIER_ID_COUNT);
+	__ASSERT_NO_MSG((unsigned int)type < NOTIFIER_ID_COUNT);
 
 	key = k_spin_lock(&notify->lock);
 
@@ -76,7 +77,7 @@ void notifier_unregister(void *receiver, void *caller, enum notify_id type)
 	struct callback_handle *handle;
 	k_spinlock_key_t key;
 
-	assert((unsigned int)type < NOTIFIER_ID_COUNT);
+	__ASSERT_NO_MSG((unsigned int)type < NOTIFIER_ID_COUNT);
 
 	key = k_spin_lock(&notify->lock);
 
@@ -188,7 +189,7 @@ __cold void init_system_notify(struct sof *sof)
 			  sizeof(**notify));
 	if (!*notify) {
 		LOG_ERR("allocation failed");
-		sof_panic(SOF_IPC_PANIC_IPC);
+		k_panic();
 	}
 
 	for (i = 0; i < NOTIFIER_ID_COUNT; i++)

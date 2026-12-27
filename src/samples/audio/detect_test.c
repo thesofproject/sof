@@ -12,7 +12,7 @@
 #include <sof/audio/kpb.h>
 #include <sof/common.h>
 #include <sof/compiler_attributes.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>
@@ -250,7 +250,7 @@ __cold static int test_keyword_apply_config(struct comp_dev *dev,
 
 	ret = memcpy_s(&cd->config, sizeof(cd->config), cfg,
 		       sizeof(struct sof_detect_test_config));
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 #if CONFIG_IPC_MAJOR_4
 	sample_width = cd->base_cfg.audio_fmt.valid_bit_depth;
@@ -350,7 +350,7 @@ __cold static int test_keyword_get_config(struct comp_dev *dev, char *data,
 
 	/* Copy back to user space */
 	ret = memcpy_s(data, cfg_size, &cd->config, cfg_size);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	return 0;
 }
@@ -553,7 +553,7 @@ __cold static int test_keyword_get_config(struct comp_dev *dev,
 		return -EINVAL;
 
 	ret = memcpy_s(cdata->data->data, size, &cd->config, bs);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	cdata->data->abi = SOF_ABI_VERSION;
 	cdata->data->size = bs;

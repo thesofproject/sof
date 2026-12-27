@@ -47,7 +47,8 @@
 bool ll_sch_is_current(void);
 
 #if CONFIG_COLD_STORE_EXECUTE_DEBUG
-#include <rtos/panic.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/__assert.h>
 
 /**
  * @brief Start monitoring hot execution paths for cold storage violations.

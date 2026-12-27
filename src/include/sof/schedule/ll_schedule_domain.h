@@ -15,7 +15,8 @@
 #define __SOF_SCHEDULE_LL_SCHEDULE_DOMAIN_H__
 
 #include <zephyr/sys/atomic.h>
-#include <rtos/panic.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/__assert.h>
 #include <rtos/alloc.h>
 #include <sof/lib/cpu.h>
 #ifndef __ZEPHYR__
@@ -390,7 +391,7 @@ static inline int domain_register(struct ll_schedule_domain *domain,
 {
 	int ret;
 
-	assert(domain->ops->domain_register);
+	__ASSERT_NO_MSG(domain->ops->domain_register);
 
 	ret = domain->ops->domain_register(domain, task, handler, arg);
 
@@ -412,7 +413,7 @@ static inline void domain_unregister(struct ll_schedule_domain *domain,
 {
 	int ret;
 
-	assert(domain->ops->domain_unregister);
+	__ASSERT_NO_MSG(domain->ops->domain_unregister);
 
 	/* unregistering a task, decrement the count */
 	if (task)
@@ -490,7 +491,7 @@ static inline bool domain_is_pending(struct ll_schedule_domain *domain,
 {
 	bool ret;
 
-	assert(domain->ops->domain_is_pending);
+	__ASSERT_NO_MSG(domain->ops->domain_is_pending);
 
 	ret = domain->ops->domain_is_pending(domain, task, comp);
 

@@ -27,6 +27,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <zephyr/sys/__assert.h>
 
 LOG_MODULE_DECLARE(pipe, CONFIG_SOF_LOG_LEVEL);
 
@@ -420,7 +421,7 @@ void pipeline_schedule_triggered(struct pipeline_walk_context *ctx,
 	 * is expected in the pipelines list (it's unclear whether an empty list
 	 * should be tolerated).
 	 */
-	assert(list_is_empty(&ctx->pipelines) ||
+	__ASSERT_NO_MSG(list_is_empty(&ctx->pipelines) ||
 	       list_item_is_last(ctx->pipelines.next, &ctx->pipelines));
 #endif
 
