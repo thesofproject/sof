@@ -7,7 +7,7 @@
 
 #include <stdint.h>
 #include <sof/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/ipc/notification_pool.h>
 
 #include <zephyr/llext/symbol.h>
@@ -28,7 +28,7 @@ struct ipc_notif_pool_item {
 	uint32_t payload[DIV_ROUND_UP(NOTIFICATION_POOL_MAX_PAYLOAD_SIZE, sizeof(uint32_t))];
 };
 
-static struct list_item pool_free_list = LIST_INIT(pool_free_list);
+static sys_dlist_t pool_free_list = SYS_DLIST_STATIC_INIT(&pool_free_list);
 static struct k_spinlock pool_free_list_lock;
 static int pool_depth;
 
@@ -38,7 +38,7 @@ static void ipc_notif_free(struct ipc_msg *msg)
 	k_spinlock_key_t key;
 
 	key = k_spin_lock(&pool_free_list_lock);
-	list_item_append(&item->msg.list, &pool_free_list);
+	sys_dlist_append(&pool_free_list, &item->msg.list);
 	k_spin_unlock(&pool_free_list_lock, key);
 }
 
@@ -52,7 +52,7 @@ static struct ipc_msg *ipc_notif_new(size_t size)
 		return NULL;
 	}
 
-	list_init(&item->msg.list);
+	sys_dnode_init(&item->msg.list);
 	item->msg.tx_data = item->payload;
 	item->msg.tx_size = size;
 	item->msg.callback = ipc_notif_free;
@@ -73,7 +73,7 @@ struct ipc_msg *ipc_notification_pool_get(size_t size)
 
 	/* check if we have a free message */
 	key = k_spin_lock(&pool_free_list_lock);
-	if (list_is_empty(&pool_free_list)) {
+	if (sys_dlist_is_empty(&pool_free_list)) {
 		/* allocate a new message */
 		if (pool_depth >= NOTIFICATION_POOL_MAX_DEPTH) {
 			k_spin_unlock(&pool_free_list_lock, key);
@@ -93,8 +93,8 @@ struct ipc_msg *ipc_notification_pool_get(size_t size)
 	}
 
 	/* take the first free message */
-	item = list_first_item(&pool_free_list, struct ipc_notif_pool_item, msg.list);
-	list_item_del(&item->msg.list);
+	item = CONTAINER_OF(sys_dlist_peek_head(&pool_free_list), struct ipc_notif_pool_item, msg.list);
+	sys_dlist_remove(&item->msg.list);
 	k_spin_unlock(&pool_free_list_lock, key);
 
 	item->msg.tx_size = size;

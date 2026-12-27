@@ -8,7 +8,7 @@
 #include <zephyr/ztest.h>
 #include <sof/objpool.h>
 #include <sof/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 
 #include <rtos/alloc.h>
 
@@ -17,7 +17,7 @@
 
 ZTEST(objpool_suite, test_objpool_wrong_size)
 {
-	struct objpool_head head = {.list = LIST_INIT(head.list)};
+	struct objpool_head head = {.list = SYS_DLIST_STATIC_INIT(&head.list)};
 	/* new object pool of 2 blocks */
 	uint8_t *block1 = objpool_alloc(&head, DATA_SIZE, 0);
 	/* should fail because of a different size */
@@ -50,7 +50,7 @@ ZTEST(objpool_suite, test_objpool_wrong_size)
 
 ZTEST(objpool_suite, test_objpool)
 {
-	struct objpool_head head = {.list = LIST_INIT(head.list)};
+	struct objpool_head head = {.list = SYS_DLIST_STATIC_INIT(&head.list)};
 	void *blocks[62]; /* 2 + 4 + 8 + 16 + 32 */
 	unsigned int k = 0;
 
@@ -98,7 +98,7 @@ static bool test_objpool_cb(void *data, void *arg)
 
 ZTEST(objpool_suite, test_objpool_iterate)
 {
-	struct objpool_head head = {.list = LIST_INIT(head.list)};
+	struct objpool_head head = {.list = SYS_DLIST_STATIC_INIT(&head.list)};
 	unsigned int i;
 
 	for (i = 0; i < 4; i++) {

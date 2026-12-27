@@ -25,19 +25,19 @@ struct fpi_sync_group {
 	uint32_t id;
 	uint32_t period;
 	uint32_t ref_count;
-	struct list_item item;
+	sys_dnode_t item;
 };
 
-static APP_SYSUSER_DATA struct list_item group_list_head = LIST_INIT(group_list_head);
+static APP_SYSUSER_DATA sys_dlist_t group_list_head = SYS_DLIST_STATIC_INIT(&group_list_head);
 
 __cold static struct fpi_sync_group *find_group_by_id(uint32_t id)
 {
-	struct list_item *item;
+	sys_dnode_t *item;
 
 	assert_can_be_cold();
 
-	list_for_item(item, &group_list_head) {
-		struct fpi_sync_group *group = list_item(item, struct fpi_sync_group, item);
+	SYS_DLIST_FOR_EACH_NODE(&group_list_head, item) {
+		struct fpi_sync_group *group = CONTAINER_OF(item, struct fpi_sync_group, item);
 
 		if (group->id == id)
 			return group;
@@ -79,7 +79,7 @@ __cold static int add_to_fpi_sync_group(struct comp_dev *parent_dev,
 		group->id = sync_group->group_id;
 		group->period = sync_group->fpi_update_period_usec;
 		group->ref_count = 1;
-		list_item_append(&group->item, &group_list_head);
+		sys_dlist_append(&group_list_head, &group->item);
 	}
 
 	hd->is_grouped = true;
@@ -100,7 +100,7 @@ __cold static void delete_from_fpi_sync_group(struct host_data *hd)
 
 	group->ref_count--;
 	if (group->ref_count == 0) {
-		list_item_del(&group->item);
+		sys_dlist_remove(&group->item);
 		sof_heap_free(sof_sys_user_heap_get(), group);
 	}
 }

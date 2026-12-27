@@ -19,7 +19,7 @@
 #include <sof/lib/dai.h>
 #include <sof/lib/notifier.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>
@@ -45,11 +45,11 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 /* Trigger all DAIs of a group, called by the last DAI to receive the command */
 static int dai_group_trigger(struct dai_group *group, int cmd)
 {
-	struct list_item *item;
+	sys_dnode_t *item;
 	int ret = 0;
 
 	/* return the error of the last trigger */
-	list_for_item(item, &group->dais) {
+	SYS_DLIST_FOR_EACH_NODE(&group->dais, item) {
 		struct dai_data *dd = container_of(item, struct dai_data, group_item);
 
 		ret = dai_comp_trigger_internal(dd, dd->dai_dev, cmd);
@@ -84,7 +84,7 @@ int dai_assign_group(struct dai_data *dd, struct comp_dev *dev, uint32_t group_i
 
 	/* The group trigger walks the DAIs by their data */
 	dd->dai_dev = dev;
-	list_item_prepend(&dd->group_item, &dd->group->dais);
+	sys_dlist_prepend(&dd->group->dais, &dd->group_item);
 
 	return 0;
 }
@@ -221,7 +221,8 @@ error:
 void dai_common_free(struct dai_data *dd)
 {
 	if (dd->group) {
-		list_item_del(&dd->group_item);
+		if (sys_dnode_is_linked(&dd->group_item))
+			sys_dlist_remove(&dd->group_item);
 		dai_group_put(dd->group);
 	}
 

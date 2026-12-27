@@ -19,7 +19,7 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/dai.h>
 #include <sof/lib_manager.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <rtos/cache.h>
 #include <sof/lib/cycle.h>
@@ -213,7 +213,7 @@ static void telemetry_update_pipelines_section(struct telemetry_wnd_data *wnd)
 	struct sof_tel_ppl_section *psec = &wnd->ppl_sec;
 	struct sof_tel_hot_line0 *hot0 = telemetry_get_hot_line0();
 	struct tel_ppl_slot new_slots[SOF_TEL_MAX_PIPELINES];
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	uint16_t ppl_cnt = 0;
 	uint16_t comp_cnt = 0;
 
@@ -243,7 +243,7 @@ static void telemetry_update_pipelines_section(struct telemetry_wnd_data *wnd)
 	}
 
 	/* First pass: collect pipelines */
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		struct ipc_comp_dev *icd = container_of(clist, struct ipc_comp_dev, list);
 
 		if (icd->type == COMP_TYPE_COMPONENT) {
@@ -301,7 +301,7 @@ static void telemetry_update_pipelines_section(struct telemetry_wnd_data *wnd)
 		memset(&psec->pipelines[i], 0, sizeof(psec->pipelines[i]));
 
 	/* Second pass: count components per pipeline */
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		struct ipc_comp_dev *icd = container_of(clist, struct ipc_comp_dev, list);
 
 		if (icd->type != COMP_TYPE_COMPONENT || !icd->cd)

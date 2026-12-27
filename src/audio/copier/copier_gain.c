@@ -126,12 +126,12 @@ __cold int copier_gain_dma_control(union ipc4_connector_node_id node, const char
 	struct ipc *ipc = ipc_get();
 	struct ipc_comp_dev *icd;
 	struct comp_dev *dev;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	int ret;
 
 	assert_can_be_cold();
 
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		struct gain_dma_control_data *gain_data = NULL;
 		void *tlv_val = NULL;
 

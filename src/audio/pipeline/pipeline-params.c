@@ -9,7 +9,7 @@
 #include <sof/audio/component_ext.h>
 #include <sof/audio/pipeline.h>
 #include <sof/compiler_attributes.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <zephyr/spinlock.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>

@@ -434,7 +434,7 @@ struct sof_static_module_ops {
 	int (*apply_binary)(struct comp_dev *dev, const void *data, size_t size);
 
 	/** List node for registered ops */
-	struct list_item list;
+	sys_dnode_t list;
 };
 
 /**

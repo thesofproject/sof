@@ -28,7 +28,7 @@
 #include <module/module/init.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/math/numbers.h>
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/schedule.h>
@@ -1234,7 +1234,7 @@ static int kpb_copy(struct comp_dev *dev)
 	for (i = 0; i < KPB_MAX_NO_OF_CLIENTS && !kpb_cli_q_get(&cli); i++)
 		kpb_init_draining(dev, &cli);
 
-	if (list_is_empty(&dev->bsource_list)) {
+	if (sys_dlist_is_empty(&dev->bsource_list)) {
 		LOG_ERR_COMP(dev, "no source.");
 		return -EINVAL;
 	}

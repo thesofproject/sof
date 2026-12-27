@@ -12,7 +12,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/ipc/msg.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/ut.h>
 #include <ipc/dai.h>

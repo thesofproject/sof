@@ -65,7 +65,7 @@ static bool posix_fuzz_teardown_pending;
  * not bounded by the snapshot size.
  *
  * A final force-drain pass then walks anything still on the list with
- * list_for_item_safe() and removes it with list_item_del() + rfree()
+ * SYS_DLIST_FOR_EACH_NODE_SAFE() and removes it with sys_dlist_remove() + rfree()
  * directly. That keeps the harness future-proof against new COMP_TYPE_*
  * values and against entries a typed free could not release: whatever
  * the reason, comp_list is guaranteed empty on return. The inner union
@@ -125,7 +125,7 @@ static void posix_ipc_teardown(void)
 	};
 	uint32_t ids[POSIX_TEARDOWN_BATCH];
 	struct ipc_comp_dev *icd;
-	struct list_item *pos, *tmp;
+	sys_dnode_t *pos, *tmp;
 	int n;
 
 	if (!global_ipc)
@@ -146,7 +146,7 @@ static void posix_ipc_teardown(void)
 	 * schedule_task_free() blocks waiting for the task to complete, which
 	 * on native_sim can stall for up to 100 LL periods.
 	 */
-	list_for_item(pos, &global_ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&global_ipc->comp_list, pos) {
 		icd = container_of(pos, struct ipc_comp_dev, list);
 		if (icd->type == COMP_TYPE_COMPONENT && icd->cd) {
 			icd->cd->state = COMP_STATE_READY;
@@ -156,9 +156,9 @@ static void posix_ipc_teardown(void)
 			 * NULL list pointers.
 			 */
 			if (!icd->cd->bsource_list.next)
-				list_init(&icd->cd->bsource_list);
+				sys_dlist_init(&icd->cd->bsource_list);
 			if (!icd->cd->bsink_list.next)
-				list_init(&icd->cd->bsink_list);
+				sys_dlist_init(&icd->cd->bsink_list);
 		}
 		if (icd->type == COMP_TYPE_PIPELINE &&
 		    icd->pipeline && icd->pipeline->pipe_task)
@@ -181,7 +181,7 @@ static void posix_ipc_teardown(void)
 			int freed = 0;
 
 			n = 0;
-			list_for_item(pos, &global_ipc->comp_list) {
+			SYS_DLIST_FOR_EACH_NODE(&global_ipc->comp_list, pos) {
 				icd = container_of(pos, struct ipc_comp_dev,
 						   list);
 				if (icd->type == type &&
@@ -229,9 +229,9 @@ static void posix_ipc_teardown(void)
 	 * on return regardless of how many objects remained, so the next
 	 * testcase never observes a stale entry.
 	 */
-	list_for_item_safe(pos, tmp, &global_ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE_SAFE(&global_ipc->comp_list, pos, tmp) {
 		icd = container_of(pos, struct ipc_comp_dev, list);
-		list_item_del(&icd->list);
+		sys_dlist_remove(&icd->list);
 		rfree(icd);
 	}
 }
@@ -363,9 +363,9 @@ static void fuzz_isr(const void *arg)
 		// future)
 		int ndrvs = 0;
 		static struct comp_driver_info *drvs[256];
-		struct list_item *iter;
+		sys_dnode_t *iter;
 		struct comp_driver_list *dlist = comp_drivers_get();
-		list_for_item(iter, &dlist->list) {
+		SYS_DLIST_FOR_EACH_NODE(&dlist->list, iter) {
 			struct comp_driver_info *inf =
 				container_of(iter, struct comp_driver_info, list);
 			drvs[ndrvs++] = inf;

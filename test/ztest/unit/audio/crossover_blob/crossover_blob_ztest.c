@@ -21,7 +21,7 @@
 #include <sof/audio/format.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <ipc/control.h>
 
 #include <stdint.h>
@@ -163,14 +163,14 @@ static struct test_data *create_test_data(void)
 	td->source = create_test_buffer(0);
 	td->source->source = calloc(1, sizeof(*td->source->source));
 	zassert_not_null(td->source->source);
-	list_item_append(&td->source->sink_list, &td->dev->bsource_list);
+	sys_dlist_append(&td->dev->bsource_list, &td->source->sink_list);
 	td->sources[0] = audio_buffer_get_source(&td->source->audio_buffer);
 
 	for (i = 0; i < TEST_NUM_SINKS; i++) {
 		td->sink[i] = create_test_buffer(TEST_FIRST_PIPELINE_ID + i);
 		td->sink[i]->sink = calloc(1, sizeof(*td->sink[i]->sink));
 		zassert_not_null(td->sink[i]->sink);
-		list_item_append(&td->sink[i]->source_list, &td->dev->bsink_list);
+		sys_dlist_append(&td->dev->bsink_list, &td->sink[i]->source_list);
 		td->sinks[i] = audio_buffer_get_sink(&td->sink[i]->audio_buffer);
 	}
 

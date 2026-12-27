@@ -12,7 +12,7 @@
 #include <sof/common.h>
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/ipc/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/objpool.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/schedule.h>
@@ -294,7 +294,7 @@ int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
 void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch)
 {
 	struct scheduler_dp_kick kicks[SCHEDULER_DP_KICK_MAX];
-	struct list_item *tlist;
+	sys_dnode_t *tlist;
 	struct task *curr_task;
 	struct task_dp_pdata *pdata;
 	unsigned int n = 0;
@@ -305,7 +305,7 @@ void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch)
 	 * DP thread objects are only acted on by scheduler_dp_kick(), which
 	 * takes them from the kernel-only task records.
 	 */
-	list_for_item(tlist, &dp_sch->tasks) {
+	SYS_DLIST_FOR_EACH_NODE(&dp_sch->tasks, tlist) {
 		curr_task = container_of(tlist, struct task, list);
 		pdata = curr_task->priv_data;
 		struct processing_module *mod = pdata->mod;

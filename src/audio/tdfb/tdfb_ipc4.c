@@ -21,7 +21,7 @@
 #include <ipc/stream.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/data_blob.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <stdint.h>
 
 #include "tdfb.h"

@@ -9,7 +9,7 @@
 #define __SOF_LIB_NOTIFIER_H__
 
 #include <zephyr/sys/util.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <zephyr/spinlock.h>
 #include <rtos/sof.h>
 #include <stdint.h>
@@ -27,7 +27,7 @@ enum notify_id {
 };
 
 struct notify {
-	struct list_item list[NOTIFIER_ID_COUNT]; /* list of callback handles */
+	sys_dlist_t list[NOTIFIER_ID_COUNT]; /* list of callback handles */
 	struct k_spinlock lock;	/* list lock */
 };
 

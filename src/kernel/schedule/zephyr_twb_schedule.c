@@ -26,7 +26,7 @@ SOF_DEFINE_REG_UUID(twb_sched);
 /* unused with Zephyr, generates no output */
 
 struct scheduler_twb_data {
-	struct list_item tasks;		/* list of active TWB tasks */
+	sys_dlist_t tasks;		/* list of active TWB tasks */
 	struct task ll_tick_src;	/* LL task - source of TWB tick */
 };
 
@@ -94,7 +94,7 @@ static enum task_state scheduler_twb_ll_tick(void *data)
 {
 	struct scheduler_twb_data *twb_sch = data;
 	k_thread_runtime_stats_t rt_stats_thread;
-	struct list_item *tlist, *tmp;
+	sys_dnode_t *tlist, *tmp;
 	struct task_twb_data *pdata;
 	struct task *curr_task;
 	unsigned int lock_key;
@@ -103,7 +103,7 @@ static enum task_state scheduler_twb_ll_tick(void *data)
 	lock_key = scheduler_twb_lock();
 
 	/* Iterate through the list of tasks */
-	list_for_item_safe(tlist, tmp, &twb_sch->tasks) {
+	SYS_DLIST_FOR_EACH_NODE_SAFE(&twb_sch->tasks, tlist, tmp) {
 		curr_task = container_of(tlist, struct task, list);
 		pdata = curr_task->priv_data;
 
@@ -131,7 +131,7 @@ static enum task_state scheduler_twb_ll_tick(void *data)
 		case SOF_TASK_STATE_CANCEL:
 		case SOF_TASK_STATE_COMPLETED:
 			/* Finally remove task from the list */
-			list_item_del(&curr_task->list);
+			sys_dlist_remove(&curr_task->list);
 			break;
 		default:
 			break;
@@ -239,7 +239,7 @@ static int scheduler_twb_task_shedule(void *data, struct task *task, uint64_t st
 {
 	struct scheduler_twb_data *twb_sch = (struct scheduler_twb_data *)data;
 	struct task_twb_data *pdata = task->priv_data;
-	struct list_item *tlist;
+	sys_dnode_t *tlist;
 	struct task *task_iter;
 	unsigned int lock_key;
 	bool list_prepend = true;
@@ -261,11 +261,11 @@ static int scheduler_twb_task_shedule(void *data, struct task *task, uint64_t st
 	task->state = SOF_TASK_STATE_RUNNING;
 
 	/* if there's no TWB tasks scheduled yet, run ll tick source task */
-	if (list_is_empty(&twb_sch->tasks)) {
+	if (sys_dlist_is_empty(&twb_sch->tasks)) {
 		if (!k_is_in_isr())
 			schedule_task(&twb_sch->ll_tick_src, 0, 0);
 	} else {
-		list_for_item(tlist, &twb_sch->tasks) {
+		SYS_DLIST_FOR_EACH_NODE(&twb_sch->tasks, tlist) {
 			task_iter = container_of(tlist, struct task, list);
 			if (task == task_iter) {
 				list_prepend = false;
@@ -275,7 +275,7 @@ static int scheduler_twb_task_shedule(void *data, struct task *task, uint64_t st
 	}
 
 	if (list_prepend)
-		list_item_prepend(&task->list, &twb_sch->tasks);
+		sys_dlist_prepend(&twb_sch->tasks, &task->list);
 
 	/* If the task has a cycles budget, calculate the budget_left and set the thread priority */
 	if (pdata->cycles_granted) {
@@ -330,7 +330,8 @@ static int scheduler_twb_task_free(void *data, struct task *task)
 
 	scheduler_twb_task_cancel(data, task);
 
-	list_item_del(&task->list);
+	if (sys_dnode_is_linked(&task->list))
+		sys_dlist_remove(&task->list);
 
 	/* abort the execution of the thread */
 	k_thread_abort(pdata->thread_id);
@@ -359,7 +360,7 @@ __cold int scheduler_twb_init(void)
 	if (!twb_sch)
 		return -ENOMEM;
 
-	list_init(&twb_sch->tasks);
+	sys_dlist_init(&twb_sch->tasks);
 
 	scheduler_init(SOF_SCHEDULE_TWB, &schedule_twb_ops, twb_sch);
 

@@ -10,7 +10,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/debug/telemetry/telemetry.h>
 #include <rtos/alloc.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/schedule.h>
@@ -412,7 +412,7 @@ void pipeline_schedule_triggered(struct pipeline_walk_context *ctx,
 				 int cmd)
 {
 	struct pipeline_data *ppl_data = ctx->comp_data;
-	struct list_item *tlist;
+	sys_dnode_t *tlist;
 	struct pipeline *p;
 
 #ifdef CONFIG_IPC_MAJOR_4
@@ -421,8 +421,7 @@ void pipeline_schedule_triggered(struct pipeline_walk_context *ctx,
 	 * is expected in the pipelines list (it's unclear whether an empty list
 	 * should be tolerated).
 	 */
-	__ASSERT_NO_MSG(list_is_empty(&ctx->pipelines) ||
-	       list_item_is_last(ctx->pipelines.next, &ctx->pipelines));
+	__ASSERT_NO_MSG(!sys_dlist_has_multiple_nodes(&ctx->pipelines));
 #endif
 
 	/*
@@ -436,7 +435,7 @@ void pipeline_schedule_triggered(struct pipeline_walk_context *ctx,
 	switch (cmd) {
 	case COMP_TRIGGER_PAUSE:
 	case COMP_TRIGGER_STOP:
-		list_for_item(tlist, &ctx->pipelines) {
+		SYS_DLIST_FOR_EACH_NODE(&ctx->pipelines, tlist) {
 			p = container_of(tlist, struct pipeline, list);
 			if (pipeline_is_timer_driven(p) &&
 			    p->status != COMP_STATE_PAUSED) {
@@ -461,7 +460,7 @@ void pipeline_schedule_triggered(struct pipeline_walk_context *ctx,
 		break;
 	case COMP_TRIGGER_PRE_RELEASE:
 	case COMP_TRIGGER_PRE_START:
-		list_for_item(tlist, &ctx->pipelines) {
+		SYS_DLIST_FOR_EACH_NODE(&ctx->pipelines, tlist) {
 			p = container_of(tlist, struct pipeline, list);
 			p->xrun_bytes = 0;
 			if (pipeline_is_timer_driven(p)) {
@@ -485,7 +484,7 @@ void pipeline_schedule_triggered(struct pipeline_walk_context *ctx,
 		}
 		break;
 	case COMP_TRIGGER_XRUN:
-		list_for_item(tlist, &ctx->pipelines) {
+		SYS_DLIST_FOR_EACH_NODE(&ctx->pipelines, tlist) {
 			p = container_of(tlist, struct pipeline, list);
 			if (!p->xrun_bytes)
 				/*
@@ -624,7 +623,7 @@ void pipeline_comp_trigger_sched_comp(struct pipeline *p,
 		return;
 
 	/* add for later schedule */
-	list_item_append(&p->list, &ctx->pipelines);
+	sys_dlist_append(&ctx->pipelines, &p->list);
 }
 
 /* notify pipeline that this component requires buffers emptied/filled */

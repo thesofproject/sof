@@ -18,7 +18,7 @@
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <sof/lib/mailbox.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/kernel/platform.h>
 #include <rtos/sof.h>
 #include <ipc/dai.h>
@@ -64,7 +64,7 @@ void ipc_build_comp_event(struct sof_ipc_comp_event *event, uint32_t type,
 static const struct comp_driver *get_drv(struct sof_ipc_comp *comp)
 {
 	struct comp_driver_list *drivers = comp_drivers_get();
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	const struct comp_driver *drv = NULL;
 	struct comp_driver_info *info;
 	struct sof_ipc_comp_ext *comp_ext;
@@ -73,7 +73,7 @@ static const struct comp_driver *get_drv(struct sof_ipc_comp *comp)
 	/* do we have extended data ? */
 	if (!comp->ext_data_length) {
 		/* search driver list for driver type */
-		list_for_item(clist, &drivers->list) {
+		SYS_DLIST_FOR_EACH_NODE(&drivers->list, clist) {
 			info = container_of(clist, struct comp_driver_info, list);
 			if (info->drv->type == comp->type) {
 				drv = info->drv;
@@ -118,7 +118,7 @@ static const struct comp_driver *get_drv(struct sof_ipc_comp *comp)
 	 * search driver list with UUID; no locking needed as the driver
 	 * list is only modified at boot and from the serialized IPC thread
 	 */
-	list_for_item(clist, &drivers->list) {
+	SYS_DLIST_FOR_EACH_NODE(&drivers->list, clist) {
 		info = container_of(clist, struct comp_driver_info,
 				    list);
 		if (!memcmp(info->drv->uid, comp_ext->uuid,
@@ -316,9 +316,9 @@ struct ipc_comp_dev *ipc_get_comp_by_ppl_id(struct ipc *ipc,
 					    uint32_t ignore_remote)
 {
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->type != type)
 			continue;
@@ -363,8 +363,8 @@ struct comp_dev *comp_new(struct sof_ipc_comp *comp)
 		return NULL;
 	}
 
-	list_init(&cdev->bsource_list);
-	list_init(&cdev->bsink_list);
+	sys_dlist_init(&cdev->bsource_list);
+	sys_dlist_init(&cdev->bsink_list);
 
 	return cdev;
 }
@@ -421,7 +421,7 @@ int ipc_pipeline_new(struct ipc *ipc, ipc_pipe_new *_pipe_desc)
 	ipc_pipe->id = pipe_desc->comp_id;
 
 	/* add new pipeline to the list */
-	list_item_append(&ipc_pipe->list, &ipc->comp_list);
+	sys_dlist_append(&ipc->comp_list, &ipc_pipe->list);
 	telemetry_notify_pipeline_change();
 
 	return 0;
@@ -431,7 +431,7 @@ int ipc_pipeline_free(struct ipc *ipc, uint32_t comp_id)
 {
 	struct ipc_comp_dev *ipc_pipe;
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	struct pipeline *pipe;
 	int ret;
 
@@ -458,14 +458,14 @@ int ipc_pipeline_free(struct ipc *ipc, uint32_t comp_id)
 	 * use-after-free on any subsequent IPC referencing that component.
 	 */
 	pipe = ipc_pipe->pipeline;
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->type == COMP_TYPE_COMPONENT &&
 		    icd->cd && icd->cd->pipeline == pipe)
 			icd->cd->pipeline = NULL;
 	}
 	ipc_pipe->pipeline = NULL;
-	list_item_del(&ipc_pipe->list);
+	sys_dlist_remove(&ipc_pipe->list);
 
 	/* free buffer and remove from list */
 	ret = pipeline_free(pipe);
@@ -513,7 +513,7 @@ int ipc_buffer_new(struct ipc *ipc, const struct sof_ipc_buffer *desc)
 	ibd->id = desc->comp.id;
 
 	/* add new buffer to the list */
-	list_item_append(&ibd->list, &ipc->comp_list);
+	sys_dlist_append(&ipc->comp_list, &ibd->list);
 
 	return ret;
 }
@@ -522,7 +522,7 @@ int ipc_buffer_free(struct ipc *ipc, uint32_t buffer_id)
 {
 	struct ipc_comp_dev *ibd;
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	struct comp_dev *sink = NULL, *source = NULL;
 	struct comp_dev *active_comp;
 	unsigned int core;
@@ -539,7 +539,7 @@ int ipc_buffer_free(struct ipc *ipc, uint32_t buffer_id)
 		return ipc_process_on_core(ibd->core, false);
 
 	/* try to find sink/source components to check if they still exists */
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->type != COMP_TYPE_COMPONENT)
 			continue;
@@ -602,7 +602,7 @@ int ipc_buffer_free(struct ipc *ipc, uint32_t buffer_id)
 
 	/* free buffer and remove from list */
 	buffer_free(ibd->cb);
-	list_item_del(&ibd->list);
+	sys_dlist_remove(&ibd->list);
 	rfree(ibd);
 
 	return 0;
@@ -715,7 +715,7 @@ int ipc_comp_new(struct ipc *ipc, ipc_comp *_comp)
 	icd->id = comp->id;
 
 	/* add new component to the list */
-	list_item_append(&icd->list, &ipc->comp_list);
+	sys_dlist_append(&ipc->comp_list, &icd->list);
 	telemetry_notify_pipeline_change();
 
 	return 0;

@@ -205,7 +205,7 @@ void mod_resource_init(struct processing_module *mod)
 	struct module_resources *res = &mod->priv.resources;
 
 	/* Init memory list */
-	list_init(&res->objpool.list);
+	sys_dlist_init(&res->objpool.list);
 	res->objpool.heap = res->alloc->heap;
 	res->objpool.alloc = res->alloc;
 	res->heap_usage = 0;
@@ -702,12 +702,12 @@ EXPORT_SYMBOL(z_impl_mod_free);
 #if CONFIG_SOF_USERSPACE_LL
 /* an LL module whose resources the LL and IPC user threads use in user mode */
 struct mod_res_user_entry {
-	struct list_item list;
+	sys_dnode_t list;
 	struct processing_module *mod;
 };
 
 /* the LL modules registered with mod_res_user_add(), under mod_res_ulock */
-static APP_SYSUSER_DATA struct list_item mod_res_user_list = LIST_INIT(mod_res_user_list);
+static APP_SYSUSER_DATA sys_dlist_t mod_res_user_list = SYS_DLIST_STATIC_INIT(&mod_res_user_list);
 
 int mod_res_user_add(struct processing_module *mod)
 {
@@ -725,7 +725,7 @@ int mod_res_user_add(struct processing_module *mod)
 	entry->mod = mod;
 
 	sys_mutex_lock(&mod_res_ulock, K_FOREVER);
-	list_item_append(&entry->list, &mod_res_user_list);
+	sys_dlist_append(&mod_res_user_list, &entry->list);
 	sys_mutex_unlock(&mod_res_ulock);
 
 	return 0;
@@ -734,16 +734,16 @@ int mod_res_user_add(struct processing_module *mod)
 void mod_res_user_remove(struct processing_module *mod)
 {
 	struct mod_res_user_entry *entry = NULL;
-	struct list_item *item;
+	sys_dnode_t *item;
 
 	if (!k_is_user_context())
 		return;
 
 	sys_mutex_lock(&mod_res_ulock, K_FOREVER);
-	list_for_item(item, &mod_res_user_list) {
+	SYS_DLIST_FOR_EACH_NODE(&mod_res_user_list, item) {
 		entry = container_of(item, struct mod_res_user_entry, list);
 		if (entry->mod == mod) {
-			list_item_del(item);
+			sys_dlist_remove(item);
 			break;
 		}
 		entry = NULL;
@@ -756,14 +756,14 @@ void mod_res_user_remove(struct processing_module *mod)
 static bool mod_res_user_listed(const struct processing_module *mod)
 {
 	struct mod_res_user_entry *entry;
-	struct list_item *item;
+	sys_dnode_t *item;
 	bool found = false;
 
 	/* not an LL or IPC user thread */
 	if (sys_mutex_lock(&mod_res_ulock, K_FOREVER))
 		return false;
 
-	list_for_item(item, &mod_res_user_list) {
+	SYS_DLIST_FOR_EACH_NODE(&mod_res_user_list, item) {
 		entry = container_of(item, struct mod_res_user_entry, list);
 		if (entry->mod == mod) {
 			found = true;

@@ -75,12 +75,12 @@ extern void *global_imr_ram_storage;
 static void suspend_dais(void)
 {
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	struct processing_module *mod;
 	struct copier_data *cd;
 	struct dai_data *dd;
 
-	list_for_item(clist, &ipc_get()->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc_get()->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->type != COMP_TYPE_COMPONENT || dev_comp_type(icd->cd) != SOF_COMP_DAI)
 			continue;
@@ -102,7 +102,7 @@ static void suspend_dais(void)
 static void resume_dais(void)
 {
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	struct processing_module *mod;
 	struct copier_data *cd;
 	struct dai_data *dd;
@@ -113,7 +113,7 @@ static void resume_dais(void)
 	mic_privacy_manager_init();
 #endif
 
-	list_for_item(clist, &ipc_get()->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc_get()->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->type != COMP_TYPE_COMPONENT || dev_comp_type(icd->cd) != SOF_COMP_DAI)
 			continue;

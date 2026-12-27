@@ -14,7 +14,7 @@
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/cycle.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <zephyr/spinlock.h>
 #include <rtos/string.h>
 #include <ipc/stream.h>
@@ -313,7 +313,7 @@ static int pipeline_trigger_list(struct pipeline *p, struct comp_dev *host, int 
 	};
 	int ret;
 
-	list_init(&walk_ctx.pipelines);
+	sys_dlist_init(&walk_ctx.pipelines);
 
 	ret = walk_ctx.comp_func(host, NULL, &walk_ctx, host->direction);
 	if (ret < 0) {
@@ -321,12 +321,12 @@ static int pipeline_trigger_list(struct pipeline *p, struct comp_dev *host, int 
 			 ret, dev_comp_id(host), cmd);
 	} else {
 		if (cmd == COMP_TRIGGER_PRE_START) {
-			struct list_item *list;
+			sys_dnode_t *list;
 			struct pipeline *current, *upstream = NULL;
 
 			/* Make sure the first pipeline has the highest priority */
-			list_for_item(list, &walk_ctx.pipelines) {
-				current = list_item(list, struct pipeline, list);
+			SYS_DLIST_FOR_EACH_NODE(&walk_ctx.pipelines, list) {
+				current = CONTAINER_OF(list, struct pipeline, list);
 
 				if (current->sched_comp->direction == SOF_IPC_STREAM_PLAYBACK) {
 					current->sched_prev = upstream;
@@ -357,15 +357,15 @@ static void pipeline_trigger_xrun(struct pipeline *p, struct comp_dev **host)
 		/* Check the opposite direction */
 		int dir = (*host)->direction == PPL_DIR_DOWNSTREAM ? PPL_DIR_UPSTREAM :
 			PPL_DIR_DOWNSTREAM;
-		struct list_item *buffer_list = comp_buffer_list(*host, dir);
-		struct list_item *clist;
+		sys_dlist_t *buffer_list = comp_buffer_list(*host, dir);
+		sys_dnode_t *clist;
 		bool found = false;
 
-		if (list_is_empty(buffer_list))
+		if (sys_dlist_is_empty(buffer_list))
 			/* Reached the original host */
 			break;
 
-		list_for_item(clist, buffer_list) {
+		SYS_DLIST_FOR_EACH_NODE(buffer_list, clist) {
 			struct comp_buffer *buffer = buffer_from_list(clist, dir);
 			struct comp_dev *buffer_comp = buffer_get_comp(buffer, dir);
 
@@ -410,13 +410,13 @@ static void pipeline_cps_rebalance(struct pipeline *p, bool starting)
 	unsigned int core_kcps[CONFIG_CORE_COUNT];
 	struct ipc *ipc = ipc_get();
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	const unsigned int clk_max_khz = core_kcps_max();
 
 	for (unsigned int i = 0; i < CONFIG_CORE_COUNT; i++)
 		core_kcps[i] = core_kcps_base(i);
 
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->type != COMP_TYPE_COMPONENT)
 			continue;
@@ -629,7 +629,7 @@ int pipeline_trigger_run(struct pipeline *p, struct comp_dev *host, int cmd)
 
 	LOG_DBG_PIPE(p, "execute trigger cmd %d on pipe %u", cmd, p->pipeline_id);
 
-	list_init(&walk_ctx.pipelines);
+	sys_dlist_init(&walk_ctx.pipelines);
 	p->trigger.aborted = false;
 
 	/* handle pipeline global checks before going into each components */
@@ -669,7 +669,7 @@ int pipeline_trigger_run(struct pipeline *p, struct comp_dev *host, int cmd)
 			return 0;
 		}
 
-		list_init(&walk_ctx.pipelines);
+		sys_dlist_init(&walk_ctx.pipelines);
 
 		if (data.delay_ms)
 			k_msleep(data.delay_ms);

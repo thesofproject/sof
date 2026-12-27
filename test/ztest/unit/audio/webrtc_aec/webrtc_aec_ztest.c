@@ -12,7 +12,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/common.h>
 #include <sof/ipc/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <ipc/stream.h>
 #include <ipc4/base-config.h>
 #include <ipc4/header.h>
@@ -84,7 +84,7 @@ static struct comp_buffer *create_buf(struct comp_dev *dev, uint32_t queue_id,
 			return NULL;
 		}
 		if (dev)
-			list_item_append(&buf->sink_list, &dev->bsource_list);
+			sys_dlist_append(&dev->bsource_list, &buf->sink_list);
 		buf->source->state = COMP_STATE_PREPARE;
 	} else {
 		buf->sink = calloc(1, sizeof(*buf->sink));
@@ -93,7 +93,7 @@ static struct comp_buffer *create_buf(struct comp_dev *dev, uint32_t queue_id,
 			return NULL;
 		}
 		if (dev)
-			list_item_append(&buf->source_list, &dev->bsink_list);
+			sys_dlist_append(&dev->bsink_list, &buf->source_list);
 		buf->sink->state = COMP_STATE_PREPARE;
 	}
 
@@ -107,12 +107,12 @@ static void destroy_ctx(struct aec_test_ctx *ctx)
 {
 	if (!ctx)
 		return;
-	if (ctx->mic_buf)
-		list_item_del(&ctx->mic_buf->sink_list);
-	if (ctx->ref_buf)
-		list_item_del(&ctx->ref_buf->sink_list);
-	if (ctx->out_buf)
-		list_item_del(&ctx->out_buf->source_list);
+	if (ctx->mic_buf && sys_dnode_is_linked(&ctx->mic_buf->sink_list))
+		sys_dlist_remove(&ctx->mic_buf->sink_list);
+	if (ctx->ref_buf && sys_dnode_is_linked(&ctx->ref_buf->sink_list))
+		sys_dlist_remove(&ctx->ref_buf->sink_list);
+	if (ctx->out_buf && sys_dnode_is_linked(&ctx->out_buf->source_list))
+		sys_dlist_remove(&ctx->out_buf->source_list);
 	if (ctx->dev) {
 		free(comp_mod(ctx->dev)->stream_params);
 		ctx->dev->drv->ops.free(ctx->dev);

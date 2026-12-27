@@ -463,7 +463,7 @@ struct comp_driver {
 struct comp_driver_info {
 	const struct comp_driver *drv;			/**< pointer to component driver */
 	const struct module_interface **adapter_ops;	/**< pointer for updating ops */
-	struct list_item list;				/**< list of component drivers */
+	sys_dnode_t list;				/**< list of component drivers */
 };
 
 /** \name Component processing domains
@@ -527,8 +527,8 @@ struct comp_dev {
 	struct processing_module *mod;	/**< Module adapter reference */
 
 	/* lists */
-	struct list_item bsource_list;	/**< List of source buffers */
-	struct list_item bsink_list;	/**< List of sink buffers */
+	sys_dlist_t bsource_list;	/**< List of source buffers */
+	sys_dlist_t bsink_list;	/**< List of sink buffers */
 
 	/* performance data*/
 	struct comp_perf_data perf_data;	/**< Performance data */
@@ -556,8 +556,9 @@ struct comp_dev {
  */
 static inline struct comp_buffer *comp_dev_get_first_data_producer(struct comp_dev *component)
 {
-	return list_is_empty(&component->bsource_list) ? NULL :
-	       list_first_item(&component->bsource_list, struct comp_buffer, sink_list);
+	sys_dnode_t *node = sys_dlist_peek_head(&component->bsource_list);
+
+	return node ? CONTAINER_OF(node, struct comp_buffer, sink_list) : NULL;
 }
 
 /**
@@ -569,8 +570,7 @@ static inline struct comp_buffer *comp_dev_get_first_data_producer(struct comp_d
 static inline struct comp_buffer *comp_dev_get_next_data_producer(struct comp_dev *component,
 								  struct comp_buffer *producer)
 {
-	return producer->sink_list.next == &component->bsource_list ? NULL :
-	       list_item(producer->sink_list.next, struct comp_buffer, sink_list);
+	return SYS_DLIST_PEEK_NEXT_CONTAINER(&component->bsource_list, producer, sink_list);
 }
 
 /**
@@ -592,8 +592,9 @@ static inline struct comp_buffer *comp_dev_get_next_data_producer_safe(struct co
  */
 static inline struct comp_buffer *comp_dev_get_first_data_consumer(struct comp_dev *component)
 {
-	return list_is_empty(&component->bsink_list) ? NULL :
-	       list_first_item(&component->bsink_list, struct comp_buffer, source_list);
+	sys_dnode_t *node = sys_dlist_peek_head(&component->bsink_list);
+
+	return node ? CONTAINER_OF(node, struct comp_buffer, source_list) : NULL;
 }
 
 /**
@@ -605,8 +606,7 @@ static inline struct comp_buffer *comp_dev_get_first_data_consumer(struct comp_d
 static inline struct comp_buffer *comp_dev_get_next_data_consumer(struct comp_dev *component,
 								  struct comp_buffer *consumer)
 {
-	return consumer->source_list.next == &component->bsink_list ? NULL :
-			list_item(consumer->source_list.next, struct comp_buffer, source_list);
+	return SYS_DLIST_PEEK_NEXT_CONTAINER(&component->bsink_list, consumer, source_list);
 }
 
 /**
@@ -722,8 +722,8 @@ static inline void comp_init(const struct comp_driver *drv,
 	dev->size = bytes;
 	dev->drv = drv;
 	dev->state = COMP_STATE_INIT;
-	list_init(&dev->bsink_list);
-	list_init(&dev->bsource_list);
+	sys_dlist_init(&dev->bsink_list);
+	sys_dlist_init(&dev->bsource_list);
 }
 
 /**

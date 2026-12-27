@@ -19,7 +19,7 @@
 #include <rtos/cache.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/vregion.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/dp_schedule.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/llext/symbol.h>
@@ -736,7 +736,7 @@ void comp_update_buffer_consume(struct comp_buffer *buffer, uint32_t bytes)
 #endif
 }
 
-static inline struct list_item *buffer_comp_list(struct comp_buffer *buffer,
+static inline sys_dnode_t *buffer_comp_list(struct comp_buffer *buffer,
 						 int dir)
 {
 	return dir == PPL_DIR_DOWNSTREAM ?
@@ -751,20 +751,20 @@ static inline struct list_item *buffer_comp_list(struct comp_buffer *buffer,
  * problem with different cores.
  *
  * Returns -EALREADY if the buffer is already attached in this direction.
- * Attaching the same buffer twice would corrupt the list (list_item_prepend
+ * Attaching the same buffer twice would corrupt the list (sys_dlist_prepend
  * on an already-linked node creates a self-loop), so callers must propagate
  * the error.
  */
-__cold int buffer_attach(struct comp_buffer *buffer, struct list_item *head, int dir)
+__cold int buffer_attach(struct comp_buffer *buffer, sys_dlist_t *head, int dir)
 {
-	struct list_item *list = buffer_comp_list(buffer, dir);
+	sys_dnode_t *list = buffer_comp_list(buffer, dir);
 
 	assert_can_be_cold();
 
 	CORE_CHECK_STRUCT(&buffer->audio_buffer);
-	if (!list_is_empty(list))
+	if (sys_dnode_is_linked(list))
 		return -EALREADY;
-	list_item_prepend(list, head);
+	sys_dlist_prepend(head, list);
 	return 0;
 }
 
@@ -773,14 +773,15 @@ __cold int buffer_attach(struct comp_buffer *buffer, struct list_item *head, int
  * userspace LL builds)! See buffer_attach() above
  * for details
  */
-__cold void buffer_detach(struct comp_buffer *buffer, struct list_item *head, int dir)
+__cold void buffer_detach(struct comp_buffer *buffer, sys_dlist_t *head, int dir)
 {
-	struct list_item *buf_list = buffer_comp_list(buffer, dir);
+	sys_dnode_t *buf_list = buffer_comp_list(buffer, dir);
 
 	assert_can_be_cold();
 
 	CORE_CHECK_STRUCT(&buffer->audio_buffer);
-	list_item_del(buf_list);
+	if (sys_dnode_is_linked(buf_list))
+		sys_dlist_remove(buf_list);
 }
 
 #if CONFIG_PIPELINE_2_0

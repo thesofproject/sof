@@ -26,7 +26,7 @@
 #include <sof/audio/component_ext.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/dma.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <ipc/dai.h>
 #include <ipc/stream.h>
 #include <copier/dai_copier.h>
@@ -242,9 +242,9 @@ static struct comp_dev *test_devs[TEST_NUM_DAIS];
 static const struct comp_driver *dai_driver_get(void)
 {
 	struct comp_driver_list *drivers = comp_drivers_get();
-	struct list_item *item;
+	sys_dnode_t *item;
 
-	list_for_item(item, &drivers->list) {
+	SYS_DLIST_FOR_EACH_NODE(&drivers->list, item) {
 		struct comp_driver_info *info = container_of(item, struct comp_driver_info,
 							     list);
 

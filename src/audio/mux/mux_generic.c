@@ -600,7 +600,7 @@ mux_func mux_get_processing_function(struct processing_module *mod)
 	struct comp_buffer *sinkb;
 	uint32_t i;
 
-	if (list_is_empty(&dev->bsink_list))
+	if (sys_dlist_is_empty(&dev->bsink_list))
 		return NULL;
 
 	sinkb = comp_dev_get_first_data_consumer(dev);
@@ -622,7 +622,7 @@ demux_func demux_get_processing_function(struct processing_module *mod)
 	struct comp_buffer *sourceb;
 	uint32_t i;
 
-	if (list_is_empty(&dev->bsource_list))
+	if (sys_dlist_is_empty(&dev->bsource_list))
 		return NULL;
 
 	sourceb = comp_dev_get_first_data_producer(dev);

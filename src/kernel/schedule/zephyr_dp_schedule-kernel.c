@@ -300,7 +300,7 @@ __cold int scheduler_dp_init(void)
 		return -ENOMEM;
 
 	memset(dp_sch, 0, sizeof(*dp_sch));
-	list_init(&dp_sch->tasks);
+	sys_dlist_init(&dp_sch->tasks);
 
 	scheduler_init(SOF_SCHEDULE_DP, &schedule_dp_ops, dp_sch);
 

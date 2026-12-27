@@ -35,7 +35,7 @@
 #include <sof/lib/pm_runtime.h>
 #endif /* CONFIG_PM */
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/twb_schedule.h>
@@ -124,8 +124,8 @@ static int ipc_device_suspend_handler(const struct device *dev, void *arg)
 		ret = -EBADMSG;
 	}
 
-	if (!list_is_empty(&ipc_ks(ipc)->msg_list)) {
-		struct list_item *slist;
+	if (!sys_dlist_is_empty(&ipc_ks(ipc)->msg_list)) {
+		sys_dnode_t *slist;
 		struct ipc_msg *msg;
 		/* The only possible message that can be added during power transition procedure is
 		 * SOF_IPC4_NOTIFY_LOG_BUFFER_STATUS.
@@ -133,7 +133,7 @@ static int ipc_device_suspend_handler(const struct device *dev, void *arg)
 		const uint32_t exp_hdr = SOF_IPC4_NOTIF_HEADER(SOF_IPC4_NOTIFY_LOG_BUFFER_STATUS);
 		bool only_buff_status = true;
 
-		list_for_item(slist, &ipc_ks(ipc)->msg_list) {
+		SYS_DLIST_FOR_EACH_NODE(&ipc_ks(ipc)->msg_list, slist) {
 			msg = container_of(slist, struct ipc_msg, list);
 
 			if (msg->header != exp_hdr)

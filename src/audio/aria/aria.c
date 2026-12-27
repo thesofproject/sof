@@ -12,7 +12,7 @@
 #include <module/module/init.h>
 #include <sof/lib/notifier.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>
@@ -125,8 +125,8 @@ static int aria_init(struct processing_module *mod)
 
 	LOG_INF_COMP(dev, "entry");
 
-	list_init(&dev->bsource_list);
-	list_init(&dev->bsink_list);
+	sys_dlist_init(&dev->bsource_list);
+	sys_dlist_init(&dev->bsink_list);
 
 	/* sample group size is used as a divisor below, reject configs that make it zero */
 	if (!base_cfg->audio_fmt.channels_count || base_cfg->audio_fmt.depth < 8) {

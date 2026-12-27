@@ -14,7 +14,7 @@
 #include <ipc/stream.h>
 #include <sof/audio/buffer.h>
 #include <module/ipc4/base-config.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <errno.h>
 
 #include "dcblock.h"

@@ -15,14 +15,14 @@
 LOG_MODULE_REGISTER(ipcgtw, CONFIG_SOF_LOG_LEVEL);
 
 /* List of existing IPC gateways */
-static struct list_item ipcgtw_list_head = LIST_INIT(ipcgtw_list_head);
+static sys_dlist_t ipcgtw_list_head = SYS_DLIST_STATIC_INIT(&ipcgtw_list_head);
 
 static struct comp_dev *find_ipcgtw_by_node_id(union ipc4_connector_node_id node_id)
 {
-	struct list_item *item;
+	sys_dnode_t *item;
 
-	list_for_item(item, &ipcgtw_list_head) {
-		struct ipcgtw_data *data = list_item(item, struct ipcgtw_data, item);
+	SYS_DLIST_FOR_EACH_NODE(&ipcgtw_list_head, item) {
+		struct ipcgtw_data *data = CONTAINER_OF(item, struct ipcgtw_data, item);
 
 		if (data->node_id.dw == node_id.dw)
 			return data->dev;
@@ -336,7 +336,7 @@ __cold int copier_ipcgtw_create(struct processing_module *mod,
 		pipeline->sink_comp = dev;
 	}
 
-	list_item_append(&ipcgtw_data->item, &ipcgtw_list_head);
+	sys_dlist_append(&ipcgtw_list_head, &ipcgtw_data->item);
 	cd->ipcgtw_data = ipcgtw_data;
 	cd->endpoint_num++;
 
@@ -353,6 +353,6 @@ __cold void copier_ipcgtw_free(struct processing_module *mod)
 
 	assert_can_be_cold();
 
-	list_item_del(&cd->ipcgtw_data->item);
+	sys_dlist_remove(&cd->ipcgtw_data->item);
 	mod_free(mod, cd->ipcgtw_data);
 }

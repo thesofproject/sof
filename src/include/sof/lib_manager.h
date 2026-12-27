@@ -63,13 +63,13 @@
 #define __SOF_LIB_MANAGER_H__
 
 #include <stdint.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/audio/component.h>
 #include <rimage/sof/user/manifest.h>
 #if CONFIG_LIBRARY_AUTH_SUPPORT
 #include <sof/auth_api_iface.h>
 #endif
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 
 #define LIB_MANAGER_MAX_LIBS				16
 #define LIB_MANAGER_LIB_ID_SHIFT			12
@@ -84,7 +84,7 @@
 #ifdef CONFIG_LIBRARY_MANAGER
 struct ipc_lib_msg {
 	struct ipc_msg *msg;
-	struct list_item list;
+	sys_dlist_t list;
 };
 
 struct sof_man_module_manifest;

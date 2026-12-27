@@ -28,7 +28,7 @@ struct sof *sof_get(void)
 {
 	if (!sof_context_initialized) {
 		sys_comp_init(&sof_context);
-		list_init(&ipc_context.comp_list);
+		sys_dlist_init(&ipc_context.comp_list);
 		sof_context.ipc = &ipc_context;
 		sof_context_initialized = true;
 	}

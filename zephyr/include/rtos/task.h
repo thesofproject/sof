@@ -15,7 +15,7 @@
 #define __ZEPHYR_RTOS_TASK_H__
 
 #include <zephyr/sys/__assert.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <zephyr/kernel.h>
@@ -88,7 +88,7 @@ struct task {
 	struct schedule_data *sch;	/**< Pointer to scheduler instance bound to this task. */
 	enum task_state state;	/**< Current task lifecycle state. */
 	void *data;		/**< Custom context pointer passed to task operations. */
-	struct list_item list;	/**< List node linking task into scheduler run queue. */
+	sys_dnode_t list;	/**< List node linking task into scheduler run queue. */
 	void *priv_data;	/**< Scheduler-specific private task context. */
 	struct task_ops ops;	/**< Task operations callbacks table. */
 	struct k_work_delayable z_delayed_work; /**< Zephyr delayable work item (used by legacy EDF). */

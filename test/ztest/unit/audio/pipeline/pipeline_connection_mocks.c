@@ -14,7 +14,7 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/pipeline.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/schedule.h>
 #include <rtos/task.h>
 
@@ -62,12 +62,12 @@ static void *test_calloc(size_t size)
 
 void cleanup_test_data(struct pipeline_connect_data *data)
 {
-	list_init(&data->first->bsource_list);
-	list_init(&data->second->bsource_list);
+	sys_dlist_init(&data->first->bsource_list);
+	sys_dlist_init(&data->second->bsource_list);
 	comp_buffer_reset_sink_list(data->b1);
 	comp_buffer_reset_source_list(data->b1);
-	list_init(&data->first->bsink_list);
-	list_init(&data->second->bsink_list);
+	sys_dlist_init(&data->first->bsink_list);
+	sys_dlist_init(&data->second->bsink_list);
 	comp_buffer_reset_sink_list(data->b2);
 	comp_buffer_reset_source_list(data->b2);
 }
@@ -92,13 +92,13 @@ struct pipeline_connect_data *get_standard_connect_objects(void)
 	pipe->pipe_task->type = SOF_SCHEDULE_EDF;
 
 	schedulers = test_calloc(sizeof(struct schedulers));
-	list_init(&schedulers->list);
+	sys_dlist_init(&schedulers->list);
 
 	sch = test_calloc(sizeof(struct schedule_data));
-	list_init(&sch->list);
+	sys_dnode_init(&sch->list);
 	sch->type = SOF_SCHEDULE_EDF;
 	sch->ops = &schedule_mock_ops;
-	list_item_append(&sch->list, &schedulers->list);
+	sys_dlist_append(&schedulers->list, &sch->list);
 
 	/* Bind the scheduler to the task, as schedule_task_init() would */
 	pipe->pipe_task->sch = sch;
@@ -106,16 +106,16 @@ struct pipeline_connect_data *get_standard_connect_objects(void)
 	first = test_calloc(sizeof(struct comp_dev));
 	first->ipc_config.id = 3;
 	first->ipc_config.pipeline_id = PIPELINE_ID_SAME;
-	list_init(&first->bsink_list);
-	list_init(&first->bsource_list);
+	sys_dlist_init(&first->bsink_list);
+	sys_dlist_init(&first->bsource_list);
 	pipeline_connect_data->first = first;
 	pipe->sched_comp = first;
 
 	second = test_calloc(sizeof(struct comp_dev));
 	second->ipc_config.id = 4;
 	second->ipc_config.pipeline_id = PIPELINE_ID_DIFFERENT;
-	list_init(&second->bsink_list);
-	list_init(&second->bsource_list);
+	sys_dlist_init(&second->bsink_list);
+	sys_dlist_init(&second->bsource_list);
 	pipeline_connect_data->second = second;
 
 	buffer = test_calloc(sizeof(struct comp_buffer));
@@ -138,7 +138,7 @@ void free_standard_connect_objects(struct pipeline_connect_data *data)
 {
 	struct schedule_data *sch = data->p.pipe_task->sch;
 
-	list_item_del(&sch->list);
+	sys_dlist_remove(&sch->list);
 	free(sch);
 	free(schedulers);
 	schedulers = NULL;

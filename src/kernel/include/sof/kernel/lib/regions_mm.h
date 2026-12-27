@@ -18,7 +18,7 @@
 #include <adsp_memory_regions.h>
 #include <ipc/topology.h>
 #include <rtos/alloc.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <zephyr/drivers/mm/system_mm.h>
 #include <zephyr/init.h>
 #include <zephyr/sys/mem_blocks.h>

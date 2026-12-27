@@ -14,7 +14,7 @@
 #include <rtos/cache.h>
 #include <sof/lib/perf_cnt.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/sof.h>
 #include <rtos/string.h>
 #include <zephyr/llext/symbol.h>
@@ -65,7 +65,7 @@ int comp_register(struct comp_driver_info *drv)
 	 * runtime from the serialized IPC thread (library load). These
 	 * never overlap, so concurrent modification is not possible.
 	 */
-	list_item_prepend(&drv->list, &drivers->list);
+	sys_dlist_prepend(&drivers->list, &drv->list);
 
 	return 0;
 }
@@ -73,16 +73,16 @@ int comp_register(struct comp_driver_info *drv)
 void comp_unregister(struct comp_driver_info *drv)
 {
 	/* see comp_register() on why no locking is needed */
-	list_item_del(&drv->list);
+	sys_dlist_remove(&drv->list);
 }
 
 int comp_set_adapter_ops(const struct comp_driver *drv, const struct module_interface *ops)
 {
 	struct comp_driver_list *drivers = comp_drivers_get();
-	struct list_item *clist;
+	sys_dnode_t *clist;
 
 	/* The list is only modified in IPC context, and we're in IPC context too */
-	list_for_item(clist, &drivers->list) {
+	SYS_DLIST_FOR_EACH_NODE(&drivers->list, clist) {
 		struct comp_driver_info *info = container_of(clist, struct comp_driver_info, list);
 
 		if (!memcmp(info->drv->uid, drv->uid, UUID_SIZE)) {
@@ -109,12 +109,12 @@ int comp_set_adapter_ops(const struct comp_driver *drv, const struct module_inte
 const struct comp_driver *comp_driver_find(const struct sof_uuid *uuid, uint32_t type)
 {
 	struct comp_driver_list *drivers = comp_drivers_get();
-	struct list_item *clist;
+	sys_dnode_t *clist;
 
 	if (!drivers)
 		return NULL;
 
-	list_for_item(clist, &drivers->list) {
+	SYS_DLIST_FOR_EACH_NODE(&drivers->list, clist) {
 		struct comp_driver_info *info = container_of(clist, struct comp_driver_info, list);
 
 		/* Match by UUID if provided (used for audio processing modules) */
@@ -224,7 +224,7 @@ void sys_comp_init(struct sof *sof)
 {
 	sof->comp_drivers = &cd;
 
-	list_init(&sof->comp_drivers->list);
+	sys_dlist_init(&sof->comp_drivers->list);
 }
 
 void comp_get_copy_limits(struct comp_buffer *source,

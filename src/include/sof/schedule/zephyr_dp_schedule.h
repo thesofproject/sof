@@ -20,7 +20,7 @@
 #include <rtos/task.h>
 #include <sof/audio/component.h>
 #include <sof/audio/module_adapter/module/generic.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/compiler_attributes.h>
 
 #include <ipc4/module.h>
@@ -35,7 +35,7 @@
  * @brief Per-core Data Processing (DP) scheduler private state.
  */
 struct scheduler_dp_data {
-	struct list_item tasks;		/**< Head of the linked list of active DP tasks. */
+	sys_dlist_t tasks;		/**< Head of the linked list of active DP tasks. */
 	struct task ll_tick_src;	/**< Low-Latency driver task generating periodic DP tick notifications. */
 	uint32_t last_ll_tick_timestamp; /**< Timestamp (via k_cycle_get_32()) of last LL tick, defining "NOW" for DP deadline calculation. */
 };

@@ -29,7 +29,7 @@
 #include <rtos/cache.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/pm_runtime.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/kernel/platform.h>
 #include <rtos/string.h>
 #include <zephyr/toolchain/common.h>

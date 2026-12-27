@@ -20,7 +20,7 @@
 #include <rtos/alloc.h>
 #include <sof/lib/uuid.h>
 #include <sof/compiler_attributes.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/lib/mailbox.h>
 #include <zephyr/spinlock.h>
 #include <rtos/string.h>
@@ -285,7 +285,7 @@ static void buffer_set_comp(struct comp_buffer *buffer, struct comp_dev *comp,
 __cold int pipeline_connect(struct comp_dev *comp, struct comp_buffer *buffer,
 			    int dir)
 {
-	struct list_item *comp_list;
+	sys_dlist_t *comp_list;
 	int ret;
 	PPL_LOCK_DECLARE;
 
@@ -315,7 +315,7 @@ __cold int pipeline_connect(struct comp_dev *comp, struct comp_buffer *buffer,
 
 __cold void pipeline_disconnect(struct comp_dev *comp, struct comp_buffer *buffer, int dir)
 {
-	struct list_item *comp_list;
+	sys_dlist_t *comp_list;
 	PPL_LOCK_DECLARE;
 
 	assert_can_be_cold();
@@ -476,9 +476,9 @@ static bool pipeline_comp_allows_shared_buffer(const struct comp_dev *dev)
 	}
 }
 
-static inline bool list_has_single_item(const struct list_item *head)
+static inline bool list_has_single_item(const sys_dlist_t *head)
 {
-	return !list_is_empty(head) && head->next == head->prev;
+	return !sys_dlist_is_empty(head) && !sys_dlist_has_multiple_nodes(head);
 }
 
 static void pipeline_setup_shared_buffer_pool(struct pipeline *p, struct comp_dev *source)
@@ -696,11 +696,11 @@ int pipeline_reset(struct pipeline *p, struct comp_dev *host)
 int pipeline_for_each_comp(struct comp_dev *current,
 			   struct pipeline_walk_context *ctx, int dir)
 {
-	struct list_item *buffer_list = comp_buffer_list(current, dir);
-	struct list_item *clist;
+	sys_dlist_t *buffer_list = comp_buffer_list(current, dir);
+	sys_dnode_t *clist;
 
 	/* run this operation further */
-	list_for_item(clist, buffer_list) {
+	SYS_DLIST_FOR_EACH_NODE(buffer_list, clist) {
 		struct comp_buffer *buffer = buffer_from_list(clist, dir);
 		struct comp_dev *buffer_comp;
 		int err = 0;
@@ -748,13 +748,13 @@ struct comp_dev *pipeline_get_dai_comp(uint32_t pipeline_id, int dir)
 	while (crt) {
 		struct comp_buffer *buffer;
 		struct comp_dev *comp;
-		struct list_item *blist = comp_buffer_list(crt->cd, dir);
+		sys_dlist_t *blist = comp_buffer_list(crt->cd, dir);
 
 		/* if buffer list is empty then we have found a DAI */
-		if (list_is_empty(blist))
+		if (sys_dlist_is_empty(blist))
 			return crt->cd;
 
-		buffer = buffer_from_list(blist->next, dir);
+		buffer = buffer_from_list(sys_dlist_peek_head(blist), dir);
 		comp = buffer_get_comp(buffer, dir);
 
 		/* A half-connected buffer has no peer component on this side, or
@@ -830,12 +830,13 @@ struct comp_dev *pipeline_get_dai_comp_latency(uint32_t pipeline_id, uint32_t *l
 		}
 
 		/* If the component doesn't have a sink buffer, it can be a dai. */
-		if (list_is_empty(&ipc_sink->cd->bsink_list))
+		if (sys_dlist_is_empty(&ipc_sink->cd->bsink_list))
 			return dev_comp_type(ipc_sink->cd) == SOF_COMP_DAI ? ipc_sink->cd : NULL;
 
 		/* Get a component connected to our sink buffer - hop to a next pipeline */
-		buffer = buffer_from_list(comp_buffer_list(ipc_sink->cd, PPL_DIR_DOWNSTREAM)->next,
-					  PPL_DIR_DOWNSTREAM);
+		buffer = buffer_from_list(
+			sys_dlist_peek_head(comp_buffer_list(ipc_sink->cd, PPL_DIR_DOWNSTREAM)),
+			PPL_DIR_DOWNSTREAM);
 		source = buffer_get_comp(buffer, PPL_DIR_DOWNSTREAM);
 
 		/* buffer_comp is in another pipeline and it is not complete */

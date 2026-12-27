@@ -10,7 +10,7 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/schedule.h>
 #if CONFIG_SOF_USERSPACE_LL
 #include <sof/schedule/ll_schedule_domain.h>
@@ -63,10 +63,10 @@ __cold static void scheduler_register(struct schedule_data *scheduler)
 			return;
 		}
 		memset(*sch, 0, sizeof(**sch));
-		list_init(&(*sch)->list);
+		sys_dlist_init(&(*sch)->list);
 	}
 
-	list_item_append(&scheduler->list, &(*sch)->list);
+	sys_dlist_append(&(*sch)->list, &scheduler->list);
 
 	if (heap)
 		arch_user_schedulers_publish();
@@ -92,7 +92,7 @@ __cold void scheduler_init(int type, const struct scheduler_ops *ops, void *data
 		k_panic();
 	}
 	memset(sch, 0, sizeof(*sch));
-	list_init(&sch->list);
+	sys_dnode_init(&sch->list);
 	sch->type = type;
 	sch->ops = ops;
 	sch->data = data;

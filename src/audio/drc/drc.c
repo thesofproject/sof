@@ -24,7 +24,7 @@
 #include <module/module/init.h>
 #include <rtos/string.h>
 #include <sof/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/ut.h>
 #include <user/eq.h>
 #include <user/trace.h>

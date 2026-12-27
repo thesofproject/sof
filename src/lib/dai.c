@@ -28,7 +28,7 @@ SOF_DEFINE_REG_UUID(dai_lib);
  */
 
 struct dai_group_list {
-	struct list_item list;
+	sys_dlist_t list;
 } __aligned(PLATFORM_DCACHE_ALIGN);
 
 static struct dai_group_list *groups[CONFIG_CORE_COUNT];
@@ -49,7 +49,7 @@ __cold static struct dai_group_list *dai_group_list_get(int core_id)
 		}
 
 		groups[core_id] = group_list;
-		list_init(&group_list->list);
+		sys_dlist_init(&group_list->list);
 	}
 
 	return group_list;
@@ -57,9 +57,9 @@ __cold static struct dai_group_list *dai_group_list_get(int core_id)
 
 __cold static struct dai_group *dai_group_find(uint32_t group_id)
 {
-	struct list_item *dai_groups;
+	sys_dlist_t *dai_groups;
 	struct dai_group_list *group_list;
-	struct list_item *group_item;
+	sys_dnode_t *group_item;
 	struct dai_group *group = NULL;
 
 	assert_can_be_cold();
@@ -72,7 +72,7 @@ __cold static struct dai_group *dai_group_find(uint32_t group_id)
 	}
 	dai_groups = &group_list->list;
 
-	list_for_item(group_item, dai_groups) {
+	SYS_DLIST_FOR_EACH_NODE(dai_groups, group_item) {
 		group = container_of(group_item, struct dai_group, list);
 
 		if (group->group_id == group_id)
@@ -87,7 +87,7 @@ __cold static struct dai_group *dai_group_find(uint32_t group_id)
 __cold static struct dai_group *dai_group_alloc(void)
 {
 	struct dai_group_list *group_list = dai_group_list_get(cpu_get_id());
-	struct list_item *dai_groups;
+	sys_dlist_t *dai_groups;
 	struct dai_group *group;
 
 	assert_can_be_cold();
@@ -105,8 +105,8 @@ __cold static struct dai_group *dai_group_alloc(void)
 		return NULL;
 	}
 
-	list_init(&group->dais);
-	list_item_prepend(&group->list, dai_groups);
+	sys_dlist_init(&group->dais);
+	sys_dlist_prepend(dai_groups, &group->list);
 
 	return group;
 }

@@ -171,12 +171,12 @@ ZTEST(userspace_ll_karea, ro_area_user_write_faults)
 ZTEST(userspace_ll_karea, schedulers_read_only)
 {
 	struct schedulers *sch = *arch_user_schedulers_get();
-	struct list_item *slist;
+	sys_dnode_t *slist;
 
 	zassert_not_null(sch, "no user schedulers");
 	zassert_true(zephyr_ll_karea_contains(ZEPHYR_LL_KAREA_RO, sch, sizeof(*sch)));
 
-	list_for_item(slist, &sch->list) {
+	SYS_DLIST_FOR_EACH_NODE(&sch->list, slist) {
 		struct schedule_data *sd = container_of(slist, struct schedule_data, list);
 
 		zassert_true(zephyr_ll_karea_contains(ZEPHYR_LL_KAREA_RO, sd, sizeof(*sd)),

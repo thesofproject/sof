@@ -18,7 +18,7 @@
 #include <sof/common.h>
 #include <sof/ipc/msg.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>
 #include <ipc/compress_params.h>

@@ -61,7 +61,7 @@ void scheduler_dp_ll_post_tick(unsigned int core)
 	 * The LL thread is granted the DP lock when the first DP task of its
 	 * core is created, so there is nothing to do and no access before.
 	 */
-	if (!dp_sch || list_is_empty(&dp_sch->tasks))
+	if (!dp_sch || sys_dlist_is_empty(&dp_sch->tasks))
 		return;
 
 	lock_key = scheduler_dp_lock(core);
@@ -94,10 +94,11 @@ int scheduler_dp_task_stop(void *data, struct task *task)
 	lock_key = scheduler_dp_lock(task->core);
 
 	task->state = SOF_TASK_STATE_CANCEL;
-	list_item_del(&task->list);
+	if (sys_dnode_is_linked(&task->list))
+		sys_dlist_remove(&task->list);
 
 	/* if there're no more DP task, stop LL tick source */
-	if (list_is_empty(&dp_sch->tasks))
+	if (sys_dlist_is_empty(&dp_sch->tasks))
 		schedule_task_cancel(&dp_sch->ll_tick_src);
 
 	/* if the task is waiting - let it run and self-terminate */
@@ -155,12 +156,12 @@ int scheduler_dp_task_shedule(void *data, struct task *task, uint64_t start,
 	}
 
 	/* if there's no DP tasks scheduled yet, run ll tick source task */
-	if (list_is_empty(&dp_sch->tasks))
+	if (sys_dlist_is_empty(&dp_sch->tasks))
 		schedule_task(&dp_sch->ll_tick_src, 0, 0);
 
 	/* add a task to DP scheduler list */
 	task->state = SOF_TASK_STATE_QUEUED;
-	list_item_prepend(&task->list, &dp_sch->tasks);
+	sys_dlist_prepend(&dp_sch->tasks, &task->list);
 
 	pdata->mod->dp_startup_delay = true;
 	scheduler_dp_unlock(lock_key);

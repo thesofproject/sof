@@ -19,7 +19,7 @@
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <sof/lib/cpu.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule.h>
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>
@@ -130,8 +130,8 @@ static void comp_update_params(uint32_t flag,
 int comp_verify_params(struct comp_dev *dev, uint32_t flag,
 		       struct sof_ipc_stream_params *params)
 {
-	struct list_item *source_list;
-	struct list_item *sink_list;
+	sys_dlist_t *source_list;
+	sys_dlist_t *sink_list;
 	struct comp_buffer *sinkb;
 	struct comp_buffer *buf;
 	int dir = dev->direction;
@@ -147,8 +147,8 @@ int comp_verify_params(struct comp_dev *dev, uint32_t flag,
 	/* searching for endpoint component e.g. HOST, DETECT_TEST, which
 	 * has only one sink or one source buffer.
 	 */
-	if (list_is_empty(source_list) != list_is_empty(sink_list)) {
-		if (list_is_empty(sink_list))
+	if (sys_dlist_is_empty(source_list) != sys_dlist_is_empty(sink_list)) {
+		if (sys_dlist_is_empty(sink_list))
 			buf = comp_dev_get_first_data_producer(dev);
 		else
 			buf = comp_dev_get_first_data_consumer(dev);
@@ -165,7 +165,7 @@ int comp_verify_params(struct comp_dev *dev, uint32_t flag,
 
 		/* set component period frames */
 		component_set_nearest_period_frames(dev, audio_stream_get_rate(&buf->stream));
-	} else if (list_is_empty(source_list)) {
+	} else if (sys_dlist_is_empty(source_list)) {
 		/*
 		 * both lists are empty, e.g. if it's the single component in a
 		 * pipeline and no other pipelines are currently connected, then
@@ -293,7 +293,7 @@ __cold int ipc_comp_free(struct ipc *ipc, uint32_t comp_id)
 	struct ipc_comp_dev *icd;
 	struct comp_buffer *buffer;
 	struct comp_buffer *safe;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	uint32_t key;
 
 	assert_can_be_cold();
@@ -321,7 +321,7 @@ __cold int ipc_comp_free(struct ipc *ipc, uint32_t comp_id)
 	icd->cd->perf_data.perf_data_item = NULL;
 #endif
 
-	if (!icd->cd->bsource_list.next || !icd->cd->bsink_list.next) {
+	if (!icd->cd->bsource_list.head || !icd->cd->bsink_list.head) {
 		/* Unfortunate: the buffer list node gets initialized
 		 * at the component level and thus can contain NULLs
 		 * (which is an invalid list!) if the component's
@@ -361,7 +361,7 @@ __cold int ipc_comp_free(struct ipc *ipc, uint32_t comp_id)
 	 */
 	struct comp_dev *cd = icd->cd;
 
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		struct ipc_comp_dev *ppl_icd = container_of(clist, struct ipc_comp_dev, list);
 
 		if (ppl_icd->type != COMP_TYPE_PIPELINE || !ppl_icd->pipeline)
@@ -376,7 +376,7 @@ __cold int ipc_comp_free(struct ipc *ipc, uint32_t comp_id)
 	}
 
 	icd->cd = NULL;
-	list_item_del(&icd->list);
+	sys_dlist_remove(&icd->list);
 
 	/* free component and container */
 	comp_free(cd);

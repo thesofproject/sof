@@ -11,7 +11,7 @@
 #include <sof/audio/component.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/audio_stream.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <zephyr/logging/log.h>
 #include <errno.h>
 

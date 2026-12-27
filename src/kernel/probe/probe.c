@@ -1738,12 +1738,12 @@ __cold static int probe_get_available_points(struct processing_module *mod,
 				      size_t max_size)
 {
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	int i = 0;
 
 	assert_can_be_cold();
 
-	list_for_item(clist, &ipc_get()->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc_get()->comp_list, clist) {
 		struct comp_buffer *buf;
 		probe_point_id_t id;
 

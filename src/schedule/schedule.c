@@ -10,7 +10,7 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/schedule.h>
 #include <rtos/task.h>
 #include <ipc/topology.h>
@@ -35,7 +35,7 @@ int schedule_task_init(struct task *task,
 {
 	struct schedulers *schedulers;
 	struct schedule_data *sch = NULL;
-	struct list_item *slist;
+	sys_dnode_t *slist;
 
 	if (type >= SOF_SCHEDULE_COUNT) {
 		LOG_ERR("invalid task type");
@@ -51,7 +51,7 @@ int schedule_task_init(struct task *task,
 		return -ENODEV;
 
 	task->sch = NULL;
-	list_for_item(slist, &schedulers->list) {
+	SYS_DLIST_FOR_EACH_NODE(&schedulers->list, slist) {
 		sch = container_of(slist, struct schedule_data, list);
 		if (type == sch->type) {
 			task->sch = sch;
@@ -81,21 +81,21 @@ int schedule_task_init(struct task *task,
  */
 void scheduler_get_task_info(struct scheduler_props *scheduler_props,
 			     uint32_t *data_off_size,
-			     struct list_item *tasks)
+			     sys_dlist_t *tasks)
 {
 	/* TODO
 	 * - container_of(tlist, struct task, list)->uid->id could possibly be used as task id,
 	 *   but currently accessing it crashes, so setting the value to 0 for now
 	 */
 	struct task_props *task_props;
-	struct list_item *tlist;
+	sys_dnode_t *tlist;
 
 	scheduler_props->core_id = cpu_get_id();
 	scheduler_props->task_count = 0;
 	*data_off_size += sizeof(*scheduler_props);
 
 	task_props = (struct task_props *)((uint8_t *)scheduler_props + sizeof(*scheduler_props));
-	list_for_item(tlist, tasks) {
+	SYS_DLIST_FOR_EACH_NODE(tasks, tlist) {
 		/* Fill SchedulerProps */
 		scheduler_props->task_count++;
 
