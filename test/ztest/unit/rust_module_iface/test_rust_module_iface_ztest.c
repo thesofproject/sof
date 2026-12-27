@@ -6,6 +6,9 @@
 #include <zephyr/ztest.h>
 #include "rust_module_iface_demo.h"
 
+/* The shims store the running module here, see sof_rust_mod_alloc.c */
+struct processing_module *sof_rust_current_module;
+
 ZTEST(sof_rust_module_iface, test_required_slots_set)
 {
 	zassert_not_null(rust_demo_module_interface.init,
