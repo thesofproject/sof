@@ -19,7 +19,7 @@
 #endif
 
 #include <zephyr/sys/atomic.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <rtos/alloc.h>
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>

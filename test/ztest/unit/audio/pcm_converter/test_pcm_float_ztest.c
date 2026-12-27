@@ -346,7 +346,7 @@ ZTEST(audio_pcm_float_suite, test_pcm_convert_s24_to_f)
 	Tout *read_val;
 
 	zassert_equal(ARRAY_SIZE(source_buf), ARRAY_SIZE(expected_buf));
-	mask_array(MASK(24, 0), source_buf, N);
+	mask_array(GENMASK(24, 0), source_buf, N);
 	scale_array(ratio24, expected_buf, N);
 
 	/* run test */

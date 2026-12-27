@@ -23,7 +23,7 @@
 #include <sof/audio/format.h>
 #include <sof/math/a_law.h>
 #include <sof/math/mu_law.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/common.h>
 #include <sof/compiler_attributes.h>
 #include <ipc/stream.h>
@@ -518,7 +518,7 @@ static __maybe_unused int32_t _pcm_convert_f_to_i(int32_t src, int32_t pow)
 
 	exponent = (src >> 23);
 	exponent = (exponent & 0xFF) + pow - 127; /* exponential */
-	mantissa = BIT(23) | (MASK(22, 0) & src); /* mantisa + 1.0 [Q9.22] */
+	mantissa = BIT(23) | (GENMASK(22, 0) & src); /* mantisa + 1.0 [Q9.22] */
 	/* calculate power */
 	dst = _pcm_shift(mantissa, exponent - 23);
 	/* add 0.5 to round correctly but assert it doesn't lead to overflow */
@@ -557,7 +557,7 @@ static __maybe_unused int32_t _pcm_convert_i_to_f(int32_t src, int32_t pow)
 	abs_clz = clz(PCM_ABS32(src));
 	exponent = (127 + 31 - abs_clz - pow) & 0xFF;
 	mantissa = PCM_ABS32(src);
-	mantissa = _pcm_shift(mantissa, 23 - 31 + abs_clz) & MASK(22, 0);
+	mantissa = _pcm_shift(mantissa, 23 - 31 + abs_clz) & GENMASK(22, 0);
 	dst = sign | (exponent << 23) | mantissa;
 
 	return dst;

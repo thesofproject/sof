@@ -16,7 +16,7 @@
 #define __IPC_PROBE_H__
 
 #include <ipc/header.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <stdint.h>
 
 /** Buffer ID used in probe stream headers for extraction logging packets */

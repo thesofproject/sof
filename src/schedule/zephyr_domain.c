@@ -100,7 +100,7 @@ void zephyr_domain_thread_fn(void *p1, void *p2, void *p3)
 		cycles_sum += diff;
 		cycles_max = diff > cycles_max ? diff : cycles_max;
 
-		if (!(++runs & MASK(CYCLES_WINDOW_SIZE - 1, 0))) {
+		if (!(++runs & GENMASK(CYCLES_WINDOW_SIZE - 1, 0))) {
 			cycles_sum >>= CYCLES_WINDOW_SIZE;
 			stats_report(runs, core, cycles_sum, cycles_max, overruns);
 			cycles_sum = 0;

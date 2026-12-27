@@ -9,7 +9,7 @@
 #ifndef __SOF_DRIVERS_AFE_MEMIF_H__
 #define __SOF_DRIVERS_AFE_MEMIF_H__
 
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/common.h>
 #include <sof/lib/dma.h>
 #include <zephyr/logging/log.h>

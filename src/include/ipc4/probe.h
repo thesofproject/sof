@@ -27,7 +27,7 @@
 
 #include <sof/compiler_attributes.h>
 #include "base-config.h"
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <stdint.h>
 
 /**

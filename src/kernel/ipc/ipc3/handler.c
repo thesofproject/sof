@@ -703,7 +703,7 @@ static int ipc_pm_core_enable(uint32_t header)
 	IPC_COPY_CMD(pm_core_config, ipc_get()->comp_data);
 
 	/* check if core enable mask is valid */
-	if (pm_core_config.enable_mask > MASK(CONFIG_CORE_COUNT - 1, 0)) {
+	if (pm_core_config.enable_mask > GENMASK(CONFIG_CORE_COUNT - 1, 0)) {
 		LOG_ERR("ipc: CONFIG_CORE_COUNT: %d < core enable mask: %d",
 			    CONFIG_CORE_COUNT, pm_core_config.enable_mask);
 		return -EINVAL;

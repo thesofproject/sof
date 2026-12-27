@@ -5,7 +5,7 @@
 // Author: Tomasz Lauda <tomasz.lauda@linux.intel.com>
 
 #include <sof/audio/component.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <rtos/interrupt.h>
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>

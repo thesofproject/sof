@@ -22,7 +22,7 @@
 #define __SOF_LIB_DAI_LEGACY_H__
 
 #include <platform/lib/dai.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/list.h>
 #include <sof/lib/io.h>
 #include <sof/lib/memory.h>

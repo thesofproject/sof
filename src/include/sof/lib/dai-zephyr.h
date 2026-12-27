@@ -16,7 +16,7 @@
 #ifndef __SOF_LIB_DAI_ZEPHYR_H__
 #define __SOF_LIB_DAI_ZEPHYR_H__
 
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/list.h>
 #include <sof/lib/dma.h>
 #include <sof/list.h>

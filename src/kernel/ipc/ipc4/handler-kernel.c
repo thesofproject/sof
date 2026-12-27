@@ -331,7 +331,7 @@ __cold static int ipc4_module_process_dx(struct ipc4_message_request *ipc4)
 		return IPC4_FAILURE;
 
 	/* check if core enable mask is valid */
-	if (dx_info.core_mask > MASK(CONFIG_CORE_COUNT - 1, 0)) {
+	if (dx_info.core_mask > GENMASK(CONFIG_CORE_COUNT - 1, 0)) {
 		LOG_ERR("CONFIG_CORE_COUNT: %d < core enable mask: %d",
 			    CONFIG_CORE_COUNT, dx_info.core_mask);
 		return IPC4_ERROR_INVALID_PARAM;

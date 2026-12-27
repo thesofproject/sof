@@ -12,7 +12,7 @@
 #include <sof/audio/channel_map.h>
 #include <zephyr/logging/log.h>
 #include <user/trace.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/common.h>
 #include <ipc/channel_map.h>
 #include <stdint.h>

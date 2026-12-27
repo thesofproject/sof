@@ -12,7 +12,7 @@
 #ifndef __ZEPHYR_RTOS_ALLOC_H__
 #define __ZEPHYR_RTOS_ALLOC_H__
 
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <rtos/string.h>
 #include <rtos/cache.h> /* PLATFORM_DCACHE_ALIGN */
 #include <zephyr/logging/log.h>
