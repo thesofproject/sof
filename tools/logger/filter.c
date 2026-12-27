@@ -8,7 +8,7 @@
 #include <ipc/trace.h>
 #include <smex/ldc.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <user/trace.h>
 #include <ctype.h>
 #include <errno.h>
@@ -42,7 +42,7 @@ static const struct {
 };
 
 struct filter_element {
-	struct list_item list;
+	sys_dnode_t list;
 	int32_t uuid_id;	/**< type id, or -1 when not important */
 	int32_t comp_id;	/**< component id or -1 when not important */
 	int32_t pipe_id;	/**< pipeline id or -1 when not important */
@@ -197,7 +197,7 @@ static int filter_parse_component(char *input_str, struct filter_element *out)
  * @param input_str log level settings in format `log_level=component`
  * @param out_list output list with filter_element elements
  */
-static int filter_parse_entry(char *input_str, struct list_item *out_list)
+static int filter_parse_entry(char *input_str, sys_dlist_t *out_list)
 {
 	struct filter_element *filter;
 	char *comp_fmt_end;
@@ -246,7 +246,7 @@ static int filter_parse_entry(char *input_str, struct list_item *out_list)
 		}
 		filter->log_level = log_level;
 
-		list_item_append(&filter->list, out_list);
+		sys_dlist_append(out_list, &filter->list);
 		comp_fmt = comp_fmt_end ? comp_fmt_end + 1 : 0;
 	}
 
@@ -266,14 +266,14 @@ int filter_update_firmware(void)
 {
 	char *input_str = global_config->filter_config;
 	struct filter_element *filter;
-	struct list_item filter_list;
-	struct list_item *list_elem;
-	struct list_item *list_temp;
+	sys_dlist_t filter_list;
+	sys_dnode_t *list_elem;
+	sys_dnode_t *list_temp;
 	char *line_end;
 	FILE *out_fd = NULL;
 	int ret = 0;
 
-	list_init(&filter_list);
+	sys_dlist_init(&filter_list);
 
 	/* parse `input_str` line by line */
 	line_end = strchr(input_str, '\n');
@@ -294,7 +294,7 @@ int filter_update_firmware(void)
 		goto err;
 	}
 
-	list_for_item(list_elem, &filter_list) {
+	SYS_DLIST_FOR_EACH_NODE(&filter_list, list_elem) {
 		filter = container_of(list_elem, struct filter_element, list);
 		fprintf(out_fd, "%d %X %d %d;", filter->log_level,
 			filter->uuid_id, filter->pipe_id, filter->comp_id);
@@ -306,7 +306,7 @@ err:
 		fclose(out_fd);
 
 	/* free each component from parsed element list */
-	list_for_item_safe(list_elem, list_temp, &filter_list) {
+	SYS_DLIST_FOR_EACH_NODE_SAFE(&filter_list, list_elem, list_temp) {
 		filter = container_of(list_elem, struct filter_element, list);
 		free(filter);
 	}
