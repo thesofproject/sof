@@ -21,7 +21,7 @@
 #define __SOF_AUDIO_WEBRTC_AEC_H__
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <rtos/kernel.h>
+#include <zephyr/kernel.h>
 #include <stdbool.h>
 #include <stdint.h>
 

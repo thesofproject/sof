@@ -20,7 +20,7 @@
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <ipc4/module.h>
-#include <rtos/kernel.h>
+#include <zephyr/kernel.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/lib/cpu-clk-manager.h>
 #include <sof/schedule/ll_schedule.h>

@@ -2,7 +2,7 @@
 //
 // Copyright(c) 2025 Intel Corporation.
 
-#include <rtos/kernel.h>
+#include <zephyr/kernel.h>
 #include <zephyr/llext/symbol.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/__assert.h>

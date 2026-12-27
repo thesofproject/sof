@@ -17,7 +17,7 @@
 #include <ipc4/base_fw.h>
 #include <ipc4/error_status.h>
 #include <ipc4/logging.h>
-#include <rtos/kernel.h>
+#include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/logging/log_ctrl.h>
 #if CONFIG_LOG_BACKEND_SOF_PROBE
