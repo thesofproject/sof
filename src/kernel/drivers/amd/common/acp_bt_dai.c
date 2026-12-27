@@ -16,7 +16,6 @@
 #include <ipc/dai.h>
 #include <ipc/topology.h>
 #include <platform/fw_scratch_mem.h>
-#include <sof/lib/io.h>
 #include <platform/chip_offset_byte.h>
 
 SOF_DEFINE_REG_UUID(btdai);

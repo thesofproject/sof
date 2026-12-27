@@ -9,7 +9,7 @@
  */
 
 #include <sof/common.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <rtos/alloc.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -33,20 +33,22 @@ LOG_MODULE_DECLARE(mtk_afe, CONFIG_SOF_LOG_LEVEL);
 
 static inline void afe_reg_read(struct mtk_base_afe *afe, uint32_t reg, uint32_t *value)
 {
-	*value = io_reg_read((uint32_t)((char *)afe->base + reg));
+	*value = sys_read32((mm_reg_t)((char *)afe->base + reg));
 	LOG_DBG("r_reg:0x%x, value:0x%x\n", reg, *value);
 }
 
 static inline void afe_reg_write(struct mtk_base_afe *afe, uint32_t reg, uint32_t value)
 {
-	io_reg_write((uint32_t)((char *)afe->base + reg), value);
+	sys_write32(value, (mm_reg_t)((char *)afe->base + reg));
 	LOG_DBG("w_reg:0x%x, value:0x%x\n", reg, value);
 }
 
 static inline void afe_reg_update_bits(struct mtk_base_afe *afe, uint32_t reg, uint32_t mask,
 				       uint32_t value)
 {
-	io_reg_update_bits((uint32_t)((char *)afe->base + reg), mask, value);
+	mm_reg_t addr = (mm_reg_t)((char *)afe->base + reg);
+
+	sys_write32((sys_read32(addr) & ~mask) | (value & mask), addr);
 	LOG_DBG("u_reg:0x%x, value:0x%x\n", reg, value);
 }
 

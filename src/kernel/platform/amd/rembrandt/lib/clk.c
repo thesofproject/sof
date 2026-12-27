@@ -10,6 +10,7 @@
 #include <sof/lib/memory.h>
 #include <rtos/sof.h>
 #include <platform/chip_registers.h>
+#include <zephyr/arch/cpu.h>
 
 const struct freq_table platform_cpu_freq[] = {
 	{600000000, 600000 },
@@ -31,25 +32,25 @@ static int acp_reg_read_via_smn(uint32_t reg_offset,
 	acp_srbm_cycle_sts_t  acp_srbm_cycle_sts;
 
 	/* Configuring the MP1 Aperture Id in SRB_client_config register */
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG), apertureid);
+	sys_write32(apertureid, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG));
 	/* Configuring the base address of MP1 */
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR), smn_client_base_addr);
+	sys_write32(smn_client_base_addr, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR));
 	/* dummy read to the to the address offset 0x3400 */
 	/* Master config offset to access register outside of ACP */
-	reg_value = (uint32_t)io_reg_read(PU_REGISTER_BASE +
+	reg_value = (uint32_t)sys_read32(PU_REGISTER_BASE +
 	(ACP_MASTER_REG_ACCESS_ADDRESS + reg_offset - region_start_addr + ACP_FIRST_REG_OFFSET));
 	if (reg_value)
 		reg_value = 0;
 	/* reading status register to check above read request is completed or not */
-	acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE +
+	acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE +
 							       ACP_SRBM_CYCLE_STS);
 	/* Waiting for status to be set to '0' */
 	while (delay_cnt > 0) {
 		if (!acp_srbm_cycle_sts.bits.srbm_clients_sts) {
 			/* when status is '0' from above read the data from data register */
-			return (uint32_t) io_reg_read(PU_REGISTER_BASE + ACP_SRBM_CLIENT_RDDATA);
+			return (uint32_t) sys_read32(PU_REGISTER_BASE + ACP_SRBM_CLIENT_RDDATA);
 		}
-		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE +
+		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE +
 									ACP_SRBM_CYCLE_STS);
 		delay_cnt--;
 	}
@@ -66,21 +67,20 @@ static void acp_reg_write_via_smn(uint32_t reg_offset,
 	acp_srbm_cycle_sts_t      acp_srbm_cycle_sts;
 
 	/* Configuring the MP1 Aperture Id in SRB_client_config register */
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG), apertureid);
+	sys_write32(apertureid, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_CONFIG));
 	/* Configuring the base address of MP1 */
-	io_reg_write((PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR), smn_client_base_addr);
+	sys_write32(smn_client_base_addr, (PU_REGISTER_BASE + ACP_SRBM_CLIENT_BASE_ADDR));
 	/* write to the address offset 0x3400
 	 *  Master config offset to access register outside of ACP
 	 */
-	io_reg_write((PU_REGISTER_BASE +
-		(ACP_MASTER_REG_ACCESS_ADDRESS + reg_offset - region_start_addr + ACP_FIRST_REG_OFFSET)),
-		value);
+	sys_write32(value, (PU_REGISTER_BASE +
+		(ACP_MASTER_REG_ACCESS_ADDRESS + reg_offset - region_start_addr + ACP_FIRST_REG_OFFSET)));
 	/* reading status register to check above read request is completed or not */
 	acp_srbm_cycle_sts =
-		(acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE + ACP_SRBM_CYCLE_STS);
+		(acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE + ACP_SRBM_CYCLE_STS);
 	/* Waiting for status to be set to '0' */
 	while (delay_cnt > 0) {
-		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)io_reg_read(PU_REGISTER_BASE +
+		acp_srbm_cycle_sts = (acp_srbm_cycle_sts_t)sys_read32(PU_REGISTER_BASE +
 								ACP_SRBM_CYCLE_STS);
 		if (!acp_srbm_cycle_sts.bits.srbm_clients_sts)
 			return;

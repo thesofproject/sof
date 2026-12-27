@@ -16,7 +16,7 @@
 #include <ipc/dai.h>
 #include <ipc/topology.h>
 #include <platform/fw_scratch_mem.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <platform/chip_offset_byte.h>
 #include <platform/acp_dmic_dma.h>
 
@@ -37,9 +37,9 @@ static inline int acp_dmic_dai_set_config(struct dai *dai, struct ipc_config_dai
 
 	acpdata->config = *config;
 	acpdata->dmic_params = config->acpdmic;
-	clk_ctrl = (acp_wov_clk_ctrl_t)io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
+	clk_ctrl = (acp_wov_clk_ctrl_t)sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
 	clk_ctrl.u32all = 0;
-	pdm_channels.u32all = io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_NO_OF_CHANNELS);
+	pdm_channels.u32all = sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_NO_OF_CHANNELS);
 	acp_initsilence.samplerate_khz = acpdata->dmic_params.pdm_rate / 1000;
 	switch (acpdata->dmic_params.pdm_rate) {
 	case 48000:
@@ -54,7 +54,7 @@ static inline int acp_dmic_dai_set_config(struct dai *dai, struct ipc_config_dai
 		LOG_ERR_DAI(dai, "unsupported samplerate");
 		return -EINVAL;
 	}
-	io_reg_write(PU_REGISTER_BASE + ACP_WOV_CLK_CTRL, clk_ctrl.u32all);
+	sys_write32(clk_ctrl.u32all, PU_REGISTER_BASE + ACP_WOV_CLK_CTRL);
 	acp_initsilence.num_chs = acpdata->dmic_params.pdm_ch;
 	switch (acpdata->dmic_params.pdm_ch) {
 	case 2:
@@ -67,8 +67,7 @@ static inline int acp_dmic_dai_set_config(struct dai *dai, struct ipc_config_dai
 		LOG_ERR_DAI(dai, "acp_dmic_set_config unsupported channels");
 		return -EINVAL;
 	}
-	io_reg_write(PU_REGISTER_BASE + ACP_WOV_PDM_NO_OF_CHANNELS,
-		     pdm_channels.u32all);
+	sys_write32(pdm_channels.u32all, PU_REGISTER_BASE + ACP_WOV_PDM_NO_OF_CHANNELS);
 	return 0;
 }
 

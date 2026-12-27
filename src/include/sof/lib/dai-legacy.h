@@ -24,7 +24,7 @@
 #include <platform/lib/dai.h>
 #include <rtos/bit.h>
 #include <sof/list.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/dma.h>
 #include <sof/list.h>
@@ -475,18 +475,20 @@ static inline int dai_get_info(struct dai *dai, int info)
 
 static inline void dai_write(struct dai *dai, uint32_t reg, uint32_t value)
 {
-	io_reg_write(dai_base(dai) + reg, value);
+	sys_write32(value, dai_base(dai) + reg);
 }
 
 static inline uint32_t dai_read(struct dai *dai, uint32_t reg)
 {
-	return io_reg_read(dai_base(dai) + reg);
+	return sys_read32(dai_base(dai) + reg);
 }
 
 static inline void dai_update_bits(struct dai *dai, uint32_t reg,
 				   uint32_t mask, uint32_t value)
 {
-	io_reg_update_bits(dai_base(dai) + reg, mask, value);
+	mm_reg_t addr = dai_base(dai) + reg;
+
+	sys_write32((sys_read32(addr) & ~mask) | (value & mask), addr);
 }
 
 static inline const struct dai_info *dai_info_get(void)

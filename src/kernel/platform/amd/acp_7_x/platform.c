@@ -34,6 +34,7 @@
 #include <errno.h>
 #include <stdint.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/arch/cpu.h>
 
 LOG_MODULE_REGISTER(platform_file, CONFIG_SOF_LOG_LEVEL);
 
@@ -164,9 +165,9 @@ int platform_init(struct sof *sof)
 	 * channel setup. ACP_DMA_CH_LINKED_LIST_EN DMAChIOStutEn
 	 * (bits 24:15) defaults to all 1s.
 	 */
-	io_reg_write(PU_REGISTER_BASE + ACP_DMA_CH_LINKED_LIST_EN, 0);
-	io_reg_write(PU_REGISTER_BASE + ACP_DMA_IO_STUT_TIMER_LIMIT, 0);
-	io_reg_write(PU_REGISTER_BASE + ACP_DMA_CH_PWA_CTRL, 0);
+	sys_write32(0, PU_REGISTER_BASE + ACP_DMA_CH_LINKED_LIST_EN);
+	sys_write32(0, PU_REGISTER_BASE + ACP_DMA_IO_STUT_TIMER_LIMIT);
+	sys_write32(0, PU_REGISTER_BASE + ACP_DMA_CH_PWA_CTRL);
 
 	/* init DMA */
 	ret = dmac_init(sof);
@@ -197,9 +198,9 @@ int platform_boot_complete(uint32_t boot_message)
 	pscratch_mem_cfg->acp_dsp_msg_write = 1;
 	acp_dsp_to_host_intr_trig();
 	/* Configures the trigger bit in ACP_DSP_SW_INTR_TRIG register */
-	swintrtrig = (acp_sw_intr_trig_t)io_reg_read(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
+	swintrtrig = (acp_sw_intr_trig_t)sys_read32(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
 	swintrtrig.bits.trig_dsp0_to_host_intr  = INTERRUPT_DISABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_SW_INTR_TRIG), swintrtrig.u32all);
+	sys_write32(swintrtrig.u32all, (PU_REGISTER_BASE + ACP_SW_INTR_TRIG));
 	clock_set_freq(CLK_CPU(cpu_get_id()), CLK_DEFAULT_CPU_HZ);
 	return 0;
 }

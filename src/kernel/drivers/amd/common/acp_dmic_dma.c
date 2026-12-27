@@ -15,7 +15,7 @@
 #include <rtos/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
-#include <sof/lib/io.h>
+#include <zephyr/arch/cpu.h>
 #include <sof/lib/pm_runtime.h>
 #include <sof/lib/notifier.h>
 #include <sof/kernel/platform.h>
@@ -99,7 +99,7 @@ static int acp_dmic_dma_status(struct dma_chan_data *channel,
 	acp_wov_pdm_dma_enable_t  pdm_dma_enable;
 
 	pdm_dma_enable = (acp_wov_pdm_dma_enable_t)
-		io_reg_read(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
+		sys_read32(PU_REGISTER_BASE + ACP_WOV_PDM_DMA_ENABLE);
 	return (int)(pdm_dma_enable.bits.pdm_dma_en_status);
 }
 

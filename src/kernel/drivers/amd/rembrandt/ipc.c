@@ -28,6 +28,7 @@
 #include <stdint.h>
 #include <platform/platform.h>
 #include <platform/ipc.h>
+#include <zephyr/arch/cpu.h>
 
 #define HOST_TO_DSP_INTR 1
 #define INTERRUPT_DISABLE 0
@@ -44,7 +45,7 @@ void acp_ack_intr_from_host(void)
 
 	sw_intr_stat.u32all = 0;
 	sw_intr_stat.bits.host_to_dsp0_intr1_stat = INTERRUPT_ENABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_DSP_SW_INTR_STAT), sw_intr_stat.u32all);
+	sys_write32(sw_intr_stat.u32all, (PU_REGISTER_BASE + ACP_DSP_SW_INTR_STAT));
 }
 
 /* This function triggers a host interrupt from ACP DSP */
@@ -53,12 +54,12 @@ void acp_dsp_to_host_intr_trig(void)
 	acp_sw_intr_trig_t  sw_intr_trig;
 
 	/* Read the Software Interrupt controller register and update */
-	sw_intr_trig = (acp_sw_intr_trig_t)io_reg_read(PU_REGISTER_BASE +
+	sw_intr_trig = (acp_sw_intr_trig_t)sys_read32(PU_REGISTER_BASE +
 						ACP_SW_INTR_TRIG);
 	/* Configures the trigger bit in ACP_DSP_SW_INTR_TRIG register */
 	sw_intr_trig.bits.trig_dsp0_to_host_intr = INTERRUPT_ENABLE;
 	/* Write the Software Interrupt controller register */
-	io_reg_write((PU_REGISTER_BASE + ACP_SW_INTR_TRIG), sw_intr_trig.u32all);
+	sys_write32(sw_intr_trig.u32all, (PU_REGISTER_BASE + ACP_SW_INTR_TRIG));
 }
 #endif /* CONFIG_ZEPHYR_NATIVE_DRIVERS */
 
@@ -70,14 +71,14 @@ void amd_irq_handler(void *arg)
 	acp_dsp_sw_intr_stat_t swintrstat;
 	acp_sw_intr_trig_t  swintrtrig;
 
-	swintrstat = (acp_dsp_sw_intr_stat_t)io_reg_read(PU_REGISTER_BASE + ACP_DSP_SW_INTR_STAT);
+	swintrstat = (acp_dsp_sw_intr_stat_t)sys_read32(PU_REGISTER_BASE + ACP_DSP_SW_INTR_STAT);
 	status = swintrstat.u32all &  HOST_TO_DSP_INTR;
 	if (status) {
 		/* Interrupt source */
 		if (sof_ipc_host_status()) {
-			lock = io_reg_read(PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0);
+			lock = sys_read32(PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0);
 			while (lock)
-				lock = io_reg_read(PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0);
+				lock = sys_read32(PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0);
 			/* Check if it is response from host */
 			if (sof_ipc_host_ack_flag()) {
 				/* Clear the ACK from host  */
@@ -86,11 +87,10 @@ void amd_irq_handler(void *arg)
 				acp_ack_intr_from_host();
 				/* Configures the trigger bit in ACP_DSP_SW_INTR_TRIG register */
 				swintrtrig = (acp_sw_intr_trig_t)
-					     io_reg_read(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
+					     sys_read32(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
 				swintrtrig.bits.trig_host_to_dsp0_intr1	= INTERRUPT_DISABLE;
 				swintrtrig.bits.trig_dsp0_to_host_intr	= INTERRUPT_DISABLE;
-				io_reg_write((PU_REGISTER_BASE + ACP_SW_INTR_TRIG),
-					     swintrtrig.u32all);
+				sys_write32(swintrtrig.u32all, (PU_REGISTER_BASE + ACP_SW_INTR_TRIG));
 			}
 			/* Check if new message from host */
 			if (sof_ipc_host_msg_flag()) {
@@ -100,7 +100,7 @@ void amd_irq_handler(void *arg)
 				acp_ack_intr_from_host();
 				ipc_schedule_process(ipc);
 			}
-			io_reg_write((PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0), lock);
+			sys_write32(lock, (PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0));
 		} else {
 			LOG_ERR("IPC:interrupt without setting flags host status 0x%x",
 			       sof_ipc_host_status());
@@ -116,16 +116,16 @@ void ipc_platform_complete_cmd(struct ipc *ipc)
 	sof_ipc_dsp_ack_set();
 	/* Configures the trigger bit in ACP_DSP_SW_INTR_TRIG register */
 	sw_intr_trig = (acp_sw_intr_trig_t)
-		io_reg_read(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
+		sys_read32(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
 	sw_intr_trig.bits.trig_host_to_dsp0_intr1  = INTERRUPT_DISABLE;
 	sw_intr_trig.bits.trig_dsp0_to_host_intr = INTERRUPT_DISABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_SW_INTR_TRIG), sw_intr_trig.u32all);
+	sys_write32(sw_intr_trig.u32all, (PU_REGISTER_BASE + ACP_SW_INTR_TRIG));
 	/* now interrupt host to tell it we have sent a message */
 	acp_dsp_to_host_intr_trig();
 	/* Disable the trigger bit in ACP_DSP_SW_INTR_TRIG register */
-	sw_intr_trig = (acp_sw_intr_trig_t)io_reg_read(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
+	sw_intr_trig = (acp_sw_intr_trig_t)sys_read32(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
 	sw_intr_trig.bits.trig_dsp0_to_host_intr = INTERRUPT_DISABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_SW_INTR_TRIG), sw_intr_trig.u32all);
+	sys_write32(sw_intr_trig.u32all, (PU_REGISTER_BASE + ACP_SW_INTR_TRIG));
 	if (ipc->pm_prepare_D3) {
 		while (1)
 			wait_for_interrupt(0);
@@ -141,17 +141,17 @@ int ipc_platform_send_msg(const struct ipc_msg *msg)
 	uint32_t lock;
 	/* Check if host cleared the status for previous messages */
 	sw_intr_stat = (acp_dsp_sw_intr_stat_t)
-		io_reg_read(PU_REGISTER_BASE + ACP_DSP_SW_INTR_STAT);
+		sys_read32(PU_REGISTER_BASE + ACP_DSP_SW_INTR_STAT);
 	status =  sw_intr_stat.bits.dsp0_to_host_intr_stat;
 	if (sof_ipc_dsp_status() || status) {
 		sw_intr_stat = (acp_dsp_sw_intr_stat_t)
-				io_reg_read(PU_REGISTER_BASE + ACP_DSP_SW_INTR_STAT);
+				sys_read32(PU_REGISTER_BASE + ACP_DSP_SW_INTR_STAT);
 		status =  sw_intr_stat.bits.dsp0_to_host_intr_stat;
 		return -EBUSY;
 	}
-	lock = io_reg_read(PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0);
+	lock = sys_read32(PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0);
 	while (lock)
-		lock = io_reg_read(PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0);
+		lock = sys_read32(PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0);
 	/* Write new message in the mailbox */
 	mailbox_dspbox_write(0, msg->tx_data, msg->tx_size);
 	/* Need to set DSP message flag */
@@ -159,10 +159,10 @@ int ipc_platform_send_msg(const struct ipc_msg *msg)
 	/* now interrupt host to tell it we have sent a message */
 	acp_dsp_to_host_intr_trig();
 	/* Disable the trigger bit in ACP_DSP_SW_INTR_TRIG register */
-	sw_intr_trig = (acp_sw_intr_trig_t)io_reg_read(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
+	sw_intr_trig = (acp_sw_intr_trig_t)sys_read32(PU_REGISTER_BASE + ACP_SW_INTR_TRIG);
 	sw_intr_trig.bits.trig_dsp0_to_host_intr = INTERRUPT_DISABLE;
-	io_reg_write((PU_REGISTER_BASE + ACP_SW_INTR_TRIG), sw_intr_trig.u32all);
-	io_reg_write((PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0), lock);
+	sys_write32(sw_intr_trig.u32all, (PU_REGISTER_BASE + ACP_SW_INTR_TRIG));
+	sys_write32(lock, (PU_REGISTER_BASE + ACP_AXI2DAGB_SEM_0));
 	return ret;
 }
 
