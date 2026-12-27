@@ -15,7 +15,6 @@
 #include <sof/lib/mailbox.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
-#include <rtos/wait.h>
 #include <sof/list.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/edf_schedule.h>
@@ -105,22 +104,15 @@ enum task_state ipc_platform_do_cmd(struct ipc *ipc)
 
 void ipc_platform_complete_cmd(struct ipc *ipc)
 {
-	int ret;
-
 	/* make sure GIR0 and GIR1 are not already set before asserting GIR0 */
-	ret = poll_for_register_delay(MU_BASE + IMX_MU_xCR(IMX_MU_VERSION, IMX_MU_GCR),
-					IMX_MU_xCR_GIRn(IMX_MU_VERSION, 0),
-					0,
-					100);
-	if (ret < 0)
+	if (!WAIT_FOR(!(imx_mu_read(IMX_MU_xCR(IMX_MU_VERSION, IMX_MU_GCR)) &
+			IMX_MU_xCR_GIRn(IMX_MU_VERSION, 0)),
+		      100, k_busy_wait(10)))
 		LOG_ERR("failed poll for GIR0");
 
-
-	ret = poll_for_register_delay(MU_BASE + IMX_MU_xCR(IMX_MU_VERSION, IMX_MU_GCR),
-					IMX_MU_xCR_GIRn(IMX_MU_VERSION, 1),
-					0,
-					100);
-	if (ret < 0)
+	if (!WAIT_FOR(!(imx_mu_read(IMX_MU_xCR(IMX_MU_VERSION, IMX_MU_GCR)) &
+			IMX_MU_xCR_GIRn(IMX_MU_VERSION, 1)),
+		      100, k_busy_wait(10)))
 		LOG_ERR("failed poll for GIR1");
 
 	/* request GP interrupt #0 - notify host that reply is ready */
@@ -136,7 +128,7 @@ void ipc_platform_complete_cmd(struct ipc *ipc)
 			 * interrupts disabled, so this wait will never even
 			 * return anyway
 			 */
-			wait_for_interrupt(0);
+			k_cpu_idle();
 	}
 #endif /* CONFIG_XTENSA */
 }

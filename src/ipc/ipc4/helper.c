@@ -26,7 +26,6 @@
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <zephyr/llext/symbol.h>
-#include <rtos/wait.h>
 
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>

@@ -20,7 +20,6 @@
 #include <sof/audio/pipeline.h>
 #include <sof/audio/component_ext.h>
 #include <sof/lib/cycle.h>
-#include <rtos/wait.h>
 #include <rtos/clk.h>
 #if CONFIG_IPC_MAJOR_4
 #include <ipc4/notification.h>
@@ -210,36 +209,6 @@ struct idc **idc_get(void)
 	return p_idc + cpu;
 }
 #endif
-
-#define DEFAULT_TRY_TIMES 8
-
-int poll_for_register_delay(uint32_t reg, uint32_t mask,
-			    uint32_t val, uint64_t us)
-{
-	uint64_t tick = k_us_to_cyc_ceil64(us);
-	uint32_t tries = DEFAULT_TRY_TIMES;
-	uint64_t delta = tick / tries;
-
-	if (!delta) {
-		/*
-		 * If we want to wait for less than DEFAULT_TRY_TIMES ticks then
-		 * delta has to be set to 1 and number of tries to that of number
-		 * of ticks.
-		 */
-		delta = 1;
-		tries = tick;
-	}
-
-	while ((sys_read32(reg) & mask) != val) {
-		if (!tries--) {
-			LOG_DBG("poll timeout reg %u mask %u val %u us %u",
-			       reg, mask, val, (uint32_t)us);
-			return -EIO;
-		}
-		k_busy_wait(k_cyc_to_us_floor64(delta));
-	}
-	return 0;
-}
 
 /* Mutable, volatile and not static to escape optimizers and static
  * analyzers.

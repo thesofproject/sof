@@ -11,7 +11,7 @@
 #include <sof/samples/audio/kwd_nn/kwd_nn_process.h>
 #include <sof/samples/audio/detect_test.h>
 #include <sof/audio/component.h>
-#include <rtos/wait.h>
+#include <zephyr/kernel.h>
 #include <stdint.h>
 #include <zephyr/logging/log.h>
 

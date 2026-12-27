@@ -12,7 +12,6 @@
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <zephyr/logging/log.h>
-#include <rtos/wait.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/clock.h>
 #include <zephyr/sys/sem.h>
