@@ -19,6 +19,7 @@
 #include <sof/lib/fast-get.h>
 #include <sof/lib/vregion.h>
 #include <sof/objpool.h>
+#include <sof/schedule/dp_dev_page.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
@@ -556,6 +557,10 @@ static void scheduler_dp_domain_free(struct processing_module *pmod, struct k_me
 	if (mpart[SOF_DP_PART_COLDRODATA].size)
 		k_mem_domain_remove_partition(mdom, mpart + SOF_DP_PART_COLDRODATA);
 #endif
+#if CONFIG_SOF_USERSPACE_LL
+	if (mpart[SOF_DP_PART_DEV].size)
+		k_mem_domain_remove_partition(mdom, mpart + SOF_DP_PART_DEV);
+#endif
 
 	if (mdom->num_partitions) {
 		/* Violation: all partitions should be freed by now */
@@ -613,6 +618,11 @@ static bool scheduler_dp_internal_free_kobj(struct task *task,
 	k_object_free(kobj->event);
 	k_object_free(kobj->thread);
 	scheduler_dp_domain_free(kobj->mod, kobj->mdom, kobj->mpart, kobj->comp_id);
+#if CONFIG_SOF_USERSPACE_LL
+	/* unmapped from the domain above, see scheduler_dp_task_init() */
+	if (zephyr_ll_dp_page_contains(kobj->dev))
+		zephyr_ll_dp_page_free((void *)kobj->dev);
+#endif
 
 	dp_task_free(kobj->vreg, kobj->heap, kobj->config_data);
 	dp_task_free(kobj->vreg, kobj->heap,
@@ -653,7 +663,7 @@ int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module, struct
 
 	/* let the DP thread run the module's .free() and release its resources */
 	if (free_module)
-		scheduler_dp_thread_ipc(copy.mod, SOF_IPC4_MOD_DELETE_INSTANCE, NULL);
+		scheduler_dp_thread_ipc(copy.dev, SOF_IPC4_MOD_DELETE_INSTANCE, NULL);
 
 	/* the task was never scheduled, stop the thread */
 	k_thread_abort(copy.thread);
@@ -730,8 +740,24 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	memset(task_memory, 0, sizeof(*task_memory));
 
-	task_memory->drv = *drv;
-	dev->drv = &task_memory->drv;
+#if CONFIG_SOF_USERSPACE_LL
+	if (zephyr_ll_dp_page_contains(dev)) {
+		/*
+		 * The copy of the driver for the DP thread in the component
+		 * page, which the module cannot write: the LL and IPC user
+		 * threads call the module adapter ops through dev->drv.
+		 */
+		struct scheduler_dp_dev_page *page =
+			container_of(dev, struct scheduler_dp_dev_page, dev);
+
+		page->drv = *drv;
+		dev->drv = &page->drv;
+	} else
+#endif
+	{
+		task_memory->drv = *drv;
+		dev->drv = &task_memory->drv;
+	}
 
 	/* allocate stack - must be aligned and cached so a separate alloc */
 	p_stack = user_stack_allocate(stack_size, options);
@@ -923,6 +949,22 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	};
 #endif
 
+#if CONFIG_SOF_USERSPACE_LL
+	/*
+	 * The component of the module, in a page of the DP area of the LL
+	 * region: read-only, so module code cannot change what the LL and IPC
+	 * threads and the kernel read from it. Only the uncached alias, which
+	 * the component pointer is. The page goes with this record, see
+	 * scheduler_dp_internal_free_kobj().
+	 */
+	if (zephyr_ll_dp_page_contains(dev))
+		kobj->mpart[SOF_DP_PART_DEV] = (struct k_mem_partition){
+			.start = (uintptr_t)dev,
+			.size = zephyr_ll_dp_page_size(),
+			.attr = K_MEM_PARTITION_P_RO_U_RO,
+		};
+#endif
+
 	for (pidx = 0; pidx < SOF_DP_PART_TYPE_COUNT; pidx++) {
 		/* an empty section has no partition */
 		if (!kobj->mpart[pidx].size)
@@ -952,6 +994,22 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	/* the DP thread may use its region through the vregion system calls */
 	vregion_owner_set(kobj->vreg, thread_id);
+
+#if CONFIG_SOF_USERSPACE_LL
+	/*
+	 * The objects the LL and IPC user threads use to reach the DP thread,
+	 * in the component page, which the module cannot write, instead of the
+	 * task memory, which it can. See sof/schedule/dp_dev_page.h.
+	 */
+	if (zephyr_ll_dp_page_contains(dev)) {
+		struct scheduler_dp_dev_page *page =
+			container_of(dev, struct scheduler_dp_dev_page, dev);
+
+		page->event = kobj->event;
+		page->flat = kobj->flat;
+		page->core = core;
+	}
+#endif
 
 	/* publish the record before the thread can run */
 	dp_task_kobj_add(kobj);

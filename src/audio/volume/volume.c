@@ -18,6 +18,7 @@
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>
 #include <sof/audio/module_adapter/module/generic.h>
+#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/audio/sink_source_utils.h>
@@ -437,8 +438,10 @@ void volume_reset_state(struct vol_data *cd)
 #endif
 }
 
-void volume_prepare_ramp(struct comp_dev *dev, struct vol_data *cd)
+void volume_prepare_ramp(struct processing_module *mod, struct vol_data *cd)
 {
+	uint32_t frames = module_get_period_frames(mod);
+	uint32_t period = module_get_period(mod);
 	int ramp_update_us;
 
 	/* Determine ramp update rate depending on requested ramp length. To
@@ -460,10 +463,10 @@ void volume_prepare_ramp(struct comp_dev *dev, struct vol_data *cd)
 	 * by zero to happen with a combinations of topology parameters for the volume
 	 * component and the pipeline.
 	 */
-	if (ramp_update_us > dev->period)
-		cd->vol_ramp_frames = dev->frames;
+	if (ramp_update_us > period)
+		cd->vol_ramp_frames = frames;
 	else
-		cd->vol_ramp_frames = dev->frames / (dev->period / ramp_update_us);
+		cd->vol_ramp_frames = frames / (period / ramp_update_us);
 }
 
 static void set_linear_ramp_coef(struct vol_data *cd, int chan, bool constant_rate_ramp)
@@ -797,7 +800,7 @@ static int volume_prepare(struct processing_module *mod,
 	volume_set_alignment(sources[0]);
 
 	/* get sink period bytes */
-	sink_period_bytes = dev->frames * sink_get_frame_bytes(sinks[0]);
+	sink_period_bytes = module_get_period_frames(mod) * sink_get_frame_bytes(sinks[0]);
 
 	set_volume_process(cd, dev, false);
 
@@ -839,7 +842,7 @@ static int volume_prepare(struct processing_module *mod,
 			cd->ramp_finished = false;
 	}
 
-	volume_prepare_ramp(dev, cd);
+	volume_prepare_ramp(mod, cd);
 
 	/*
 	 * volume component does not do any format conversion, so use the buffer size for source

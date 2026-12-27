@@ -263,6 +263,7 @@ With `CONFIG_SOF_USERSPACE_LL`, the memory of the LL and IPC user threads is one
 | Kernel RO area (`CONFIG_SOF_ZEPHYR_LL_KAREA_RO_SIZE`) | read-only | `zephyr_ll_karea_alloc(ZEPHYR_LL_KAREA_RO, ...)` |
 | fast_get area (`CONFIG_SOF_ZEPHYR_LL_FG_AREA_SIZE`) | read-only, cached alias only | `zephyr_ll_fg_alloc()`, `zephyr_ll_fg_free()` |
 | Kernel RW area (`CONFIG_SOF_ZEPHYR_LL_KAREA_RW_SIZE`) | read-write | `zephyr_ll_karea_alloc(ZEPHYR_LL_KAREA_RW, ...)` |
+| DP area (`CONFIG_SOF_ZEPHYR_LL_DP_AREA_SIZE`) | read-write | `zephyr_ll_dp_page_alloc()`, `zephyr_ll_dp_page_free()` |
 | LL user heap (the rest) | read-write | `sof_heap_alloc(sof_sys_user_heap_get(), ...)`, in user mode only |
 
 The kernel areas are for objects that kernel code creates and LL user threads access. Their
@@ -342,6 +343,15 @@ syscall, and invalidates the cached alias on the calling core at every get, as t
 still hold lines of an earlier copy at the same address. LL threads cannot change a shared
 copy. A user thread can release copies that other LL modules use, which only affects LL
 modules.
+
+The DP area holds the components (`struct comp_dev`) of the DP modules with
+`CONFIG_SOF_USERSPACE_APPLICATION`, a page each, from a bitmap allocator in kernel memory.
+The LL and IPC user threads and kernel threads write the component, and the DP memory domain
+of the module maps its page read-only, so module code can read its component but not change
+what the LL and IPC threads and the kernel read from it, such as its state, period, pipeline
+and buffer lists. As the Xtensa MMU has one write permission for both rings, kernel code in a
+system call from the DP thread cannot write the component either. The area size limits the
+number of DP modules that can exist at once.
 
 DP modules keep their copies in their own memory: small copies are private, in the module
 memory, and large copies come from `vpage_alloc()`, mapped read-only into the domain of each

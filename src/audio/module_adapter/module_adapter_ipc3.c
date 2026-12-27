@@ -166,7 +166,7 @@ static int module_adapter_get_set_params(struct comp_dev *dev, struct sof_ipc_ct
 					 bool set, int max_data_size)
 {
 	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 	enum module_cfg_fragment_position pos;
 	uint32_t data_offset_size;
 
@@ -261,7 +261,7 @@ int module_adapter_cmd(struct comp_dev *dev, int cmd, void *data, int max_data_s
 {
 	struct sof_ipc_ctrl_data *cdata = ASSUME_ALIGNED(data, 4);
 	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 	int ret = 0;
 
 	LOG_DBG_COMP(dev, "%d start", cmd);
@@ -343,6 +343,6 @@ int module_adapter_sink_src_prepare(struct comp_dev *dev)
 	mod->num_of_sources = i;
 
 	/* Prepare module */
-	return module_prepare(mod, mod->sources, mod->num_of_sources, mod->sinks,
+	return comp_module_prepare(dev, mod->sources, mod->num_of_sources, mod->sinks,
 			      mod->num_of_sinks);
 }
