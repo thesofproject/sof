@@ -71,7 +71,7 @@ LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 		if (rx_size > tx->size) {				\
 			___ret = memcpy_s(rx, rx_size, tx, tx->size);	\
 			__ASSERT_NO_MSG(!___ret);			\
-			bzero((char *)rx + tx->size, rx_size - tx->size);\
+			memset((char *)rx + tx->size, 0, rx_size - tx->size);\
 			LOG_DBG("ipc: hdr 0x%x rx (%zu) > tx (%d)",	\
 				rx->cmd, rx_size, tx->size);		\
 		} else if (tx->size > rx_size) {			\
@@ -635,7 +635,7 @@ static int ipc_pm_context_size(uint32_t header)
 
 	LOG_INF("ipc: pm -> size");
 
-	bzero(&pm_ctx, sizeof(pm_ctx));
+	memset(&pm_ctx, 0, sizeof(pm_ctx));
 
 	/* TODO: calculate the context and size of host buffers required */
 

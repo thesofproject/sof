@@ -2170,7 +2170,7 @@ static void kpb_clear_history_buffer(struct history_buffer *buff)
 		start_addr = buff->start_addr;
 		size = (uintptr_t)buff->end_addr - (uintptr_t)start_addr;
 
-		bzero(start_addr, size);
+		memset(start_addr, 0, size);
 
 		buff = buff->next;
 	} while (buff != first_buff);

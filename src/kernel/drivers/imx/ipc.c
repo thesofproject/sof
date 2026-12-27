@@ -30,6 +30,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 LOG_MODULE_REGISTER(ipc_task, CONFIG_SOF_LOG_LEVEL);
 
@@ -204,7 +205,7 @@ int platform_ipc_init(struct ipc *ipc)
 					     PLATFORM_PAGE_TABLE_SIZE);
 	if (!iipc->dh_buffer.page_table)
 		k_panic();
-	bzero(iipc->dh_buffer.page_table, PLATFORM_PAGE_TABLE_SIZE);
+	memset(iipc->dh_buffer.page_table, 0, PLATFORM_PAGE_TABLE_SIZE);
 #if CONFIG_ZEPHYR_NATIVE_DRIVERS
 	iipc->dh_buffer.dmac = sof_dma_get(SOF_DMA_DIR_HMEM_TO_LMEM, 0, SOF_DMA_DEV_HOST,
 					   SOF_DMA_ACCESS_SHARED);

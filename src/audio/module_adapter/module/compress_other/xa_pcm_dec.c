@@ -96,7 +96,7 @@ XA_ERRORCODE xa_pcm_dec(xa_codec_handle_t handle, WORD32 cmd, WORD32 idx, pVOID 
 		switch (idx) {
 		case XA_CMD_TYPE_INIT_API_PRE_CONFIG_PARAMS:
 			/* Initialize with default values */
-			bzero(state, sizeof(*state));
+			memset(state, 0, sizeof(*state));
 			state->sample_rate = 48000;
 			state->num_channels = 2;
 			state->pcm_width = 16;
