@@ -261,7 +261,7 @@ __cold int module_set_large_config(struct comp_dev *dev, uint32_t param_id, bool
 				   bool last_block, uint32_t data_offset_size, const char *data)
 {
 	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 	struct module_data *md = &mod->priv;
 	enum module_cfg_fragment_position pos;
 	size_t fragment_size;
@@ -301,7 +301,7 @@ __cold int module_set_large_config(struct comp_dev *dev, uint32_t param_id, bool
 
 	if (interface->set_configuration) {
 #if CONFIG_SOF_USERSPACE_APPLICATION
-		if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+		if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
 			union scheduler_dp_thread_ipc_param param = {
 				.set_config = {
 					.param_id = param_id,
@@ -312,7 +312,7 @@ __cold int module_set_large_config(struct comp_dev *dev, uint32_t param_id, bool
 				},
 			};
 
-			return scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_LARGE_CONFIG_SET, &param);
+			return scheduler_dp_thread_ipc(dev, SOF_IPC4_MOD_LARGE_CONFIG_SET, &param);
 		} else
 #endif
 			return interface->set_configuration(mod, param_id, pos, data_offset_size,
@@ -327,7 +327,7 @@ __cold int module_get_large_config(struct comp_dev *dev, uint32_t param_id, bool
 				   bool last_block, uint32_t *data_offset_size, char *data)
 {
 	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 	struct module_data *md = &mod->priv;
 	size_t fragment_size;
 
@@ -354,7 +354,7 @@ __cold int module_get_large_config(struct comp_dev *dev, uint32_t param_id, bool
 
 	if (interface->get_configuration) {
 #if CONFIG_SOF_USERSPACE_APPLICATION
-		if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+		if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
 			union scheduler_dp_thread_ipc_param param = {
 				.get_config = {
 					.param_id = param_id,
@@ -364,7 +364,7 @@ __cold int module_get_large_config(struct comp_dev *dev, uint32_t param_id, bool
 				},
 			};
 
-			int ret = scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_LARGE_CONFIG_GET,
+			int ret = scheduler_dp_thread_ipc(dev, SOF_IPC4_MOD_LARGE_CONFIG_GET,
 							  &param);
 			if (!ret)
 				*data_offset_size = param.get_config.data_offset_size;
@@ -385,7 +385,7 @@ __cold int module_get_large_config(struct comp_dev *dev, uint32_t param_id, bool
 int module_adapter_get_attribute(struct comp_dev *dev, uint32_t type, void *value)
 {
 	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	switch (type) {
 	case COMP_ATTR_BASE_CONFIG:
@@ -395,9 +395,9 @@ int module_adapter_get_attribute(struct comp_dev *dev, uint32_t type, void *valu
 	case COMP_ATTR_IPC4_CONFIG:
 #if CONFIG_SOF_USERSPACE_APPLICATION
 		/* run the module code in the DP thread, it checks the operation exists */
-		if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+		if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
 			union scheduler_dp_thread_ipc_param param = { 0 };
-			int ret = scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_CONFIG_GET, &param);
+			int ret = scheduler_dp_thread_ipc(dev, SOF_IPC4_MOD_CONFIG_GET, &param);
 
 			if (!ret)
 				*(uint32_t *)value = param.config_param;
@@ -417,18 +417,18 @@ int module_adapter_get_attribute(struct comp_dev *dev, uint32_t type, void *valu
 int module_adapter_set_attribute(struct comp_dev *dev, uint32_t type, void *value)
 {
 	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	switch (type) {
 	case COMP_ATTR_IPC4_CONFIG:
 #if CONFIG_SOF_USERSPACE_APPLICATION
 		/* run the module code in the DP thread, it checks the operation exists */
-		if (mod->dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
+		if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP) {
 			union scheduler_dp_thread_ipc_param param = {
 				.config_param = *(uint32_t *)value,
 			};
 
-			return scheduler_dp_thread_ipc(mod, SOF_IPC4_MOD_CONFIG_SET, &param);
+			return scheduler_dp_thread_ipc(dev, SOF_IPC4_MOD_CONFIG_SET, &param);
 		}
 #endif
 		if (interface->set_config_param)
@@ -521,7 +521,7 @@ __cold int module_adapter_bind(struct comp_dev *dev, const struct bind_info *bin
 	if (ret < 0)
 		return ret;
 
-	ret = module_bind(mod, bind_data);
+	ret = comp_module_bind(dev, bind_data);
 	if (ret < 0)
 		return ret;
 
@@ -532,12 +532,11 @@ __cold int module_adapter_bind(struct comp_dev *dev, const struct bind_info *bin
 
 __cold int module_adapter_unbind(struct comp_dev *dev, const struct bind_info *unbind_data)
 {
-	struct processing_module *mod = comp_mod(dev);
 	int ret;
 
 	assert_can_be_cold();
 
-	ret = module_unbind(mod, unbind_data);
+	ret = comp_module_unbind(dev, unbind_data);
 	if (ret < 0)
 		return ret;
 
@@ -550,7 +549,7 @@ uint64_t module_adapter_get_total_data_processed(struct comp_dev *dev,
 						 uint32_t stream_no, bool input)
 {
 	struct processing_module *mod = comp_mod(dev);
-	const struct module_interface *const interface = mod->dev->drv->adapter_ops;
+	const struct module_interface *const interface = dev->drv->adapter_ops;
 
 	if (interface->endpoint_ops && interface->endpoint_ops->get_total_data_processed)
 		return interface->endpoint_ops->get_total_data_processed(dev, stream_no, input);
@@ -566,6 +565,6 @@ int module_adapter_sink_src_prepare(struct comp_dev *dev)
 	struct processing_module *mod = comp_mod(dev);
 
 	/* Prepare module */
-	return module_prepare(mod, mod->sources, mod->num_of_sources,
+	return comp_module_prepare(dev, mod->sources, mod->num_of_sources,
 			      mod->sinks, mod->num_of_sinks);
 }

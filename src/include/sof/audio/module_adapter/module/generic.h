@@ -529,6 +529,21 @@ int module_set_configuration(struct processing_module *mod,
 int module_bind(struct processing_module *mod, const struct bind_info *bind_data);
 int module_unbind(struct processing_module *mod, const struct bind_info *unbind_data);
 
+/*
+ * The module operations above for system code, with the component that the
+ * caller holds instead of mod->dev: for a DP module in
+ * CONFIG_SOF_USERSPACE_APPLICATION builds the module is in memory that the
+ * module's domain can write, so mod->dev may not lead to its component.
+ */
+int comp_module_init(struct comp_dev *dev);
+int comp_module_prepare(struct comp_dev *dev,
+			struct sof_source **sources, int num_of_sources,
+			struct sof_sink **sinks, int num_of_sinks);
+int comp_module_reset(struct comp_dev *dev);
+int comp_module_free(struct comp_dev *dev);
+int comp_module_bind(struct comp_dev *dev, const struct bind_info *bind_data);
+int comp_module_unbind(struct comp_dev *dev, const struct bind_info *unbind_data);
+
 struct comp_dev *module_adapter_new(const struct comp_driver *drv,
 				    const struct comp_ipc_config *config, const void *spec);
 struct userspace_context;

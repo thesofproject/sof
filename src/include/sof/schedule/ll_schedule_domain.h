@@ -238,6 +238,37 @@ void *zephyr_ll_karea_alloc(enum zephyr_ll_karea area, uint32_t flags, size_t by
 bool zephyr_ll_karea_contains(enum zephyr_ll_karea area, const void *ptr, size_t bytes);
 
 /**
+ * @brief Allocate a page of the DP area of the LL user memory region.
+ *
+ * For the component of a DP module: the LL and IPC user threads and kernel
+ * threads can write it, the DP module maps the page read-only. The allocator
+ * state is kernel-only. Kernel context only.
+ *
+ * @return Uncached pointer to the zeroed page, or NULL if the area is full
+ *	   or there is none.
+ */
+void *zephyr_ll_dp_page_alloc(void);
+
+/**
+ * @brief Free a page from zephyr_ll_dp_page_alloc(). Kernel context only.
+ * @param[in] ptr The page, cached or uncached alias, or NULL.
+ */
+void zephyr_ll_dp_page_free(void *ptr);
+
+/**
+ * @brief Check that memory lies in the DP area of the LL region.
+ * @param[in] ptr Address, cached or uncached alias.
+ * @return true if ptr is in a page of the DP area.
+ */
+bool zephyr_ll_dp_page_contains(const void *ptr);
+
+/**
+ * @brief Size of a DP area page.
+ * @return Size in bytes, 0 if there is no DP area.
+ */
+size_t zephyr_ll_dp_page_size(void);
+
+/**
  * @brief Allocate from the fast_get area of the LL user memory region.
  *
  * For the fast_get() copies of the LL modules. The allocator state is
@@ -280,6 +311,26 @@ size_t zephyr_ll_fg_used(void);
  */
 void user_ll_grant_access(struct k_thread *thread, int core);
 
+#else
+/* no DP area without user-space LL */
+static inline void *zephyr_ll_dp_page_alloc(void)
+{
+	return NULL;
+}
+
+static inline void zephyr_ll_dp_page_free(void *ptr)
+{
+}
+
+static inline bool zephyr_ll_dp_page_contains(const void *ptr)
+{
+	return false;
+}
+
+static inline size_t zephyr_ll_dp_page_size(void)
+{
+	return 0;
+}
 #endif /* CONFIG_SOF_USERSPACE_LL */
 
 /**

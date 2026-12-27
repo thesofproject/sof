@@ -14,6 +14,7 @@
 #include <sof/ipc/common.h>
 #include <sof/list.h>
 #include <sof/objpool.h>
+#include <sof/schedule/dp_dev_page.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
@@ -200,27 +201,43 @@ static void ipc_thread_unflatten_run(struct processing_module *pmod, struct ipc4
 #define DP_THREAD_IPC_TIMEOUT K_MSEC(100)
 
 /* Signal an IPC and wait for processing completion */
-int scheduler_dp_thread_ipc(struct processing_module *pmod, unsigned int cmd,
+int scheduler_dp_thread_ipc(const struct comp_dev *dev, unsigned int cmd,
 			    union scheduler_dp_thread_ipc_param *param)
 {
+	struct processing_module *pmod;
 	const void *config_data;
 	struct k_event *event;
 	struct ipc4_flat *flat;
 	unsigned int core;
 	int ret;
 
-	if (!pmod) {
+	if (!dev || !dev->mod) {
 		LOG_ERR("no thread module");
 		return -EINVAL;
 	}
 
-	if (k_is_user_context()) {
-		struct task_dp_pdata *pdata = pmod->dev->task->priv_data;
+	pmod = dev->mod;
 
-		event = pdata->event;
-		flat = pdata->flat;
+	if (k_is_user_context()) {
+		const struct scheduler_dp_dev_page *page = scheduler_dp_dev_page(dev);
+
+		if (page) {
+			/* set by the kernel, see sof/schedule/dp_dev_page.h */
+			event = page->event;
+			flat = page->flat;
+			core = page->core;
+			if (!event || !flat) {
+				LOG_ERR("no DP task for module");
+				return -EINVAL;
+			}
+		} else {
+			struct task_dp_pdata *pdata = dev->task->priv_data;
+
+			event = pdata->event;
+			flat = pdata->flat;
+			core = dev->task->core;
+		}
 		config_data = NULL;
-		core = pmod->dev->task->core;
 	} else {
 		/*
 		 * The module and its task memory are writable by user threads,
@@ -305,10 +322,32 @@ void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch)
 	 * DP thread objects are only acted on by scheduler_dp_kick(), which
 	 * takes them from the kernel-only task records.
 	 */
+#if SCHEDULER_DP_DEV_PAGE
+	/*
+	 * Find the tasks in the component pages of the core, which the DP
+	 * threads cannot write, and use the task, its data and the module only
+	 * through the pointers there, see sof/schedule/dp_dev_page.h.
+	 */
+	list_for_item(tlist, &dp_sch->pages) {
+		struct scheduler_dp_dev_page *page =
+			container_of(tlist, struct scheduler_dp_dev_page, list);
+
+		if (!page->scheduled)
+			continue;
+
+		curr_task = page->task;
+		pdata = page->pdata;
+		struct processing_module *mod = page->dev.mod;
+		const struct comp_dev *dev = &page->dev;
+		uint16_t core = page->core;
+#else
 	list_for_item(tlist, &dp_sch->tasks) {
 		curr_task = container_of(tlist, struct task, list);
 		pdata = curr_task->priv_data;
 		struct processing_module *mod = pdata->mod;
+		const struct comp_dev *dev = mod->dev;
+		uint16_t core = curr_task->core;
+#endif
 		bool trigger_task = false;
 		uint32_t flags = 0;
 		uint32_t deadline_cycles = 0;
@@ -324,7 +363,7 @@ void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch)
 		}
 
 		if (curr_task->state == SOF_TASK_STATE_QUEUED &&
-		    mod->dev->state >= COMP_STATE_ACTIVE) {
+		    dev->state >= COMP_STATE_ACTIVE) {
 			/* trigger the task */
 			curr_task->state = SOF_TASK_STATE_RUNNING;
 			trigger_task = true;
@@ -341,15 +380,16 @@ void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch)
 			    (deadline == 0 ||
 			     (int32_t)(dp_sch->last_ll_tick_timestamp -
 				       pdata->deadline_clock_ticks) > 0)) {
-				telemetry_notify_dp_deadline_miss(curr_task->core);
+				telemetry_notify_dp_deadline_miss(core);
 				pdata->deadline_clock_ticks = 0;
 			}
 
 			/* if a deadline cannot be calculated, use a fixed value relative to its
 			 * first start
 			 */
+			/* the module period, as module_get_lpt(), but from dev */
 			if (deadline >= UINT32_MAX / 2 && trigger_task)
-				deadline = module_get_lpt(mod);
+				deadline = dev->period;
 
 			if (deadline < UINT32_MAX) {
 				/* round down to 1ms */

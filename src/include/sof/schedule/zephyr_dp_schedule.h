@@ -36,6 +36,13 @@
  */
 struct scheduler_dp_data {
 	struct list_item tasks;		/**< Head of the linked list of active DP tasks. */
+	/**
+	 * With SCHEDULER_DP_DEV_PAGE, the component pages of the DP tasks of the
+	 * core instead, linked by the kernel, and the number of them that are
+	 * scheduled. See sof/schedule/dp_dev_page.h.
+	 */
+	struct list_item pages;
+	unsigned int scheduled;
 	struct task ll_tick_src;	/**< Low-Latency driver task generating periodic DP tick notifications. */
 	uint32_t last_ll_tick_timestamp; /**< Timestamp (via k_cycle_get_32()) of last LL tick, defining "NOW" for DP deadline calculation. */
 };
@@ -51,6 +58,7 @@ enum sof_dp_part_type {
 #ifdef CONFIG_COLD_STORE_EXECUTE_DRAM
 	SOF_DP_PART_COLDRODATA,		/**< Read-only data of the base firmware in DRAM. */
 #endif
+	SOF_DP_PART_DEV,		/**< Component page of the module, read-only. */
 	SOF_DP_PART_TYPE_COUNT,		/**< Total number of DP partition types. */
 };
 
