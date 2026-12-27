@@ -29,7 +29,7 @@
 #include <module/module/init.h>
 #include <rtos/string.h>
 #include <sof/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/ut.h>
 #include <user/trace.h>
 #include <errno.h>

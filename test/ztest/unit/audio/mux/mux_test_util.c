@@ -14,7 +14,7 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/component_ext.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/idc_msg.h>
 #include <rtos/string.h>
 #include <ipc/topology.h>
@@ -75,7 +75,7 @@ struct comp_buffer *mux_test_create_sink(struct comp_dev *dev, uint32_t pipeline
 	buffer = mux_test_create_buffer(pipeline_id, frame_fmt, channels, buffer_size);
 	buffer->sink = mux_test_create_far_end();
 	if (dev)
-		list_item_append(&buffer->source_list, &dev->bsink_list);
+		sys_dlist_append(&dev->bsink_list, &buffer->source_list);
 
 	return buffer;
 }
@@ -98,7 +98,7 @@ struct comp_buffer *mux_test_create_source(struct comp_dev *dev, uint32_t pipeli
 	buffer = mux_test_create_buffer(pipeline_id, frame_fmt, channels, buffer_size);
 	buffer->source = mux_test_create_far_end();
 	if (dev)
-		list_item_append(&buffer->sink_list, &dev->bsource_list);
+		sys_dlist_append(&dev->bsource_list, &buffer->sink_list);
 
 	return buffer;
 }

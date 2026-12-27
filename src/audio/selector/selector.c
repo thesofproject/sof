@@ -24,7 +24,7 @@
 #include <rtos/alloc.h>
 #include <module/module/init.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/string.h>
 #include <zephyr/logging/log.h>
 #include <sof/ut.h>

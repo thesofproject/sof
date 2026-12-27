@@ -14,7 +14,7 @@
 #include <sof/ipc/msg.h>
 #include <module/module/init.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/math/numbers.h>
 #include <rtos/string.h>
 #include <zephyr/logging/log.h>

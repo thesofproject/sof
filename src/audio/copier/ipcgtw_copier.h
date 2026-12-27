@@ -15,7 +15,7 @@
 #define __SOF_IPCGTW_COPIER_H__
 
 #include <ipc4/gateway.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <ipc/stream.h>
 #include "copier.h"
 
@@ -26,7 +26,7 @@
 struct ipcgtw_data {
 	union ipc4_connector_node_id node_id;
 	struct comp_dev *dev;
-	struct list_item item;
+	sys_dnode_t item;
 
 	/* IPC gateway buffer size comes in blob at creation time, we keep size here
 	 * to resize buffer later at ipcgtw_params().

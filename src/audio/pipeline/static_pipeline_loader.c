@@ -551,14 +551,14 @@ static int sof_static_topology_init_comps(const struct sof_static_topology *topo
 #ifndef CONFIG_SOF_USERSPACE_LL
 	if (!ipc && sof_get()) {
 		memset(&s_fallback_ipc, 0, sizeof(s_fallback_ipc));
-		list_init(&s_fallback_ipc.comp_list);
-		list_init(&s_fallback_ipc.msg_list);
+		sys_dlist_init(&s_fallback_ipc.comp_list);
+		sys_dlist_init(&s_fallback_ipc.msg_list);
 		sof_get()->ipc = &s_fallback_ipc;
 		ipc = &s_fallback_ipc;
 	}
 #endif
 	if (ipc && !ipc->comp_list.next)
-		list_init(&ipc->comp_list);
+		sys_dlist_init(&ipc->comp_list);
 
 	for (size_t i = 0; i < topo->num_comps && i < MAX_STATIC_COMPS; i++) {
 		const struct sof_static_comp *cdesc = &topo->comps[i];
@@ -637,7 +637,7 @@ static int sof_static_topology_init_comps(const struct sof_static_topology *topo
 			s_ipc_comps[s_num_comps].core = dev->ipc_config.core;
 			s_ipc_comps[s_num_comps].id = cdesc->id;
 			s_ipc_comps[s_num_comps].cd = dev;
-			list_item_append(&s_ipc_comps[s_num_comps].list, &ipc->comp_list);
+			sys_dlist_append(&ipc->comp_list, &s_ipc_comps[s_num_comps].list);
 		}
 		s_num_comps++;
 
@@ -1310,7 +1310,8 @@ static void sof_static_topology_unwind(void)
 	/* Free instantiated components and remove from IPC component registry */
 	for (size_t i = 0; i < s_num_comps; i++) {
 		if (s_ipc_comps[i].cd) {
-			list_item_del(&s_ipc_comps[i].list);
+			if (sys_dnode_is_linked(&s_ipc_comps[i].list))
+				sys_dlist_remove(&s_ipc_comps[i].list);
 			s_ipc_comps[i].cd = NULL;
 		}
 		if (s_comps[i]) {

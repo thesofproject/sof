@@ -13,7 +13,7 @@
 #include <sof/audio/module_adapter/library/userspace_proxy.h>
 #include <sof/audio/module_adapter/library/userspace_proxy_user.h>
 #include <sof/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/schedule/dp_schedule.h>
 #include <zephyr/logging/log.h>

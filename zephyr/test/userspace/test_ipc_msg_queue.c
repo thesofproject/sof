@@ -16,7 +16,7 @@
 #include <sof/boot_test.h>
 #include <sof/ipc/common.h>
 #include <sof/ipc/msg.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule_domain.h>
 
 #include <zephyr/app_memory/app_memdomain.h>
@@ -86,7 +86,7 @@ static void msg_set(struct ipc_msg *msg, uint32_t header, uint32_t size)
 	msg->header = header;
 	msg->tx_size = size;
 	msg->tx_data = test_payload;
-	list_init(&msg->list);
+	sys_dnode_init(&msg->list);
 }
 
 static void user_function(void *p1, void *p2, void *p3)
@@ -110,15 +110,15 @@ static void user_function(void *p1, void *p2, void *p3)
 		msg->header = TEST_HEADER + 1;
 		msg->tx_size = 4096;
 		msg->tx_data = kernel_only_word;
-		msg->list.next = (struct list_item *)kernel_only_word;
-		msg->list.prev = (struct list_item *)kernel_only_word;
+		msg->list.next = (sys_dnode_t *)kernel_only_word;
+		msg->list.prev = (sys_dnode_t *)kernel_only_word;
 		msg->callback = planted_callback;
 		return;
 	case MSG_SEND_FORGED_FIELDS:
 		msg_set(msg, TEST_HEADER, 4);
 		test_payload[0] = 3;
-		msg->list.next = (struct list_item *)kernel_only_word;
-		msg->list.prev = (struct list_item *)kernel_only_word;
+		msg->list.next = (sys_dnode_t *)kernel_only_word;
+		msg->list.prev = (sys_dnode_t *)kernel_only_word;
 		msg->callback = planted_callback;
 		ipc_msg_send(msg, NULL, false);
 		return;
@@ -190,13 +190,13 @@ static void run_case(enum msg_test_case test_case, struct k_mem_domain *domain,
 static int queued_test_msgs(struct ipc_msg *copy, uint32_t *payload)
 {
 	struct ipc_kstate *ks = ipc_ks(ipc_get());
-	struct list_item *item;
+	sys_dnode_t *item;
 	k_spinlock_key_t key;
 	int count = 0;
 
 	key = k_spin_lock(&ks->lock);
 
-	list_for_item(item, &ks->msg_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ks->msg_list, item) {
 		struct ipc_msg *msg = container_of(item, struct ipc_msg, list);
 
 		if (msg->header != TEST_HEADER)

@@ -13,7 +13,7 @@
 #if !defined(__ASSEMBLER__) && !defined(LINKER)
 #include <arch/drivers/interrupt.h>
 #include <sof/lib/cpu.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
@@ -26,7 +26,7 @@
  */
 struct irq_child {
 	int enable_count[CONFIG_CORE_COUNT];	/**< IRQ enable counter */
-	struct list_item list;			/**< head for IRQ descriptors,
+	sys_dlist_t list;			/**< head for IRQ descriptors,
 						  * sharing this interrupt
 						  */
 };
@@ -41,7 +41,7 @@ struct irq_desc {
 	uint32_t cpu_mask;		/**< a mask of CPUs on which this
 					  * interrupt is enabled
 					  */
-	struct list_item irq_list;	/**< to link to other irq_desc */
+	sys_dnode_t irq_list;	/**< to link to other irq_desc */
 };
 
 /**

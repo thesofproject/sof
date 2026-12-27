@@ -17,7 +17,7 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/audio_stream.h>
 #include <sof/lib/cold.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 
 #include "multiband_drc.h"
 

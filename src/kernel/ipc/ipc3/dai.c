@@ -310,7 +310,7 @@ int ipc_comp_dai_config(struct ipc *ipc, struct ipc_config_dai *common_config,
 	bool comp_on_core[CONFIG_CORE_COUNT] = { false };
 	struct sof_ipc_reply reply;
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	int ret = -ENODEV;
 	int i;
 
@@ -318,7 +318,7 @@ int ipc_comp_dai_config(struct ipc *ipc, struct ipc_config_dai *common_config,
 		config->type, config->dai_index);
 
 	/* for each component */
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		/* make sure we only config DAI comps */
 		if (icd->type != COMP_TYPE_COMPONENT)

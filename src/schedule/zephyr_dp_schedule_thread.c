@@ -13,7 +13,7 @@
 #include <sof/audio/module_adapter/library/userspace_proxy_user.h>
 #include <sof/common.h>
 #include <sof/debug/telemetry/telemetry.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/schedule/dp_schedule.h>
 #include <zephyr/logging/log.h>
@@ -37,11 +37,11 @@ LOG_MODULE_DECLARE(dp_schedule, CONFIG_SOF_LOG_LEVEL);
  */
 static void scheduler_dp_recalculate_thread(struct scheduler_dp_data *dp_sch, bool is_ll_post_run)
 {
-	struct list_item *tlist;
+	sys_dnode_t *tlist;
 	struct task *curr_task;
 	struct task_dp_pdata *pdata;
 
-	list_for_item(tlist, &dp_sch->tasks) {
+	SYS_DLIST_FOR_EACH_NODE(&dp_sch->tasks, tlist) {
 		curr_task = container_of(tlist, struct task, list);
 		pdata = curr_task->priv_data;
 		struct processing_module *mod = pdata->mod;
@@ -186,7 +186,7 @@ void dp_thread_fn(void *p1, void *p2, void *p3)
 				case SOF_TASK_STATE_CANCEL:
 				case SOF_TASK_STATE_COMPLETED:
 					/* remove from scheduling */
-					list_item_del(&task->list);
+					sys_dlist_remove(&task->list);
 					break;
 
 				default:

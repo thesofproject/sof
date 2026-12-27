@@ -19,7 +19,7 @@
 #include <module/module/init.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>
@@ -507,7 +507,7 @@ static int copier_comp_trigger(struct comp_dev *dev, int cmd)
 	if (cmd == COMP_TRIGGER_START) {
 		struct ipc4_pipeline_registers pipe_reg;
 
-		if (list_is_empty(&dai_copier->bsource_list)) {
+		if (sys_dlist_is_empty(&dai_copier->bsource_list)) {
 			LOG_ERR_COMP(dev, "No source buffer bound to dai_copier");
 			return -EINVAL;
 		}
@@ -539,7 +539,7 @@ static int copier_comp_trigger(struct comp_dev *dev, int cmd)
 		if (posn.dai_posn > pipe_reg.stream_end_offset)
 			pipe_reg.stream_start_offset += posn.dai_posn - pipe_reg.stream_end_offset;
 
-		if (list_is_empty(&dai_copier->bsource_list)) {
+		if (sys_dlist_is_empty(&dai_copier->bsource_list)) {
 			LOG_ERR_COMP(dev, "No source buffer bound to dai_copier");
 			return -EINVAL;
 		}
@@ -791,7 +791,7 @@ static int copier_multi_endpoint_dai_copy(struct copier_data *cd, struct comp_de
 	}
 
 	/* component as input */
-	if (list_is_empty(&dev->bsource_list)) {
+	if (sys_dlist_is_empty(&dev->bsource_list)) {
 		LOG_ERR_COMP(dev, "No source buffer bound");
 		return -EINVAL;
 	}

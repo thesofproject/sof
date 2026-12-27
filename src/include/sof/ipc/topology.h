@@ -13,7 +13,7 @@
 #include <sof/audio/ipc-config.h>
 #include <sof/audio/pipeline.h>
 #include <rtos/alloc.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/task.h>
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>
@@ -110,7 +110,7 @@ struct ipc_comp_dev {
 	};
 
 	/* lists */
-	struct list_item list;		/* list in components */
+	sys_dnode_t list;		/* list in components */
 };
 
 /**

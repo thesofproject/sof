@@ -17,7 +17,7 @@
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/kernel.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/schedule.h>

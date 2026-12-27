@@ -14,7 +14,7 @@
 #include <sof/ipc/common.h>
 #include <sof/ipc/msg.h>
 #include <sof/lib/mailbox.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/kernel/llext_manager.h>
 #include <sof/lib/fast-get.h>
 #include <sof/lib/vregion.h>
@@ -42,7 +42,7 @@ LOG_MODULE_DECLARE(dp_schedule, CONFIG_SOF_LOG_LEVEL);
  * forwarding to it are in src/schedule/zephyr_dp_schedule_application.c
  */
 
-static struct objpool_head dp_mdom_head = {.list = LIST_INIT(dp_mdom_head.list)};
+static struct objpool_head dp_mdom_head = {.list = SYS_DLIST_STATIC_INIT(&dp_mdom_head.list)};
 
 /* Synchronization semaphore for the scheduler thread to wait for DP startup */
 #define DP_SYNC_INIT(i, _)	Z_SEM_INITIALIZER(dp_sync[i], 0, 1)
@@ -59,7 +59,7 @@ STRUCT_SECTION_ITERABLE_ARRAY(k_sem, dp_sync, CONFIG_CORE_COUNT) = { DP_SYNC_INI
  * and module pointers are only used as lookup keys.
  */
 struct scheduler_dp_task_kobj {
-	struct list_item list;
+	sys_dnode_t list;
 	struct task *task;
 	struct processing_module *mod;
 	const struct comp_dev *dev;	/* component of mod, before module code ran */
@@ -93,7 +93,7 @@ struct dp_shared_vreg_ref {
 	struct k_mem_partition mpart[2]; /* [0] uncached, [1] cached */
 };
 
-static struct list_item dp_task_kobj_list = LIST_INIT(dp_task_kobj_list);
+static sys_dlist_t dp_task_kobj_list = SYS_DLIST_STATIC_INIT(&dp_task_kobj_list);
 static struct k_spinlock dp_task_kobj_lock;
 /* serializes shared_vregs map/unmap against kobj unlink/free */
 static K_MUTEX_DEFINE(dp_shared_vreg_lock);
@@ -105,7 +105,7 @@ static void dp_task_kobj_add(struct scheduler_dp_task_kobj *kobj)
 	k_spinlock_key_t key = k_spin_lock(&dp_task_kobj_lock);
 
 	kobj->gen = ++dp_task_kobj_gen;
-	list_item_append(&kobj->list, &dp_task_kobj_list);
+	sys_dlist_append(&dp_task_kobj_list, &kobj->list);
 	k_spin_unlock(&dp_task_kobj_lock, key);
 }
 
@@ -113,9 +113,9 @@ static void dp_task_kobj_add(struct scheduler_dp_task_kobj *kobj)
 static struct scheduler_dp_task_kobj *dp_task_kobj_find(const struct task *task)
 {
 	struct scheduler_dp_task_kobj *kobj;
-	struct list_item *item;
+	sys_dnode_t *item;
 
-	list_for_item(item, &dp_task_kobj_list) {
+	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
 		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
 		if (kobj->task == task)
 			return kobj;
@@ -128,9 +128,9 @@ static struct scheduler_dp_task_kobj *dp_task_kobj_find(const struct task *task)
 static struct scheduler_dp_task_kobj *dp_task_kobj_find_mod(const struct processing_module *mod)
 {
 	struct scheduler_dp_task_kobj *kobj;
-	struct list_item *item;
+	sys_dnode_t *item;
 
-	list_for_item(item, &dp_task_kobj_list) {
+	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
 		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
 		if (kobj->mod == mod)
 			return kobj;
@@ -440,10 +440,10 @@ static bool dp_task_kobj_peek_mod(const struct processing_module *mod,
 {
 	k_spinlock_key_t key = k_spin_lock(&dp_task_kobj_lock);
 	struct scheduler_dp_task_kobj *kobj;
-	struct list_item *item;
+	sys_dnode_t *item;
 	bool found = false;
 
-	list_for_item(item, &dp_task_kobj_list) {
+	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
 		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
 		if (kobj->mod == mod) {
 			*copy = *kobj;
@@ -461,10 +461,10 @@ bool scheduler_dp_task_of(const struct processing_module *mod)
 {
 	k_spinlock_key_t key = k_spin_lock(&dp_task_kobj_lock);
 	struct scheduler_dp_task_kobj *kobj;
-	struct list_item *item;
+	sys_dnode_t *item;
 	bool found = false;
 
-	list_for_item(item, &dp_task_kobj_list) {
+	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
 		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
 		if (kobj->mod == mod) {
 			found = true;
@@ -510,7 +510,7 @@ dp_task_kobj_take(const struct task *task, const struct scheduler_dp_task_kobj *
 		kobj = NULL;
 
 	if (kobj)
-		list_item_del(&kobj->list);
+		sys_dlist_remove(&kobj->list);
 
 	k_spin_unlock(&dp_task_kobj_lock, key);
 
@@ -634,10 +634,10 @@ int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module, struct
 	k_spinlock_key_t key = k_spin_lock(&dp_task_kobj_lock);
 	struct scheduler_dp_task_kobj *kobj;
 	struct scheduler_dp_task_kobj copy;
-	struct list_item *item;
+	sys_dnode_t *item;
 	bool found = false;
 
-	list_for_item(item, &dp_task_kobj_list) {
+	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
 		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
 		if (kobj->dev == dev) {
 			copy = *kobj;
@@ -818,7 +818,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	ptask->ops.complete = ops->complete;
 	ptask->ops.get_deadline = ops->get_deadline;
 	ptask->priv_data = pdata;
-	list_init(&ptask->list);
+	sys_dnode_init(&ptask->list);
 
 	/*
 	 * Create a zephyr thread for the task, with the options of the caller:
@@ -1014,14 +1014,14 @@ void z_impl_scheduler_dp_tel_sample(void)
 {
 	struct scheduler_dp_task_kobj *kobj;
 	struct vregion *vreg = NULL;
-	struct list_item *item;
+	sys_dnode_t *item;
 	k_spinlock_key_t key;
 
 	if (!SCHEDULER_DP_TEL_SAMPLE)
 		return;
 
 	key = k_spin_lock(&dp_task_kobj_lock);
-	list_for_item(item, &dp_task_kobj_list) {
+	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
 		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
 		if (kobj->thread == k_current_get()) {
 			vreg = kobj->vreg;
@@ -1074,7 +1074,7 @@ unsigned int scheduler_dp_task_count(unsigned int core)
 {
 	k_spinlock_key_t key = k_spin_lock(&dp_task_kobj_lock);
 	struct scheduler_dp_task_kobj *kobj;
-	struct list_item *item;
+	sys_dnode_t *item;
 	unsigned int count = 0;
 
 	/*
@@ -1082,7 +1082,7 @@ unsigned int scheduler_dp_task_count(unsigned int core)
 	 * read here. Only the state value is used, no pointers from it: a
 	 * forged state only changes whether that task is counted.
 	 */
-	list_for_item(item, &dp_task_kobj_list) {
+	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_list, item) {
 		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
 		if (kobj->core == core && task_is_active(kobj->task))
 			count++;

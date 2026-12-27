@@ -11,7 +11,7 @@
 
 #include <zephyr/sys/util.h>
 #include <rtos/alloc.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/task.h>
 #include <zephyr/spinlock.h>
 #include <rtos/sof.h>
@@ -146,7 +146,7 @@ struct ipc_kstate {
 	struct k_spinlock lock;		/* locking mechanism */
 	void *comp_data;		/* kernel copy of ipc->comp_data */
 	int pm_prepare_D3;		/* do we need to prepare for D3 */
-	struct list_item msg_list;	/* queue of messages to be sent */
+	sys_dlist_t msg_list;	/* queue of messages to be sent */
 	uint32_t task_mask;		/* tasks to be completed by this IPC */
 
 	/* processing task, run by the kernel scheduler */
@@ -177,7 +177,7 @@ struct ipc {
 	/* in struct ipc_kstate with CONFIG_SOF_USERSPACE_LL, use ipc_ks() */
 	struct k_spinlock lock;		/* locking mechanism */
 	int pm_prepare_D3;		/* do we need to prepare for D3 */
-	struct list_item msg_list;	/* queue of messages to be sent */
+	sys_dlist_t msg_list;	/* queue of messages to be sent */
 	uint32_t task_mask;		/* tasks to be completed by this IPC */
 #endif
 	void *comp_data;
@@ -185,7 +185,7 @@ struct ipc {
 	bool is_notification_pending;	/* notification is being sent to host */
 	unsigned int core;		/* core, processing the IPC */
 
-	struct list_item comp_list;	/* list of component devices */
+	sys_dlist_t comp_list;	/* list of component devices */
 
 #ifndef CONFIG_SOF_USERSPACE_LL
 	/* processing task, in struct ipc_kstate with CONFIG_SOF_USERSPACE_LL */

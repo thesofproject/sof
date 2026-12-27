@@ -62,9 +62,8 @@ struct ipc4_msg_data {
 static struct ipc4_msg_data msg_data;
 
 /* fw sends a fw ipc message to send the status of the last host ipc message */
-static struct ipc_msg msg_reply = {0, 0, 0, 0, LIST_INIT(msg_reply.list)};
-
-static struct ipc_msg msg_notify = {0, 0, 0, 0, LIST_INIT(msg_notify.list)};
+static struct ipc_msg msg_reply;
+static struct ipc_msg msg_notify;
 
 static inline struct ipc4_message_request *ipc4_get_message_request(void)
 {
@@ -83,11 +82,11 @@ static inline void ipc4_send_reply(struct ipc4_message_reply *reply)
 __cold static bool is_any_ppl_active(void)
 {
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 
 	assert_can_be_cold();
 
-	list_for_item(clist, &ipc_get()->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc_get()->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->type != COMP_TYPE_PIPELINE)
 			continue;
@@ -484,7 +483,7 @@ __cold void ipc_send_failed_power_transition_response(void)
 	response.primary.r.type = request->primary.r.type;
 
 	msg_reply.header = response.primary.dat;
-	list_init(&msg_reply.list);
+	sys_dnode_init(&msg_reply.list);
 
 	ipc_msg_send_direct(&msg_reply, NULL);
 }
@@ -498,7 +497,7 @@ __cold void ipc_send_panic_notification(void)
 	msg_notify.extension = cpu_get_id();
 	msg_notify.tx_size = 0;
 	msg_notify.tx_data = NULL;
-	list_init(&msg_notify.list);
+	sys_dnode_init(&msg_notify.list);
 
 	ipc_msg_send_direct(&msg_notify, NULL);
 }
@@ -512,7 +511,7 @@ static bool is_notification_queued(struct ipc_msg *msg)
 	bool queued = false;
 
 	key = k_spin_lock(&ipc_ks(ipc)->lock);
-	if (!list_is_empty(&msg->list))
+	if (sys_dnode_is_linked(&msg->list))
 		queued = true;
 	k_spin_unlock(&ipc_ks(ipc)->lock, key);
 

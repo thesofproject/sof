@@ -22,7 +22,7 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/memory.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
@@ -134,15 +134,14 @@ void ipc_send_queued_msg(void)
 		goto out;
 
 	/* any messages to send ? */
-	if (list_is_empty(&ipc_ks(ipc)->msg_list))
+	if (sys_dlist_is_empty(&ipc_ks(ipc)->msg_list))
 		goto out;
 
-	msg = list_first_item(&ipc_ks(ipc)->msg_list, struct ipc_msg,
-			      list);
+	msg = CONTAINER_OF(sys_dlist_peek_head(&ipc_ks(ipc)->msg_list), struct ipc_msg, list);
 
 	if (ipc_platform_send_msg(msg) == 0) {
 		/* Remove the message from the list if it has been successfully sent. */
-		list_item_del(&msg->list);
+		sys_dlist_remove(&msg->list);
 		/* Invoke a callback to notify that the message has been sent. */
 		if (msg->callback)
 			msg->callback(msg);
@@ -223,11 +222,11 @@ void z_impl_ipc_msg_send(struct ipc_msg *msg, void *data, bool high_priority)
 	 * access.
 	 */
 	/* add to queue unless already there */
-	if (list_is_empty(&msg->list)) {
+	if (!sys_dnode_is_linked(&msg->list)) {
 		if (high_priority)
-			list_item_prepend(&msg->list, &ipc_ks(ipc)->msg_list);
+			sys_dlist_prepend(&ipc_ks(ipc)->msg_list, &msg->list);
 		else
-			list_item_append(&msg->list, &ipc_ks(ipc)->msg_list);
+			sys_dlist_append(&ipc_ks(ipc)->msg_list, &msg->list);
 	}
 
 	schedule_ipc_worker();
@@ -311,9 +310,9 @@ static void ipc_user_msg_queue(const struct ipc_msg *key, const struct ipc_msg *
 		slot->key = key;
 		slot->domain = domain;
 		if (high_priority)
-			list_item_prepend(&slot->msg.list, &ipc_ks(ipc)->msg_list);
+			sys_dlist_prepend(&ipc_ks(ipc)->msg_list, &slot->msg.list);
 		else
-			list_item_append(&slot->msg.list, &ipc_ks(ipc)->msg_list);
+			sys_dlist_append(&ipc_ks(ipc)->msg_list, &slot->msg.list);
 	}
 
 	slot->msg.header = kmsg->header;
@@ -340,7 +339,8 @@ void ipc_user_msg_purge(struct k_mem_domain *domain)
 		struct ipc_user_msg_slot *slot = &ipc_user_msg_slots[i];
 
 		if (slot->key && slot->domain == domain) {
-			list_item_del(&slot->msg.list);
+			if (sys_dnode_is_linked(&slot->msg.list))
+				sys_dlist_remove(&slot->msg.list);
 			ipc_user_msg_slot_free(slot);
 		}
 	}
@@ -382,7 +382,8 @@ void z_impl_ipc_msg_list_remove(struct ipc_msg *msg)
 	k_spinlock_key_t key;
 
 	key = k_spin_lock(&ipc_ks(ipc)->lock);
-	list_item_del(&msg->list);
+	if (sys_dnode_is_linked(&msg->list))
+		sys_dlist_remove(&msg->list);
 	k_spin_unlock(&ipc_ks(ipc)->lock, key);
 }
 
@@ -399,7 +400,8 @@ void z_vrfy_ipc_msg_list_remove(struct ipc_msg *msg)
 
 	slot = ipc_user_msg_find(msg, ipc_user_msg_domain());
 	if (slot) {
-		list_item_del(&slot->msg.list);
+		if (sys_dnode_is_linked(&slot->msg.list))
+			sys_dlist_remove(&slot->msg.list);
 		ipc_user_msg_slot_free(slot);
 	}
 
@@ -417,7 +419,7 @@ static void ipc_work_handler(struct k_work *work)
 
 	key = k_spin_lock(&ipc_ks(ipc)->lock);
 
-	if (!list_is_empty(&ipc_ks(ipc)->msg_list) && !ipc_ks(ipc)->pm_prepare_D3)
+	if (!sys_dlist_is_empty(&ipc_ks(ipc)->msg_list) && !ipc_ks(ipc)->pm_prepare_D3)
 		schedule_ipc_worker();
 
 	k_spin_unlock(&ipc_ks(ipc)->lock, key);
@@ -885,8 +887,8 @@ __cold int ipc_init(struct sof *sof)
 	ipc_ks(ipc)->comp_data = ipc->comp_data;
 #endif
 
-	list_init(&ipc_ks(ipc)->msg_list);
-	list_init(&ipc->comp_list);
+	sys_dlist_init(&ipc_ks(ipc)->msg_list);
+	sys_dlist_init(&ipc->comp_list);
 
 #ifdef CONFIG_SOF_TELEMETRY_IO_PERFORMANCE_MEASUREMENTS
 	struct io_perf_data_item init_data = {IO_PERF_IPC_ID,

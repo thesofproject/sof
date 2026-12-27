@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #include <zephyr/spinlock.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/cache.h>
 #include <sof/lib/cpu.h>
 #include <zephyr/sys/__assert.h>
@@ -85,7 +85,7 @@ struct coherent {
 	uint8_t sleep_allowed;	/**< Non-zero if context allows sleeping/blocking mutex operations. */
 	uint8_t shared;		/**< Non-zero if object is shared across non-coherent cores. */
 	uint16_t core;		/**< Owner core ID when object is not shared. */
-	struct list_item list;	/**< Node for coherent tracking list iteration. */
+	sys_dnode_t list;	/**< Node for coherent tracking list iteration. */
 } __coherent;
 
 #if CONFIG_INCOHERENT
@@ -243,7 +243,7 @@ static inline void *__coherent_init(size_t offset, const size_t size)
 	c->sleep_allowed = false;
 	c->shared = false;
 	c->core = cpu_get_id();
-	list_init(&c->list);
+	sys_dnode_init(&c->list);
 	/* inv local data to coherent object */
 	sys_cache_data_invd_range((__sparse_force void *)uncache_to_cache(object), size);
 
@@ -386,7 +386,7 @@ static inline void *__coherent_init_thread(size_t offset, const size_t size)
 	c->sleep_allowed = true;
 	c->shared = false;
 	c->core = cpu_get_id();
-	list_init(&c->list);
+	sys_dnode_init(&c->list);
 	/* inv local data to coherent object */
 	sys_cache_data_invd_range((__sparse_force void *)uncache_to_cache(object), size);
 
@@ -493,7 +493,7 @@ static inline void *__coherent_init(size_t offset, const size_t size)
 	/* TODO static assert if we are not cache aligned */
 	c->shared = 0;
 	c->core = cpu_get_id();
-	list_init(&c->list);
+	sys_dnode_init(&c->list);
 
 	return object;
 }
@@ -546,7 +546,7 @@ static inline void *__coherent_init_thread(size_t offset, const size_t size)
 	k_mutex_init(&c->mutex);
 	c->shared = 0;
 	c->core = cpu_get_id();
-	list_init(&c->list);
+	sys_dnode_init(&c->list);
 
 	return object;
 }

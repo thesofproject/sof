@@ -15,7 +15,7 @@
 #define __SOF_AUDIO_PIPELINE_H__
 
 #include <sof/lib/cpu.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/task.h>
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>
@@ -130,7 +130,7 @@ struct pipeline {
 	/* sink component for this pipe */
 	struct comp_dev *sink_comp;	/**< Sink component for this pipe */
 
-	struct list_item list;	/**< List item in walk context */
+	sys_dnode_t list;	/**< List item in walk context */
 
 	/* position update */
 	uint32_t posn_offset;		/**< Position update array offset */
@@ -156,7 +156,7 @@ struct pipeline_walk_context {
 	void (*buff_func)(struct comp_buffer *buffer, void *data);
 	void *buff_data;	/**< Buffer callback user data */
 	struct comp_buffer *incoming;	/**< Incoming buffer context */
-	struct list_item pipelines;	/**< Pipelines to be scheduled after trigger walk */
+	sys_dlist_t pipelines;	/**< Pipelines to be scheduled after trigger walk */
 	/*
 	 * If this flag is set, pipeline_for_each_comp() will skip all
 	 * incompletely initialised components, i.e. those, whose .pipeline ==

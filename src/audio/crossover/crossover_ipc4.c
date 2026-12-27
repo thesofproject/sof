@@ -11,7 +11,7 @@
 #include <zephyr/logging/log.h>
 #include <sof/audio/buffer.h>
 #include <sof/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <ipc/stream.h>
 #include <errno.h>
 

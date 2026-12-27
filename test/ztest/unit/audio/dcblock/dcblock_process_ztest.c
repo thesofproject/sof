@@ -21,7 +21,7 @@
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
 #include <sof/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <ipc/control.h>
 
 #include <errno.h>
@@ -167,7 +167,7 @@ static struct comp_buffer *create_test_sink(struct comp_dev *dev,
 	}
 
 	if (dev)
-		list_item_append(&buffer->source_list, &dev->bsink_list);
+		sys_dlist_append(&dev->bsink_list, &buffer->source_list);
 
 	buffer->sink->state = COMP_STATE_PREPARE;
 	audio_stream_set_frm_fmt(&buffer->stream, frame_fmt);
@@ -217,7 +217,7 @@ static struct comp_buffer *create_test_source(struct comp_dev *dev,
 	}
 
 	if (dev)
-		list_item_append(&buffer->sink_list, &dev->bsource_list);
+		sys_dlist_append(&dev->bsource_list, &buffer->sink_list);
 
 	buffer->source->state = COMP_STATE_PREPARE;
 	audio_stream_set_frm_fmt(&buffer->stream, frame_fmt);

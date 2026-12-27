@@ -26,7 +26,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/boot_test.h>
 #include <sof/lib/cpu.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/zephyr_dp_schedule.h>
 #include <rtos/task.h>
@@ -72,7 +72,7 @@ static struct comp_driver drv;
 static struct module_interface ops;
 static struct scheduler_dp_data dp_sch;
 /* stays on the task list, so that the stop doesn't cancel the DP tick source */
-static struct list_item other_task;
+static sys_dnode_t other_task;
 
 enum process_mode {
 	PROCESS_RETURN,		/* process() returns at once */
@@ -191,9 +191,9 @@ static void dp_cancel_before(void *fixture)
 	task.priv_data = &pdata;
 	task.ops.run = dp_cancel_run;
 
-	list_init(&dp_sch.tasks);
-	list_item_append(&other_task, &dp_sch.tasks);
-	list_item_append(&task.list, &dp_sch.tasks);
+	sys_dlist_init(&dp_sch.tasks);
+	sys_dlist_append(&dp_sch.tasks, &other_task);
+	sys_dlist_append(&dp_sch.tasks, &task.list);
 
 	k_thread_create(&dp_thread, dp_stack, K_THREAD_STACK_SIZEOF(dp_stack),
 			dp_thread_fn, &task, NULL, NULL, DP_PRIO, 0, K_FOREVER);

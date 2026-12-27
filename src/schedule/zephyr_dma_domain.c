@@ -63,15 +63,15 @@ struct zephyr_dma_domain_channel {
 	 */
 	struct zephyr_dma_domain_irq *irq_data;
 	/* used to keep track of channels using the same INTID */
-	struct list_item list;
+	sys_dnode_t list;
 };
 
 struct zephyr_dma_domain_irq {
 	uint32_t intid; /* IRQ number */
 	bool enabled; /* true if IRQ has been enabled */
 	struct zephyr_dma_domain_thread *dt;
-	struct list_item list; /* used to keep track of all IRQs */
-	struct list_item channels; /* list of channels using this IRQ */
+	sys_dnode_t list; /* used to keep track of all IRQs */
+	sys_dlist_t channels; /* list of channels using this IRQ */
 };
 
 struct zephyr_dma_domain_thread {
@@ -86,7 +86,7 @@ struct zephyr_dma_domain {
 	struct dma *dma_array; /* array of scheduling DMAs */
 	uint32_t num_dma; /* number of scheduling DMAs */
 
-	struct list_item irqs; /* list of all IRQs used by the DMACs */
+	sys_dlist_t irqs; /* list of all IRQs used by the DMACs */
 
 	/* array of Zephyr threads - one for each core */
 	struct zephyr_dma_domain_thread domain_thread[CONFIG_CORE_COUNT];
@@ -137,7 +137,7 @@ struct ll_schedule_domain *zephyr_dma_domain_init(struct dma *dma_array,
 	zephyr_dma_domain->dma_array = dma_array;
 	zephyr_dma_domain->num_dma = num_dma;
 
-	list_init(&zephyr_dma_domain->irqs);
+	sys_dlist_init(&zephyr_dma_domain->irqs);
 
 	/* set pdata */
 	ll_sch_domain_set_pdata(domain, zephyr_dma_domain);
@@ -163,7 +163,7 @@ static void dma_irq_handler(void *data)
 	struct zephyr_dma_domain_irq *irq_data;
 	struct zephyr_dma_domain_thread *dt;
 	struct k_sem *sem;
-	struct list_item *i;
+	sys_dnode_t *i;
 	struct zephyr_dma_domain_channel *chan_data;
 
 	irq_data = data;
@@ -174,7 +174,7 @@ static void dma_irq_handler(void *data)
 	 * that has been triggered. For each channel, we clear the IRQ bit, thus
 	 * stopping them from asserting the IRQ.
 	 */
-	list_for_item(i, &irq_data->channels) {
+	SYS_DLIST_FOR_EACH_NODE(&irq_data->channels, i) {
 		chan_data = container_of(i, struct zephyr_dma_domain_channel, list);
 
 		if (dma_interrupt_legacy(chan_data->channel, DMA_IRQ_STATUS_GET))
@@ -199,8 +199,8 @@ static int enable_dma_irq(struct zephyr_dma_domain_irq *irq_data)
 	 * need to UNMASK/CLEAR the IRQ is the last one added to the channel
 	 * list.
 	 */
-	chan_data = container_of(irq_data->channels.prev,
-					struct zephyr_dma_domain_channel, list);
+	chan_data = CONTAINER_OF(sys_dlist_peek_tail(&irq_data->channels),
+				 struct zephyr_dma_domain_channel, list);
 
 	dma_interrupt_legacy(chan_data->channel, DMA_IRQ_CLEAR);
 
@@ -232,12 +232,12 @@ static struct zephyr_dma_domain_irq *fetch_irq_data(struct zephyr_dma_domain *do
 						uint32_t intid)
 {
 	struct zephyr_dma_domain_irq *crt;
-	struct list_item *i;
+	sys_dnode_t *i;
 
 	/* go through the list of IRQs used by the DMACs and find the one
 	 * using the same INTID as the one passed as argument to this function.
 	 */
-	list_for_item(i, &domain->irqs) {
+	SYS_DLIST_FOR_EACH_NODE(&domain->irqs, i) {
 		crt = container_of(i, struct zephyr_dma_domain_irq, list);
 
 		if (crt->intid == intid)
@@ -251,12 +251,12 @@ bool chan_is_registered(struct zephyr_dma_domain *domain, struct dma_chan_data *
 {
 	struct zephyr_dma_domain_irq *irq_data;
 	struct zephyr_dma_domain_channel *chan_data;
-	struct list_item *i, *j;
+	sys_dnode_t *i, *j;
 
-	list_for_item(i, &domain->irqs) {
+	SYS_DLIST_FOR_EACH_NODE(&domain->irqs, i) {
 		irq_data = container_of(i, struct zephyr_dma_domain_irq, list);
 
-		list_for_item(j, &irq_data->channels) {
+		SYS_DLIST_FOR_EACH_NODE(&irq_data->channels, j) {
 			chan_data = container_of(j, struct zephyr_dma_domain_channel, list);
 
 			if (chan_data->channel == chan)
@@ -321,12 +321,12 @@ static int register_dma_irq(struct zephyr_dma_domain *domain,
 				if (!crt_irq_data)
 					return -ENOMEM;
 
-				list_init(&crt_irq_data->channels);
+				sys_dlist_init(&crt_irq_data->channels);
 
 				crt_irq_data->intid = irq;
 				crt_irq_data->dt = dt;
 
-				list_item_append(&crt_irq_data->list, &domain->irqs);
+				sys_dlist_append(&domain->irqs, &crt_irq_data->list);
 			}
 
 			chan_data = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
@@ -341,7 +341,7 @@ static int register_dma_irq(struct zephyr_dma_domain *domain,
 			chan_data->pipe_task = pipe_task;
 			chan_data->irq_data = crt_irq_data;
 
-			list_item_append(&chan_data->list, &crt_irq_data->channels);
+			sys_dlist_append(&crt_irq_data->channels, &chan_data->list);
 
 			if (dt->started) {
 				/* the IRQ should only be enabled after the DT has
@@ -507,15 +507,15 @@ static struct zephyr_dma_domain_channel *fetch_channel_by_ptask(struct zephyr_dm
 {
 	struct zephyr_dma_domain_irq *irq_data;
 	struct zephyr_dma_domain_channel *chan_data;
-	struct list_item *i, *j;
+	sys_dnode_t *i, *j;
 
 	/* go through all of the channel and find the one tied to the
 	 * same pipeline task as the one passed as argument to this function.
 	 */
-	list_for_item(i, &domain->irqs) {
+	SYS_DLIST_FOR_EACH_NODE(&domain->irqs, i) {
 		irq_data = container_of(i, struct zephyr_dma_domain_irq, list);
 
-		list_for_item(j, &irq_data->channels) {
+		SYS_DLIST_FOR_EACH_NODE(&irq_data->channels, j) {
 			chan_data = container_of(j, struct zephyr_dma_domain_channel, list);
 
 			if (chan_data->pipe_task == pipe_task)
@@ -534,14 +534,14 @@ static void disable_dma_irq(struct zephyr_dma_domain_channel *chan_data)
 	/* the IRQ needs to be disable only when there's no more
 	 * channels using it (a.k.a the list of channels is empty)
 	 */
-	if (list_is_empty(&chan_data->irq_data->channels)) {
+	if (sys_dlist_is_empty(&chan_data->irq_data->channels)) {
 		/* the mask argument is unusued ATM */
 		interrupt_clear_mask(chan_data->irq_data->intid, 0);
 
 		interrupt_disable(chan_data->irq_data->intid, chan_data->irq_data);
 		interrupt_unregister(chan_data->irq_data->intid, chan_data->irq_data);
 
-		list_item_del(&chan_data->irq_data->list);
+		sys_dlist_remove(&chan_data->irq_data->list);
 
 		rfree(chan_data->irq_data);
 	}
@@ -592,7 +592,7 @@ static int zephyr_dma_domain_unregister(struct ll_schedule_domain *domain,
 	}
 
 	/* remove channel from parent IRQ's list */
-	list_item_del(&chan_data->list);
+	sys_dlist_remove(&chan_data->list);
 
 	/* disable DMA IRQ if need be */
 	disable_dma_irq(chan_data);

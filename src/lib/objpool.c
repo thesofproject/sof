@@ -6,7 +6,7 @@
 #include <zephyr/sys/util.h>
 #include <sof/objpool.h>
 #include <sof/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/lib/vregion.h>
 
 #include <errno.h>
@@ -16,7 +16,7 @@
 #include <stdint.h>
 
 struct objpool {
-	struct list_item list;
+	sys_dnode_t list;
 	unsigned int n;
 	uint32_t mask;
 	size_t size;
@@ -57,7 +57,7 @@ static int objpool_add(struct objpool_head *head, unsigned int n, size_t size, u
 	pobjpool->mask = 0;
 	pobjpool->size = size;
 
-	list_item_append(&pobjpool->list, &head->list);
+	sys_dlist_append(&head->list, &pobjpool->list);
 
 	return 0;
 }
@@ -65,18 +65,18 @@ static int objpool_add(struct objpool_head *head, unsigned int n, size_t size, u
 void *objpool_alloc(struct objpool_head *head, size_t size, uint32_t flags)
 {
 	size_t aligned_size = ROUND_UP(size, sizeof(int));
-	struct list_item *list;
+	sys_dnode_t *list;
 	struct objpool *pobjpool;
 
 	/* Make sure size * 32 still fits in OBJPOOL_BITS bits */
 	if (!size || aligned_size > (UINT_MAX >> 5) - sizeof(*pobjpool))
 		return NULL;
 
-	if (!list_is_empty(&head->list) && head->flags != flags)
+	if (!sys_dlist_is_empty(&head->list) && head->flags != flags)
 		/* List isn't empty, and flags don't match */
 		return NULL;
 
-	list_for_item(list, &head->list) {
+	SYS_DLIST_FOR_EACH_NODE(&head->list, list) {
 		pobjpool = container_of(list, struct objpool, list);
 
 		uint32_t free_mask = GENMASK(pobjpool->n - 1, 0) & ~pobjpool->mask;
@@ -99,12 +99,12 @@ void *objpool_alloc(struct objpool_head *head, size_t size, uint32_t flags)
 	/* no free elements found */
 	unsigned int new_n;
 
-	if (list_is_empty(&head->list)) {
+	if (sys_dlist_is_empty(&head->list)) {
 		head->flags = flags;
 		new_n = 2;
 	} else {
 		/* Check the last one */
-		pobjpool = container_of(head->list.prev, struct objpool, list);
+		pobjpool = CONTAINER_OF(sys_dlist_peek_tail(&head->list), struct objpool, list);
 
 		if (pobjpool->n == OBJPOOL_BITS)
 			new_n = OBJPOOL_BITS;
@@ -116,7 +116,7 @@ void *objpool_alloc(struct objpool_head *head, size_t size, uint32_t flags)
 		return NULL;
 
 	/* Return the first element of the new objpool, which is now the last one in the list */
-	pobjpool = container_of(head->list.prev, struct objpool, list);
+	pobjpool = CONTAINER_OF(sys_dlist_peek_tail(&head->list), struct objpool, list);
 	pobjpool->mask = 1;
 
 	return pobjpool->data;
@@ -124,13 +124,13 @@ void *objpool_alloc(struct objpool_head *head, size_t size, uint32_t flags)
 
 int objpool_free(struct objpool_head *head, void *data)
 {
-	struct list_item *list;
+	sys_dnode_t *list;
 	struct objpool *pobjpool;
 
 	if (!data)
 		return 0;
 
-	list_for_item(list, &head->list) {
+	SYS_DLIST_FOR_EACH_NODE(&head->list, list) {
 		pobjpool = container_of(list, struct objpool, list);
 
 		size_t aligned_size = ROUND_UP(pobjpool->size, sizeof(int));
@@ -153,12 +153,12 @@ int objpool_free(struct objpool_head *head, void *data)
 
 void objpool_prune(struct objpool_head *head)
 {
-	struct list_item *next, *tmp;
+	sys_dnode_t *next, *tmp;
 
-	list_for_item_safe(next, tmp, &head->list) {
+	SYS_DLIST_FOR_EACH_NODE_SAFE(&head->list, next, tmp) {
 		struct objpool *pool = container_of(next, struct objpool, list);
 
-		list_item_del(next);
+		sys_dlist_remove(next);
 		if (head->alloc)
 			sof_ctx_free(head->alloc, pool);
 		else
@@ -168,9 +168,9 @@ void objpool_prune(struct objpool_head *head)
 
 int objpool_iterate(struct objpool_head *head, objpool_iterate_cb cb, void *arg)
 {
-	struct list_item *list;
+	sys_dnode_t *list;
 
-	list_for_item(list, &head->list) {
+	SYS_DLIST_FOR_EACH_NODE(&head->list, list) {
 		struct objpool *pobjpool = container_of(list, struct objpool, list);
 		size_t aligned_size = ROUND_UP(pobjpool->size, sizeof(int));
 		unsigned int bit;

@@ -10,7 +10,7 @@
 #include <sof/debug/telemetry/performance_monitor.h>
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/ipc/msg.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/lib/mailbox.h>
 #include <zephyr/spinlock.h>
 #include <rtos/string.h>

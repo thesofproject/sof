@@ -23,7 +23,7 @@
 #include <sof/lib/mailbox.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/vregion.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <zephyr/llext/symbol.h>
@@ -116,8 +116,8 @@ __cold struct comp_dev *comp_new_ipc4(const struct ipc4_module_init_instance *mo
 	if (!dev)
 		return NULL;
 
-	list_init(&dev->bsource_list);
-	list_init(&dev->bsink_list);
+	sys_dlist_init(&dev->bsource_list);
+	sys_dlist_init(&dev->bsink_list);
 
 #ifdef CONFIG_SOF_TELEMETRY_PERFORMANCE_MEASUREMENTS
 	/* init global performance measurement */
@@ -224,14 +224,14 @@ int ipc4_process_on_core(uint32_t core, bool blocking)
 __cold static const struct comp_driver *ipc4_search_for_drv(const void *uuid)
 {
 	struct comp_driver_list *drivers = comp_drivers_get();
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	const struct comp_driver *drv = NULL;
 	struct comp_driver_info *info;
 
 	assert_can_be_cold();
 
 	/* search driver list with UUID */
-	list_for_item(clist, &drivers->list) {
+	SYS_DLIST_FOR_EACH_NODE(&drivers->list, clist) {
 		info = container_of(clist, struct comp_driver_info, list);
 		if (!memcmp(info->drv->uid, uuid, UUID_SIZE)) {
 			LOG_DBG("found type %d, uuid %pU",
@@ -280,13 +280,13 @@ static const struct comp_driver *ipc4_get_fuzzer_drv(uint32_t module_id)
 {
 	static const struct sof_uuid basefw_reg_uuid = SOF_REG_UUID(basefw);
 	struct comp_driver_list *dlist = comp_drivers_get();
-	struct list_item *iter;
+	sys_dnode_t *iter;
 	uint32_t idx = 0;
 
 	if (!module_id)
 		return ipc4_search_for_drv(&basefw_reg_uuid);
 
-	list_for_item(iter, &dlist->list) {
+	SYS_DLIST_FOR_EACH_NODE(&dlist->list, iter) {
 		struct comp_driver_info *inf =
 			container_of(iter, struct comp_driver_info, list);
 

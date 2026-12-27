@@ -11,7 +11,7 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 
 #include "mixer/mixer.h"
 
@@ -54,7 +54,7 @@ static struct comp_buffer *create_test_sink(struct comp_dev *dev, uint32_t frame
 	zassert_not_null(buffer, "Failed to allocate the sink buffer");
 	memset(buffer->stream.addr, 0, buffer_size);
 
-	list_item_append(&buffer->source_list, &dev->bsink_list);
+	sys_dlist_append(&dev->bsink_list, &buffer->source_list);
 
 	buffer->sink = calloc(1, sizeof(*buffer->sink));
 	zassert_not_null(buffer->sink);
@@ -79,7 +79,7 @@ static struct comp_buffer *create_test_source(struct comp_dev *dev, uint32_t fra
 	zassert_not_null(buffer, "Failed to allocate a source buffer");
 	memset(buffer->stream.addr, 0, buffer_size);
 
-	list_item_append(&buffer->sink_list, &dev->bsource_list);
+	sys_dlist_append(&dev->bsource_list, &buffer->sink_list);
 
 	buffer->source = calloc(1, sizeof(*buffer->source));
 	zassert_not_null(buffer->source);
@@ -108,8 +108,8 @@ static void setup(struct mix_test_state *state, int num_sources, int num_chans)
 	state->dev = calloc(1, sizeof(*state->dev));
 	zassert_not_null(state->dev);
 	state->dev->frames = TEST_FRAMES;
-	list_init(&state->dev->bsource_list);
-	list_init(&state->dev->bsink_list);
+	sys_dlist_init(&state->dev->bsource_list);
+	sys_dlist_init(&state->dev->bsink_list);
 
 	size = TEST_FRAMES * get_frame_bytes(SOF_IPC_FRAME_S32_LE, num_chans) *
 	       TEST_BUFFER_SIZE_MS;

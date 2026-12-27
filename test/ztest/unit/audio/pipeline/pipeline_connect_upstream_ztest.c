@@ -14,7 +14,7 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/pipeline.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 
 #include <errno.h>
 
@@ -90,7 +90,7 @@ ZTEST(pipeline_connect_upstream_suite, test_audio_pipeline_complete_connect_is_e
 	pipeline_complete(&result, test_data->first, test_data->second);
 
 	/*Was not marked as endpoint (bsink and bsource lists empty)*/
-	zassert_true(list_is_empty(&result.sched_comp->bsource_list));
+	zassert_true(sys_dlist_is_empty(&result.sched_comp->bsource_list));
 }
 
 /**
@@ -122,18 +122,16 @@ ZTEST(pipeline_connect_upstream_suite, test_audio_pipeline_complete_connect_down
 	/*Connecting first comp to second while second is from other pipeline
 	 *and first has no upstream components
 	 */
-	list_item_append(&result.sched_comp->bsink_list,
+	sys_dlist_append(&result.sched_comp->bsink_list,
 			 &test_data->b1->source_list);
-	list_item_append(&test_data->b1->source_list,
-			 &result.sched_comp->bsink_list);
-	list_item_append(&test_data->b1->sink_list,
-			 &test_data->second->bsource_list);
+	sys_dlist_append(&test_data->second->bsource_list,
+			 &test_data->b1->sink_list);
 
 	/*Testing component*/
 	pipeline_complete(&result, test_data->first, test_data->second);
 
-	zassert_true(list_is_empty(&test_data->first->bsource_list));
-	zassert_false(list_is_empty(&test_data->second->bsource_list));
+	zassert_true(sys_dlist_is_empty(&test_data->first->bsource_list));
+	zassert_false(sys_dlist_is_empty(&test_data->second->bsource_list));
 }
 
 /**
@@ -148,21 +146,21 @@ ZTEST(pipeline_connect_upstream_suite, test_audio_pipeline_complete_connect_upst
 	/*Connecting first comp to second while second is from other pipeline
 	 *and first has no downstream components
 	 */
-	list_item_append(&result.sched_comp->bsource_list,
+	sys_dlist_append(&result.sched_comp->bsource_list,
 			 &test_data->b1->sink_list);
 	comp_buffer_set_sink_component(test_data->b1, result.sched_comp);
 	comp_buffer_set_source_component(test_data->b1, test_data->second);
-	list_item_append(&test_data->b1->source_list,
-			 &test_data->second->bsink_list);
-	list_item_append(&test_data->second->bsource_list,
+	sys_dlist_append(&test_data->second->bsink_list,
+			 &test_data->b1->source_list);
+	sys_dlist_append(&test_data->second->bsource_list,
 			 &test_data->b2->sink_list);
 	comp_buffer_set_sink_component(test_data->b2, test_data->second);
 
 	/*Testing component*/
 	pipeline_complete(&result, test_data->first, test_data->second);
 
-	zassert_true(list_is_empty(&test_data->first->bsink_list));
-	zassert_false(list_is_empty(&test_data->second->bsink_list));
+	zassert_true(sys_dlist_is_empty(&test_data->first->bsink_list));
+	zassert_false(sys_dlist_is_empty(&test_data->second->bsink_list));
 }
 
 /**
@@ -178,11 +176,10 @@ ZTEST(pipeline_connect_upstream_suite, test_audio_pipeline_complete_connect_down
 	/*Connecting first comp to second*/
 	comp = &test_data->second->ipc_config;
 	comp->pipeline_id = PIPELINE_ID_SAME;
-	list_item_append(&result.sched_comp->bsink_list, &test_data->b1->source_list);
+	sys_dlist_append(&result.sched_comp->bsink_list, &test_data->b1->source_list);
 	comp_buffer_set_source_component(test_data->b1, result.sched_comp);
-	list_item_append(&test_data->b1->source_list, &result.sched_comp->bsink_list);
 	comp_buffer_set_sink_component(test_data->b1, test_data->second);
-	list_item_append(&test_data->b1->sink_list, &test_data->second->bsource_list);
+	sys_dlist_append(&test_data->second->bsource_list, &test_data->b1->sink_list);
 
 	test_data->first->frames = 0;
 	test_data->second->frames = 0;
@@ -207,7 +204,7 @@ ZTEST(pipeline_connect_upstream_suite, test_audio_pipeline_complete_connect_upst
 	/*Connecting first comp to second*/
 	comp = &test_data->second->ipc_config;
 	comp->pipeline_id = PIPELINE_ID_SAME;
-	list_item_append(&result.sched_comp->bsource_list,
+	sys_dlist_append(&result.sched_comp->bsource_list,
 			 &test_data->b1->sink_list);
 	comp_buffer_set_sink_component(test_data->b1, test_data->first);
 	comp_buffer_set_source_component(test_data->b1, test_data->second);
@@ -239,10 +236,10 @@ ZTEST(pipeline_connect_upstream_suite, test_audio_pipeline_complete_connect_upst
 	/*Connecting first comp to second*/
 	comp = &test_data->second->ipc_config;
 	comp->pipeline_id = PIPELINE_ID_DIFFERENT;
-	list_item_append(&result.sched_comp->bsource_list, &test_data->b1->sink_list);
+	sys_dlist_append(&result.sched_comp->bsource_list, &test_data->b1->sink_list);
 	comp_buffer_set_sink_component(test_data->b1, test_data->first);
 	comp_buffer_set_source_component(test_data->b1, test_data->second);
-	list_item_append(&test_data->second->bsource_list, &test_data->b1->source_list);
+	sys_dlist_append(&test_data->second->bsource_list, &test_data->b1->source_list);
 
 	/*Testing component*/
 	pipeline_complete(&result, test_data->first, test_data->second);

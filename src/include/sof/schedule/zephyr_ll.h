@@ -14,7 +14,7 @@
 
 #include <rtos/alloc.h>
 #include <sof/lib/cpu.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <rtos/task.h>
 #include <zephyr/kernel.h>
@@ -24,7 +24,7 @@
 
 /* per-scheduler data */
 struct zephyr_ll {
-	struct list_item tasks;			/* list of ll tasks */
+	sys_dlist_t tasks;			/* list of ll tasks */
 	unsigned int n_tasks;			/* task counter */
 	struct ll_schedule_domain *ll_domain;	/* scheduling domain */
 	unsigned int core;			/* core ID of this instance */

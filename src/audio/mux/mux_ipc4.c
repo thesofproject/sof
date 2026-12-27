@@ -14,7 +14,7 @@
 #include <sof/audio/data_blob.h>
 #include <zephyr/logging/log.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <ipc/stream.h>
 #include <module/module/base.h>
 #include <module/ipc4/base-config.h>

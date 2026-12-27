@@ -22,7 +22,7 @@
 #include <sof/ipc/msg.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/vregion.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <zephyr/llext/symbol.h>
@@ -214,8 +214,8 @@ __cold struct comp_dev *comp_new_ipc4_user(struct ipc4_message_request *ipc4,
 	if (!dev)
 		return NULL;
 
-	list_init(&dev->bsource_list);
-	list_init(&dev->bsink_list);
+	sys_dlist_init(&dev->bsource_list);
+	sys_dlist_init(&dev->bsink_list);
 
 	return dev;
 }
@@ -227,9 +227,9 @@ struct ipc_comp_dev *ipc_get_comp_by_ppl_id(struct ipc *ipc, uint16_t type,
 					    uint32_t ignore_remote)
 {
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->type != type)
 			continue;
@@ -397,7 +397,7 @@ __cold static int ipc4_create_pipeline(struct ipc4_pipeline_create *pipe_desc,
 	ipc_pipe->pipeline->attributes = pipe_desc->extension.r.attributes;
 
 	/* add new pipeline to the list */
-	list_item_append(&ipc_pipe->list, &ipc->comp_list);
+	sys_dlist_append(&ipc->comp_list, &ipc_pipe->list);
 	telemetry_notify_pipeline_change();
 
 	return IPC4_SUCCESS;
@@ -550,7 +550,7 @@ __cold int ipc_pipeline_free(struct ipc *ipc, uint32_t comp_id)
 	struct pipeline *pipe = ipc_pipe->pipeline;
 
 	ipc_pipe->pipeline = NULL;
-	list_item_del(&ipc_pipe->list);
+	sys_dlist_remove(&ipc_pipe->list);
 
 	/* free buffer, delete all tasks and free pipeline */
 	ret = pipeline_free(pipe);
@@ -1399,13 +1399,13 @@ __cold int ipc4_comp_disconnect(struct ipc *ipc, const struct ipc4_module_bind_u
 __cold static int ipc4_update_comps_direction(struct ipc *ipc, uint32_t ppl_id)
 {
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	struct comp_buffer *src_buf;
 	struct comp_dev *src_comp;
 
 	assert_can_be_cold();
 
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->type != COMP_TYPE_COMPONENT)
 			continue;
@@ -1416,7 +1416,7 @@ __cold static int ipc4_update_comps_direction(struct ipc *ipc, uint32_t ppl_id)
 		if (icd->cd->direction_set)
 			continue;
 
-		if (list_is_empty(&icd->cd->bsource_list))
+		if (sys_dlist_is_empty(&icd->cd->bsource_list))
 			continue;
 
 		src_buf = comp_dev_get_first_data_producer(icd->cd);
@@ -1505,7 +1505,7 @@ __cold int ipc4_add_comp_dev_as(struct comp_dev *dev, uint32_t id, uint32_t core
 
 	LOG_DBG("add comp 0x%x", icd->id);
 	/* add new component to the list */
-	list_item_append(&icd->list, &ipc->comp_list);
+	sys_dlist_append(&ipc->comp_list, &icd->list);
 	telemetry_notify_pipeline_change();
 
 	return IPC4_SUCCESS;
@@ -1561,7 +1561,7 @@ __cold int ipc4_chain_dma_state(struct comp_dev *dev, const struct ipc4_chain_dm
 	const bool enable = cdma->primary.r.enable;
 	struct ipc *ipc = ipc_get();
 	struct ipc_comp_dev *icd;
-	struct list_item *clist, *_tmp;
+	sys_dnode_t *clist, *_tmp;
 	int ret;
 
 	assert_can_be_cold();
@@ -1583,11 +1583,11 @@ __cold int ipc4_chain_dma_state(struct comp_dev *dev, const struct ipc4_chain_dm
 		if (ret < 0)
 			return ret;
 
-		list_for_item_safe(clist, _tmp, &ipc->comp_list) {
+		SYS_DLIST_FOR_EACH_NODE_SAFE(&ipc->comp_list, clist, _tmp) {
 			icd = container_of(clist, struct ipc_comp_dev, list);
 			if (icd->cd != dev)
 				continue;
-			list_item_del(&icd->list);
+			sys_dlist_remove(&icd->list);
 			sof_heap_free(sof_sys_user_heap_get(), icd);
 			break;
 		}

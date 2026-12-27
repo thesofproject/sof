@@ -4,7 +4,7 @@
 //
 // Author: Guennadi Liakhovetski <guennadi.liakhovetski@linux.intel.com>
 
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/llext/symbol.h>
 #include <sof/audio/component.h>
@@ -97,7 +97,8 @@ static void zephyr_ll_task_done(struct zephyr_ll *sch,
 {
 	struct zephyr_ll_pdata *pdata = task->priv_data;
 
-	list_item_del(&task->list);
+	if (sys_dnode_is_linked(&task->list))
+		sys_dlist_remove(&task->list);
 
 	if (!sch->n_tasks) {
 		LOG_INF("task count underrun!");
@@ -131,7 +132,7 @@ static void zephyr_ll_task_done(struct zephyr_ll *sch,
 static void zephyr_ll_task_insert_unlocked(struct zephyr_ll *sch, struct task *task)
 {
 	struct task *task_iter;
-	struct list_item *list;
+	sys_dnode_t *list;
 
 	task->state = SOF_TASK_STATE_QUEUED;
 
@@ -141,10 +142,10 @@ static void zephyr_ll_task_insert_unlocked(struct zephyr_ll *sch, struct task *t
 	 * and run first. Tasks with the same priority are
 	 * served on a first-come-first-served basis.
 	 */
-	list_for_item(list, &sch->tasks) {
+	SYS_DLIST_FOR_EACH_NODE(&sch->tasks, list) {
 		task_iter = container_of(list, struct task, list);
 		if (task->priority < task_iter->priority) {
-			list_item_append(&task->list, &task_iter->list);
+			sys_dlist_insert(&task_iter->list, &task->list);
 			break;
 		}
 	}
@@ -153,18 +154,18 @@ static void zephyr_ll_task_insert_unlocked(struct zephyr_ll *sch, struct task *t
 	 * If the task has not been added, it means that it has the lowest
 	 * priority and should be added at the end of the list
 	 */
-	if (list == &sch->tasks)
-		list_item_append(&task->list, &sch->tasks);
+	if (!list)
+		sys_dlist_append(&sch->tasks, &task->list);
 }
 
 static void zephyr_ll_task_insert_before_unlocked(struct task *task, struct task *before)
 {
-	list_item_append(&task->list, &before->list);
+	sys_dlist_insert(&before->list, &task->list);
 }
 
 static void zephyr_ll_task_insert_after_unlocked(struct task *task, struct task *after)
 {
-	list_item_prepend(&task->list, &after->list);
+	sys_dlist_insert(after->list.next, &task->list);
 }
 
 /* perf measurement windows size 2^x */
@@ -212,7 +213,8 @@ static void zephyr_ll_run(void *data)
 {
 	struct zephyr_ll *sch = data;
 	struct task *task;
-	struct list_item *list, *tmp, task_head = LIST_INIT(task_head);
+	sys_dnode_t *list, *tmp;
+	sys_dlist_t task_head = SYS_DLIST_STATIC_INIT(&task_head);
 	uint32_t flags;
 
 	LOG_DBG("entry");
@@ -227,7 +229,7 @@ static void zephyr_ll_run(void *data)
 	 * cycle yet.
 	 */
 
-	for (list = sch->tasks.next; !list_is_empty(&sch->tasks); list = sch->tasks.next) {
+	while ((list = sys_dlist_peek_head(&sch->tasks)) != NULL) {
 		enum task_state state;
 		struct zephyr_ll_pdata *pdata;
 
@@ -235,7 +237,6 @@ static void zephyr_ll_run(void *data)
 		pdata = task->priv_data;
 
 		if (task->state == SOF_TASK_STATE_CANCEL) {
-			list = list->next;
 			zephyr_ll_task_done(sch, task);
 			continue;
 		}
@@ -244,8 +245,8 @@ static void zephyr_ll_run(void *data)
 		task->state = SOF_TASK_STATE_RUNNING;
 
 		/* Move the task to a temporary list */
-		list_item_del(list);
-		list_item_append(list, &task_head);
+		sys_dlist_remove(list);
+		sys_dlist_append(&task_head, list);
 
 		/* in user-space LL builds, the LL lock protects LL
 		 * tasks against IPC thread, so the lock must be held
@@ -292,9 +293,9 @@ static void zephyr_ll_run(void *data)
 	}
 
 	/* Move tasks back */
-	list_for_item_safe(list, tmp, &task_head) {
-		list_item_del(list);
-		list_item_append(list, &sch->tasks);
+	SYS_DLIST_FOR_EACH_NODE_SAFE(&task_head, list, tmp) {
+		sys_dlist_remove(list);
+		sys_dlist_append(&sch->tasks, list);
 	}
 
 	zephyr_ll_unlock(sch, &flags);
@@ -329,7 +330,7 @@ static int zephyr_ll_task_schedule_common(struct zephyr_ll *sch, struct task *ta
 {
 	struct zephyr_ll_pdata *pdata;
 	struct task *task_iter;
-	struct list_item *list;
+	sys_dnode_t *list;
 	uint32_t flags;
 	int ret;
 
@@ -353,7 +354,7 @@ static int zephyr_ll_task_schedule_common(struct zephyr_ll *sch, struct task *ta
 	}
 
 	/* check if the task is already scheduled */
-	list_for_item(list, &sch->tasks) {
+	SYS_DLIST_FOR_EACH_NODE(&sch->tasks, list) {
 		task_iter = container_of(list, struct task, list);
 
 		if (task_iter == task) {

@@ -6,7 +6,7 @@
 #ifndef __ZEPHYR_OBJPOOL_H__
 #define __ZEPHYR_OBJPOOL_H__
 
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -15,7 +15,7 @@
 struct mod_alloc_ctx;
 struct k_heap;
 struct objpool_head {
-	struct list_item list;
+	sys_dlist_t list;
 	struct mod_alloc_ctx *alloc;	/* allocation context, or NULL to use heap */
 	struct k_heap *heap;
 	uint32_t flags;

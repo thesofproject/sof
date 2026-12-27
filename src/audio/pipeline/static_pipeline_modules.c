@@ -32,7 +32,7 @@ LOG_MODULE_REGISTER(static_pipeline_modules, CONFIG_SOF_LOG_LEVEL);
  * Static Module Operations Registry
  * ========================================================================= */
 
-static APP_SYSUSER_DATA struct list_item s_module_ops_list = LIST_INIT(s_module_ops_list);
+static APP_SYSUSER_DATA sys_dlist_t s_module_ops_list = SYS_DLIST_STATIC_INIT(&s_module_ops_list);
 
 /**
  * \brief Register static module operations for an audio component.
@@ -50,7 +50,7 @@ int sof_static_register_module_ops(struct sof_static_module_ops *ops)
 		return -EINVAL;
 	}
 
-	list_item_append(&ops->list, &s_module_ops_list);
+	sys_dlist_append(&s_module_ops_list, &ops->list);
 	return 0;
 }
 
@@ -66,8 +66,8 @@ const struct sof_static_module_ops *sof_static_find_module_ops(const struct sof_
 		return NULL;
 	}
 
-	struct list_item *item;
-	list_for_item(item, &s_module_ops_list) {
+	sys_dnode_t *item;
+	SYS_DLIST_FOR_EACH_NODE(&s_module_ops_list, item) {
 		struct sof_static_module_ops *ops =
 			container_of(item, struct sof_static_module_ops, list);
 		if (!memcmp(ops->uuid, uuid, UUID_SIZE))

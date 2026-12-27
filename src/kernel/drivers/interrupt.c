@@ -11,7 +11,7 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
@@ -82,7 +82,7 @@ int interrupt_cascade_register(const struct irq_cascade_tmpl *tmpl)
 	}
 
 	for (i = 0; i < PLATFORM_IRQ_CHILDREN; i++)
-		list_init(&(*cascade)->child[i].list);
+		sys_dlist_init(&(*cascade)->child[i].list);
 
 	(*cascade)->name = tmpl->name;
 	(*cascade)->ops = tmpl->ops;
@@ -178,7 +178,7 @@ static int irq_register_child(struct irq_cascade_desc *cascade, int irq,
 {
 	unsigned int core = cpu_get_id();
 	struct irq_desc *child, *parent = &cascade->desc;
-	struct list_item *list, *head;
+	sys_dnode_t *list, *head;
 	int hw_irq, ret = 0;
 
 	hw_irq = irq - cascade->irq_base;
@@ -190,7 +190,7 @@ static int irq_register_child(struct irq_cascade_desc *cascade, int irq,
 
 	head = &cascade->child[hw_irq].list;
 
-	list_for_item(list, head) {
+	SYS_DLIST_FOR_EACH_NODE(head, list) {
 		child = container_of(list, struct irq_desc, irq_list);
 
 		if (child->handler_arg == arg) {
@@ -222,7 +222,7 @@ static int irq_register_child(struct irq_cascade_desc *cascade, int irq,
 		child->cpu_mask = 0;
 	}
 
-	list_item_append(&child->irq_list, head);
+	sys_dlist_append(head, &child->irq_list);
 
 	/* do we need to register parent on this CPU? */
 	if (!cascade->num_children[core])
@@ -244,14 +244,14 @@ static void irq_unregister_child(struct irq_cascade_desc *cascade, int irq,
 {
 	struct irq_desc *child, *parent = &cascade->desc;
 	int hw_irq = irq - cascade->irq_base;
-	struct list_item *list, *head = &cascade->child[hw_irq].list;
+	sys_dnode_t *list, *head = &cascade->child[hw_irq].list;
 	unsigned int core = cpu_get_id();
 
-	list_for_item(list, head) {
+	SYS_DLIST_FOR_EACH_NODE(head, list) {
 		child = container_of(list, struct irq_desc, irq_list);
 
 		if (child->handler_arg == arg) {
-			list_item_del(&child->irq_list);
+			sys_dlist_remove(&child->irq_list);
 			cascade->num_children[core]--;
 			if (!desc)
 				rfree(child);
@@ -279,7 +279,7 @@ static uint32_t irq_enable_child(struct irq_cascade_desc *cascade, int irq,
 	unsigned int core = cpu_get_id();
 	struct irq_child *child;
 	unsigned int child_idx;
-	struct list_item *list;
+	sys_dnode_t *list;
 	k_spinlock_key_t key;
 
 	/*
@@ -292,7 +292,7 @@ static uint32_t irq_enable_child(struct irq_cascade_desc *cascade, int irq,
 	child = cascade->child + hw_irq;
 	child_idx = cascade->global_mask ? 0 : core;
 
-	list_for_item(list, &child->list) {
+	SYS_DLIST_FOR_EACH_NODE(&child->list, list) {
 		struct irq_desc *d = container_of(list,
 						  struct irq_desc, irq_list);
 
@@ -326,7 +326,7 @@ static uint32_t irq_disable_child(struct irq_cascade_desc *cascade, int irq,
 	unsigned int core = cpu_get_id();
 	struct irq_child *child;
 	unsigned int child_idx;
-	struct list_item *list;
+	sys_dnode_t *list;
 	k_spinlock_key_t key;
 
 	key = k_spin_lock(&cascade->lock);
@@ -334,7 +334,7 @@ static uint32_t irq_disable_child(struct irq_cascade_desc *cascade, int irq,
 	child = cascade->child + hw_irq;
 	child_idx = cascade->global_mask ? 0 : core;
 
-	list_for_item(list, &child->list) {
+	SYS_DLIST_FOR_EACH_NODE(&child->list, list) {
 		struct irq_desc *d = container_of(list,
 						  struct irq_desc, irq_list);
 

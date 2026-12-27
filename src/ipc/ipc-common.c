@@ -20,7 +20,7 @@
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <sof/lib/cpu.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <rtos/sof.h>
@@ -74,7 +74,7 @@ struct ipc_msg *ipc_msg_w_ext_init(struct k_heap *heap, uint32_t header,
 	msg->header = header;
 	msg->extension = extension;
 	msg->tx_size = size;
-	list_init(&msg->list);
+	sys_dnode_init(&msg->list);
 
 	return msg;
 }
@@ -86,9 +86,9 @@ struct ipc_msg *ipc_msg_w_ext_init(struct k_heap *heap, uint32_t header,
 struct ipc_comp_dev *ipc_get_comp_dev(struct ipc *ipc, uint16_t type, uint32_t id)
 {
 	struct ipc_comp_dev *icd;
-	struct list_item *clist;
+	sys_dnode_t *clist;
 
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->id == id && (type == icd->type || type == COMP_TYPE_ANY))
 			return icd;
@@ -106,25 +106,25 @@ struct ipc_comp_dev *ipc_get_ppl_comp(struct ipc *ipc, uint32_t pipeline_id, int
 	struct ipc_comp_dev *icd;
 	struct comp_buffer *buffer;
 	struct comp_dev *buff_comp;
-	struct list_item *clist, *blist;
+	sys_dnode_t *clist, *blist;
 	struct ipc_comp_dev *next_ppl_icd = NULL;
 
-	list_for_item(clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE(&ipc->comp_list, clist) {
 		icd = container_of(clist, struct ipc_comp_dev, list);
 		if (icd->type != COMP_TYPE_COMPONENT)
 			continue;
 
 		/* first try to find the module in the pipeline */
 		if (dev_comp_pipe_id(icd->cd) == pipeline_id) {
-			struct list_item *buffer_list = comp_buffer_list(icd->cd, dir);
+			sys_dlist_t *buffer_list = comp_buffer_list(icd->cd, dir);
 			bool last_in_pipeline = true;
 
 			/* The component has no buffer in the given direction */
-			if (list_is_empty(buffer_list))
+			if (sys_dlist_is_empty(buffer_list))
 				return icd;
 
 			/* check all connected modules to see if they are on different pipelines */
-			list_for_item(blist, buffer_list) {
+			SYS_DLIST_FOR_EACH_NODE(buffer_list, blist) {
 				buffer = buffer_from_list(blist, dir);
 				buff_comp = buffer_get_comp(buffer, dir);
 

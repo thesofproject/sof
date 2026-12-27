@@ -396,7 +396,7 @@ static inline struct ipc_msg *mod_ipc_msg_w_ext_init(struct processing_module *m
 	msg->header = header;
 	msg->extension = extension;
 	msg->tx_size = size;
-	list_init(&msg->list);
+	sys_dlist_init(&msg->list);
 
 	return msg;
 }

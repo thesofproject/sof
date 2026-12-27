@@ -13,7 +13,7 @@
 #include <sof/common.h>
 #include <module/module/init.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/string.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>

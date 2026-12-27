@@ -14,7 +14,7 @@
 #include <sof/lib/memory.h>
 #include <sof/lib/notifier.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/sof.h>
 #include <zephyr/llext/symbol.h>
 #include <ipc/topology.h>
@@ -32,7 +32,7 @@ struct callback_handle {
 	void *receiver;
 	void *caller;
 	void (*cb)(void *arg, enum notify_id, void *data);
-	struct list_item list;
+	sys_dnode_t list;
 	uint32_t num_registrations;
 };
 
@@ -61,7 +61,7 @@ int notifier_register(void *receiver, void *caller, enum notify_id type,
 	handle->cb = cb;
 	handle->num_registrations = 1;
 
-	list_item_prepend(&handle->list, &notify->list[type]);
+	sys_dlist_prepend(&notify->list[type], &handle->list);
 
 out:
 	k_spin_unlock(&notify->lock, key);
@@ -72,8 +72,8 @@ EXPORT_SYMBOL(notifier_register);
 void notifier_unregister(void *receiver, void *caller, enum notify_id type)
 {
 	struct notify *notify = *arch_notify_get();
-	struct list_item *wlist;
-	struct list_item *tlist;
+	sys_dnode_t *wlist;
+	sys_dnode_t *tlist;
 	struct callback_handle *handle;
 	k_spinlock_key_t key;
 
@@ -91,12 +91,12 @@ void notifier_unregister(void *receiver, void *caller, enum notify_id type)
 	 * Event consumer might unregister from all callers by passing caller
 	 * NULL
 	 */
-	list_for_item_safe(wlist, tlist, &notify->list[type]) {
+	SYS_DLIST_FOR_EACH_NODE_SAFE(&notify->list[type], wlist, tlist) {
 		handle = container_of(wlist, struct callback_handle, list);
 		if ((!receiver || handle->receiver == receiver) &&
 		    (!caller || handle->caller == caller)) {
 			if (!--handle->num_registrations) {
-				list_item_del(&handle->list);
+				sys_dlist_remove(&handle->list);
 				rfree(handle);
 			}
 		}
@@ -117,14 +117,14 @@ void notifier_unregister_all(void *receiver, void *caller)
 static void notifier_notify(const void *caller, enum notify_id type, void *data)
 {
 	struct notify *notify = *arch_notify_get();
-	struct list_item *wlist;
-	struct list_item *tlist;
+	sys_dnode_t *wlist;
+	sys_dnode_t *tlist;
 	struct callback_handle *handle;
 
 	/* iterate through notifiers and send event to
 	 * interested clients
 	 */
-	list_for_item_safe(wlist, tlist, &notify->list[type]) {
+	SYS_DLIST_FOR_EACH_NODE_SAFE(&notify->list[type], wlist, tlist) {
 		handle = container_of(wlist, struct callback_handle, list);
 		if (!caller || !handle->caller || handle->caller == caller)
 			handle->cb(handle->receiver, type, data);
@@ -136,7 +136,7 @@ void notifier_notify_remote(void)
 	struct notify *notify = *arch_notify_get();
 	struct notify_data *notify_data = notify_data_get() + cpu_get_id();
 
-	if (!list_is_empty(&notify->list[notify_data->type])) {
+	if (!sys_dlist_is_empty(&notify->list[notify_data->type])) {
 		sys_cache_data_invd_range((void *)notify_data->data,
 					  notify_data->data_size);
 		notifier_notify(notify_data->caller, notify_data->type,
@@ -193,7 +193,7 @@ __cold void init_system_notify(struct sof *sof)
 	}
 
 	for (i = 0; i < NOTIFIER_ID_COUNT; i++)
-		list_init(&(*notify)->list[i]);
+		sys_dlist_init(&(*notify)->list[i]);
 
 	if (cpu_get_id() == PLATFORM_PRIMARY_CORE_ID)
 		sof->notify_data = notify_data_shared;

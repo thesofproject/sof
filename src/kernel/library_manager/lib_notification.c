@@ -13,7 +13,7 @@
  * calls aligned with cAVS/ACE System service API requirements.
  */
 #include <rtos/sof.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/ipc/msg.h>
 #include <sof/lib/memory.h>
 #include <sof/lib_manager.h>
@@ -31,12 +31,12 @@ struct ipc_msg *lib_notif_msg_init(uint32_t header, uint32_t size)
 		return NULL;
 
 	/* If list not empty search for free notification handle */
-	if (lib_notif && !list_is_empty(&lib_notif->list)) {
-		struct list_item *list_elem;
+	if (lib_notif && !sys_dlist_is_empty(&lib_notif->list)) {
+		sys_dnode_t *list_elem;
 		/* Search for not used message handle */
-		list_for_item(list_elem, &lib_notif->list) {
+		SYS_DLIST_FOR_EACH_NODE(&lib_notif->list, list_elem) {
 			msg_pool_elem = container_of(list_elem, struct ipc_lib_msg, list);
-			if (msg_pool_elem->msg && list_is_empty(&msg_pool_elem->msg->list)) {
+			if (msg_pool_elem->msg && !sys_dnode_is_linked(&msg_pool_elem->msg->list)) {
 				msg = msg_pool_elem->msg;
 				break;
 			}
@@ -63,13 +63,14 @@ struct ipc_msg *lib_notif_msg_init(uint32_t header, uint32_t size)
 		}
 		msg_pool_elem->msg = msg;
 		ext_lib->lib_notif_count++;
-		list_init(&msg_pool_elem->list);
 		/* Check if there is no rece between modules on separate cores */
 		if (ext_lib->lib_notif_count > 1) {
+			sys_dnode_init(&msg_pool_elem->list);
 			key = k_spin_lock(&ext_lib->lock);
-			list_item_append(&msg_pool_elem->list, &lib_notif->list);
+			sys_dlist_append(&lib_notif->list, &msg_pool_elem->list);
 			k_spin_unlock(&ext_lib->lock, key);
 		} else {
+			sys_dlist_init(&msg_pool_elem->list);
 			ext_lib->lib_notif_pool = msg_pool_elem;
 		}
 	}
@@ -87,21 +88,21 @@ void lib_notif_msg_send(struct ipc_msg *msg)
 
 void lib_notif_msg_clean(bool leave_one_handle)
 {
-	struct list_item *list_elem, *list_tmp;
+	sys_dnode_t *list_elem, *list_tmp;
 	struct ipc_lib_msg *msg_pool_elem;
 	struct ext_library *ext_lib = ext_lib_get();
 	struct ipc_lib_msg *lib_notif = ext_lib->lib_notif_pool;
 
 	/* Free all unused elements except the last one */
-	list_for_item_safe(list_elem, list_tmp, &lib_notif->list) {
+	SYS_DLIST_FOR_EACH_NODE_SAFE(&lib_notif->list, list_elem, list_tmp) {
 		msg_pool_elem = container_of(list_elem, struct ipc_lib_msg, list);
 		__ASSERT_NO_MSG(msg_pool_elem->msg);
 
-		if (list_is_empty(&msg_pool_elem->msg->list)) {
+		if (!sys_dnode_is_linked(&msg_pool_elem->msg->list)) {
 			k_spinlock_key_t key;
 
 			key = k_spin_lock(&ext_lib->lock);
-			list_item_del(&msg_pool_elem->list);
+			sys_dlist_remove(&msg_pool_elem->list);
 			k_spin_unlock(&ext_lib->lock, key);
 			ipc_msg_free(msg_pool_elem->msg);
 			rfree(msg_pool_elem);
@@ -110,13 +111,8 @@ void lib_notif_msg_clean(bool leave_one_handle)
 	}
 
 	/* Remove last handle - this should happen when there is no external libraries */
-	if (!leave_one_handle && (list_is_empty(&lib_notif->list))) {
-		k_spinlock_key_t key;
-
+	if (!leave_one_handle && (sys_dlist_is_empty(&lib_notif->list))) {
 		ipc_msg_free(lib_notif->msg);
-		key = k_spin_lock(&ext_lib->lock);
-		list_item_del(&lib_notif->list);
-		k_spin_unlock(&ext_lib->lock, key);
 		rfree(lib_notif);
 		ext_lib->lib_notif_pool = NULL;
 		ext_lib->lib_notif_count--;

@@ -11,7 +11,7 @@
 #include <sof/audio/buffer.h>
 #include <ipc/control.h>
 #include <sof/common.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <errno.h>
 
 #include "crossover_user.h"

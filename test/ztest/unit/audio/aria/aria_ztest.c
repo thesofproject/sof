@@ -79,12 +79,12 @@ static struct comp_buffer *create_test_buffer(struct comp_dev *dev, bool source,
 		buffer->source = calloc(1, sizeof(*buffer->source));
 		zassert_not_null(buffer->source);
 		buffer->source->state = COMP_STATE_PREPARE;
-		list_item_append(&buffer->sink_list, &dev->bsource_list);
+		sys_dlist_append(&dev->bsource_list, &buffer->sink_list);
 	} else {
 		buffer->sink = calloc(1, sizeof(*buffer->sink));
 		zassert_not_null(buffer->sink);
 		buffer->sink->state = COMP_STATE_PREPARE;
-		list_item_append(&buffer->source_list, &dev->bsink_list);
+		sys_dlist_append(&dev->bsink_list, &buffer->source_list);
 	}
 
 	return buffer;

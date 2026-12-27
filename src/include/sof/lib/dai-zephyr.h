@@ -17,9 +17,8 @@
 #define __SOF_LIB_DAI_ZEPHYR_H__
 
 #include <zephyr/sys/util.h>
-#include <sof/list.h>
 #include <sof/lib/dma.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
@@ -94,12 +93,12 @@ struct dai_group {
 	/**
 	 * DAIs in this group, linked by struct dai_data::group_item
 	 */
-	struct list_item dais;
+	sys_dlist_t dais;
 
 	/**
 	 * Group list
 	 */
-	struct list_item list;
+	sys_dnode_t list;
 };
 
 /**
@@ -152,7 +151,7 @@ struct dai_data {
 	struct dai *dai;
 	struct sof_dma *dma;
 	struct dai_group *group;		/* NULL if no group assigned */
-	struct list_item group_item;		/* in group->dais */
+	sys_dnode_t group_item;		/* in group->dais */
 	int xrun;				/* true if we are doing xrun recovery */
 
 	pcm_converter_func process;		/* processing function */

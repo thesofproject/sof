@@ -21,7 +21,7 @@
 #include <sof/common.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <sof/coherent.h>
 #include <sof/math/numbers.h>
 #include <zephyr/spinlock.h>
@@ -122,8 +122,8 @@ struct comp_buffer {
 	struct comp_dev *sink;			/**< Sink component consuming from this buffer */
 
 	/* lists */
-	struct list_item source_list;		/**< List node in source component's buffer list */
-	struct list_item sink_list;		/**< List node in sink component's buffer list */
+	sys_dnode_t source_list;		/**< List node in source component's buffer list */
+	sys_dnode_t sink_list;		/**< List node in sink component's buffer list */
 
 #if CONFIG_PIPELINE_2_0
 	struct shared_buffer_pool *shared_pool;	/**< Owning ping-pong pool (NULL if private) */
@@ -181,7 +181,7 @@ void comp_buffer_set_sink_component(struct comp_buffer *buffer, struct comp_dev 
  */
 static inline void comp_buffer_reset_source_list(struct comp_buffer *buffer)
 {
-	list_init(&buffer->source_list);
+	sys_dnode_init(&buffer->source_list);
 }
 
 /**
@@ -190,7 +190,7 @@ static inline void comp_buffer_reset_source_list(struct comp_buffer *buffer)
  */
 static inline void comp_buffer_reset_sink_list(struct comp_buffer *buffer)
 {
-	list_init(&buffer->sink_list);
+	sys_dnode_init(&buffer->sink_list);
 }
 
 /**
@@ -421,7 +421,7 @@ static inline void buffer_stream_writeback(struct comp_buffer *buffer, uint32_t 
  * \param[in] dir Traversal direction (PPL_DIR_DOWNSTREAM or PPL_DIR_UPSTREAM).
  * \return 0 on success, or -EALREADY if the buffer is already linked in this direction.
  */
-int buffer_attach(struct comp_buffer *buffer, struct list_item *head, int dir);
+int buffer_attach(struct comp_buffer *buffer, sys_dlist_t *head, int dir);
 
 /**
  * \brief Detach a buffer from anywhere in a component buffer list.
@@ -434,7 +434,7 @@ int buffer_attach(struct comp_buffer *buffer, struct list_item *head, int dir);
  * \param[in,out] head List head buffer is attached to.
  * \param[in] dir Traversal direction (PPL_DIR_DOWNSTREAM or PPL_DIR_UPSTREAM).
  */
-void buffer_detach(struct comp_buffer *buffer, struct list_item *head, int dir);
+void buffer_detach(struct comp_buffer *buffer, sys_dlist_t *head, int dir);
 
 /**
  * \brief Get component connected to buffer in specified traversal direction.

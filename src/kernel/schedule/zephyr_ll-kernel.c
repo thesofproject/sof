@@ -4,7 +4,7 @@
 //
 // Author: Guennadi Liakhovetski <guennadi.liakhovetski@linux.intel.com>
 
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/llext/symbol.h>
 #include <sof/audio/component.h>
@@ -134,7 +134,7 @@ int zephyr_ll_task_init_kernel(struct task *task, const struct sof_uuid_entry *u
 	struct schedulers **schedulers = arch_user_schedulers_get_for_core(core);
 	struct zephyr_ll_pdata *pdata;
 	struct schedule_data *sch = NULL;
-	struct list_item *slist;
+	sys_dnode_t *slist;
 	int ret;
 
 	__ASSERT_NO_MSG(!k_is_user_context());
@@ -143,7 +143,7 @@ int zephyr_ll_task_init_kernel(struct task *task, const struct sof_uuid_entry *u
 		return -ENODEV;
 
 	/* the kernel copy of the scheduler list, its entries are read-only to users */
-	list_for_item(slist, &(*schedulers)->list) {
+	SYS_DLIST_FOR_EACH_NODE(&(*schedulers)->list, slist) {
 		struct schedule_data *s = container_of(slist, struct schedule_data, list);
 
 		if (s->type == SOF_SCHEDULE_LL_TIMER) {
@@ -182,12 +182,12 @@ int zephyr_ll_task_init_kernel(struct task *task, const struct sof_uuid_entry *u
 	return 0;
 }
 #else /* CONFIG_SOF_USERSPACE_LL */
-static struct list_item zephyr_ll_task_sem_list = LIST_INIT(zephyr_ll_task_sem_list);
+static sys_dlist_t zephyr_ll_task_sem_list = SYS_DLIST_STATIC_INIT(&zephyr_ll_task_sem_list);
 
 struct zephyr_ll_task_sem {
 	struct task *task;
 	struct k_sem *sem;
-	struct list_item list;
+	sys_dnode_t list;
 };
 
 static int zephyr_ll_task_sem_alloc_pdata(struct task *task, struct zephyr_ll_pdata *pdata)
@@ -208,19 +208,19 @@ static int zephyr_ll_task_sem_alloc_pdata(struct task *task, struct zephyr_ll_pd
 	ts->task = task;
 	pdata->sem_p = ts->sem;
 	/* List is protected by IPC serialization */
-	list_item_append(&ts->list, &zephyr_ll_task_sem_list);
+	sys_dlist_append(&zephyr_ll_task_sem_list, &ts->list);
 
 	return 0;
 }
 
 static int zephyr_ll_task_sem_free_pdata(struct task *task, struct zephyr_ll_pdata *pdata)
 {
-	struct list_item *list;
+	sys_dnode_t *list;
 	struct zephyr_ll_task_sem *ts;
 	bool found = false;
 
 	/* List is protected by IPC serialization */
-	list_for_item(list, &zephyr_ll_task_sem_list) {
+	SYS_DLIST_FOR_EACH_NODE(&zephyr_ll_task_sem_list, list) {
 		ts = container_of(list, struct zephyr_ll_task_sem, list);
 		if (ts->task == task) {
 			found = true;
@@ -234,7 +234,7 @@ static int zephyr_ll_task_sem_free_pdata(struct task *task, struct zephyr_ll_pda
 	if (pdata->sem_p != ts->sem)
 		return -EINVAL;
 
-	list_item_del(list);
+	sys_dlist_remove(list);
 	k_object_free(ts->sem);
 	rfree(ts);
 
@@ -448,7 +448,7 @@ __cold int zephyr_ll_scheduler_init(struct ll_schedule_domain *domain)
 
 	memset(sch, 0, sizeof(*sch));
 
-	list_init(&sch->tasks);
+	sys_dlist_init(&sch->tasks);
 	sch->ll_domain = domain;
 	sch->core = core;
 	sch->n_tasks = 0;

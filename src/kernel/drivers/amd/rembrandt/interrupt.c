@@ -12,7 +12,7 @@
 #include <zephyr/arch/cpu.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 #include <zephyr/spinlock.h>
 #include <xtensa/hal.h>
 #include <xtensa/config/core.h>
@@ -107,7 +107,7 @@ static inline void acp_handle_irq_5(struct irq_cascade_desc *cascade,
 				    uint32_t line_index, uint64_t status)
 {
 	int core = cpu_get_id();
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	struct irq_desc *child = NULL;
 	int bit;
 	bool handled;
@@ -121,7 +121,7 @@ static inline void acp_handle_irq_5(struct irq_cascade_desc *cascade,
 
 		key = k_spin_lock(&cascade->lock);
 
-		list_for_item(clist, &cascade->child[bit].list) {
+		SYS_DLIST_FOR_EACH_NODE(&cascade->child[bit].list, clist) {
 			child = container_of(clist, struct irq_desc, irq_list);
 
 			if (child->handler && (child->cpu_mask & 1 << core)) {
@@ -146,7 +146,7 @@ static inline void acp_handle_irq(struct irq_cascade_desc *cascade,
 				    uint32_t line_index, uint64_t status)
 {
 	int core = cpu_get_id();
-	struct list_item *clist;
+	sys_dnode_t *clist;
 	struct irq_desc *child = NULL;
 	int bit;
 	bool handled;
@@ -159,7 +159,7 @@ static inline void acp_handle_irq(struct irq_cascade_desc *cascade,
 
 		key = k_spin_lock(&cascade->lock);
 
-		list_for_item(clist, &cascade->child[bit].list) {
+		SYS_DLIST_FOR_EACH_NODE(&cascade->child[bit].list, clist) {
 			child = container_of(clist, struct irq_desc, irq_list);
 
 			if (child->handler && (child->cpu_mask & 1 << core)) {

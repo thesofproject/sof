@@ -46,7 +46,7 @@ static int cmd_sof_module_heap_usage(const struct shell *sh,
 				     size_t argc, char *argv[])
 {
 	struct ipc *ipc = sof_get()->ipc;
-	struct list_item *clist, *_clist;
+	sys_dnode_t *clist, *_clist;
 	struct ipc_comp_dev *icd;
 
 	if (!ipc) {
@@ -54,7 +54,7 @@ static int cmd_sof_module_heap_usage(const struct shell *sh,
 		return 0;
 	}
 
-	list_for_item_safe(clist, _clist, &ipc->comp_list) {
+	SYS_DLIST_FOR_EACH_NODE_SAFE(&ipc->comp_list, clist, _clist) {
 		size_t usage, hwm;
 
 		icd = container_of(clist, struct ipc_comp_dev, list);

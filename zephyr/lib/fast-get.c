@@ -50,7 +50,7 @@ static struct sof_fast_get_data fast_get_data = {
 #if CONFIG_SOF_USERSPACE_LL
 	.lock = Z_MUTEX_INITIALIZER(fast_get_data.lock),
 #endif
-	.pool.list = LIST_INIT(fast_get_data.pool.list),
+	.pool.list = SYS_DLIST_STATIC_INIT(&fast_get_data.pool.list),
 };
 
 #if CONFIG_SOF_USERSPACE_LL

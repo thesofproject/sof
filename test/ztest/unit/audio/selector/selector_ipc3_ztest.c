@@ -16,7 +16,7 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/selector.h>
-#include <sof/list.h>
+#include <zephyr/sys/dlist.h>
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -55,7 +55,7 @@ static struct comp_buffer *create_test_sink(struct comp_dev *dev, uint32_t frame
 	zassert_not_null(buffer, "Failed to allocate the sink buffer");
 	memset(buffer->stream.addr, 0, buffer_size);
 
-	list_item_append(&buffer->source_list, &dev->bsink_list);
+	sys_dlist_append(&dev->bsink_list, &buffer->source_list);
 
 	buffer->sink = calloc(1, sizeof(*buffer->sink));
 	zassert_not_null(buffer->sink);
@@ -80,7 +80,7 @@ static struct comp_buffer *create_test_source(struct comp_dev *dev, uint32_t fra
 	zassert_not_null(buffer, "Failed to allocate the source buffer");
 	memset(buffer->stream.addr, 0, buffer_size);
 
-	list_item_append(&buffer->sink_list, &dev->bsource_list);
+	sys_dlist_append(&dev->bsource_list, &buffer->sink_list);
 
 	buffer->source = calloc(1, sizeof(*buffer->source));
 	zassert_not_null(buffer->source);
@@ -100,8 +100,8 @@ static void setup(struct sel_test_state *sel_state, const struct sel_test_parame
 	zassert_not_null(sel_state->dev);
 	sel_state->dev->frames = parameters->frames;
 
-	list_init(&sel_state->dev->bsink_list);
-	list_init(&sel_state->dev->bsource_list);
+	sys_dlist_init(&sel_state->dev->bsink_list);
+	sys_dlist_init(&sel_state->dev->bsource_list);
 
 	cd = calloc(1, sizeof(*cd));
 	zassert_not_null(cd);
