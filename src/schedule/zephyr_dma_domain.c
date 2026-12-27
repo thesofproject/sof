@@ -8,6 +8,7 @@
 #include <sof/audio/component.h>
 #include <zephyr/sys/util.h>
 #include <rtos/interrupt.h>
+#include <zephyr/irq.h>
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
 #include <sof/lib/cpu.h>
@@ -277,7 +278,7 @@ static int register_dma_irq(struct zephyr_dma_domain *domain,
 	struct zephyr_dma_domain_irq *crt_irq_data;
 	struct zephyr_dma_domain_channel *chan_data;
 	int i, j, irq, ret;
-	uint32_t flags;
+	unsigned int flags;
 
 	/* iterate through all available channels in order to find a
 	 * suitable channel for which the DMA IRQs will be enabled.
@@ -333,7 +334,7 @@ static int register_dma_irq(struct zephyr_dma_domain *domain,
 			if (!chan_data)
 				return -ENOMEM;
 
-			irq_local_disable(flags);
+			flags = arch_irq_lock();
 
 			chan_data->channel = crt_chan;
 			/* bind registrable ptask to channel */
@@ -348,7 +349,7 @@ static int register_dma_irq(struct zephyr_dma_domain *domain,
 				 */
 				ret = enable_dma_irq(crt_irq_data);
 				if (ret < 0) {
-					irq_local_enable(flags);
+					arch_irq_unlock(flags);
 					return ret;
 				}
 			}
@@ -356,7 +357,7 @@ static int register_dma_irq(struct zephyr_dma_domain *domain,
 			/* let caller know we have found a channel */
 			*irq_data = crt_irq_data;
 
-			irq_local_enable(flags);
+			arch_irq_unlock(flags);
 
 			return 0;
 		}
@@ -379,7 +380,7 @@ static int zephyr_dma_domain_register(struct ll_schedule_domain *domain,
 	struct zephyr_dma_domain_irq *irq_data;
 	k_tid_t thread;
 	int core, ret;
-	uint32_t flags;
+	unsigned int flags;
 	char thread_name[] = "dma_domain_thread0";
 
 	zephyr_dma_domain = ll_sch_get_pdata(domain);
@@ -475,9 +476,9 @@ static int zephyr_dma_domain_register(struct ll_schedule_domain *domain,
 		 * to do so because of the fact that the Zephyr thread
 		 * hadn't started at that point
 		 */
-		irq_local_disable(flags);
+		flags = arch_irq_lock();
 		ret = enable_dma_irq(irq_data);
-		irq_local_enable(flags);
+		arch_irq_unlock(flags);
 		if (ret < 0) {
 			LOG_ERR(
 			       "failed to enable DMA IRQ for pipe task %p on core %d",
@@ -555,7 +556,7 @@ static int zephyr_dma_domain_unregister(struct ll_schedule_domain *domain,
 	struct pipeline_task *pipe_task;
 	struct zephyr_dma_domain_channel *chan_data;
 	int core;
-	uint32_t flags;
+	unsigned int flags;
 
 	zephyr_dma_domain = ll_sch_get_pdata(domain);
 	pipe_task = pipeline_task_get(task);
@@ -576,11 +577,11 @@ static int zephyr_dma_domain_unregister(struct ll_schedule_domain *domain,
 	if (!pipe_task->registrable)
 		return 0;
 
-	irq_local_disable(flags);
+	flags = arch_irq_lock();
 
 	chan_data = fetch_channel_by_ptask(zephyr_dma_domain, pipe_task);
 	if (!chan_data) {
-		irq_local_enable(flags);
+		arch_irq_unlock(flags);
 		LOG_ERR("pipeline task %p doesn't have an associated channel.", pipe_task);
 		return -EINVAL;
 	}
@@ -598,7 +599,7 @@ static int zephyr_dma_domain_unregister(struct ll_schedule_domain *domain,
 
 	rfree(chan_data);
 
-	irq_local_enable(flags);
+	arch_irq_unlock(flags);
 
 	/* TODO: thread abortion logic goes here */
 

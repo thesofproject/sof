@@ -10,9 +10,8 @@
 #include <sof/audio/format.h>
 #include <sof/audio/pipeline.h>
 #include <sof/common.h>
-#include <rtos/interrupt.h>
+#include <zephyr/irq.h>
 #include <sof/ipc/msg.h>
-#include <rtos/interrupt.h>
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
@@ -838,7 +837,7 @@ static int dai_comp_trigger_internal(struct dai_data *dd, struct comp_dev *dev, 
 int dai_common_trigger(struct dai_data *dd, struct comp_dev *dev, int cmd)
 {
 	struct dai_group *group = dd->group;
-	uint32_t irq_flags;
+	unsigned int irq_flags;
 	int ret = 0;
 
 	/* DAI not in a group, use normal trigger */
@@ -879,9 +878,9 @@ int dai_common_trigger(struct dai_data *dd, struct comp_dev *dev, int cmd)
 	 * synchronously.
 	 */
 
-	irq_local_disable(irq_flags);
+	irq_flags = arch_irq_lock();
 	ret = dai_group_trigger(group, cmd);
-	irq_local_enable(irq_flags);
+	arch_irq_unlock(irq_flags);
 
 	return ret;
 }

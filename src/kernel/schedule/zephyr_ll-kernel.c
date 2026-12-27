@@ -8,7 +8,7 @@
 #include <zephyr/spinlock.h>
 #include <zephyr/llext/symbol.h>
 #include <sof/audio/component.h>
-#include <rtos/interrupt.h>
+#include <zephyr/irq.h>
 #include <sof/lib/memory.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule.h>
@@ -483,16 +483,13 @@ __cold int zephyr_ll_scheduler_init(struct ll_schedule_domain *domain)
  */
 uint32_t ll_sch_lock(int core)
 {
-	uint32_t flags;
-
 	ARG_UNUSED(core);
-	irq_local_disable(flags);
-	return flags;
+	return arch_irq_lock();
 }
 
 void ll_sch_unlock(int core, uint32_t key)
 {
 	ARG_UNUSED(core);
-	irq_local_enable(key);
+	arch_irq_unlock(key);
 }
 #endif

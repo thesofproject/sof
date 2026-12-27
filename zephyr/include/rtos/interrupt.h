@@ -75,14 +75,6 @@ void interrupt_clear_mask(uint32_t irq, uint32_t mask);
 /* handled by Zephyr */
 static inline void platform_interrupt_init(void) {}
 
-/* disables all IRQ sources on current core */
-#define irq_local_disable(flags) \
-	(flags = arch_irq_lock())
-
-/* re-enables IRQ sources on current core */
-#define irq_local_enable(flags) \
-	arch_irq_unlock(flags)
-
 #endif /* CONFIG_AMD && !CONFIG_ZEPHYR_NATIVE_DRIVERS */
 
 #endif /* __ZEPHYR_RTOS_INTERRUPT_H__ */
