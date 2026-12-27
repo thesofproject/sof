@@ -725,6 +725,20 @@ static inline void comp_init(const struct comp_driver *drv,
 }
 
 /**
+ * \brief Returns the heap to use for a component driver's comp_dev allocation.
+ * \param[in] drv Parent component driver.
+ * \return Pointer to the heap descriptor, or NULL for the default heap.
+ */
+static inline struct k_heap *comp_drv_heap(const struct comp_driver *drv)
+{
+#ifdef CONFIG_SOF_USERSPACE_LL
+	return drv->user_heap ? drv->user_heap : sof_sys_user_heap_get();
+#else
+	return drv->user_heap;
+#endif
+}
+
+/**
  * \brief Allocates memory for the component device and initializes common part.
  * \param[in] drv Parent component driver.
  * \param[in] bytes Size of the component device in bytes.
@@ -736,7 +750,7 @@ static inline struct comp_dev *comp_alloc(const struct comp_driver *drv, size_t 
 	 * Use uncached address everywhere to access components to rule out
 	 * multi-core failures. TODO: verify if cached alias may be used in some cases
 	 */
-	struct comp_dev *dev = sof_heap_alloc(drv->user_heap,
+	struct comp_dev *dev = sof_heap_alloc(comp_drv_heap(drv),
 					      SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT,
 					      bytes, 0);
 
@@ -758,7 +772,7 @@ static inline struct comp_dev *comp_alloc(const struct comp_driver *drv, size_t 
  */
 static inline void comp_free_device(struct comp_dev *dev)
 {
-	sof_heap_free(dev->drv->user_heap, dev);
+	sof_heap_free(comp_drv_heap(dev->drv), dev);
 }
 
 /**
