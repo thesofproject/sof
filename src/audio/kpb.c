@@ -29,9 +29,6 @@
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <sof/math/numbers.h>
-#include <sof/schedule/edf_schedule.h>
-#include <sof/schedule/schedule.h>
-#include <rtos/task.h>
 #include <rtos/string.h>
 #include <sof/ut.h>
 #include <ipc/topology.h>
@@ -62,22 +59,13 @@ SOF_DEFINE_REG_UUID(kpb);
 #define KPB_UUID kpb_uuid
 #endif
 
-SOF_DEFINE_REG_UUID(kpb_task);
-
 /* KPB private data, runtime data */
 struct comp_data {
 	enum kpb_state state; /**< current state of KPB component */
 	uint32_t state_log; /**< keeps record of KPB recent states */
-#ifndef __ZEPHYR__
-	struct k_spinlock lock; /**< locking mechanism for read pointer calculations */
-	k_spinlock_key_t key;
-#else
-	struct k_mutex lock;
-#endif
 	struct sof_kpb_config config;   /**< component configuration data */
 	struct history_data hd; /** data related to history buffer */
-	struct task draining_task;
-	struct draining_data draining_task_data;
+	struct draining_data draining_data;
 	struct comp_buffer *sel_sink; /**< real time sink (channel selector)*/
 	struct comp_buffer *host_sink; /**< draining sink (client) */
 	uint32_t source_period_bytes; /**< source number of period bytes */
@@ -97,17 +85,21 @@ struct comp_data {
 	struct kpb_micselector_config mic_sel;
 	struct kpb_fmt_dev_list fmt_device_list;
 	struct fast_mode_task fmt;
+#if CONFIG_SOF_USERSPACE_LL && CONFIG_SOF_VREGIONS
+	struct vregion *hb_vreg; /**< vregion backing the history buffer in user-space LL */
+#endif
 };
 
 /*! KPB private functions */
 static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli);
-static enum task_state kpb_draining_task(void *arg);
+static void kpb_drain_chunk(struct comp_dev *dev, size_t *budget, bool *stalled);
+static void kpb_finish_draining(struct comp_dev *dev);
 static int kpb_buffer_data(struct comp_dev *dev,
 			   const struct comp_buffer *source, size_t size);
 static size_t kpb_allocate_history_buffer(struct comp_data *kpb,
 					  size_t hb_size_req);
 static void kpb_clear_history_buffer(struct history_buffer *buff);
-static void kpb_free_history_buffer(struct history_buffer *buff);
+static void kpb_free_history_buffer(struct comp_data *kpb);
 static inline bool kpb_is_sample_width_supported(uint32_t sampling_width);
 static void kpb_copy_samples(struct comp_buffer *sink,
 			     struct comp_buffer *source, size_t size,
@@ -141,59 +133,6 @@ static int unregister_modules_list(struct fast_mode_task *fmt,
 static int devicelist_push(struct device_list *devlist, struct comp_dev **dev);
 static void devicelist_reset(struct device_list *devlist, bool remove_items);
 #endif
-
-static uint64_t kpb_task_deadline(void *data)
-{
-#ifndef __ZEPHYR__
-	return SOF_TASK_DEADLINE_ALMOST_IDLE;
-#else
-	struct draining_data *dd = (struct draining_data *)data;
-	uint64_t now;
-
-	if (dd->next_copy_time == 0)
-		return 0;	/* run immediately */
-
-	now = sof_cycle_get_64();
-	return dd->next_copy_time > now ?
-		k_uptime_ticks() + k_cyc_to_ticks_near64(dd->next_copy_time - now) : 0;
-#endif
-}
-
-#ifdef __ZEPHYR__
-
-static void kpb_lock(struct comp_data *kpb)
-{
-	k_mutex_lock(&kpb->lock, K_FOREVER);
-}
-
-static void kpb_unlock(struct comp_data *kpb)
-{
-	k_mutex_unlock(&kpb->lock);
-}
-
-static void kpb_lock_init(struct comp_data *kpb)
-{
-	k_mutex_init(&kpb->lock);
-}
-
-#else /* __ZEPHYR__ */
-
-static void kpb_lock(struct comp_data *kpb)
-{
-	kpb->key = k_spin_lock(&kpb->lock);
-}
-
-static void kpb_unlock(struct comp_data *kpb)
-{
-	k_spin_unlock(&kpb->lock, kpb->key);
-}
-
-static void kpb_lock_init(struct comp_data *kpb)
-{
-	/* the host spinlock needs no initialization */
-}
-
-#endif /* __ZEPHYR__ */
 
 #if CONFIG_IPC_MAJOR_4
 /**
@@ -428,6 +367,22 @@ static void kpb_set_params(struct comp_dev *dev,
 
 static int kpb_params(struct comp_dev *dev, struct sof_ipc_stream_params *params);
 
+static void *kpb_zalloc(size_t bytes)
+{
+	void *ptr = sof_heap_alloc(sof_sys_user_heap_get(), SOF_MEM_FLAG_USER, bytes, 0);
+
+	if (ptr)
+		memset(ptr, 0, bytes);
+
+	return ptr;
+}
+
+static void kpb_heap_free(void *ptr)
+{
+	if (ptr)
+		sof_heap_free(sof_sys_user_heap_get(), ptr);
+}
+
 /*
  * \brief Create a key phrase buffer component.
  * \param[in] config - generic ipc component pointer.
@@ -447,11 +402,6 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
 	size_t ipc_config_size = ipc_process->size;
 	size_t kpb_config_size = sizeof(struct sof_kpb_config);
 #endif
-	struct task_ops ops = {
-		.run = kpb_draining_task,
-		.get_deadline = kpb_task_deadline,
-	};
-
 	struct comp_dev *dev;
 	struct comp_data *kpb;
 	int ret;
@@ -472,8 +422,7 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
 		return NULL;
 	dev->ipc_config = *config;
 
-	/* draining_task's delayed work and lock are kernel objects, must be coherent */
-	kpb = rzalloc(SOF_MEM_FLAG_USER | SOF_MEM_FLAG_COHERENT, sizeof(*kpb));
+	kpb = kpb_zalloc(sizeof(*kpb));
 	if (!kpb) {
 		comp_free_device(dev);
 		return NULL;
@@ -483,19 +432,10 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
 
 	ret = kpb_set_verify_ipc_params(dev, ipc_process);
 	if (ret) {
+		kpb_heap_free(kpb);
 		comp_free_device(dev);
 		return NULL;
 	}
-
-	kpb_lock_init(kpb);
-
-	/* Initialize draining task */
-	schedule_task_init_edf(&kpb->draining_task, /* task structure */
-			       SOF_UUID(kpb_task_uuid), /* task uuid */
-			       &ops, /* task ops */
-			       &kpb->draining_task_data, /* task private data */
-			       0, /* core on which we should run */
-			       0); /* no flags */
 
 	/* Init basic component data */
 	kpb->hd.c_hb = NULL;
@@ -517,6 +457,7 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
 	/* retrieve params from the base config for IPC4 */
 	ret = kpb_params(dev, &params);
 	if (ret < 0) {
+		kpb_heap_free(kpb);
 		comp_free_device(dev);
 		return NULL;
 	}
@@ -526,8 +467,7 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
 	ret = kpb_cli_q_add(dev);
 	if (ret < 0) {
 		LOG_ERR("only one KPB is supported");
-		schedule_task_free(&kpb->draining_task);
-		rfree(kpb);
+		kpb_heap_free(kpb);
 		comp_free_device(dev);
 		return NULL;
 	}
@@ -539,12 +479,57 @@ __cold static struct comp_dev *kpb_new(const struct comp_driver *drv,
  * \brief Allocate history buffer.
  * \param[in] kpb - KPB component data pointer.
  *
- * \return: none.
+ * \return: allocated size in bytes.
  */
 static size_t kpb_allocate_history_buffer(struct comp_data *kpb,
 					  size_t hb_size_req)
 {
 	struct history_buffer *hb;
+	void *new_mem_block = NULL;
+	size_t allocated_size = 0;
+
+	LOG_INF("entry");
+
+	/* Initialize history buffer */
+	kpb->hd.c_hb = kpb_zalloc(sizeof(struct history_buffer));
+	if (!kpb->hd.c_hb)
+		return 0;
+	kpb->hd.c_hb->next = kpb->hd.c_hb;
+	kpb->hd.c_hb->prev = kpb->hd.c_hb;
+	hb = kpb->hd.c_hb;
+
+#if CONFIG_SOF_USERSPACE_LL && CONFIG_SOF_VREGIONS
+	/*
+	 * With user-space LL the history buffer can exceed the LL user heap
+	 * (e.g. 268 kB for 2ch S32), so back it with a dedicated vregion
+	 * mapped into the LL memory domain.
+	 */
+	uint32_t vreg_flags = IS_ENABLED(CONFIG_SOF_VREGION_USER_HEAP) ?
+		VREGION_FLAG_USER_HEAP : 0;
+	size_t vreg_size = hb_size_req;
+	uintptr_t vreg_start;
+
+	kpb->hb_vreg = vregion_create_map(&vreg_start, &vreg_size, vreg_flags);
+	if (!kpb->hb_vreg) {
+		LOG_ERR("failed to create vregion of %zu bytes for history buffer", hb_size_req);
+		return 0;
+	}
+
+	new_mem_block = vregion_alloc_align(kpb->hb_vreg, hb_size_req, PLATFORM_DCACHE_ALIGN);
+	if (!new_mem_block) {
+		LOG_ERR("failed to allocate %zu bytes from history buffer vregion", hb_size_req);
+		return 0;
+	}
+
+	LOG_INF("kpb new memory block: %zu", hb_size_req);
+	allocated_size = hb_size_req;
+	hb->start_addr = new_mem_block;
+	hb->end_addr = (char *)new_mem_block + hb_size_req;
+	hb->w_ptr = new_mem_block;
+	hb->r_ptr = new_mem_block;
+	hb->state = KPB_BUFFER_FREE;
+	hb->next = kpb->hd.c_hb;
+#else
 	struct history_buffer *new_hb = NULL;
 	/*! Total allocation size */
 	size_t hb_size = hb_size_req;
@@ -552,21 +537,8 @@ static size_t kpb_allocate_history_buffer(struct comp_data *kpb,
 	size_t ca_size = hb_size;
 	/*! Memory caps priorites for history buffer */
 	int hb_mcp[KPB_NO_OF_MEM_POOLS] = {SOF_MEM_FLAG_USER | SOF_MEM_FLAG_LOW_POWER, SOF_MEM_FLAG_USER};
-	void *new_mem_block = NULL;
 	size_t temp_ca_size;
 	int i = 0;
-	size_t allocated_size = 0;
-
-	LOG_INF("entry");
-
-	/* Initialize history buffer */
-	kpb->hd.c_hb = rzalloc(SOF_MEM_FLAG_USER,
-			       sizeof(struct history_buffer));
-	if (!kpb->hd.c_hb)
-		return 0;
-	kpb->hd.c_hb->next = kpb->hd.c_hb;
-	kpb->hd.c_hb->prev = kpb->hd.c_hb;
-	hb = kpb->hd.c_hb;
 
 	/* Allocate history buffer/s. KPB history buffer has a size of
 	 * KPB_MAX_BUFFER_SIZE, since there is no single memory block
@@ -577,7 +549,12 @@ static size_t kpb_allocate_history_buffer(struct comp_data *kpb,
 		/* Try to allocate ca_size (current allocation size). At first
 		 * attempt it will be equal to hb_size (history buffer size).
 		 */
+#if CONFIG_SOF_USERSPACE_LL
+		new_mem_block = sof_heap_alloc(sof_sys_user_heap_get(), hb_mcp[i],
+					       ca_size, PLATFORM_DCACHE_ALIGN);
+#else
 		new_mem_block = rballoc(hb_mcp[i], ca_size);
+#endif
 
 		if (new_mem_block) {
 			/* We managed to allocate a block of ca_size.
@@ -599,8 +576,7 @@ static size_t kpb_allocate_history_buffer(struct comp_data *kpb,
 				/* Yes, we still need at least one more buffer.
 				 * Let's first create new container for it.
 				 */
-				new_hb = rzalloc(SOF_MEM_FLAG_USER,
-						 sizeof(struct history_buffer));
+				new_hb = kpb_zalloc(sizeof(struct history_buffer));
 				if (!new_hb)
 					return 0;
 				hb->next = new_hb;
@@ -630,6 +606,7 @@ static size_t kpb_allocate_history_buffer(struct comp_data *kpb,
 			continue;
 		}
 	}
+#endif
 
 	LOG_INF("allocated %zu bytes for history buffer",
 		     allocated_size);
@@ -639,30 +616,46 @@ static size_t kpb_allocate_history_buffer(struct comp_data *kpb,
 
 /**
  * \brief Reclaim memory of a history buffer.
- * \param[in] buff - pointer to current history buffer.
+ * \param[in] kpb - KPB component data pointer.
  *
  * \return none.
  */
-static void kpb_free_history_buffer(struct history_buffer *buff)
+static void kpb_free_history_buffer(struct comp_data *kpb)
 {
+	struct history_buffer *buff = kpb->hd.c_hb;
 	struct history_buffer *_buff;
 	struct history_buffer *first_buff = buff;
 
 	LOG_INF("entry");
 
-	if (!buff)
-		return;
+	if (buff) {
+		/* Free history buffer/s */
+		do {
+			/* First reclaim HB internal memory, then HB itself */
+#if !(CONFIG_SOF_USERSPACE_LL && CONFIG_SOF_VREGIONS)
+			if (buff->start_addr) {
+#if CONFIG_SOF_USERSPACE_LL
+				kpb_heap_free(buff->start_addr);
+#else
+				rfree(buff->start_addr);
+#endif
+			}
+#endif
 
-	/* Free history buffer/s */
-	do {
-		/* First reclaim HB internal memory, then HB itself */
-		if (buff->start_addr)
-			rfree(buff->start_addr);
+			_buff = buff->next;
+			kpb_heap_free(buff);
+			buff = _buff;
+		} while (buff && buff != first_buff);
 
-		_buff = buff->next;
-		rfree(buff);
-		buff = _buff;
-	} while (buff && buff != first_buff);
+		kpb->hd.c_hb = NULL;
+	}
+
+#if CONFIG_SOF_USERSPACE_LL && CONFIG_SOF_VREGIONS
+	if (kpb->hb_vreg) {
+		vregion_put(kpb->hb_vreg);
+		kpb->hb_vreg = NULL;
+	}
+#endif
 }
 
 /**
@@ -682,18 +675,14 @@ __cold static void kpb_free(struct comp_dev *dev)
 	kpb_cli_q_remove(dev);
 
 	/* Reclaim memory occupied by history buffer */
-	kpb_free_history_buffer(kpb->hd.c_hb);
-	kpb->hd.c_hb = NULL;
+	kpb_free_history_buffer(kpb);
 	kpb->hd.buffer_size = 0;
-
-	/* remove scheduling */
-	schedule_task_free(&kpb->draining_task);
 
 	/* change state */
 	kpb_change_state(kpb, KPB_STATE_DISABLED);
 
 	/* Free KPB */
-	rfree(kpb);
+	kpb_heap_free(kpb);
 	comp_free_device(dev);
 }
 
@@ -812,8 +801,7 @@ static int kpb_prepare(struct comp_dev *dev)
 
 	if (kpb->hd.c_hb && kpb->hd.buffer_size < hb_size_req) {
 		/* Host params has changed, we need to allocate new buffer */
-		kpb_free_history_buffer(kpb->hd.c_hb);
-		kpb->hd.c_hb = NULL;
+		kpb_free_history_buffer(kpb);
 	}
 
 	if (!kpb->hd.c_hb) {
@@ -824,8 +812,7 @@ static int kpb_prepare(struct comp_dev *dev)
 		/* Have we allocated what we requested? */
 		if (kpb->hd.buffer_size < hb_size_req) {
 			LOG_ERR("failed to allocate space for KPB buffer");
-			kpb_free_history_buffer(kpb->hd.c_hb);
-			kpb->hd.c_hb = NULL;
+			kpb_free_history_buffer(kpb);
 			kpb->hd.buffer_size = 0;
 			return -EINVAL;
 		}
@@ -933,19 +920,27 @@ static int kpb_reset(struct comp_dev *dev)
 		     kpb->state, kpb->state_log);
 
 	switch (kpb->state) {
-	case KPB_STATE_BUFFERING:
-	case KPB_STATE_DRAINING:
-		/* KPB is performing some task now,
-		 * terminate it gently.
-		 */
-		kpb_change_state(kpb, KPB_STATE_RESETTING);
-		ret = -EBUSY;
-		break;
 	case KPB_STATE_DISABLED:
 	case KPB_STATE_CREATED:
 		/* Nothing to reset */
 		ret = comp_set_state(dev, COMP_TRIGGER_RESET);
 		break;
+	case KPB_STATE_INIT_DRAINING:
+	case KPB_STATE_DRAINING:
+		/* Restore host-sink copy mode before clearing sinks. */
+		if (kpb->state == KPB_STATE_DRAINING && kpb->host_sink &&
+		    kpb->force_copy_type != COMP_COPY_INVALID) {
+			struct comp_dev *host_comp = comp_buffer_get_sink_component(kpb->host_sink);
+
+			if (host_comp)
+				comp_set_attribute(host_comp, COMP_ATTR_COPY_TYPE,
+						   &kpb->draining_data.copy_type);
+		}
+		kpb->draining_data.drain_req = 0;
+		kpb->draining_data.drained = 0;
+		kpb->draining_data.sink = NULL;
+		kpb->draining_data.hb = NULL;
+		/* FALLTHROUGH */
 	default:
 		kpb->hd.buffered = 0;
 		kpb->sel_sink = NULL;
@@ -1216,7 +1211,7 @@ static int kpb_copy(struct comp_dev *dev)
 	struct comp_buffer *source, *sink;
 	size_t copy_bytes = 0, produced_bytes = 0;
 	size_t sample_width = kpb->config.sampling_width;
-	struct draining_data *dd = &kpb->draining_task_data;
+	struct draining_data *dd = &kpb->draining_data;
 	uint32_t avail_bytes;
 	uint32_t channels = kpb->config.channels;
 	struct kpb_client cli;
@@ -1374,32 +1369,58 @@ static int kpb_copy(struct comp_dev *dev)
 
 		break;
 	case KPB_STATE_INIT_DRAINING:
-	case KPB_STATE_DRAINING:
-		/* In draining and init draining we only buffer data in
-		 * the internal history buffer.
+	case KPB_STATE_DRAINING: {
+		size_t frame_bytes = (size_t)(KPB_SAMPLE_CONTAINER_SIZE(sample_width) / 8) *
+				     channels;
+		size_t bytes_per_ms = (size_t)KPB_SAMPLES_PER_MS * frame_bytes;
+		size_t period_bytes = dev->pipeline->period ?
+				      MAX(bytes_per_ms,
+					  (size_t)dev->pipeline->period * bytes_per_ms / 1000) :
+				      bytes_per_ms;
+		size_t budget = period_bytes * KPB_DRAIN_NUM_OF_PPL_PERIODS_AT_ONCE;
+		bool stalled = false;
+
+		ret = PPL_STATUS_PATH_STOP;
+
+		/*
+		 * Drain before buffering so a full history buffer (drain_req ==
+		 * buffer_size, hd.free == 0) frees room before the incoming
+		 * real-time period is written.
 		 */
+		kpb_drain_chunk(dev, &budget, &stalled);
+
 		avail_bytes = audio_stream_get_avail_bytes(&source->stream);
 		copy_bytes = MIN(avail_bytes, kpb->hd.free);
-		ret = PPL_STATUS_PATH_STOP;
+		if (frame_bytes)
+			copy_bytes = ROUND_DOWN(copy_bytes, frame_bytes);
 		if (copy_bytes) {
 			buffer_stream_invalidate(source, copy_bytes);
 			ret = kpb_buffer_data(dev, source, copy_bytes);
-			dd->buffered_while_draining += copy_bytes;
-			kpb->hd.free -= copy_bytes;
-
 			if (ret) {
 				LOG_ERR_COMP(dev, "internal buffering failed.");
 				break;
 			}
-
+			dd->drain_req += copy_bytes;
+			kpb->hd.free -= copy_bytes;
 			comp_update_buffer_consume(source, copy_bytes);
+			ret = PPL_STATUS_PATH_STOP;
 		} else {
-			LOG_WRN_COMP(dev, "buffering skipped (no data to copy, avail %u, free %zu",
-				  audio_stream_get_avail_bytes(&source->stream),
-				  kpb->hd.free);
+			LOG_WRN_COMP(dev, "buffering skipped (no data to copy, avail %u, free %zu)",
+				     avail_bytes, kpb->hd.free);
 		}
 
+		/*
+		 * Finish draining any remaining tick budget (including data just
+		 * buffered on the final draining tick or a zero-length request).
+		 */
+		if (!stalled)
+			kpb_drain_chunk(dev, &budget, &stalled);
+
+		if (dd->drain_req == 0)
+			kpb_finish_draining(dev);
+
 		break;
+	}
 	default:
 		LOG_ERR("wrong state (state %d, state log %x)",
 			    kpb->state, kpb->state_log);
@@ -1451,15 +1472,6 @@ static int kpb_buffer_data(struct comp_dev *dev,
 	timeout = sof_cycle_get_64() + k_ms_to_cyc_ceil64(1);
 	/* Let's store audio stream data in internal history buffer */
 	while (size_to_copy) {
-		/* Reset was requested, it's time to stop buffering and finish
-		 * KPB reset.
-		 */
-		if (kpb->state == KPB_STATE_RESETTING) {
-			kpb_change_state(kpb, KPB_STATE_RESET_FINISHING);
-			kpb_reset(dev);
-			return PPL_STATUS_PATH_STOP;
-		}
-
 		/* Are we stuck in buffering? */
 		current_time = sof_cycle_get_64();
 		if (timeout < current_time) {
@@ -1554,12 +1566,6 @@ static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli
 	struct history_buffer *first_buff = buff;
 	size_t buffered = 0;
 	size_t local_buffered;
-	size_t drain_interval;
-	size_t host_period_size = kpb->host_period_size;
-	size_t bytes_per_ms = (size_t)KPB_SAMPLES_PER_MS *
-			      (KPB_SAMPLE_CONTAINER_SIZE(sample_width) / 8) *
-			      kpb->config.channels;
-	size_t period_bytes_limit;
 
 	LOG_INF_COMP(dev, "requested draining of %d [ms] from history buffer",
 		  cli->drain_req);
@@ -1593,8 +1599,6 @@ static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli
 		 * in the history buffer. All we have to do now is to calculate
 		 * read pointer from which we will start draining.
 		 */
-		kpb_lock(kpb);
-
 		kpb_change_state(kpb, KPB_STATE_INIT_DRAINING);
 
 		/* Set history buffer size so new data won't overwrite those
@@ -1651,286 +1655,144 @@ static void kpb_init_draining(struct comp_dev *dev, const struct kpb_client *cli
 
 		} while (buff != first_buff);
 
-		kpb_unlock(kpb);
+		/* Initialize LL-thread draining state. */
+		kpb->draining_data.sink = kpb->host_sink;
+		kpb->draining_data.hb = buff;
+		kpb->draining_data.drain_req = drain_req;
+		kpb->draining_data.drained = 0;
+		kpb->draining_data.sample_width = sample_width;
 
-		/* Should we drain in synchronized mode (sync_draining_mode)?
-		 * Note! We have already verified host params during
-		 * kpb_prepare().
-		 */
-		if (kpb->sync_draining_mode) {
-			/* Calculate time in clock ticks each draining event
-			 * shall take place. This time will be used to
-			 * synchronize us with application interrupts.
-			 */
-			drain_interval = k_ms_to_cyc_ceil64(host_period_size / bytes_per_ms) /
-					 KPB_DRAIN_NUM_OF_PPL_PERIODS_AT_ONCE;
-			period_bytes_limit = host_period_size;
-			LOG_INF_COMP(dev, "sync_draining_mode selected with interval %u [uS].",
-				  (unsigned int)k_cyc_to_us_near64(drain_interval));
-		} else {
-			/* Unlimited draining */
-			drain_interval = 0;
-			period_bytes_limit = 0;
-			LOG_INF_COMP(dev, "unlimited draining speed selected.");
-		}
-
-		LOG_INF_COMP(dev, "schedule draining task");
-
-		/* Add one-time draining task into the scheduler. */
-		kpb->draining_task_data.sink = kpb->host_sink;
-		kpb->draining_task_data.hb = buff;
-		kpb->draining_task_data.drain_req = drain_req;
-		kpb->draining_task_data.drained = 0;
-		kpb->draining_task_data.sample_width = sample_width;
-		kpb->draining_task_data.drain_interval = drain_interval;
-		kpb->draining_task_data.period_copy_start = 0;
-		kpb->draining_task_data.pb_limit = period_bytes_limit;
-		kpb->draining_task_data.period_bytes = 0;
-		kpb->draining_task_data.next_copy_time = 0;
-		kpb->draining_task_data.dev = dev;
-		kpb->draining_task_data.sync_mode_on = kpb->sync_draining_mode;
-		kpb->draining_task_data.task_iteration = 0;
-		kpb->draining_task_data.prev_adjustment_time = 0;
-		kpb->draining_task_data.prev_adjustment_drained = 0;
-
-		/* save current sink copy type */
-		comp_get_attribute(comp_buffer_get_sink_component(kpb->host_sink),
-				   COMP_ATTR_COPY_TYPE, &kpb->draining_task_data.copy_type);
-
-		if (kpb->force_copy_type != COMP_COPY_INVALID)
+		/* Save and optionally override host-sink copy mode while draining. */
+		if (kpb->force_copy_type != COMP_COPY_INVALID) {
+			comp_get_attribute(comp_buffer_get_sink_component(kpb->host_sink),
+					   COMP_ATTR_COPY_TYPE,
+					   &kpb->draining_data.copy_type);
 			comp_set_attribute(comp_buffer_get_sink_component(kpb->host_sink),
-					   COMP_ATTR_COPY_TYPE, &kpb->force_copy_type);
+					   COMP_ATTR_COPY_TYPE,
+					   &kpb->force_copy_type);
+		}
 
 		/* Pause selector copy. */
 		comp_buffer_get_sink_component(kpb->sel_sink)->state = COMP_STATE_PAUSED;
 
 		kpb_d0ix_prevent();
 
-		LOG_INF_COMP(dev, "Scheduling draining task");
-
 		/* Change KPB internal state to DRAINING */
 		kpb_change_state(kpb, KPB_STATE_DRAINING);
 
-		kpb->draining_task_data.draining_time_start = sof_cycle_get_64();
-
-		/* Schedule draining task */
-		schedule_task(&kpb->draining_task, 0, 0);
+		kpb->draining_data.draining_time_start = sof_cycle_get_64();
 	}
-}
-
-static void adjust_drain_interval(struct comp_data *kpb, struct draining_data *dd)
-{
-	uint64_t now;	/* timestamp in wall-clock cycles */
-
-	/* readjast drain_interval every 32 task iterations */
-	if (dd->task_iteration++ % 32)
-		return;
-
-	now = sof_cycle_get_64();
-
-	if (dd->prev_adjustment_time) {
-		size_t drained;
-		size_t elapsed;
-		size_t actual_pace, optimal_pace;
-		size_t pipeline_period;
-
-		drained = dd->drained - dd->prev_adjustment_drained;
-		elapsed = now - dd->prev_adjustment_time;
-		assert(elapsed);
-		/* average drained bytes per second */
-		actual_pace = (size_t)k_ms_to_cyc_ceil64(1000) / elapsed * drained;
-
-		pipeline_period = (size_t)KPB_SAMPLES_PER_MS *
-			(KPB_SAMPLE_CONTAINER_SIZE(dd->sample_width) / 8) * kpb->config.channels;
-		/* desired draining pace in bytes per second */
-		optimal_pace = pipeline_period * KPB_DRAIN_NUM_OF_PPL_PERIODS_AT_ONCE * 1000;
-
-		/* just in case to prevent div by 0 if draining is stuck (e.g. because of host) */
-		if (actual_pace) {
-			if (actual_pace < optimal_pace) {
-				dd->drain_interval /= optimal_pace / actual_pace;
-				dd->drain_interval -= dd->drain_interval / 8;
-			} else if (actual_pace > optimal_pace) {
-				dd->drain_interval *= actual_pace / optimal_pace;
-				dd->drain_interval += dd->drain_interval / 8;
-			}
-			/* the above algorithm will get stuck if the drain_interval is below 8 */
-			if (dd->drain_interval < 8)
-				dd->drain_interval = 8;
-		}
-	}
-
-	dd->prev_adjustment_time = now;
-	dd->prev_adjustment_drained = dd->drained;
 }
 
 /**
- * \brief Draining task.
+ * \brief Drain a bounded chunk of history data to the host sink within one LL tick.
  *
- * \param[in] arg - pointer keeping drainig data previously prepared
- * by kpb_init_draining().
- *
- * \return none.
+ * \param[in] dev - KPB component device pointer.
+ * \param[in,out] budget - remaining bytes to drain in the current LL tick.
+ * \param[out] stalled - set to true if host sink has no free space after copy.
  */
-static enum task_state kpb_draining_task(void *arg)
+static void kpb_drain_chunk(struct comp_dev *dev, size_t *budget, bool *stalled)
 {
-	struct draining_data *draining_data = (struct draining_data *)arg;
-	struct comp_buffer *sink = draining_data->sink;
-	struct history_buffer *buff = draining_data->hb;
-	size_t sample_width = draining_data->sample_width;
-	size_t avail;
-	size_t size_to_copy;
-	uint64_t draining_time_end;
-	uint64_t draining_time_ms;
-	size_t period_bytes_limit = draining_data->pb_limit;
-	size_t *rt_stream_update = &draining_data->buffered_while_draining;
-	struct comp_data *kpb = comp_get_drvdata(draining_data->dev);
-	bool sync_mode_on = draining_data->sync_mode_on;
+	struct comp_data *kpb = comp_get_drvdata(dev);
+	struct draining_data *dd = &kpb->draining_data;
+	struct comp_buffer *sink = dd->sink;
+	struct comp_dev *sink_comp;
+	size_t frame_bytes = (size_t)(KPB_SAMPLE_CONTAINER_SIZE(dd->sample_width) / 8) *
+			     kpb->config.channels;
+	unsigned int iter;
+
+	if (!sink || !dd->hb || !dd->drain_req || !*budget || !frame_bytes)
+		return;
+
+	sink_comp = comp_buffer_get_sink_component(sink);
 
 	/*
-	 * WORKAROUND: The code below accesses KPB sink buffer and calls comp_copy() on
-	 * component connected to sink. EDF task thread has preemptible low priority and
-	 * so can be preempted by LL thread. This could result in broken state of sink buffer
-	 * or component connected to sink.
-	 * Hence k_sched_lock() is used temporary to block LL from preempting EDF task thread.
+	 * Drain up to *budget bytes in bounded iterations within this LL tick.
+	 * Each comp_copy(sink_comp) moves up to one host period to DMA unless
+	 * fast mode is enabled, so draining 2x real-time may take two sink
+	 * copies (plus a possible history-buffer wrap split).
 	 */
-#ifdef __ZEPHYR__
-	k_sched_lock();
-#endif
+	for (iter = 0; iter < KPB_DRAIN_NUM_OF_PPL_PERIODS_AT_ONCE + 4 &&
+	     dd->drain_req > 0 && *budget > 0; iter++) {
+		struct history_buffer *buff = dd->hb;
+		size_t avail = (uintptr_t)buff->end_addr - (uintptr_t)buff->r_ptr;
+		size_t sink_free = audio_stream_get_free_bytes(&sink->stream);
+		size_t size_to_copy = MIN(avail, MIN(dd->drain_req, MIN(*budget, sink_free)));
 
-	LOG_DBG("entry");
-
-	/* Have we received reset request? */
-	if (kpb->state == KPB_STATE_RESETTING) {
-		kpb_change_state(kpb, KPB_STATE_RESET_FINISHING);
-		kpb_reset(draining_data->dev);
-		draining_data->drain_req = 0;
-		goto out;
-	}
-
-	adjust_drain_interval(kpb, draining_data);
-
-	if (draining_data->drain_req > 0) {
-		/* Are we ready to drain further or host still need some time
-		 * to read the data already provided?
-		 */
-		if (sync_mode_on && draining_data->next_copy_time > sof_cycle_get_64()) {
-			/* Restore original EDF thread priority */
-#ifdef __ZEPHYR__
-			k_sched_unlock();
-#endif
-			return SOF_TASK_STATE_RESCHEDULE;
-		}
-
-		if (draining_data->period_copy_start == 0) {
-			/* starting new draining period */
-			draining_data->period_copy_start = sof_cycle_get_64();
-			draining_data->period_bytes = 0;
-		}
-
-		avail = (uintptr_t)buff->end_addr - (uintptr_t)buff->r_ptr;
-		size_to_copy = MIN(avail,
-				   MIN(draining_data->drain_req,
-				       audio_stream_get_free_bytes(&sink->stream)));
-
-		kpb_drain_samples(buff->r_ptr, &sink->stream, size_to_copy,
-				  sample_width);
-
-		buff->r_ptr = (char *)buff->r_ptr + (uint32_t)size_to_copy;
-		draining_data->drain_req -= size_to_copy;
-		draining_data->drained += size_to_copy;
-		draining_data->period_bytes += size_to_copy;
-		kpb->hd.free += MIN(kpb->hd.buffer_size -
-				    kpb->hd.free, size_to_copy);
-
-		/* no data left in the current buffer -- switch to the next buffer */
-		if (size_to_copy == avail) {
-			buff->r_ptr = buff->start_addr;
-			draining_data->hb = buff->next;
-		}
+		size_to_copy = ROUND_DOWN(size_to_copy, frame_bytes);
 
 		if (size_to_copy) {
+			kpb_drain_samples(buff->r_ptr, &sink->stream, size_to_copy,
+					  dd->sample_width);
+			buffer_stream_writeback(sink, size_to_copy);
+
+			buff->r_ptr = (char *)buff->r_ptr + size_to_copy;
+			dd->drain_req -= size_to_copy;
+			dd->drained += size_to_copy;
+			*budget -= size_to_copy;
+			kpb->hd.free += MIN(kpb->hd.buffer_size - kpb->hd.free,
+					    size_to_copy);
+
+			if (buff->r_ptr == buff->end_addr) {
+				buff->r_ptr = buff->start_addr;
+				dd->hb = buff->next;
+				dd->hb->r_ptr = dd->hb->start_addr;
+			}
+
 			comp_update_buffer_produce(sink, size_to_copy);
-			comp_copy(comp_buffer_get_sink_component(sink));
-		} else if (!audio_stream_get_free_bytes(&sink->stream)) {
-			/* There is no free space in sink buffer.
-			 * Call .copy() on sink component so it can
-			 * process its data further.
+			if (sink_comp)
+				comp_copy(sink_comp);
+		} else if (sink_free < frame_bytes) {
+			/*
+			 * Sink buffer has no free space (e.g. host DMA still
+			 * waking up): invoke sink once to push data to DMA, and
+			 * stop this tick if no space was freed so LL never spins.
 			 */
-			comp_copy(comp_buffer_get_sink_component(sink));
-		}
-
-		if (sync_mode_on && draining_data->period_bytes >= period_bytes_limit) {
-			draining_data->next_copy_time = draining_data->period_copy_start +
-				draining_data->drain_interval;
-			draining_data->period_copy_start = 0;
+			if (sink_comp)
+				comp_copy(sink_comp);
+			if (audio_stream_get_free_bytes(&sink->stream) < frame_bytes) {
+				*stalled = true;
+				break;
+			}
 		} else {
-			draining_data->next_copy_time = 0;
+			break;
 		}
 	}
+}
 
-	/* also reached with a zero-length (no history) draining request */
-	if (draining_data->drain_req == 0) {
-	/* We have finished draining of requested data however
-	 * while we were draining real time stream could provided
-	 * new data which needs to be copy to host.
-	 */
-		LOG_INF("kpb: update drain_req by %zu",
-			     *rt_stream_update);
-		kpb_lock(kpb);
-		draining_data->drain_req += *rt_stream_update;
-		*rt_stream_update = 0;
-		if (!draining_data->drain_req && kpb->state == KPB_STATE_DRAINING) {
-		/* Draining is done. Now switch KPB to copy real time
-		 * stream to client's sink. This state is called
-		 * "draining on demand"
-		 * Note! If KPB state changed during draining due to
-		 * i.e reset request we should not change that state.
-		 */
-			kpb_change_state(kpb, KPB_STATE_HOST_COPY);
-		}
-		kpb_unlock(kpb);
+/**
+ * \brief Complete KPB history draining and transition to live host copy.
+ *
+ * \param[in] dev - KPB component device pointer.
+ */
+static void kpb_finish_draining(struct comp_dev *dev)
+{
+	struct comp_data *kpb = comp_get_drvdata(dev);
+	struct draining_data *dd = &kpb->draining_data;
+	uint64_t draining_time_ms;
+
+	if (kpb->state == KPB_STATE_DRAINING)
+		kpb_change_state(kpb, KPB_STATE_HOST_COPY);
+
+	/* Reset host-sink copy mode back to its pre-draining value. */
+	if (kpb->host_sink) {
+		struct comp_dev *host_comp = comp_buffer_get_sink_component(kpb->host_sink);
+
+		if (host_comp && kpb->force_copy_type != COMP_COPY_INVALID)
+			comp_set_attribute(host_comp, COMP_ATTR_COPY_TYPE,
+					   &dd->copy_type);
+	} else {
+		LOG_ERR_COMP(dev, "Failed to restore host copy mode!");
 	}
 
-out:
-	if (draining_data->drain_req > 0) {
-		/* Restore original EDF thread priority */
-#ifdef __ZEPHYR__
-		k_sched_unlock();
-#endif
-
-		/* continue drainig on next task iteration */
-		return SOF_TASK_STATE_RESCHEDULE;
-	}
-
-	/* finished drainig */
-	draining_time_end = sof_cycle_get_64();
-
-	/* Reset host-sink copy mode back to its pre-draining value.
-	 * kpb->host_sink is NULL after a reset or unbind.
-	 */
-	if (kpb->host_sink)
-		comp_set_attribute(comp_buffer_get_sink_component(kpb->host_sink),
-				   COMP_ATTR_COPY_TYPE,
-				   &kpb->draining_task_data.copy_type);
-	else
-		LOG_ERR("Failed to restore host copy mode!");
-
-	draining_time_ms = k_cyc_to_ms_near64(draining_time_end -
-			draining_data->draining_time_start);
+	draining_time_ms = k_cyc_to_ms_near64(sof_cycle_get_64() -
+					      dd->draining_time_start);
 	if (draining_time_ms <= UINT_MAX)
-		LOG_INF("KPB: done. %zu drained in %u ms",
-			     draining_data->drained, (unsigned int)draining_time_ms);
+		LOG_INF_COMP(dev, "KPB: done. %zu drained in %u ms",
+			     dd->drained, (unsigned int)draining_time_ms);
 	else
-		LOG_INF("KPB: done. %zu drained in > %u ms",
-			     draining_data->drained, UINT_MAX);
-
-	/* Restore original EDF thread priority */
-#ifdef __ZEPHYR__
-	k_sched_unlock();
-#endif
-
-	return SOF_TASK_STATE_COMPLETED;
+		LOG_INF_COMP(dev, "KPB: done. %zu drained in > %u ms",
+			     dd->drained, UINT_MAX);
 }
 
 #ifdef KPB_HIFI

@@ -435,7 +435,7 @@ __cold static struct ipc_msg *ipc4_kd_notification_init(uint32_t word_id,
 
 	notif.extension.r.sv_score = score;
 
-	msg = ipc_msg_w_ext_init(NULL, notif.primary.dat,
+	msg = ipc_msg_w_ext_init(sof_sys_user_heap_get(), notif.primary.dat,
 				 notif.extension.dat,
 				 0);
 	if (!msg)
@@ -646,10 +646,11 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 		return NULL;
 	dev->ipc_config = *config;
 
-	cd = rzalloc(SOF_MEM_FLAG_USER, sizeof(*cd));
+	cd = sof_heap_alloc(sof_sys_user_heap_get(), SOF_MEM_FLAG_USER, sizeof(*cd), 0);
 
 	if (!cd)
 		goto fail;
+	memset(cd, 0, sizeof(*cd));
 
 #if CONFIG_KWD_NN_SAMPLE_KEYPHRASE
 	cd->detect_func = kwd_nn_detect_test;
@@ -703,7 +704,7 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 	cd->msg = ipc4_kd_notification_init(NOTIFICATION_DEFAULT_WORD_ID,
 					    NOTIFICATION_DEFAULT_SCORE);
 #else
-	cd->msg = ipc_msg_init(NULL, cd->event.rhdr.hdr.cmd, sizeof(cd->event));
+	cd->msg = ipc_msg_init(sof_sys_user_heap_get(), cd->event.rhdr.hdr.cmd, sizeof(cd->event));
 #endif /* CONFIG_IPC_MAJOR_4 */
 
 	if (!cd->msg) {
@@ -713,8 +714,8 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 
 #if CONFIG_KWD_NN_SAMPLE_KEYPHRASE
 	/* global buffer to accumulate data for processing */
-	cd->input = rballoc_align(SOF_MEM_FLAG_USER,
-				  sizeof(int16_t) * KWD_NN_IN_BUFF_SIZE, 64);
+	cd->input = sof_heap_alloc(sof_sys_user_heap_get(), SOF_MEM_FLAG_USER,
+				   sizeof(int16_t) * KWD_NN_IN_BUFF_SIZE, 64);
 	if (!cd->input) {
 		LOG_ERR_COMP(dev, "input alloc failed");
 		goto cd_fail;
@@ -739,8 +740,12 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 	return dev;
 
 cd_fail:
+#if CONFIG_KWD_NN_SAMPLE_KEYPHRASE
+	sof_heap_free(sof_sys_user_heap_get(), cd->input);
+#endif
+	ipc_msg_free(cd->msg);
 	comp_data_blob_handler_free(cd->model_handler);
-	rfree(cd);
+	sof_heap_free(sof_sys_user_heap_get(), cd);
 fail:
 	comp_free_device(dev);
 	return NULL;
@@ -754,9 +759,12 @@ __cold static void test_keyword_free(struct comp_dev *dev)
 
 	LOG_INF_COMP(dev, "entry");
 
+#if CONFIG_KWD_NN_SAMPLE_KEYPHRASE
+	sof_heap_free(sof_sys_user_heap_get(), cd->input);
+#endif
 	ipc_msg_free(cd->msg);
 	comp_data_blob_handler_free(cd->model_handler);
-	rfree(cd);
+	sof_heap_free(sof_sys_user_heap_get(), cd);
 	comp_free_device(dev);
 }
 

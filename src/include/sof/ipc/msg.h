@@ -23,6 +23,9 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#ifdef CONFIG_SOF_USERSPACE_LL
+#include <zephyr/kernel.h>
+#endif
 
 struct dai_config;
 struct dma;
@@ -88,6 +91,15 @@ static inline void ipc_msg_free(struct ipc_msg *msg)
 		return;
 
 	ipc_msg_list_remove(msg);
+#ifdef CONFIG_SOF_USERSPACE_LL
+	if (k_is_user_context()) {
+		struct k_heap *heap = sof_sys_user_heap_get();
+
+		sof_heap_free(heap, msg->tx_data);
+		sof_heap_free(heap, msg);
+		return;
+	}
+#endif
 	rfree(msg->tx_data);
 	rfree(msg);
 }
