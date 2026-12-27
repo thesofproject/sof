@@ -618,7 +618,7 @@ __cold static int chain_task_init(struct comp_dev *dev, uint8_t host_dma_id, uin
 		break;
 	}
 
-	fifo_size = ALIGN_UP_INTERNAL(fifo_size, addr_align);
+	fifo_size = ROUND_UP(fifo_size, addr_align);
 
 #ifdef CONFIG_SOF_USERSPACE_LL
 	alloc_ctx = ipc_get()->ll_alloc;

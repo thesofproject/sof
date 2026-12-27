@@ -31,7 +31,7 @@ struct fft_plan *fft_plan_common_new(struct processing_module *mod, void *inb,
 		return NULL;
 	}
 
-	if (!is_power_of_2(size)) {
+	if (!IS_POWER_OF_TWO(size)) {
 		LOG_ERR("The FFT size must be a power of two.");
 		return NULL;
 	}

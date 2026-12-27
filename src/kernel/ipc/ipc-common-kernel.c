@@ -768,7 +768,7 @@ __cold static void ipc_user_init(void)
 	if (&_imr_end[0] > &__coldrodata_start[0]) {
 		struct k_mem_partition cold_part = {
 			.start = (uintptr_t)__coldrodata_start,
-			.size = ALIGN_UP((uintptr_t)_imr_end - (uintptr_t)__coldrodata_start,
+			.size = ROUND_UP((uintptr_t)_imr_end - (uintptr_t)__coldrodata_start,
 					 CONFIG_MMU_PAGE_SIZE),
 			.attr = K_MEM_PARTITION_P_RO_U_RO,
 		};

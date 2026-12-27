@@ -145,7 +145,7 @@ static int ipc_get_page_descriptors(struct sof_dma *dmac, uint8_t *page_table,
 
 	blk.source_address = POINTER_TO_UINT(host_to_local(ring->phy_addr));
 	blk.dest_address = POINTER_TO_UINT(page_table);
-	blk.block_size = ALIGN_UP(SOF_DIV_ROUND_UP(ring->pages * 20, 8), align);
+	blk.block_size = ROUND_UP(DIV_ROUND_UP(ring->pages * 20, 8), align);
 
 	/* commit configuration */
 	ret = dma_config(dmac->z_dev, channel, &cfg);
@@ -201,8 +201,8 @@ static int ipc_get_page_descriptors(struct dma *dmac, uint8_t *page_table,
 		LOG_ERR("dma_get_attribute() failed");
 		goto out;
 	}
-	elem.size = SOF_DIV_ROUND_UP(ring->pages * 20, 8);
-	elem.size = ALIGN_UP(elem.size, dma_copy_align);
+	elem.size = DIV_ROUND_UP(ring->pages * 20, 8);
+	elem.size = ROUND_UP(elem.size, dma_copy_align);
 	config.elem_array.elems = &elem;
 	config.elem_array.count = 1;
 

@@ -90,7 +90,7 @@ __cold struct comp_dev *comp_new_ipc4(const struct ipc4_module_init_instance *mo
 #ifdef CONFIG_DCACHE_LINE_SIZE
 	sys_cache_data_invd_range((__sparse_force void __sparse_cache *)
 				  MAILBOX_HOSTBOX_BASE,
-				  ALIGN_UP(ipc_config.ipc_config_size,
+				  ROUND_UP(ipc_config.ipc_config_size,
 					   CONFIG_DCACHE_LINE_SIZE));
 #endif
 	data = ipc4_get_comp_new_data();

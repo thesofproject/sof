@@ -1193,17 +1193,17 @@ static int dai_set_dma_buffer(struct dai_data *dd, struct comp_dev *dev,
 	period_count = MAX(period_count, dma_buff_length_periods);
 #else
 	period_count = MAX(period_count,
-			   SOF_DIV_ROUND_UP(dd->ipc_config.dma_buffer_size, period_bytes));
+			   DIV_ROUND_UP(dd->ipc_config.dma_buffer_size, period_bytes));
 #endif /* CONFIG_IPC_MAJOR_4 */
 
 	if (!period_count) {
 		LOG_ERR_COMP(dev, "no valid dma buffer period count");
 		return -EINVAL;
 	}
-	buffer_size = ALIGN_UP(period_count * period_bytes, align);
+	buffer_size = ROUND_UP(period_count * period_bytes, align);
 	period_count = MAX(period_count,
-			   SOF_DIV_ROUND_UP(dd->ipc_config.dma_buffer_size, period_bytes));
-	buffer_size_preferred = ALIGN_UP(period_count * period_bytes, align);
+			   DIV_ROUND_UP(dd->ipc_config.dma_buffer_size, period_bytes));
+	buffer_size_preferred = ROUND_UP(period_count * period_bytes, align);
 
 	/* alloc DMA buffer or change its size if exists */
 	if (dd->dma_buffer) {

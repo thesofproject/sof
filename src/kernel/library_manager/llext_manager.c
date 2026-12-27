@@ -60,7 +60,7 @@ static int llext_manager_update_flags(void __sparse_cache *vma, size_t size, uin
 	void *aligned_vma = (__sparse_force uint8_t *)vma - pre_pad_size;
 
 	return sys_mm_drv_update_region_flags(aligned_vma,
-					      ALIGN_UP(pre_pad_size + size, PAGE_SZ), flags);
+					      ROUND_UP(pre_pad_size + size, PAGE_SZ), flags);
 }
 
 static int llext_manager_align_map(const struct sys_mm_drv_region *virtual_region,
@@ -69,7 +69,7 @@ static int llext_manager_align_map(const struct sys_mm_drv_region *virtual_regio
 	size_t pre_pad_size = (uintptr_t)vma & (PAGE_SZ - 1);
 	void *aligned_vma = (__sparse_force uint8_t *)vma - pre_pad_size;
 	return sys_mm_drv_map_region_safe(virtual_region, aligned_vma, POINTER_TO_UINT(NULL),
-					  ALIGN_UP(pre_pad_size + size, PAGE_SZ), flags);
+					  ROUND_UP(pre_pad_size + size, PAGE_SZ), flags);
 }
 
 static int llext_manager_align_unmap(void __sparse_cache *vma, size_t size)
@@ -77,7 +77,7 @@ static int llext_manager_align_unmap(void __sparse_cache *vma, size_t size)
 	size_t pre_pad_size = (uintptr_t)vma & (PAGE_SZ - 1);
 	void *aligned_vma = (__sparse_force uint8_t *)vma - pre_pad_size;
 
-	return sys_mm_drv_unmap_region(aligned_vma, ALIGN_UP(pre_pad_size + size, PAGE_SZ));
+	return sys_mm_drv_unmap_region(aligned_vma, ROUND_UP(pre_pad_size + size, PAGE_SZ));
 }
 
 /*
@@ -106,7 +106,7 @@ static void llext_manager_detached_update_flags(void __sparse_cache *vma,
 	/* Use cached virtual address */
 	uintptr_t va = POINTER_TO_UINT(sys_cache_cached_ptr_get(aligned_vma));
 
-	arch_mem_map(aligned_vma, va, ALIGN_UP(pre_pad_size + size, PAGE_SZ), k_flags);
+	arch_mem_map(aligned_vma, va, ROUND_UP(pre_pad_size + size, PAGE_SZ), k_flags);
 #endif
 }
 
@@ -200,7 +200,7 @@ static int llext_manager_add_partition(struct k_mem_domain *domain,
 	size_t pre_pad_size = addr & (PAGE_SZ - 1);
 	struct k_mem_partition part = {
 		.start = addr - pre_pad_size,
-		.size = ALIGN_UP(pre_pad_size + size, PAGE_SZ),
+		.size = ROUND_UP(pre_pad_size + size, PAGE_SZ),
 		.attr = attr,
 	};
 
@@ -215,7 +215,7 @@ static int llext_manager_rm_partition(struct k_mem_domain *domain,
 	size_t pre_pad_size = addr & (PAGE_SZ - 1);
 	struct k_mem_partition part = {
 		.start = addr - pre_pad_size,
-		.size = ALIGN_UP(pre_pad_size + size, PAGE_SZ),
+		.size = ROUND_UP(pre_pad_size + size, PAGE_SZ),
 		.attr = attr,
 	};
 
@@ -341,7 +341,7 @@ __cold static int llext_manager_load_module(struct lib_manager_module *mctx)
 			va_base_data = bss_addr;
 			data_size += bss_size;
 		} else if ((uintptr_t)bss_addr == (uintptr_t)va_base_data +
-			   ALIGN_UP(data_size, bss_align)) {
+			   ROUND_UP(data_size, bss_align)) {
 			/* .bss directly behind writable data, append */
 			data_size += bss_size;
 		} else {
@@ -602,8 +602,8 @@ __cold static int llext_manager_place(struct lib_manager_module *mctx)
 	 * page, preserves the alignment of all sections. If that alignment is
 	 * larger than a page, reserve extra pages to find an aligned start.
 	 */
-	start = ALIGN_DOWN(start, align);
-	size = ALIGN_UP(end - start, PAGE_SZ) + align - PAGE_SZ;
+	start = ROUND_DOWN(start, align);
+	size = ROUND_UP(end - start, PAGE_SZ) + align - PAGE_SZ;
 
 	vma = vpage_reserve(size / PAGE_SZ);
 	if (!vma) {
@@ -611,7 +611,7 @@ __cold static int llext_manager_place(struct lib_manager_module *mctx)
 		return -ENOMEM;
 	}
 
-	base = ALIGN_UP((uintptr_t)vma, align);
+	base = ROUND_UP((uintptr_t)vma, align);
 
 	/* Move all SRAM sections by the same offset, llext_load() relocates them */
 	for (i = 0; i < shnum; i++) {
@@ -899,7 +899,7 @@ __cold static int llext_manager_link_single(uint32_t module_id, const struct sof
 	if (i == desc->header.num_module_entries)
 		mod_size = desc->header.preload_page_count * PAGE_SZ - mod_offset;
 	else
-		mod_size = ALIGN_UP(mod_array[i].segment[LIB_MANAGER_TEXT].file_offset - mod_offset,
+		mod_size = ROUND_UP(mod_array[i].segment[LIB_MANAGER_TEXT].file_offset - mod_offset,
 				    PAGE_SZ);
 
 	if (!mctx->ebl) {
@@ -1477,7 +1477,7 @@ __cold void llext_manager_register_lib_codecs(const struct lib_manager_mod_ctx *
 		if (next_idx >= desc->header.num_module_entries)
 			mod_size = lib_size - mod_offset;
 		else
-			mod_size = ALIGN_UP(mod_array[next_idx].segment[LIB_MANAGER_TEXT].file_offset -
+			mod_size = ROUND_UP(mod_array[next_idx].segment[LIB_MANAGER_TEXT].file_offset -
 					    mod_offset, PAGE_SZ);
 
 		if (mod_size > lib_size - mod_offset)

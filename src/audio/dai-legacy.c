@@ -549,8 +549,8 @@ int dai_common_params(struct dai_data *dd, struct comp_dev *dev,
 
 	/* calculate DMA buffer size */
 	period_count = MAX(period_count,
-			   SOF_DIV_ROUND_UP(dd->ipc_config.dma_buffer_size, period_bytes));
-	buffer_size = ALIGN_UP(period_count * period_bytes, align);
+			   DIV_ROUND_UP(dd->ipc_config.dma_buffer_size, period_bytes));
+	buffer_size = ROUND_UP(period_count * period_bytes, align);
 
 	/* alloc DMA buffer or change its size if exists */
 	if (dd->dma_buffer) {

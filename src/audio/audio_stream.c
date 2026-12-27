@@ -40,7 +40,7 @@ void audio_stream_recalc_align(struct audio_stream *stream)
 	}
 
 	stream->runtime_stream_params.align_shift_idx	=
-			(is_power_of_2(process_size) ? 31 : 32) - clz(process_size);
+			(IS_POWER_OF_TWO(process_size) ? 31 : 32) - clz(process_size);
 }
 EXPORT_SYMBOL(audio_stream_recalc_align);
 

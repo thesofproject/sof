@@ -98,7 +98,7 @@ __cold struct vmh_heap *vmh_init_heap(const struct vmh_heap_config *cfg,
 	for (i = 0; i < MAX_MEMORY_ALLOCATORS_COUNT; i++) {
 		if (cfg->block_bundles_table[i].block_size > 0) {
 			/* Block sizes can only be powers of 2*/
-			if (!is_power_of_2(cfg->block_bundles_table[i].block_size))
+			if (!IS_POWER_OF_TWO(cfg->block_bundles_table[i].block_size))
 				goto fail;
 			total_requested_size += cfg->block_bundles_table[i].block_size *
 				cfg->block_bundles_table[i].number_of_blocks;
@@ -129,8 +129,8 @@ __cold struct vmh_heap *vmh_init_heap(const struct vmh_heap_config *cfg,
 		 * to represent memory blocks that's why we div round up number of blocks
 		 * by number of bits in byte
 		 */
-		size_t bitarray_size = SOF_DIV_ROUND_UP(
-			SOF_DIV_ROUND_UP((uint64_t)cfg->block_bundles_table[i].number_of_blocks, 8),
+		size_t bitarray_size = DIV_ROUND_UP(
+			DIV_ROUND_UP((uint64_t)cfg->block_bundles_table[i].number_of_blocks, 8),
 			sizeof(uint32_t));
 		size_t bitfield_size = sizeof(uint32_t) * bitarray_size;
 
@@ -266,9 +266,9 @@ static bool vmh_get_map_region_boundaries(struct sys_mem_blocks *blocks, const v
 	__ASSERT_NO_MSG(out_size);
 
 	const size_t block_size = 1 << blocks->info.blk_sz_shift;
-	const size_t size_aligned = ALIGN_UP(size, block_size);
-	uintptr_t addr = ALIGN_DOWN((uintptr_t)ptr, CONFIG_MM_DRV_PAGE_SIZE);
-	uintptr_t addr_end = ALIGN_UP((uintptr_t)ptr + size, CONFIG_MM_DRV_PAGE_SIZE);
+	const size_t size_aligned = ROUND_UP(size, block_size);
+	uintptr_t addr = ROUND_DOWN((uintptr_t)ptr, CONFIG_MM_DRV_PAGE_SIZE);
+	uintptr_t addr_end = ROUND_UP((uintptr_t)ptr + size, CONFIG_MM_DRV_PAGE_SIZE);
 	const uintptr_t size_before = (uintptr_t)ptr - addr;
 	const uintptr_t size_after = addr_end - (uintptr_t)ptr - size_aligned;
 
@@ -323,7 +323,7 @@ static void vmh_get_mapped_size(void *addr, size_t *size)
 		else
 			top = check;	/* Page is unmapped */
 
-		check = ALIGN_DOWN(bottom / 2 + top / 2, CONFIG_MM_DRV_PAGE_SIZE);
+		check = ROUND_DOWN(bottom / 2 + top / 2, CONFIG_MM_DRV_PAGE_SIZE);
 	}
 
 	*size = top - POINTER_TO_UINT(addr);
@@ -348,7 +348,7 @@ static int vmh_map_region(const struct sys_mm_drv_region *virtual_region,
 
 	if (block_size >= CONFIG_MM_DRV_PAGE_SIZE) {
 		begin = POINTER_TO_UINT(ptr);
-		size = ALIGN_UP(size, CONFIG_MM_DRV_PAGE_SIZE);
+		size = ROUND_UP(size, CONFIG_MM_DRV_PAGE_SIZE);
 	} else {
 		if (!vmh_get_map_region_boundaries(region, ptr, size, &begin, &size))
 			return 0;
@@ -378,7 +378,7 @@ static int vmh_unmap_region(struct sys_mem_blocks *region, void *ptr, size_t siz
 	uintptr_t begin;
 
 	if (block_size >= CONFIG_MM_DRV_PAGE_SIZE) {
-		size = ALIGN_UP(size, CONFIG_MM_DRV_PAGE_SIZE);
+		size = ROUND_UP(size, CONFIG_MM_DRV_PAGE_SIZE);
 		vmh_get_mapped_size(ptr, &size);
 		return sys_mm_drv_unmap_region(ptr, size);
 	}
@@ -437,7 +437,7 @@ static void *_vmh_alloc(struct vmh_heap *heap, uint32_t alloc_size)
 		 */
 		block_size =
 		    1 << heap->physical_blocks_allocators[mem_block_iterator]->info.blk_sz_shift;
-		block_count = SOF_DIV_ROUND_UP((uint64_t)alloc_size, (uint64_t)block_size);
+		block_count = DIV_ROUND_UP((uint64_t)alloc_size, (uint64_t)block_size);
 
 		/* If we do not span alloc and block is smaller than alloc we try next mem_block */
 		if (block_size < alloc_size && !heap->allocating_continuously)
@@ -786,7 +786,7 @@ void vmh_log_alloc_stats(struct vmh_heap *heap)
 void vmh_get_default_heap_config(const struct sys_mm_drv_region *region,
 	struct vmh_heap_config *cfg)
 {
-	int buffer_size = ALIGN_DOWN(region->size / DEFAULT_CONFIG_ALOCATORS_COUNT,
+	int buffer_size = ROUND_DOWN(region->size / DEFAULT_CONFIG_ALOCATORS_COUNT,
 		CONFIG_MM_DRV_PAGE_SIZE);
 
 	int i, block_count, block_size;

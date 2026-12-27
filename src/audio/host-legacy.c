@@ -111,7 +111,7 @@ static uint32_t host_get_copy_bytes_one_shot(struct host_data *hd, struct comp_d
 	/* copy_bytes should be aligned to minimum possible chunk of
 	 * data to be copied by dma.
 	 */
-	return ALIGN_DOWN(copy_bytes, hd->dma_copy_align);
+	return ROUND_DOWN(copy_bytes, hd->dma_copy_align);
 }
 
 /**
@@ -172,7 +172,7 @@ static uint32_t host_get_copy_bytes_one_shot(struct host_data *hd, struct comp_d
 	/* copy_bytes should be aligned to minimum possible chunk of
 	 * data to be copied by dma.
 	 */
-	copy_bytes = ALIGN_DOWN(copy_bytes, hd->dma_copy_align);
+	copy_bytes = ROUND_DOWN(copy_bytes, hd->dma_copy_align);
 
 	split_value = host_dma_get_split(hd, copy_bytes);
 	if (!IS_ENABLED(CONFIG_DISABLE_DESCRIPTOR_SPLIT) && split_value)
@@ -403,7 +403,7 @@ static uint32_t host_get_copy_bytes_normal(struct host_data *hd, struct comp_dev
 	/* copy_bytes should be aligned to minimum possible chunk of
 	 * data to be copied by dma.
 	 */
-	return ALIGN_DOWN(copy_bytes, hd->dma_copy_align);
+	return ROUND_DOWN(copy_bytes, hd->dma_copy_align);
 }
 
 /**
@@ -767,8 +767,8 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 	}
 
 	/* calculate DMA buffer size */
-	buffer_size = ALIGN_UP(period_bytes, align) * period_count;
-	buffer_size = MAX(buffer_size, ALIGN_UP(hd->ipc_host.dma_buffer_size, align));
+	buffer_size = ROUND_UP(period_bytes, align) * period_count;
+	buffer_size = MAX(buffer_size, ROUND_UP(hd->ipc_host.dma_buffer_size, align));
 
 	/* alloc DMA buffer or change its size if exists */
 	/*
@@ -839,7 +839,7 @@ int host_common_params(struct host_data *hd, struct comp_dev *dev,
 	}
 
 	/* minimal copied data shouldn't be less than alignment */
-	hd->period_bytes = ALIGN_UP(period_bytes, hd->dma_copy_align);
+	hd->period_bytes = ROUND_UP(period_bytes, hd->dma_copy_align);
 
 	/* set copy function */
 	hd->copy = hd->copy_type == COMP_COPY_ONE_SHOT ? host_copy_one_shot :

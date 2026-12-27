@@ -197,7 +197,7 @@ __cold struct comp_dev *comp_new_ipc4_user(struct ipc4_message_request *ipc4,
 	if (!IS_ENABLED(CONFIG_LIBRARY))
 		sys_cache_data_invd_range(
 			(__sparse_force void __sparse_cache *)MAILBOX_HOSTBOX_BASE,
-			ALIGN_UP(ipc_config.ipc_config_size,
+			ROUND_UP(ipc_config.ipc_config_size,
 				 CONFIG_DCACHE_LINE_SIZE));
 #endif
 	data = ipc4_get_comp_new_data();
@@ -263,7 +263,7 @@ __cold static int ipc4_create_pipeline_payload_decode(char *data,
 	const struct ipc4_pipeline_ext_object *obj;
 #ifdef CONFIG_DCACHE_LINE_SIZE
 	size_t cache_line_size = CONFIG_DCACHE_LINE_SIZE;
-	size_t hdr_cache_size = ALIGN_UP(sizeof(*hdr), cache_line_size);
+	size_t hdr_cache_size = ROUND_UP(sizeof(*hdr), cache_line_size);
 #endif
 	bool last_object;
 	size_t size;
@@ -290,10 +290,10 @@ __cold static int ipc4_create_pipeline_payload_decode(char *data,
 		*((uint32_t *)hdr));
 
 #ifdef CONFIG_DCACHE_LINE_SIZE
-	if (!IS_ENABLED(CONFIG_LIBRARY) && ALIGN_UP(size, cache_line_size) > hdr_cache_size)
+	if (!IS_ENABLED(CONFIG_LIBRARY) && ROUND_UP(size, cache_line_size) > hdr_cache_size)
 		sys_cache_data_invd_range((__sparse_force void __sparse_cache *)
 					  ((char *)data + hdr_cache_size),
-					  ALIGN_UP(size, cache_line_size) - hdr_cache_size);
+					  ROUND_UP(size, cache_line_size) - hdr_cache_size);
 #endif
 
 	obj = (const struct ipc4_pipeline_ext_object *)(hdr + 1);
@@ -994,9 +994,9 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 #if defined(CONFIG_DP_TO_DP_BIND) && CONFIG_SOF_USERSPACE_APPLICATION
 	if (dp_to_dp) {
 		size_t max_ibs_obs = MAX(rb_in_size, rb_out_size);
-		size_t meta_size = ALIGN_UP(sizeof(struct mod_alloc_ctx), PLATFORM_DCACHE_ALIGN) +
-				   ALIGN_UP(sizeof(struct comp_buffer), PLATFORM_DCACHE_ALIGN) +
-				   ALIGN_UP(sizeof(struct ring_buffer), PLATFORM_DCACHE_ALIGN);
+		size_t meta_size = ROUND_UP(sizeof(struct mod_alloc_ctx), PLATFORM_DCACHE_ALIGN) +
+				   ROUND_UP(sizeof(struct comp_buffer), PLATFORM_DCACHE_ALIGN) +
+				   ROUND_UP(sizeof(struct ring_buffer), PLATFORM_DCACHE_ALIGN);
 		size_t data_size;
 		size_t vreg_size;
 		uintptr_t vreg_start;
@@ -1013,7 +1013,7 @@ __cold int ipc4_comp_connect(struct ipc *ipc, const struct ipc4_module_bind_unbi
 			return IPC4_OUT_OF_MEMORY;
 		}
 
-		data_size = ALIGN_UP(3 * max_ibs_obs, PLATFORM_DCACHE_ALIGN);
+		data_size = ROUND_UP(3 * max_ibs_obs, PLATFORM_DCACHE_ALIGN);
 		vreg_size = meta_size + data_size;
 
 		dp_vreg = vregion_create_map(&vreg_start, &vreg_size, vreg_flags);

@@ -55,7 +55,7 @@ void *zephyr_ll_user_heap_alloc(uint32_t flags, size_t bytes, size_t alignment)
 	alignment = MAX(PLATFORM_DCACHE_ALIGN, alignment);
 	if (bytes > SIZE_MAX - PLATFORM_DCACHE_ALIGN)
 		return NULL;
-	bytes = ALIGN_UP(bytes, PLATFORM_DCACHE_ALIGN);
+	bytes = ROUND_UP(bytes, PLATFORM_DCACHE_ALIGN);
 
 	ret = sys_mutex_lock(&ll_user_heap_lock, K_FOREVER);
 	if (ret)

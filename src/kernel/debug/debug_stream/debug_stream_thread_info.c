@@ -330,7 +330,7 @@ static void thread_info_get(int core, struct record_buf *bufd)
 	cleanup_old_thread_cycles(&ud);
 
 	hdr->thread_count = ud.thread_count;
-	hdr->hdr.size_words = SOF_DIV_ROUND_UP(bufd->w_ptr, sizeof(hdr->hdr.data[0]));
+	hdr->hdr.size_words = DIV_ROUND_UP(bufd->w_ptr, sizeof(hdr->hdr.data[0]));
 	debug_stream_slot_send_record(&hdr->hdr);
 }
 

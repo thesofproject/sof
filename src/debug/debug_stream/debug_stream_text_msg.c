@@ -34,7 +34,7 @@ void ds_vamsg(const char *format, va_list args)
 	len = MIN(len, sizeof(buf.text));
 
 	buf.msg.hdr.id = DEBUG_STREAM_RECORD_ID_TEXT_MSG;
-	buf.msg.hdr.size_words = SOF_DIV_ROUND_UP(sizeof(buf.msg) + len,
+	buf.msg.hdr.size_words = DIV_ROUND_UP(sizeof(buf.msg) + len,
 						  sizeof(buf.msg.hdr.data[0]));
 	debug_stream_slot_send_record(&buf.msg.hdr);
 }

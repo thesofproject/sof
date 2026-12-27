@@ -917,7 +917,7 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 
 	kobj->mpart[SOF_DP_PART_COLDRODATA] = (struct k_mem_partition){
 		.start = (uintptr_t)__coldrodata_start,
-		.size = ALIGN_UP((uintptr_t)_imr_end - (uintptr_t)__coldrodata_start,
+		.size = ROUND_UP((uintptr_t)_imr_end - (uintptr_t)__coldrodata_start,
 				 CONFIG_MMU_PAGE_SIZE),
 		.attr = K_MEM_PARTITION_P_RO_U_RO,
 	};

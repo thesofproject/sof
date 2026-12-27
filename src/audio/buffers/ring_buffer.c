@@ -472,7 +472,7 @@ __cold struct ring_buffer *ring_buffer_create_ctx(struct mod_alloc_ctx *alloc, i
 	ring_buffer->data_buffer_size = 3 * max_ibs_obs;
 
 	/* allocate data buffer - always in cached memory alias */
-	ring_buffer->data_buffer_size = ALIGN_UP(ring_buffer->data_buffer_size,
+	ring_buffer->data_buffer_size = ROUND_UP(ring_buffer->data_buffer_size,
 						 PLATFORM_DCACHE_ALIGN);
 
 	void *data_buf;

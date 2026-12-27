@@ -47,7 +47,7 @@ struct vregion_user_hdr {
 };
 
 /* the heap starts at the cache line after the header */
-#define VREGION_USER_HDR_SIZE	ALIGN_UP(sizeof(struct vregion_user_hdr), PLATFORM_DCACHE_ALIGN)
+#define VREGION_USER_HDR_SIZE	ROUND_UP(sizeof(struct vregion_user_hdr), PLATFORM_DCACHE_ALIGN)
 /* sys_heap_init() asserts with too little memory, see interim_heap_init() */
 #define VREGION_USER_HEAP_MIN	1024
 
@@ -94,7 +94,7 @@ static void *vheap_alloc(struct vregion_user_hdr *hdr, size_t size, size_t align
 	alignment = MAX(PLATFORM_DCACHE_ALIGN, alignment);
 	if (size > SIZE_MAX - PLATFORM_DCACHE_ALIGN)
 		return NULL;
-	size = ALIGN_UP(size, PLATFORM_DCACHE_ALIGN);
+	size = ROUND_UP(size, PLATFORM_DCACHE_ALIGN);
 
 	ptr = sys_heap_aligned_alloc(&hdr->heap, alignment, size);
 	if (ptr) {

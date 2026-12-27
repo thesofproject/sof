@@ -647,7 +647,7 @@ __cold static int vpage_init(void)
 	vpage_ctx.num_elems_in_use = 0;
 
 	/* bundles are uint32_t of bits */
-	bitmap_num_bundles = SOF_DIV_ROUND_UP(block_count, sizeof(uint32_t) * 8);
+	bitmap_num_bundles = DIV_ROUND_UP(block_count, sizeof(uint32_t) * 8);
 
 	/* allocate memory for bitmap bundles */
 	bundles = rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT,

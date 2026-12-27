@@ -3,7 +3,7 @@
 // Copyright(c) 2025 Intel Corporation.
 
 #define DATA_SIZE 5
-#define ALIGNED_SIZE ALIGN_UP(DATA_SIZE, sizeof(int))
+#define ALIGNED_SIZE ROUND_UP(DATA_SIZE, sizeof(int))
 
 #include <zephyr/ztest.h>
 #include <sof/objpool.h>

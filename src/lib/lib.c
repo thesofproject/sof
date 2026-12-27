@@ -28,7 +28,7 @@ void *memset(void *s, int c, size_t n)
 	uint8_t v = c;
 	uint32_t v32 = (uint32_t)v | ((uint32_t)v << 8) |
 		((uint32_t)v << 16) | ((uint32_t)v << 24);
-	uint32_t *d32 = (void *)ALIGN_UP((uintptr_t)s, sizeof(uint32_t));
+	uint32_t *d32 = (void *)ROUND_UP((uintptr_t)s, sizeof(uint32_t));
 	/* Don't bother with 32-bit copies for up to 7 bytes */
 	size_t prefix_sz = n > 2 * sizeof(v32) - 1 ? (uint8_t *)d32 - d8 : n;
 	int i;
