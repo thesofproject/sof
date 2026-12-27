@@ -53,8 +53,12 @@ pub struct ModuleHandle {
 impl ModuleHandle {
     /// Internal constructor called from [`define_module!`] shims.
     /// Not part of the stable public API; subject to change.
+    ///
+    /// # Safety
+    /// `ptr` must be the module pointer passed to the running callback,
+    /// and the handle must not outlive that callback.
     #[doc(hidden)]
-    pub fn __from_raw(ptr: *mut ProcessingModuleHandle) -> Self {
+    pub unsafe fn __from_raw(ptr: *mut ProcessingModuleHandle) -> Self {
         Self { ptr }
     }
 
@@ -218,18 +222,39 @@ pub mod err {
 /// passed to processing callbacks. The slices are valid for the duration
 /// of the call only.
 ///
-/// The raw pointers are exposed for backwards-compatibility with code
-/// that talks to the legacy FFI helpers directly, but new module code
-/// should prefer the safe accessors [`StreamCtx::source`] /
-/// [`StreamCtx::sink`], which hand out borrow-checked
-/// [`audio::Source<'_>`] / [`audio::Sink<'_>`] wrappers tied to the
-/// lifetime of the callback.
+/// The raw pointers are private: the accessors [`StreamCtx::source`] /
+/// [`StreamCtx::sink`] turn them into borrow-checked
+/// [`audio::Source<'_>`] / [`audio::Sink<'_>`] wrappers, which is only
+/// sound if safe code cannot put other pointers here.
 pub struct StreamCtx<'a> {
-    pub sources: &'a mut [*mut SofSource],
-    pub sinks: &'a mut [*mut SofSink],
+    sources: &'a mut [*mut SofSource],
+    sinks: &'a mut [*mut SofSink],
 }
 
 impl<'a> StreamCtx<'a> {
+    /// Internal constructor called from [`define_module!`] shims.
+    /// Not part of the stable public API.
+    ///
+    /// # Safety
+    /// Each array must be null, or valid for its count for the lifetime
+    /// `'a`. Every non-null entry must point at a live `struct sof_source`
+    /// / `struct sof_sink` that nothing else uses for `'a`.
+    #[doc(hidden)]
+    pub unsafe fn __from_raw(
+        sources: *mut *mut SofSource,
+        num_sources: i32,
+        sinks: *mut *mut SofSink,
+        num_sinks: i32,
+    ) -> Self {
+        // SAFETY: guaranteed by the caller.
+        unsafe {
+            Self {
+                sources: slice_mut(sources, num_sources),
+                sinks: slice_mut(sinks, num_sinks),
+            }
+        }
+    }
+
     /// Return a safe borrow over `sources[i]`, or `None` if `i` is
     /// out of range or the pointer is null. The returned
     /// [`audio::Source`] borrows from `self`, so two sources cannot
@@ -509,8 +534,12 @@ pub struct BindData<'a> {
 impl<'a> BindData<'a> {
     /// Internal constructor called from [`define_module!`] shims.
     /// Not part of the stable public API.
+    ///
+    /// # Safety
+    /// `ptr` must point at a live `struct bind_info` for the lifetime
+    /// `'a`.
     #[doc(hidden)]
-    pub fn __from_raw(ptr: *mut BindInfo) -> Self {
+    pub unsafe fn __from_raw(ptr: *mut BindInfo) -> Self {
         Self { ptr, _marker: core::marker::PhantomData }
     }
 
@@ -1324,16 +1353,15 @@ pub fn to_c_int(r: Result<(), i32>) -> i32 {
     }
 }
 
-/// Helper used by the macro: the C `(ptr, count)` pair as a slice, empty
+/// Helper for [`StreamCtx`]: the C `(ptr, count)` pair as a slice, empty
 /// for a null pointer or a count that is not positive. A slice must not be
 /// built from a null pointer, not even an empty one.
 ///
 /// # Safety
 /// A non-null `ptr` must point at `n` valid elements that nothing else
 /// accesses for the lifetime `'a`.
-#[doc(hidden)]
 #[inline]
-pub unsafe fn __slice_mut<'a, T>(ptr: *mut T, n: i32) -> &'a mut [T] {
+unsafe fn slice_mut<'a, T>(ptr: *mut T, n: i32) -> &'a mut [T] {
     if ptr.is_null() || n <= 0 {
         &mut []
     } else {
@@ -1388,10 +1416,7 @@ macro_rules! define_module {
             ) -> i32 {
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
-                let ctx = StreamCtx {
-                    sources: __slice_mut(sources, n_src),
-                    sinks:   __slice_mut(sinks, n_snk),
-                };
+                let ctx = StreamCtx::__from_raw(sources, n_src, sinks, n_snk);
                 let __sof_ret = to_c_int(<$ty as ProcessingModule>::prepare(&__handle, ctx));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
@@ -1403,10 +1428,7 @@ macro_rules! define_module {
             ) -> bool {
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
-                let ctx = StreamCtx {
-                    sources: __slice_mut(sources, n_src),
-                    sinks:   __slice_mut(sinks, n_snk),
-                };
+                let ctx = StreamCtx::__from_raw(sources, n_src, sinks, n_snk);
                 let __sof_ret = <$ty as ProcessingModule>::is_ready_to_process(&__handle, ctx);
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
@@ -1418,10 +1440,7 @@ macro_rules! define_module {
             ) -> i32 {
                 let __sof_prev = $crate::alloc::enter(m);
                 let __handle = $crate::ModuleHandle::__from_raw(m);
-                let ctx = StreamCtx {
-                    sources: __slice_mut(sources, n_src),
-                    sinks:   __slice_mut(sinks, n_snk),
-                };
+                let ctx = StreamCtx::__from_raw(sources, n_src, sinks, n_snk);
                 let __sof_ret = to_c_int(<$ty as ProcessingModule>::process(&__handle, ctx));
                 $crate::alloc::leave(__sof_prev);
                 __sof_ret
