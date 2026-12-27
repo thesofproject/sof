@@ -719,7 +719,7 @@ __cold static struct comp_dev *test_keyword_new(const struct comp_driver *drv,
 		LOG_ERR_COMP(dev, "input alloc failed");
 		goto cd_fail;
 	}
-	bzero(cd->input, sizeof(int16_t) * KWD_NN_IN_BUFF_SIZE);
+	memset(cd->input, 0, sizeof(int16_t) * KWD_NN_IN_BUFF_SIZE);
 	cd->input_size = 0;
 #endif
 

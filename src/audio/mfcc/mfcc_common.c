@@ -318,7 +318,7 @@ int mfcc_stft_process(struct processing_module *mod, struct mfcc_comp_data *cd)
 	m = buf->s_avail / fft->fft_hop_size;
 	if (m > 0) {
 		/* Clear FFT input buffer because it has been used as scratch */
-		bzero(fft->fft_buf, fft->fft_buffer_size);
+		memset(fft->fft_buf, 0, fft->fft_buffer_size);
 
 		/* Copy data to FFT input buffer from overlap buffer and from new samples buffer */
 		mfcc_fill_fft_buffer(state);
@@ -337,7 +337,7 @@ int mfcc_stft_process(struct processing_module *mod, struct mfcc_comp_data *cd)
 		/* The FFT out buffer needs to be cleared to avoid to corrupt
 		 * the output. TODO: check moving it to FFT lib.
 		 */
-		bzero(fft->fft_out, fft->fft_buffer_size);
+		memset(fft->fft_out, 0, fft->fft_buffer_size);
 
 		/* Compute FFT */
 		fft_execute_32(fft->fft_plan, false);

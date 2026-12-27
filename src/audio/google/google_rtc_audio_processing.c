@@ -803,7 +803,7 @@ static int mod_process(struct processing_module *mod, struct sof_source **source
 
 	/* Clear the buffer if the reference pipeline shuts off */
 	if (!ref_ok && cd->last_ref_ok)
-		bzero(cached_ptr(refoutbuf), sizeof(refoutbuf));
+		memset(cached_ptr(refoutbuf), 0, sizeof(refoutbuf));
 
 	int fmic = source_get_data_frames_available(mic);
 	int fref = source_get_data_frames_available(ref);

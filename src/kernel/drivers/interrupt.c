@@ -19,6 +19,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 LOG_MODULE_REGISTER(irq, CONFIG_SOF_LOG_LEVEL);
 
@@ -65,7 +66,7 @@ int interrupt_cascade_register(const struct irq_cascade_tmpl *tmpl)
 
 	for (cascade = &root->list; *cascade;
 	     cascade = &(*cascade)->next) {
-		if (!rstrcmp((*cascade)->name, tmpl->name)) {
+		if (!strcmp((*cascade)->name, tmpl->name)) {
 			ret = -EEXIST;
 			LOG_ERR("cascading IRQ controller name duplication!");
 			goto unlock;
@@ -125,7 +126,7 @@ int interrupt_get_irq(unsigned int irq, const char *name)
 
 	for (cascade = root->list; cascade; cascade = cascade->next) {
 		/* .name is non-volatile */
-		if (!rstrcmp(name, cascade->name)) {
+		if (!strcmp(name, cascade->name)) {
 			ret = cascade->irq_base + irq;
 			break;
 		}

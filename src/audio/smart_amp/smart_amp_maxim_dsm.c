@@ -20,6 +20,7 @@
 #include <sof/audio/smart_amp/smart_amp.h>
 #include "dsm_api_public.h"
 #include <zephyr/sys/__assert.h>
+#include <string.h>
 
 LOG_MODULE_DECLARE(smart_amp, CONFIG_SOF_LOG_LEVEL);
 
@@ -763,7 +764,7 @@ static int maxim_dsm_set_memblk(struct smart_amp_mod_data_base *mod,
 	case MOD_MEMBLK_PRIVATE:
 		/* Assign memory to private data */
 		hspk->dsmhandle = buf->data;
-		bzero(hspk->dsmhandle, buf->size);
+		memset(hspk->dsmhandle, 0, buf->size);
 		break;
 	case MOD_MEMBLK_FRAME:
 		/* Assign memory to frame buffers */
@@ -786,7 +787,7 @@ static int maxim_dsm_set_memblk(struct smart_amp_mod_data_base *mod,
 		/* Assign memory to config caldata */
 		hspk->param.caldata.data = buf->data;
 		hspk->param.caldata.data_size = buf->size;
-		bzero(hspk->param.caldata.data, hspk->param.caldata.data_size);
+		memset(hspk->param.caldata.data, 0, hspk->param.caldata.data_size);
 		hspk->param.caldata.data_pos = 0;
 
 		/* update full parameter values */

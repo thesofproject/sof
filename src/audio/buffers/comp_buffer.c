@@ -28,6 +28,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <zephyr/sys/__assert.h>
+#include <string.h>
 
 LOG_MODULE_REGISTER(buffer, CONFIG_SOF_LOG_LEVEL);
 
@@ -447,7 +448,7 @@ void buffer_zero(struct comp_buffer *buffer)
 	if (!audio_stream_get_addr(&buffer->stream) || !audio_stream_get_size(&buffer->stream))
 		return;
 
-	bzero(audio_stream_get_addr(&buffer->stream), audio_stream_get_size(&buffer->stream));
+	memset(audio_stream_get_addr(&buffer->stream), 0, audio_stream_get_size(&buffer->stream));
 	if (buffer->flags & SOF_MEM_FLAG_DMA)
 		sys_cache_data_flush_range((void *)
 					   audio_stream_get_addr(&buffer->stream),

@@ -15,6 +15,7 @@
 #include <sof/lib/cold.h>
 #include <sof/lib/mailbox.h>
 #include <zephyr/sys/__assert.h>
+#include <string.h>
 
 LOG_MODULE_REGISTER(data_blob, CONFIG_SOF_LOG_LEVEL);
 
@@ -164,7 +165,7 @@ __cold int comp_init_data_blob(struct comp_data_blob_handler *blob_handler,
 		ret = memcpy_s(blob_handler->data, size, init_data, size);
 		__ASSERT_NO_MSG(!ret);
 	} else {
-		bzero(blob_handler->data, size);
+		memset(blob_handler->data, 0, size);
 	}
 
 	blob_handler->data_new = NULL;

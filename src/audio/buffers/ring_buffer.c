@@ -15,6 +15,7 @@
 
 #include <rtos/alloc.h>
 #include <ipc/topology.h>
+#include <string.h>
 #include <zephyr/sys/__assert.h>
 #if CONFIG_SOF_USERSPACE_APPLICATION
 #include <sof/userspace/syscall_caller.h>
@@ -137,7 +138,7 @@ static void ring_buffer_reset(struct sof_audio_buffer *audio_buffer)
 
 	ring_buffer_invalidate_shared(ring_buffer, ring_buffer->_data_buffer,
 				      ring_buffer->data_buffer_size);
-	bzero((__sparse_force void *)ring_buffer->_data_buffer, ring_buffer->data_buffer_size);
+	memset((__sparse_force void *)ring_buffer->_data_buffer, 0, ring_buffer->data_buffer_size);
 	ring_buffer_writeback_shared(ring_buffer, ring_buffer->_data_buffer,
 				     ring_buffer->data_buffer_size);
 }

@@ -24,6 +24,7 @@
 #include <rtos/task.h>
 #include <zephyr/toolchain/common.h>
 #include <ipc4/gateway.h>
+#include <string.h>
 #if CONFIG_IPC_MAJOR_4
 #include <sof/audio/module_adapter/module/generic.h>
 #include <ipc4/module.h>
@@ -116,7 +117,7 @@ __cold static int probe_dma_buffer_init(struct probe_dma_buf *buffer, uint32_t s
 		return -ENOMEM;
 	}
 
-	bzero((void *)buffer->addr, size);
+	memset((void *)buffer->addr, 0, size);
 	sys_cache_data_flush_range((void *)buffer->addr, size);
 
 	/* initialise the DMA buffer */

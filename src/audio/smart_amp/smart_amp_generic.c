@@ -12,6 +12,7 @@
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>
 #include <sof/audio/smart_amp/smart_amp.h>
+#include <string.h>
 
 static void remap_s32_to_s32(struct smart_amp_mod_stream *src_mod, uint32_t frames,
 			     const struct audio_stream __sparse_cache *src,
@@ -27,7 +28,7 @@ static void remap_s32_to_s32(struct smart_amp_mod_stream *src_mod, uint32_t fram
 	int32_t *mod_ptr;
 
 	/* clean up dst buffer to make sure all 0s on the unmapped channel */
-	bzero(mod_ptr_base, src_mod->buf.size);
+	memset(mod_ptr_base, 0, src_mod->buf.size);
 
 	num_samples_remaining = frames * src_ch;
 	while (num_samples_remaining) {
@@ -99,7 +100,7 @@ static void remap_s16_to_s16(struct smart_amp_mod_stream *src_mod, uint32_t fram
 	int16_t *mod_ptr;
 
 	/* clean up mod buffer (dst) to keep all-0 data on the unmapped channel */
-	bzero(mod_ptr_base, src_mod->buf.size);
+	memset(mod_ptr_base, 0, src_mod->buf.size);
 
 	num_samples_remaining = frames * src_ch;
 	while (num_samples_remaining) {
@@ -147,7 +148,7 @@ static void remap_s16_to_b32(struct smart_amp_mod_stream *src_mod, uint32_t fram
 	int32_t *mod_ptr;
 
 	/* clean up dst buffer to make sure all 0s on the unmapped channel */
-	bzero(mod_ptr_base, src_mod->buf.size);
+	memset(mod_ptr_base, 0, src_mod->buf.size);
 
 	num_samples_remaining = frames * src_ch;
 	while (num_samples_remaining) {

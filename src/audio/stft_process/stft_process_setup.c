@@ -13,6 +13,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 /* Definitions for cepstral lifter */
 #define PI_Q23 Q_CONVERT_FLOAT(3.1415926536, 23)
@@ -149,7 +150,7 @@ int stft_process_setup(struct processing_module *mod, int max_frames,
 		goto exit;
 	}
 
-	bzero(state->buffers, sample_buffers_size);
+	memset(state->buffers, 0, sample_buffers_size);
 	addr = state->buffers;
 	for (i = 0; i < cd->channels; i++) {
 		stft_process_init_buffer(&state->ibuf[i], addr, ibuf_size);
