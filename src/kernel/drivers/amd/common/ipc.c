@@ -15,7 +15,6 @@
 #include <sof/lib/mailbox.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
-#include <rtos/wait.h>
 #include <sof/list.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/edf_schedule.h>

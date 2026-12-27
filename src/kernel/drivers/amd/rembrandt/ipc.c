@@ -14,7 +14,7 @@
 #include <sof/lib/mailbox.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
-#include <rtos/wait.h>
+#include <zephyr/kernel.h>
 #include <sof/list.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/edf_schedule.h>
@@ -128,7 +128,7 @@ void ipc_platform_complete_cmd(struct ipc *ipc)
 	sys_write32(sw_intr_trig.u32all, (PU_REGISTER_BASE + ACP_SW_INTR_TRIG));
 	if (ipc->pm_prepare_D3) {
 		while (1)
-			wait_for_interrupt(0);
+			k_cpu_idle();
 	}
 }
 

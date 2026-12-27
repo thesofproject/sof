@@ -27,7 +27,6 @@
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <zephyr/llext/symbol.h>
-#include <rtos/wait.h>
 
 /* TODO: Remove platform-specific code, see https://github.com/thesofproject/sof/issues/7549 */
 #if defined(CONFIG_SOC_SERIES_INTEL_ADSP_ACE) || defined(CONFIG_SOC_SERIES_INTEL_ADSP_CAVS)
