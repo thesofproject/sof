@@ -19,7 +19,7 @@
 #include <sof/audio/sink_source_utils.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>
@@ -357,7 +357,7 @@ static int selector_ctrl_get_data(struct comp_dev *dev,
 		ret = memcpy_s(cdata->data->data,
 			       size, &cd->config,
 			       sizeof(cd->config));
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 
 		cdata->data->abi = SOF_ABI_VERSION;
 		cdata->data->size = sizeof(cd->config);
@@ -731,7 +731,7 @@ static int selector_init(struct processing_module *mod)
 		ret = memcpy_s(&cd->sel_ipc4_cfg.output_format, bs[1],
 			       &init_cfg_out_fmt->output_format, bs[1]);
 	}
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	build_config(cd, cfg);
 

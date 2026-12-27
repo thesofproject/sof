@@ -30,8 +30,7 @@
 
 #if !defined(__ASSEMBLER__) && defined(__XTENSA__)
 
-#include <ipc/trace.h>
-#include <rtos/panic.h>
+#include <zephyr/kernel.h>
 #define VERIFY_ALIGN
 
 #endif
@@ -56,13 +55,13 @@
 
 #define ALIGN_UP(size, alignment) ({						\
 	if (!is_power_of_2(alignment))						\
-		sof_panic(SOF_IPC_PANIC_ASSERT);				\
+		k_panic();							\
 	ALIGN_UP_INTERNAL(size, alignment);					\
 })
 
 #define ALIGN_DOWN(size, alignment) ({						\
 	if (!is_power_of_2(alignment))						\
-		sof_panic(SOF_IPC_PANIC_ASSERT);				\
+		k_panic();							\
 	(size) & ~((alignment) - 1);						\
 })
 
@@ -75,14 +74,14 @@
 #define ALIGN_UP(size, alignment) ({						\
 	if (!compile_check(COMPILE_TIME_ALIGNED(alignment)) ||			\
 	    !is_power_of_2(alignment))						\
-		sof_panic(SOF_IPC_PANIC_ASSERT);				\
+		k_panic();							\
 	ALIGN_UP_INTERNAL(size, alignment);					\
 })
 
 #define ALIGN_DOWN(size, alignment) ({						\
 	if (!compile_check(COMPILE_TIME_ALIGNED(alignment)) ||			\
 	    !is_power_of_2(alignment))						\
-		sof_panic(SOF_IPC_PANIC_ASSERT);				\
+		k_panic();							\
 	(size) & ~((alignment) - 1);						\
 })
 

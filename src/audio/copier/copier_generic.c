@@ -25,6 +25,7 @@ LOG_MODULE_DECLARE(copier, CONFIG_SOF_LOG_LEVEL);
 #include <errno.h>
 #include <stdint.h>
 #include "copier_gain.h"
+#include <zephyr/sys/__assert.h>
 
 int apply_attenuation(struct comp_dev *dev, struct copier_data *cd,
 		      struct comp_buffer *sink, int frame)
@@ -518,7 +519,7 @@ static bool is_remapping_chmap(uint32_t chmap, size_t out_channel_count)
 {
 	size_t i;
 
-	assert(out_channel_count <= 8);
+	__ASSERT_NO_MSG(out_channel_count <= 8);
 
 	for (i = 0; i < out_channel_count; i++) {
 		if ((chmap & 0xf) != i)

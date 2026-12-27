@@ -11,7 +11,7 @@
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
 #include <sof/audio/ipc-config.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/init.h>
 #include <sof/lib/uuid.h>
@@ -138,7 +138,7 @@ static void src_copy_s16(struct processing_module *mod,
 		n_copy = (n < n_wrap_src) ? n : n_wrap_src;
 		s_copy = n_copy * sizeof(int16_t);
 		ret = memcpy_s(buf, s_copy, src, s_copy);
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 
 		/* Update and check both source and destination for wrap */
 		n -= n_copy;
@@ -172,7 +172,7 @@ static void src_copy_s16(struct processing_module *mod,
 		n_copy = (n < n_wrap_snk) ? n : n_wrap_snk;
 		s_copy = n_copy * sizeof(int16_t);
 		ret = memcpy_s(snk, s_copy, buf, s_copy);
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 
 		/* Update and check both source and destination for wrap */
 		n -= n_copy;

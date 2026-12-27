@@ -16,7 +16,7 @@
 #include <sof/audio/sink_source_utils.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
 #include <rtos/init.h>
@@ -339,7 +339,7 @@ void eq_iir_pass(struct processing_module *mod, const struct cir_buf_source *sou
 		}
 
 		ret = memcpy_s(dst, dst_contiguous, src, copy);
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 		bytes -= copy;
 		src = source_cir_buf_wrap(src + copy, source->buf_start, source->buf_end);
 		dst = cir_buf_wrap(dst + copy, sink->buf_start, sink->buf_end);

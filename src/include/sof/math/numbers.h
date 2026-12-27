@@ -22,20 +22,28 @@
 /* Unsafe and portable macros for consistency with Zephyr.
  * See SEI CERT-C PRE31-C
  */
+#ifndef MIN
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
+#endif
+#ifndef MAX
 #define MAX(a, b) ((a) < (b) ? (b) : (a))
+#endif
 
+#ifndef ROUND_DOWN
 #define ROUND_DOWN(size, alignment) ({			\
 	__typeof__(size) __size = (size);			\
 	__typeof__(alignment) __alignment = (alignment);	\
 	__size - (__size % __alignment);		\
 })
+#endif
 
+#ifndef ROUND_UP
 #define ROUND_UP(size, alignment) ({			\
 	__typeof__(size) __size = (size);			\
 	__typeof__(alignment) __alignment = (alignment);	\
 	((__size + __alignment - 1) / __alignment) * __alignment;	\
 })
+#endif
 #endif /* ! __ZEPHYR__ */
 
 #define ABS(a) ({		\

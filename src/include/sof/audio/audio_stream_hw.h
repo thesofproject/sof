@@ -21,6 +21,7 @@
 #ifdef __ZEPHYR__
 
 #include <zephyr/drivers/dma.h>
+#include <zephyr/sys/__assert.h>
 
 /**
  * Replicates the hardware state of the DMA buffer as a struct audio_stream.
@@ -38,10 +39,10 @@ static inline void audio_stream_sync_to_hw(struct audio_stream *stream,
 	 * such case.
 	 */
 
-	assert(dma_status->write_position < audio_stream_get_size(stream));
-	assert(dma_status->read_position < audio_stream_get_size(stream));
-	assert(dma_status->pending_length <= audio_stream_get_size(stream));
-	assert(dma_status->free <= audio_stream_get_size(stream));
+	__ASSERT_NO_MSG(dma_status->write_position < audio_stream_get_size(stream));
+	__ASSERT_NO_MSG(dma_status->read_position < audio_stream_get_size(stream));
+	__ASSERT_NO_MSG(dma_status->pending_length <= audio_stream_get_size(stream));
+	__ASSERT_NO_MSG(dma_status->free <= audio_stream_get_size(stream));
 
 	audio_stream_set_wptr(stream, (void *)(buf_start + dma_status->write_position));
 	audio_stream_set_rptr(stream, (void *)(buf_start + dma_status->read_position));

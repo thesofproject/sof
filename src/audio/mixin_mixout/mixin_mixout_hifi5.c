@@ -7,6 +7,7 @@
 #include <sof/common.h>
 
 #include "mixin_mixout.h"
+#include <zephyr/sys/__assert.h>
 
 #if SOF_USE_HIFI(5, MIXIN_MIXOUT)
 
@@ -28,7 +29,7 @@ static void mix_s16(struct cir_buf_ptr *sink, int32_t start_sample, int32_t mixe
 	ae_int16 *dst = (ae_int16 *)sink->ptr + start_sample;
 	ae_int16 *src = source->ptr;
 
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = AE_MIN32(mixed_samples - start_sample, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
 	n = 0;
@@ -118,12 +119,12 @@ static void mix_s16_gain(struct cir_buf_ptr *sink, int32_t start_sample, int32_t
 	ae_f16x4 gain_vec;
 
 	/* this func does not support unity gain as 1 cannot be represented as Q1.15 value */
-	assert(gain < IPC4_MIXIN_UNITY_GAIN);
+	__ASSERT_NO_MSG(gain < IPC4_MIXIN_UNITY_GAIN);
 
 	gain_vec = AE_L16_I((ae_int16 *)&gain, 0);
 	gain_vec = AE_SLAI16S(gain_vec, 5);	/* convert to Q1.15 */
 
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = AE_MIN32(mixed_samples - start_sample, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
 	n = 0;
@@ -219,7 +220,7 @@ static void mix_s24(struct cir_buf_ptr *sink, int32_t start_sample, int32_t mixe
 	int32_t *dst = (int32_t *)sink->ptr + start_sample;
 	int32_t *src = source->ptr;
 
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = AE_MIN32(mixed_samples - start_sample, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
 	n = 0;
@@ -314,12 +315,12 @@ static void mix_s24_gain(struct cir_buf_ptr *sink, int32_t start_sample, int32_t
 	ae_int32 gain32 = (ae_int32)gain;
 
 	/* this func does not support unity gain as 1 cannot be represented as Q1.23 value */
-	assert(gain < IPC4_MIXIN_UNITY_GAIN);
+	__ASSERT_NO_MSG(gain < IPC4_MIXIN_UNITY_GAIN);
 
 	gain_vec = AE_MOVF24X2_FROMINT32X2(AE_L32_I(&gain32, 0));
 	gain_vec = AE_SLAI24S(gain_vec, 13);	/* convert to Q1.23 */
 
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = AE_MIN32(mixed_samples - start_sample, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
 	n = 0;
@@ -410,7 +411,7 @@ static void mix_s32(struct cir_buf_ptr *sink, int32_t start_sample, int32_t mixe
 	int32_t *dst = (int32_t *)sink->ptr + start_sample;
 	int32_t *src = source->ptr;
 
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = AE_MIN32(mixed_samples - start_sample, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
 	n = 0;
@@ -493,12 +494,12 @@ static void mix_s32_gain(struct cir_buf_ptr *sink, int32_t start_sample, int32_t
 	ae_f16x4 gain_vec;
 
 	/* this func does not support unity gain as 1 cannot be represented as Q1.15 value */
-	assert(gain < IPC4_MIXIN_UNITY_GAIN);
+	__ASSERT_NO_MSG(gain < IPC4_MIXIN_UNITY_GAIN);
 
 	gain_vec = AE_L16_I((ae_int16 *)&gain, 0);
 	gain_vec = AE_SLAI16S(gain_vec, 5);	/* convert to Q1.15 */
 
-	assert(mixed_samples >= start_sample);
+	__ASSERT_NO_MSG(mixed_samples >= start_sample);
 	samples_to_mix = AE_MIN32(mixed_samples - start_sample, sample_count);
 	samples_to_copy = sample_count - samples_to_mix;
 	n = 0;

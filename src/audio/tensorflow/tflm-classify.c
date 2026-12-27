@@ -20,7 +20,6 @@
 #include <ipc/topology.h>
 #include <module/module/llext.h>
 #include <rtos/init.h>
-#include <rtos/panic.h>
 #include <rtos/string.h>
 #include <sof/common.h>
 #include <sof/list.h>

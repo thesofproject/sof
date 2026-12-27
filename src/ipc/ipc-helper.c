@@ -32,6 +32,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <zephyr/sys/__assert.h>
 
 LOG_MODULE_REGISTER(ipc_user, CONFIG_SOF_LOG_LEVEL);
 
@@ -205,7 +206,7 @@ __cold int comp_buffer_connect(struct comp_dev *comp, uint32_t comp_core,
 	if (buffer->core != comp_core) {
 #if CONFIG_INCOHERENT
 		/* buffer must be shared */
-		assert(audio_buffer_is_shared(&buffer->audio_buffer));
+		__ASSERT_NO_MSG(audio_buffer_is_shared(&buffer->audio_buffer));
 #else
 		buffer->audio_buffer.is_shared = true;
 #endif

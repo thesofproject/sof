@@ -27,6 +27,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <zephyr/sys/__assert.h>
 
 LOG_MODULE_REGISTER(buffer, CONFIG_SOF_LOG_LEVEL);
 
@@ -232,7 +233,7 @@ static void comp_buffer_free(struct sof_audio_buffer *audio_buffer)
 
 	struct mod_alloc_ctx *alloc = buffer->audio_buffer.alloc;
 
-	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
+	__ASSERT_NO_MSG(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
 
 #if CONFIG_PIPELINE_2_0
 	comp_buffer_release_shared_slot(buffer);
@@ -336,7 +337,7 @@ static struct comp_buffer *buffer_alloc_struct(struct mod_alloc_ctx *alloc,
 struct comp_buffer *buffer_alloc_empty(struct mod_alloc_ctx *alloc, uint32_t flags,
 				       bool is_shared)
 {
-	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
+	__ASSERT_NO_MSG(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
 
 	return buffer_alloc_struct(alloc, NULL, 0, flags, is_shared);
 }
@@ -355,7 +356,7 @@ struct comp_buffer *buffer_alloc(struct mod_alloc_ctx *alloc, size_t size, uint3
 		return NULL;
 	}
 
-	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
+	__ASSERT_NO_MSG(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
 
 	if (alloc)
 		stream_addr = sof_ctx_alloc(alloc, flags, size, align);
@@ -403,7 +404,7 @@ struct comp_buffer *buffer_alloc_range(struct mod_alloc_ctx *alloc, size_t prefe
 	if (preferred_size % minimum_size)
 		preferred_size += minimum_size - preferred_size % minimum_size;
 
-	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
+	__ASSERT_NO_MSG(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
 
 	for (size = preferred_size; size >= minimum_size; size -= minimum_size) {
 		if (alloc)
@@ -469,7 +470,7 @@ int buffer_set_size(struct comp_buffer *buffer, uint32_t size, uint32_t alignmen
 	if (size == audio_stream_get_size(&buffer->stream))
 		return 0;
 
-	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
+	__ASSERT_NO_MSG(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
 
 	if (alloc)
 		new_ptr = sof_ctx_alloc(alloc, buffer->flags, size, alignment);
@@ -536,7 +537,7 @@ int buffer_set_size_range(struct comp_buffer *buffer, size_t preferred_size, siz
 	if (preferred_size == actual_size)
 		return 0;
 
-	assert(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
+	__ASSERT_NO_MSG(!IS_ENABLED(CONFIG_SOF_USERSPACE_LL) || alloc);
 
 	for (new_size = preferred_size; new_size >= minimum_size;
 	     new_size -= minimum_size) {
@@ -620,7 +621,7 @@ EXPORT_SYMBOL(buffer_set_params);
 bool buffer_params_match(struct comp_buffer *buffer,
 			 struct sof_ipc_stream_params *params, uint32_t flag)
 {
-	assert(params);
+	__ASSERT_NO_MSG(params);
 	CORE_CHECK_STRUCT(&buffer->audio_buffer);
 
 	if ((flag & BUFF_PARAMS_FRAME_FMT) &&

@@ -27,7 +27,6 @@
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <rtos/init.h>
-#include <rtos/panic.h>
 #include <rtos/string.h>
 #include <sof/common.h>
 #include <sof/list.h>

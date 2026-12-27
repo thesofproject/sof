@@ -11,6 +11,7 @@
 #include <sof/lib/dai-zephyr.h>
 #include <sof/audio/intel_uaol.h>
 #include "copier/copier.h"
+#include <zephyr/sys/__assert.h>
 
 LOG_MODULE_REGISTER(uaol, CONFIG_SOF_LOG_LEVEL);
 
@@ -27,7 +28,7 @@ const struct device *const uaol_devs[] = {
 const struct device *get_uaol_zdevice(int uaol_link_id)
 {
 	/* uaol_link_id is just an index for the device tree device */
-	assert(uaol_link_id < ARRAY_SIZE(uaol_devs));
+	__ASSERT_NO_MSG(uaol_link_id < ARRAY_SIZE(uaol_devs));
 	return uaol_devs[uaol_link_id];
 }
 
@@ -58,7 +59,7 @@ int dai_get_uaol_stream_id(struct dai *dai, int *uaol_link_id, int *uaol_stream_
  */
 void process_uaol_feedback(struct comp_dev *dev, struct dai_data *dd)
 {
-	assert(dd && dd->uaol.fb_chan_idx >= 0 && dd->uaol.fb_dma_buf);
+	__ASSERT_NO_MSG(dd && dd->uaol.fb_chan_idx >= 0 && dd->uaol.fb_dma_buf);
 
 	struct dma_status stat = {0};
 	int ret = sof_dma_get_status(dd->uaol.fb_dma, dd->uaol.fb_chan_idx, &stat);
@@ -71,11 +72,11 @@ void process_uaol_feedback(struct comp_dev *dev, struct dai_data *dd)
 	if (stat.pending_length < 4)
 		return;		/* No feedback is normal as it might be sent rarely. */
 
-	assert(is_uncached(dd->uaol.fb_dma_buf));	/* Use uncached pointer to read DMA buffer */
-	assert(dd->uaol.fb_dma_buf_size >= 4);
+	__ASSERT_NO_MSG(is_uncached(dd->uaol.fb_dma_buf));	/* Use uncached pointer to read DMA buffer */
+	__ASSERT_NO_MSG(dd->uaol.fb_dma_buf_size >= 4);
 
 	/* NOTE: Not all DMA drivers populate stat.write_position. Intel ACE HDA does. */
-	assert((stat.write_position & 3) == 0);	/* 4-byte alignment check. */
+	__ASSERT_NO_MSG((stat.write_position & 3) == 0);	/* 4-byte alignment check. */
 	/* Read the last received 4 bytes (ignore older ones if any). */
 	int last_4_bytes_pos = stat.write_position >= 4 ? (stat.write_position - 4) :
 		(dd->uaol.fb_dma_buf_size - 4);
@@ -145,7 +146,7 @@ int uaol_dma_buffer_copy_to(struct dai_data *dd, size_t dma_bytes)
 {
 	int ret = 0;
 
-	assert(dd->uaol.feedback_drift != 0);
+	__ASSERT_NO_MSG(dd->uaol.feedback_drift != 0);
 
 	if (dd->uaol.feedback_drift > 0) {
 		size_t frames = dma_bytes / audio_stream_frame_bytes(&dd->dma_buffer->stream);
@@ -155,7 +156,7 @@ int uaol_dma_buffer_copy_to(struct dai_data *dd, size_t dma_bytes)
 
 		struct cir_buf_ptr in = { dd->local_buffer->stream.addr,
 			dd->local_buffer->stream.end_addr, dd->local_buffer->stream.r_ptr };
-		assert(dd->uaol.dsrc_buf);
+		__ASSERT_NO_MSG(dd->uaol.dsrc_buf);
 		struct cir_buf_ptr out = { dd->uaol.dsrc_buf->stream.addr,
 			dd->uaol.dsrc_buf->stream.end_addr, dd->uaol.dsrc_buf->stream.w_ptr };
 
@@ -179,7 +180,7 @@ int uaol_dma_buffer_copy_to(struct dai_data *dd, size_t dma_bytes)
 	} else if (dd->uaol.feedback_drift < 0) {
 		/* It is expected this func is called every 1 ms */
 		dd->uaol.ms_since_last_adjustment++;
-		assert(dd->uaol.feedback_drift < 0 && dd->uaol.feedback_drift >= -1000);
+		__ASSERT_NO_MSG(dd->uaol.feedback_drift < 0 && dd->uaol.feedback_drift >= -1000);
 		if (dd->uaol.ms_since_last_adjustment >= -1000 / dd->uaol.feedback_drift) {
 			dd->uaol.ms_since_last_adjustment = 0;
 			adjust_uaol_rate(dd, false);
@@ -213,7 +214,7 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 		return 0;
 
 	/* UAOL feedback is an optional 2nd DMA link (1st is audio DMA link) */
-	assert(GTW_DMA_DEVICE_MAX_COUNT >= 2);
+	__ASSERT_NO_MSG(GTW_DMA_DEVICE_MAX_COUNT >= 2);
 	if (!dai->host_dma_config[1] || !dai->host_dma_config[1]->pre_allocated_by_host) {
 		LOG_INF_COMP(dev, "No UAOL feedback DMA link supplied by host.");
 		return 0;
@@ -306,7 +307,7 @@ int setup_uaol_feedback_dma(struct dai_data *dd, struct comp_dev *dev)
 	dma_cfg->head_block->next_block = dma_cfg->head_block;
 
 	/* dai_common_params() must have created the DMA buffer already */
-	assert(dd->dma_buffer);
+	__ASSERT_NO_MSG(dd->dma_buffer);
 	/* dai_common_copy() keeps one free DMA frame for the DSRC-inserted one, so a copy
 	 * never exceeds the DMA buffer size in frames
 	 */

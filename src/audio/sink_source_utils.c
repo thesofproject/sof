@@ -7,7 +7,7 @@
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <rtos/string.h>
 #include <zephyr/llext/symbol.h>
 #include <sof/math/numbers.h>
@@ -70,7 +70,7 @@ int source_to_sink_copy(struct sof_source *source,
 
 		to_copy = MIN(to_copy, size);
 		ret = memcpy_s(dst_ptr, dst_to_buf_overlap, src_ptr, to_copy);
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 
 		size -= to_copy;
 		src_ptr += to_copy;
@@ -110,7 +110,7 @@ int sink_fill_with_silence(struct sof_sink *sink, size_t size)
 		uint32_t to_fill = MIN(dst_to_buf_overlap, size);
 
 		ret = memset_s(dst_ptr, dst_to_buf_overlap, 0, to_fill);
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 
 		size -= to_fill;
 		dst_ptr += to_fill;

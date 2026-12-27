@@ -12,7 +12,6 @@
 #include <sof/audio/format.h>
 #include <sof/audio/pipeline.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
 #include <sof/ipc/msg.h>
 #include <sof/ipc/topology.h>
 #include <sof/schedule/ll_schedule.h>

@@ -7,7 +7,6 @@
  *         DineshKumar Kalva <DineshKumar.Kalva@amd.com>
  */
 
-#include <rtos/panic.h>
 #include <rtos/interrupt.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/msg.h>

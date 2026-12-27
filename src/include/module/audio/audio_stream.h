@@ -17,7 +17,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include "../ipc/stream.h"
 
 /** \addtogroup module_api
@@ -99,9 +99,9 @@ struct sof_audio_stream_params {
 static inline size_t circ_buf_frames_without_wrap(const void *began, const void *end,
 						  size_t sample_bytes, size_t channels)
 {
- 	assert(sample_bytes > 0);
- 	assert(channels > 0);
- 	assert((const char *)end >= (const char *)began);
+ 	__ASSERT_NO_MSG(sample_bytes > 0);
+ 	__ASSERT_NO_MSG(channels > 0);
+ 	__ASSERT_NO_MSG((const char *)end >= (const char *)began);
 
 	return ((const char *)end - (const char *)began) / sample_bytes / channels;
 }
@@ -143,7 +143,7 @@ static inline size_t cir_buf_samples_to_wrap_s16(const int16_t *ptr, const int16
 {
 	const int16_t *const buf_end = buf_start + buf_samples;
 
-	assert(buf_end >= ptr);
+	__ASSERT_NO_MSG(buf_end >= ptr);
 
 	return buf_end - ptr;
 }
@@ -160,7 +160,7 @@ static inline size_t cir_buf_samples_to_wrap_s32(const int32_t *ptr, const int32
 {
 	const int32_t *const buf_end = buf_start + buf_samples;
 
-	assert(buf_end >= ptr);
+	__ASSERT_NO_MSG(buf_end >= ptr);
 
 	return buf_end - ptr;
 }
@@ -176,7 +176,7 @@ static inline size_t cir_buf_samples_without_wrap_s16(const void *ptr, const voi
 {
 	size_t to_end = (const int16_t *)buf_end - (const int16_t *)ptr;
 
-	assert((uintptr_t)buf_end >= (uintptr_t)ptr);
+	__ASSERT_NO_MSG((uintptr_t)buf_end >= (uintptr_t)ptr);
 	return to_end;
 }
 
@@ -191,7 +191,7 @@ static inline size_t cir_buf_samples_without_wrap_s32(const void *ptr, const voi
 {
 	size_t to_end = (const int32_t *)buf_end - (const int32_t *)ptr;
 
-	assert((uintptr_t)buf_end >= (uintptr_t)ptr);
+	__ASSERT_NO_MSG((uintptr_t)buf_end >= (uintptr_t)ptr);
 	return to_end;
 }
 
@@ -204,7 +204,7 @@ static inline size_t cir_buf_samples_without_wrap_s32(const void *ptr, const voi
  */
 static inline size_t cir_buf_bytes_without_wrap(const void *ptr, const void *buf_end)
 {
-	assert((uintptr_t)buf_end >= (uintptr_t)ptr);
+	__ASSERT_NO_MSG((uintptr_t)buf_end >= (uintptr_t)ptr);
 	return (uintptr_t)buf_end - (uintptr_t)ptr;
 }
 
@@ -221,7 +221,7 @@ static inline void *cir_buf_wrap(const void *ptr, const void *buf_addr, const vo
 		ptr = (const char *)buf_addr +
 			((const char *)ptr - (const char *)buf_end);
 
-	assert((uintptr_t)ptr <= (uintptr_t)buf_end);
+	__ASSERT_NO_MSG((uintptr_t)ptr <= (uintptr_t)buf_end);
 
 	return (void *)ptr;
 }
@@ -240,7 +240,7 @@ static inline const void *source_cir_buf_wrap(const void *ptr, const void *buf_a
 		ptr = (const char *)buf_addr +
 			((const char *)ptr - (const char *)buf_end);
 
-	assert((uintptr_t)ptr <= (uintptr_t)buf_end);
+	__ASSERT_NO_MSG((uintptr_t)ptr <= (uintptr_t)buf_end);
 
 	return ptr;
 }
@@ -254,7 +254,7 @@ static inline const void *source_cir_buf_wrap(const void *ptr, const void *buf_a
  */
 static inline size_t cir_buf_bytes_without_wrap_rewind(const void *ptr, const void *buf_start)
 {
-	assert((uintptr_t)ptr >= (uintptr_t)buf_start);
+	__ASSERT_NO_MSG((uintptr_t)ptr >= (uintptr_t)buf_start);
 
 	return (uintptr_t)ptr - (uintptr_t)buf_start;
 }
@@ -273,7 +273,7 @@ static inline const void *source_cir_buf_rewind_wrap(const void *ptr, const void
 	if (ptr < buf_start)
 		ptr = (const char *)buf_end - ((const char *)buf_start - (const char *)ptr);
 
-	assert((uintptr_t)ptr >= (uintptr_t)buf_start);
+	__ASSERT_NO_MSG((uintptr_t)ptr >= (uintptr_t)buf_start);
 
 	return ptr;
 }

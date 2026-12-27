@@ -20,7 +20,8 @@
 #include <sof/audio/kpb.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
-#include <rtos/panic.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
@@ -1736,7 +1737,7 @@ static void adjust_drain_interval(struct comp_data *kpb, struct draining_data *d
 
 		drained = dd->drained - dd->prev_adjustment_drained;
 		elapsed = now - dd->prev_adjustment_time;
-		assert(elapsed);
+		__ASSERT_NO_MSG(elapsed);
 		/* average drained bytes per second */
 		actual_pace = (size_t)k_ms_to_cyc_ceil64(1000) / elapsed * drained;
 

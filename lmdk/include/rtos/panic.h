@@ -8,12 +8,14 @@
 #ifndef __LMDK_RTOS_PANIC_H__
 #define __LMDK_RTOS_PANIC_H__
 
+#include <zephyr/sys/__assert.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* runtime assertion */
-#define assert(x) do {if (!(x)) while (1);} while (0)
+#define assert(x) __ASSERT_NO_MSG(x)
 
 #ifdef __cplusplus
 }

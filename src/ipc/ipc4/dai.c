@@ -34,6 +34,7 @@
 
 #include "../audio/copier/copier.h"
 #include "../audio/copier/dai_copier.h"
+#include <zephyr/sys/__assert.h>
 
 LOG_MODULE_DECLARE(ipc_user, CONFIG_SOF_LOG_LEVEL);
 
@@ -254,10 +255,10 @@ void dai_dma_release(struct dai_data *dd, struct comp_dev *dev)
 			slot.node_id = dd->slot_info.node_id;
 
 			ret = sys_mutex_lock(&llp_reading_slots_lock, K_FOREVER);
-			assert(!ret);
+			__ASSERT_NO_MSG(!ret);
 			mailbox_sw_regs_write(dd->slot_info.reg_offset, &slot, sizeof(slot));
 			ret = sys_mutex_unlock(&llp_reading_slots_lock);
-			assert(!ret);
+			__ASSERT_NO_MSG(!ret);
 		}
 
 		/* The stop sequnece of host driver is first pause and then reset
@@ -294,10 +295,10 @@ void dai_release_llp_slot(struct dai_data *dd)
 
 	/* clear node id for released llp slot */
 	ret = sys_mutex_lock(&llp_reading_slots_lock, K_FOREVER);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 	mailbox_sw_regs_write(dd->slot_info.reg_offset, &slot, sizeof(slot));
 	ret = sys_mutex_unlock(&llp_reading_slots_lock);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	dd->slot_info.reg_offset = 0;
 	dd->slot_info.node_id = 0;
@@ -322,7 +323,7 @@ static int dai_get_unused_llp_slot(struct comp_dev *dev,
 	}
 
 	ret = sys_mutex_lock(&llp_reading_slots_lock, K_FOREVER);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	/* find unused llp slot offset with node_id of zero */
 	for (i = 0; i < max_slot; i++, offset += sizeof(slot)) {
@@ -336,7 +337,7 @@ static int dai_get_unused_llp_slot(struct comp_dev *dev,
 	if (i >= max_slot) {
 		LOG_ERR_COMP(dev, "can't find free slot");
 		ret = sys_mutex_unlock(&llp_reading_slots_lock);
-		assert(!ret);
+		__ASSERT_NO_MSG(!ret);
 		return -EINVAL;
 	}
 
@@ -345,7 +346,7 @@ static int dai_get_unused_llp_slot(struct comp_dev *dev,
 	mailbox_sw_regs_write(offset, &slot, sizeof(slot));
 
 	ret = sys_mutex_unlock(&llp_reading_slots_lock);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	return offset;
 }

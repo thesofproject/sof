@@ -4,7 +4,6 @@
 //
 // Author: Daniel Baluta <daniel.baluta@nxp.com>
 
-#include <rtos/panic.h>
 #include <rtos/cache.h>
 #include <rtos/init.h>
 #include <rtos/string.h>

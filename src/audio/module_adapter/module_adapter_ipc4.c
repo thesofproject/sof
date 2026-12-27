@@ -26,6 +26,7 @@
 #include <ipc4/base_fw.h>
 #include <limits.h>
 #include <stdint.h>
+#include <zephyr/sys/__assert.h>
 
 LOG_MODULE_DECLARE(module_adapter, CONFIG_SOF_LOG_LEVEL);
 
@@ -40,7 +41,7 @@ __cold int module_ext_init_decode(const struct comp_driver *drv,
 
 	assert_can_be_cold();
 
-	assert(drv->type == SOF_COMP_MODULE_ADAPTER);
+	__ASSERT_NO_MSG(drv->type == SOF_COMP_MODULE_ADAPTER);
 
 	/* Validate size before dereferencing ext_init pointer */
 	if (spec->size < sizeof(*ext_init)) {
@@ -121,7 +122,7 @@ __cold int module_ext_init_decode(const struct comp_driver *drv,
 	 *   obj never advances past spec->data + spec->size
 	 */
 	consumed = (unsigned char *)obj - spec->data;
-	assert(consumed <= spec->size);
+	__ASSERT_NO_MSG(consumed <= spec->size);
 
 	spec->size -= consumed;
 	spec->data = (const unsigned char *)obj;
@@ -169,7 +170,7 @@ __cold int module_adapter_init_data(struct comp_dev *dev,
 
 	assert_can_be_cold();
 
-	assert(dev->drv->type == SOF_COMP_MODULE_ADAPTER);
+	__ASSERT_NO_MSG(dev->drv->type == SOF_COMP_MODULE_ADAPTER);
 	cfg = (const struct ipc4_base_module_extended_cfg *)args->data;
 
 	if (cfg == NULL)

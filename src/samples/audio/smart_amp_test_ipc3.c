@@ -11,6 +11,7 @@
 #include <sof/ipc/msg.h>
 #include <rtos/init.h>
 #include <sof/ut.h>
+#include <zephyr/sys/__assert.h>
 
 #ifndef __ZEPHYR__
 #endif
@@ -140,7 +141,7 @@ static int smart_amp_get_config(struct comp_dev *dev,
 		return -EINVAL;
 
 	ret = memcpy_s(cdata->data->data, size, &sad->config, bs);
-	assert(!ret);
+	__ASSERT_NO_MSG(!ret);
 
 	cdata->data->abi = SOF_ABI_VERSION;
 	cdata->data->size = bs;
@@ -154,7 +155,7 @@ static int smart_amp_ctrl_get_bin_data(struct comp_dev *dev,
 {
 	struct smart_amp_data *sad = comp_get_drvdata(dev);
 
-	assert(sad);
+	__ASSERT_NO_MSG(sad);
 
 	switch (cdata->data->type) {
 	case SOF_SMART_AMP_CONFIG:
@@ -188,7 +189,7 @@ static int smart_amp_ctrl_set_bin_data(struct comp_dev *dev,
 {
 	struct smart_amp_data *sad = comp_get_drvdata(dev);
 
-	assert(sad);
+	__ASSERT_NO_MSG(sad);
 
 	if (dev->state < COMP_STATE_READY) {
 		LOG_ERR_COMP(dev, "driver in init!");

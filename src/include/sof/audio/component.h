@@ -30,6 +30,7 @@
 #include <kernel/abi.h>
 
 #include <limits.h>
+#include <zephyr/sys/__assert.h>
 
 struct comp_dev;
 struct sof_ipc_stream_posn;
@@ -943,7 +944,7 @@ static inline void component_set_nearest_period_frames(struct comp_dev *current,
 
 	frames = SOF_DIV_ROUND_UP((uint64_t)rate * current->period, 1000000);
 
-	assert(frames <= UINT_MAX);
+	__ASSERT_NO_MSG(frames <= UINT_MAX);
 	current->frames = (uint32_t)frames;
 }
 

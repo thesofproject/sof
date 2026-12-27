@@ -12,7 +12,7 @@
 #include <sof/common.h>
 #include <kernel/mailbox.h>
 #include <platform/lib/mailbox.h>
-#include <rtos/panic.h>
+#include <zephyr/sys/__assert.h>
 #include <rtos/cache.h>
 #include <rtos/string.h>
 #include <stddef.h>
@@ -48,7 +48,7 @@ void mailbox_dspbox_write(size_t offset, const void *src, size_t bytes)
 	int dsp_write_err __unused = memcpy_s((void *)(MAILBOX_DSPBOX_BASE + offset),
 					      MAILBOX_DSPBOX_SIZE - offset, src, bytes);
 
-	assert(!dsp_write_err);
+	__ASSERT_NO_MSG(!dsp_write_err);
 	sys_cache_data_flush_range((void *)(MAILBOX_DSPBOX_BASE +
 					    offset), bytes);
 }
@@ -63,7 +63,7 @@ void mailbox_dspbox_read(void *dest, size_t dest_size,
 					   offset), bytes);
 	dsp_read_err = memcpy_s(dest, dest_size,
 				(void *)(MAILBOX_DSPBOX_BASE + offset), bytes);
-	assert(!dsp_read_err);
+	__ASSERT_NO_MSG(!dsp_read_err);
 }
 
 #if CONFIG_LIBRARY
@@ -79,7 +79,7 @@ void mailbox_hostbox_write(size_t offset, const void *src, size_t bytes)
 	int host_write_err __unused = memcpy_s((void *)(MAILBOX_HOSTBOX_BASE + offset),
 					       MAILBOX_HOSTBOX_SIZE - offset, src, bytes);
 
-	assert(!host_write_err);
+	__ASSERT_NO_MSG(!host_write_err);
 	sys_cache_data_flush_range((void *)(MAILBOX_HOSTBOX_BASE +
 					    offset), bytes);
 }
@@ -96,7 +96,7 @@ void mailbox_hostbox_read(void *dest, size_t dest_size,
 					   offset), bytes);
 	host_read_err = memcpy_s(dest, dest_size,
 				 (void *)(MAILBOX_HOSTBOX_BASE + offset), bytes);
-	assert(!host_read_err);
+	__ASSERT_NO_MSG(!host_read_err);
 }
 
 #if CONFIG_IPC_MAJOR_4
@@ -104,7 +104,7 @@ static inline
 void mailbox_stream_write(size_t offset, const void *src, size_t bytes)
 {
 	/* in IPC4, the stream mailbox must not be used */
-	assert(false);
+	__ASSERT_NO_MSG(false);
 }
 #else
 static inline
@@ -113,7 +113,7 @@ void mailbox_stream_write(size_t offset, const void *src, size_t bytes)
 	int stream_write_err __unused = memcpy_s((void *)(MAILBOX_STREAM_BASE + offset),
 						 MAILBOX_STREAM_SIZE - offset, src, bytes);
 
-	assert(!stream_write_err);
+	__ASSERT_NO_MSG(!stream_write_err);
 	sys_cache_data_flush_range((void *)(MAILBOX_STREAM_BASE +
 					    offset), bytes);
 }

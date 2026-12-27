@@ -15,6 +15,7 @@
 
 #include <rtos/alloc.h>
 #include <ipc/topology.h>
+#include <zephyr/sys/__assert.h>
 #if CONFIG_SOF_USERSPACE_APPLICATION
 #include <sof/userspace/syscall_caller.h>
 #include <zephyr/kernel.h>
@@ -155,7 +156,7 @@ uint8_t __sparse_cache *ring_buffer_get_pointer(struct ring_buffer *ring_buffer,
 static inline
 size_t ring_buffer_inc_offset(struct ring_buffer *ring_buffer, size_t offset, size_t inc)
 {
-	assert(inc <= ring_buffer->data_buffer_size);
+	__ASSERT_NO_MSG(inc <= ring_buffer->data_buffer_size);
 	offset += inc;
 	/* wrap around ? 2*size because of "double area" */
 	if (offset >= 2 * ring_buffer->data_buffer_size)
