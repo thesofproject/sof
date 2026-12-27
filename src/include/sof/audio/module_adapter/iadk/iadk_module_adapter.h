@@ -115,7 +115,7 @@ namespace dsp_fw
 		const uint32_t resource_id_;
 	};
 
-STATIC_ASSERT(sizeof(IadkModuleAdapter) <= IADK_MODULE_PASS_BUFFER_SIZE, IadkModuleAdapter_too_big);
+BUILD_ASSERT(sizeof(IadkModuleAdapter) <= IADK_MODULE_PASS_BUFFER_SIZE, "IadkModuleAdapter_too_big");
 
 } /* namespace dsp_fw */
 

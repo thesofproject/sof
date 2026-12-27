@@ -45,8 +45,8 @@ struct ipc4_modules_info {
 } __packed __aligned(4);
 
 /* Sanity check because a subtraction of those sizes is performed later on */
-STATIC_ASSERT(sizeof(struct ipc4_modules_info) < SOF_IPC_MSG_MAX_SIZE,
-	      invalid_modules_info_struct_size);
+BUILD_ASSERT(sizeof(struct ipc4_modules_info) < SOF_IPC_MSG_MAX_SIZE,
+	      "invalid_modules_info_struct_size");
 
 /*
  * TODO: default to value of ACE1.x platforms. This is defined

@@ -44,13 +44,11 @@
  * test will not be true here, and must go through
  * the Clang version test.
  */
+#ifndef __fallthrough
 #if ((defined(__GNUC__) && (__GNUC__ >= 7)) || \
 	(defined(__clang__) && (__clang_major__ >= 10))) && !defined(__CHECKER__)
-
-#define COMPILER_FALLTHROUGH __attribute__((fallthrough))
-
+#define __fallthrough __attribute__((fallthrough))
 #else
-
-#define COMPILER_FALLTHROUGH  /* fallthrough */
-
+#define __fallthrough /* fallthrough */
+#endif
 #endif

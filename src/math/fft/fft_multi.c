@@ -15,10 +15,10 @@
 #include <sof/math/fft.h>
 #include "fft_common.h"
 
-STATIC_ASSERT(ARRAY_SIZE(multi_twiddle_real_32) == FFT_MULTI_TWIDDLE_SIZE,
-	      fft_multi_twiddle_real_size_mismatch);
-STATIC_ASSERT(ARRAY_SIZE(multi_twiddle_imag_32) == FFT_MULTI_TWIDDLE_SIZE,
-	      fft_multi_twiddle_imag_size_mismatch);
+BUILD_ASSERT(ARRAY_SIZE(multi_twiddle_real_32) == FFT_MULTI_TWIDDLE_SIZE,
+	      "fft_multi_twiddle_real_size_mismatch");
+BUILD_ASSERT(ARRAY_SIZE(multi_twiddle_imag_32) == FFT_MULTI_TWIDDLE_SIZE,
+	      "fft_multi_twiddle_imag_size_mismatch");
 
 LOG_MODULE_REGISTER(math_fft_multi, CONFIG_SOF_LOG_LEVEL);
 SOF_DEFINE_REG_UUID(math_fft_multi);

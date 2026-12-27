@@ -76,7 +76,6 @@ PREDEFINED	 = "__attribute__(x)= " \
 		   "DECLARE_MODULE_ADAPTER(x,...)= " \
 		   "SOF_MODULE_INIT(x,...)= " \
 		   "EXPORT_SYMBOL(x)= " \
-		   "STATIC_ASSERT(x,...)= " \
 		   "BUILD_ASSERT(x,...)= " \
 		   "SYS_INIT(x,...)= "
 
