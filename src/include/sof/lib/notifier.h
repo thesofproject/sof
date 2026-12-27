@@ -8,7 +8,7 @@
 #ifndef __SOF_LIB_NOTIFIER_H__
 #define __SOF_LIB_NOTIFIER_H__
 
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/list.h>
 #include <zephyr/spinlock.h>
 #include <rtos/sof.h>

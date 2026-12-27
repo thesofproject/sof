@@ -11,7 +11,7 @@
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>
 #include <sof/audio/sink_source_utils.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/common.h>
 #include <ipc/stream.h>
 #include <stddef.h>

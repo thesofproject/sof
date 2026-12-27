@@ -24,7 +24,7 @@
 #define __SOF_IPC4_MIXIN_MIXOUT_H__
 
 #include <stdint.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>

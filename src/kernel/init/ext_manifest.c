@@ -5,7 +5,7 @@
 // Author: Karol Trzcinski <karolx.trzcinski@linux.intel.com>
 //
 
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/common.h>
 #include <sof/compiler_info.h>
 #include <sof/debug/debug.h>

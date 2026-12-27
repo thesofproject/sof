@@ -10,7 +10,7 @@
 #ifndef __SOF_DRIVERS_MU_H__
 #define __SOF_DRIVERS_MU_H__
 
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <rtos/clk.h>
 #include <sof/lib/memory.h>
 #include <stdint.h>

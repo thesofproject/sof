@@ -26,7 +26,7 @@
 #define __SOF_IPC4_GATEWAY_H__
 
 #include <stdint.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 
 /**
  * \brief Hardware and virtual audio gateway connector types.

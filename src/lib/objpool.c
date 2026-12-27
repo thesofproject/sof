@@ -3,7 +3,7 @@
 // Copyright(c) 2025 Intel Corporation.
 
 #include <rtos/alloc.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/objpool.h>
 #include <sof/common.h>
 #include <sof/list.h>
@@ -79,7 +79,7 @@ void *objpool_alloc(struct objpool_head *head, size_t size, uint32_t flags)
 	list_for_item(list, &head->list) {
 		pobjpool = container_of(list, struct objpool, list);
 
-		uint32_t free_mask = MASK(pobjpool->n - 1, 0) & ~pobjpool->mask;
+		uint32_t free_mask = GENMASK(pobjpool->n - 1, 0) & ~pobjpool->mask;
 
 		/* sanity check */
 		if (size != pobjpool->size)

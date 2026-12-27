@@ -9,7 +9,7 @@
 #ifndef __SOF_IPC_COMMON_H__
 #define __SOF_IPC_COMMON_H__
 
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <rtos/alloc.h>
 #include <sof/list.h>
 #include <rtos/task.h>

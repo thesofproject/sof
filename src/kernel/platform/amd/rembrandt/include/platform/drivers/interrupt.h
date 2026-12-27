@@ -10,7 +10,7 @@
 #ifndef __PLATFORM_DRIVERS_INTERRUPT_H__
 #define __PLATFORM_DRIVERS_INTERRUPT_H__
 
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
 

@@ -16,7 +16,7 @@
 
 #include <sof/audio/ipc-config.h>
 #include <sof/compiler_attributes.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/common.h>
 #include <zephyr/logging/log.h>
 #include <ipc/stream.h>

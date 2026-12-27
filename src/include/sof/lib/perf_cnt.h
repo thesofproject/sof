@@ -18,6 +18,7 @@
 #include <sof/lib/perf_cnt_data.h>
 
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/util.h>
 
 #if CONFIG_PERFORMANCE_COUNTERS
 
@@ -74,7 +75,7 @@
 		  (uint32_t)((pcd)->cpu_delta_peak))
 #define task_perf_cnt_avg(pcd, trace_m, arg, class) do {                             \
 		(pcd)->cpu_delta_sum += (pcd)->cpu_delta_last;          \
-		if (!(++(pcd)->period_cnt & MASK(PERF_CNT_CHECK_WINDOW_SIZE - 1, 0))) { \
+		if (!(++(pcd)->period_cnt & GENMASK(PERF_CNT_CHECK_WINDOW_SIZE - 1, 0))) { \
 			(pcd)->cpu_delta_sum >>= PERF_CNT_CHECK_WINDOW_SIZE;      \
 			if ((pcd)->period_cnt & BIT(PERF_CNT_CHECK_WINDOW_SIZE)) \
 				trace_m(pcd, arg, class);			\
@@ -94,9 +95,9 @@
  */
 #define perf_cnt_average(pcd, trace_m, arg) do {                             \
 		(pcd)->cpu_delta_sum += (pcd)->cpu_delta_last;               \
-		if (!(++(pcd)->period_cnt & MASK(PERF_CNT_CHECK_WINDOW_SIZE - 1, 0))) { \
+		if (!(++(pcd)->period_cnt & GENMASK(PERF_CNT_CHECK_WINDOW_SIZE - 1, 0))) { \
 			(pcd)->cpu_delta_sum >>= PERF_CNT_CHECK_WINDOW_SIZE; \
-			(pcd)->peak_mcps_period_cnt &= MASK(PERF_CNT_CHECK_WINDOW_SIZE - 1, 0); \
+			(pcd)->peak_mcps_period_cnt &= GENMASK(PERF_CNT_CHECK_WINDOW_SIZE - 1, 0); \
 			if ((pcd)->period_cnt & BIT(PERF_CNT_CHECK_WINDOW_SIZE)) { \
 				trace_m(pcd, arg);                                 \
 			} \

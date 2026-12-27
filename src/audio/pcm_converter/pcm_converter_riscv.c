@@ -21,7 +21,7 @@
 #include <sof/audio/audio_stream.h>
 #include <sof/math/a_law.h>
 #include <sof/math/mu_law.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/common.h>
 #include <sof/compiler_attributes.h>
 #include <ipc/stream.h>
@@ -631,7 +631,7 @@ static int32_t pcm_soft_f_to_i(int32_t src, int32_t pow)
 	int32_t exponent, mantissa, dst;
 
 	exponent = ((src >> 23) & 0xFF) + pow - 127;
-	mantissa = BIT(23) | (MASK(22, 0) & src);
+	mantissa = BIT(23) | (GENMASK(22, 0) & src);
 	dst = pcm_soft_shift(mantissa, exponent - 23);
 	if (exponent - 22 < 9 || (src & BIT(31)) == BIT(31))
 		dst += pcm_soft_shift(mantissa, exponent - 22) & 1;
@@ -650,7 +650,7 @@ static int32_t pcm_soft_i_to_f(int32_t src, int32_t pow)
 	sign = src & BIT(31);
 	abs_clz = clz(PCM_ABS32(src));
 	exponent = (127 + 31 - abs_clz - pow) & 0xFF;
-	mantissa = pcm_soft_shift(PCM_ABS32(src), 23 - 31 + abs_clz) & MASK(22, 0);
+	mantissa = pcm_soft_shift(PCM_ABS32(src), 23 - 31 + abs_clz) & GENMASK(22, 0);
 
 	return sign | (exponent << 23) | mantissa;
 }

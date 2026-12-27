@@ -14,7 +14,7 @@
 #ifndef __IPC_HEADER_INTEL_CAVS_H__
 #define __IPC_HEADER_INTEL_CAVS_H__
 
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 
 /* Primary register, mapped to
  * - DIPCTDR (HIPCIDR) in sideband IPC (cAVS 1.8+)
@@ -36,16 +36,16 @@
 #define CAVS_IPC_RSP			BIT(29)
 
 #define CAVS_IPC_TYPE_SHIFT		24
-#define CAVS_IPC_TYPE_MASK		MASK(28, 24)
+#define CAVS_IPC_TYPE_MASK		GENMASK(28, 24)
 #define CAVS_IPC_TYPE(x)		((x) << CAVS_IPC_TYPE_SHIFT)
 
 /* Bits in primary register for Module messages (CAVS_IPC_MSG_TGT set to 1) */
 
 /** \brief ID of the target module instance */
-#define CAVS_IPC_MOD_INSTANCE_ID_MASK	MASK(23, 16)
+#define CAVS_IPC_MOD_INSTANCE_ID_MASK	GENMASK(23, 16)
 
 /** \brief ID of the target module */
-#define CAVS_IPC_MOD_ID_MASK		MASK(15, 0)
+#define CAVS_IPC_MOD_ID_MASK		GENMASK(15, 0)
 
 /* Definition of bits in secondary register are message specific
  * and are defined for each message separately later.
@@ -76,7 +76,7 @@
  */
 
 /** \brief Valid bits for SetD0ix */
-#define CAVS_IPC_MOD_SETD0IX_BIT_MASK	MASK(7, 0)
+#define CAVS_IPC_MOD_SETD0IX_BIT_MASK	GENMASK(7, 0)
 
 /** \brief Disable DMA tracing (0 - keep tracing, 1 - to disable DMA trace) */
 #define CAVS_IPC_MOD_SETD0IX_NO_TRACE	BIT(4)

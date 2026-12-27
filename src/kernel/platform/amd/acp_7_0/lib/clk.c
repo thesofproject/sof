@@ -14,7 +14,7 @@
 #include <rtos/sof.h>
 #include <zephyr/sys/atomic.h>
 #include <sof/audio/component.h>
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <sof/kernel/drivers/acp_dai_dma.h>
 #include <rtos/interrupt.h>
 #include <sof/lib/cycle.h>

@@ -16,7 +16,7 @@
 #ifndef __ZEPHYR_RTOS_IDC_MSG_H__
 #define __ZEPHYR_RTOS_IDC_MSG_H__
 
-#include <rtos/bit.h>
+#include <zephyr/sys/util.h>
 #include <stdint.h>
 
 /** \brief IDC send blocking flag. */
@@ -87,9 +87,9 @@
 /** \brief IDC pipeline set state message. */
 #define IDC_MSG_PPL_STATE		IDC_TYPE(0xC)
 #define IDC_PPL_STATE_PPL_ID_SHIFT	0
-#define IDC_PPL_STATE_PPL_ID_MASK	MASK(23, 0)
+#define IDC_PPL_STATE_PPL_ID_MASK	GENMASK(23, 0)
 #define IDC_PPL_STATE_PHASE_SHIFT	24
-#define IDC_PPL_STATE_PHASE_MASK	MASK(27, 24)
+#define IDC_PPL_STATE_PHASE_MASK	GENMASK(27, 24)
 #define IDC_PPL_STATE_PHASE_SET(x)	(((x) << IDC_PPL_STATE_PHASE_SHIFT) &	\
 					 IDC_PPL_STATE_PHASE_MASK)
 #define IDC_PPL_STATE_PHASE_GET(x)	(((x) & IDC_PPL_STATE_PHASE_MASK) >>	\
