@@ -923,7 +923,7 @@ __cold static int basefw_astate_table(void)
 	assert_can_be_cold();
 
 	/* Trivial handler possible due to an empty Astate Table requested in get_large_config */
-	STATIC_ASSERT(IPC4_MAX_CLK_STATES == 0, IPC4_NON_ZERO_ASTATE_UNSUPPORTED);
+	BUILD_ASSERT(IPC4_MAX_CLK_STATES == 0, "IPC4_NON_ZERO_ASTATE_UNSUPPORTED");
 
 	return IPC4_SUCCESS;
 }

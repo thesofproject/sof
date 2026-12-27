@@ -137,21 +137,6 @@
 
 #define popcount(x) __builtin_popcount(x)
 
-/* Compile-time assertion.
- *
- * The first, typedef-based solution silently succeeds with variables,
- * for instance STATIC_ASSERT(n == 42, always_succeeds) when 'n' is a
- * variable in a function. The second, array-based solution is not
- * fooled by variables but it increases the .bss size at the -O0
- * optimization level (no difference with any real -O).  As we're often
- * short on space, use the typedef-based version by default.  If you're
- * afraid that some assertions are being fooled by variables then
- * temporarily and locally switch to the second one.
- */
-#define STATIC_ASSERT(COND, MESSAGE)	\
-	__attribute__((unused))		\
-	typedef char _CONCAT(assertion_failed_, MESSAGE)[(COND) ? 1 : -1]
-
 /* Allows checking preprocessor symbols in compile-time.
  * Returns true for config with value 1, false for undefined or any other value.
  *

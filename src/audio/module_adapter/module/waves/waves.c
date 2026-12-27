@@ -64,9 +64,9 @@ static int32_t sample_format_convert_to_bytes(MaxxBuffer_Format_t format)
 		res = 3; /* 3 bytes */
 		break;
 	case MAXX_BUFFER_FORMAT_Q9_23:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case MAXX_BUFFER_FORMAT_Q1_31:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case MAXX_BUFFER_FORMAT_Q5_27:
 		res = sizeof(uint32_t);
 		break;
@@ -131,14 +131,14 @@ static bool format_is_supported(enum sof_ipc_frame format)
 
 	switch (format) {
 	case SOF_IPC_FRAME_S16_LE:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case SOF_IPC_FRAME_S24_4LE:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case SOF_IPC_FRAME_S32_LE:
 		supported = true;
 		break;
 	case SOF_IPC_FRAME_FLOAT:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	default:
 		supported = false;
 		break;
@@ -156,7 +156,7 @@ static bool layout_is_supported(uint32_t layout)
 		supported = true;
 		break;
 	case SOF_IPC_BUFFER_NONINTERLEAVED:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	default:
 		supported = false;
 		break;
@@ -171,7 +171,7 @@ static bool rate_is_supported(uint32_t rate)
 
 	switch (rate) {
 	case 44100:
-		COMPILER_FALLTHROUGH;
+		__fallthrough;
 	case 48000:
 		supported = true;
 		break;

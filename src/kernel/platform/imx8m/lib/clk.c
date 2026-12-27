@@ -15,8 +15,8 @@ const struct freq_table platform_cpu_freq[] = {
 	{ 800000000, 800000 },
 };
 
-STATIC_ASSERT(NUM_CPU_FREQ == ARRAY_SIZE(platform_cpu_freq),
-	      invalid_number_of_cpu_frequencies);
+BUILD_ASSERT(NUM_CPU_FREQ == ARRAY_SIZE(platform_cpu_freq),
+	      "invalid_number_of_cpu_frequencies");
 
 static struct clock_info platform_clocks_info[NUM_CLOCKS];
 

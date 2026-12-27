@@ -50,8 +50,8 @@ struct freq_table platform_cpu_freq[] = {
 	{196608000, 196608 },
 };
 
-STATIC_ASSERT(ARRAY_SIZE(platform_cpu_freq) == NUM_CPU_FREQ,
-			invalid_number_of_cpu_frequencies);
+BUILD_ASSERT(ARRAY_SIZE(platform_cpu_freq) == NUM_CPU_FREQ,
+			"invalid_number_of_cpu_frequencies");
 
 /* Type definitions */
 typedef enum  {

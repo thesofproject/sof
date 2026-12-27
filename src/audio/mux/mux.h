@@ -40,8 +40,8 @@ struct cir_buf_sink;
 #endif
 #define BASE_CFG_QUEUED_ID 0
 /** guard against invalid amount of streams defined */
-STATIC_ASSERT(MUX_MAX_STREAMS < CONFIG_PLATFORM_MAX_STREAMS,
-	      unsupported_amount_of_streams_for_mux);
+BUILD_ASSERT(MUX_MAX_STREAMS < CONFIG_PLATFORM_MAX_STREAMS,
+	      "unsupported_amount_of_streams_for_mux");
 
 struct mux_copy_elem {
 	uint32_t stream_id;

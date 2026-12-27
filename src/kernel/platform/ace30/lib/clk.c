@@ -14,6 +14,6 @@ static const struct freq_table platform_cpu_freq[] = {
 	{ CLK_MAX_CPU_HZ, 400000 },
 };
 
-STATIC_ASSERT(ARRAY_SIZE(platform_cpu_freq) == NUM_CPU_FREQ, invalid_number_of_cpu_frequencies);
+BUILD_ASSERT(ARRAY_SIZE(platform_cpu_freq) == NUM_CPU_FREQ, "invalid_number_of_cpu_frequencies");
 
 const struct freq_table *cpu_freq = platform_cpu_freq;

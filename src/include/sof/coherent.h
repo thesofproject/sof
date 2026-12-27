@@ -92,7 +92,7 @@ struct coherent {
 #  ifdef __ZEPHYR__
 BUILD_ASSERT(sizeof(struct coherent)  <= DCACHE_LINE_SIZE, "DCACHE_LINE_SIZE too small");
 #  else
-STATIC_ASSERT(sizeof(struct coherent) <= DCACHE_LINE_SIZE,  DCACHE_LINE_SIZE_too_small);
+BUILD_ASSERT(sizeof(struct coherent) <= DCACHE_LINE_SIZE,  "DCACHE_LINE_SIZE_too_small");
 #  endif
 #endif
 
