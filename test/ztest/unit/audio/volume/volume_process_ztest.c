@@ -13,6 +13,12 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <zephyr/sys/dlist.h>
 
+#if defined(VOLUME_TEST_HIFI) && VOLUME_TEST_HIFI == 4
+LOG_MODULE_REGISTER(volume_hifi4, CONFIG_SOF_LOG_LEVEL);
+#elif defined(VOLUME_TEST_HIFI) && VOLUME_TEST_HIFI == 5
+LOG_MODULE_REGISTER(volume, CONFIG_SOF_LOG_LEVEL);
+#endif
+
 #include <volume/volume.h>
 
 #include <stdint.h>
@@ -105,13 +111,28 @@ static void set_volume(int32_t *vol, int32_t value, uint32_t channels)
 		vol[i] = value;
 }
 
+static vol_scale_func find_volume_func(uint32_t frame_fmt, bool passthrough)
+{
+	size_t i;
+
+	for (i = 0; i < volume_func_count; i++) {
+		if (volume_func_map[i].frame_fmt != frame_fmt)
+			continue;
+		return passthrough ? volume_func_map[i].passthrough_func : volume_func_map[i].func;
+	}
+
+	return NULL;
+}
+
 /**
  * @brief Set up a volume module with one source and one sink buffer.
  * @param[out] state Test state to fill.
  * @param[in] frame_fmt Source and sink frame format.
  * @param[in] volume Gain to set on all channels.
+ * @param[in] passthrough Select passthrough kernel when true.
  */
-static void setup(struct vol_test_state *state, uint32_t frame_fmt, int32_t volume)
+static void setup_ex(struct vol_test_state *state, uint32_t frame_fmt, int32_t volume,
+		     bool passthrough)
 {
 	struct processing_module *mod;
 	struct comp_dev *dev;
@@ -136,13 +157,21 @@ static void setup(struct vol_test_state *state, uint32_t frame_fmt, int32_t volu
 	cd = calloc(1, sizeof(*cd));
 	zassert_not_null(cd);
 	mod->priv.private = cd;
-	cd->is_passthrough = false;
+	cd->is_passthrough = passthrough;
+	cd->copy_gain = true;
 
 	/* number of channels used by the processing functions */
 	cd->channels = TEST_CHANNELS;
 
+	cd->vol = calloc(TEST_CHANNELS * 4, sizeof(int32_t));
+	zassert_not_null(cd->vol);
+#if CONFIG_IPC_MAJOR_4
+	cd->peak_vol = calloc(TEST_CHANNELS * 4, sizeof(int32_t));
+	zassert_not_null(cd->peak_vol);
+#endif
+
 	/* set processing function and volume */
-	cd->scale_vol = vol_get_processing_function(dev, state->sink, cd);
+	cd->scale_vol = find_volume_func(frame_fmt, passthrough);
 	zassert_not_null(cd->scale_vol, "No volume processing function for format %u",
 			 frame_fmt);
 	set_volume(cd->volume, volume, TEST_CHANNELS);
@@ -151,12 +180,21 @@ static void setup(struct vol_test_state *state, uint32_t frame_fmt, int32_t volu
 	state->cd = cd;
 }
 
+static void setup(struct vol_test_state *state, uint32_t frame_fmt, int32_t volume)
+{
+	setup_ex(state, frame_fmt, volume, false);
+}
+
 static void teardown(struct vol_test_state *state)
 {
 	free(state->sink->sink);
 	buffer_free(state->sink);
 	free(state->source->source);
 	buffer_free(state->source);
+#if CONFIG_IPC_MAJOR_4
+	free(state->cd->peak_vol);
+#endif
+	free(state->cd->vol);
 	free(state->cd);
 	free(state->mod->dev);
 	free(state->mod);
@@ -407,6 +445,64 @@ ZTEST(audio_volume_suite, test_audio_vol_s16_minus_80db)
 #endif /* CONFIG_FORMAT_S16LE */
 
 #if CONFIG_FORMAT_S24LE
+#define WRAP_GUARD_WORDS	16
+#define WRAP_GUARD_CANARY	0xA5A5A5A5U
+#define WRAP_TAIL_SAMPLES	4
+
+static void test_audio_vol_s24_wraparound(bool passthrough)
+{
+	struct vol_test_state state;
+	struct cir_buf_source source_buf;
+	struct cir_buf_sink sink_buf;
+	const size_t total_samples = TEST_FRAMES * TEST_CHANNELS;
+	const size_t ring_samples = total_samples + WRAP_TAIL_SAMPLES;
+	int32_t *ring_with_guard;
+	const int32_t *src;
+	size_t i;
+
+	setup_ex(&state, SOF_IPC_FRAME_S24_4LE, VOL_ZERO_DB, passthrough);
+	fill_source_s24(state.source);
+
+	/* Allocate circular sink storage followed immediately by guard words. */
+	ring_with_guard = calloc(ring_samples + WRAP_GUARD_WORDS, sizeof(int32_t));
+	zassert_not_null(ring_with_guard);
+	for (i = 0; i < WRAP_GUARD_WORDS; i++)
+		ring_with_guard[ring_samples + i] = (int32_t)WRAP_GUARD_CANARY;
+
+	source_buf.buf_start = audio_stream_get_addr(&state.source->stream);
+	source_buf.buf_end = audio_stream_get_end_addr(&state.source->stream);
+	source_buf.ptr = audio_stream_get_rptr(&state.source->stream);
+
+	/* Start WRAP_TAIL_SAMPLES (16 B) before buf_end so the write must wrap. */
+	sink_buf.buf_start = ring_with_guard;
+	sink_buf.buf_end = ring_with_guard + ring_samples;
+	sink_buf.ptr = ring_with_guard + (ring_samples - WRAP_TAIL_SAMPLES);
+
+	state.cd->scale_vol(state.mod, &source_buf, &sink_buf, TEST_FRAMES,
+			    state.cd->attenuation);
+
+	/* Verify no samples were written past sink_buf.buf_end. */
+	for (i = 0; i < WRAP_GUARD_WORDS; i++) {
+		zassert_equal((uint32_t)ring_with_guard[ring_samples + i], WRAP_GUARD_CANARY,
+			      "sink buffer overflow at guard word %zu (got %#x)",
+			      i, (uint32_t)ring_with_guard[ring_samples + i]);
+	}
+
+	/* Verify all samples (pre-wrap tail and post-wrap head) match unity gain. */
+	src = (const int32_t *)source_buf.ptr;
+	for (i = 0; i < total_samples; i++) {
+		size_t ring_idx = (ring_samples - WRAP_TAIL_SAMPLES + i) % ring_samples;
+		int32_t delta = ring_with_guard[ring_idx] - src[i];
+
+		zassert_true(delta >= -1 && delta <= 1,
+			     "sample %zu (ring[%zu]): got %d, expected %d",
+			     i, ring_idx, ring_with_guard[ring_idx], src[i]);
+	}
+
+	free(ring_with_guard);
+	teardown(&state);
+}
+
 ZTEST(audio_volume_suite, test_audio_vol_s24_max)
 {
 	test_audio_vol(SOF_IPC_FRAME_S24_4LE, VOL_MAX, verify_s24_to_s24_s32);
@@ -420,6 +516,16 @@ ZTEST(audio_volume_suite, test_audio_vol_s24_zero_db)
 ZTEST(audio_volume_suite, test_audio_vol_s24_minus_80db)
 {
 	test_audio_vol(SOF_IPC_FRAME_S24_4LE, VOL_MINUS_80DB, verify_s24_to_s24_s32);
+}
+
+ZTEST(audio_volume_suite, test_audio_vol_s24_sink_wraparound)
+{
+	test_audio_vol_s24_wraparound(false);
+}
+
+ZTEST(audio_volume_suite, test_audio_vol_s24_passthrough_sink_wraparound)
+{
+	test_audio_vol_s24_wraparound(true);
 }
 #endif /* CONFIG_FORMAT_S24LE */
 
