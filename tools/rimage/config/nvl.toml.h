@@ -189,5 +189,9 @@ index = __COUNTER__
 #include <audio/webrtc_aec/webrtc_aec.toml>
 #endif
 
+#if defined(CONFIG_COMP_RESONANCE_AUDIO) || defined(LLEXT_FORCE_ALL_MODULAR)
+#include <audio/resonance_audio/resonance_audio.toml>
+#endif
+
 [module]
 count = __COUNTER__

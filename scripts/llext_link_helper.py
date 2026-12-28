@@ -203,6 +203,50 @@ def prune_xtensa_relocs(path):
 	print(f'llext_link_helper.py: dropped {dropped} of {total} relocations not needing '
 	      'run-time processing')
 
+def promote_defined_weak_syms(path):
+	# Zephyr llext_load/llext_link only index and relocate STB_GLOBAL and
+	# STB_LOCAL symbols, leaving STB_WEAK relocations (e.g. C++ templates
+	# and vtables) unpatched at 0. Promote defined STB_WEAK FUNC/OBJECT
+	# symbols to STB_GLOBAL so LLEXT resolves them against ext->sym_tab.
+	SYM_SIZE = 16
+	STB_GLOBAL = 1
+	STB_WEAK = 2
+	STT_OBJECT = 1
+	STT_FUNC = 2
+	SHN_UNDEF = 0
+	SHN_LORESERVE = 0xff00
+
+	with open(path, 'rb') as f:
+		elf = ELFFile(f)
+		if elf['e_type'] != 'ET_REL':
+			return
+		symtab = None
+		for section in elf.iter_sections():
+			if section['sh_type'] == 'SHT_SYMTAB' and section['sh_entsize'] == SYM_SIZE:
+				symtab = section
+				break
+		if symtab is None:
+			return
+		sh_offset = symtab['sh_offset']
+		raw = bytearray(symtab.data())
+
+	promoted = 0
+	for off in range(0, len(raw), SYM_SIZE):
+		st_info = raw[off + 12]
+		st_shndx, = struct.unpack_from('<H', raw, off + 14)
+		bind = st_info >> 4
+		stype = st_info & 0xf
+		if (bind == STB_WEAK and stype in (STT_OBJECT, STT_FUNC) and
+		    SHN_UNDEF < st_shndx < SHN_LORESERVE):
+			raw[off + 12] = (STB_GLOBAL << 4) | stype
+			promoted += 1
+
+	if promoted:
+		with open(path, 'r+b') as f:
+			f.seek(sh_offset)
+			f.write(raw)
+		print(f'llext_link_helper.py: promoted {promoted} defined STB_WEAK symbols to STB_GLOBAL')
+
 def main():
 	global args
 
@@ -380,6 +424,7 @@ def main():
 
 	if '-r' in params:
 		prune_xtensa_relocs(f'{args.file}.tmp')
+		promote_defined_weak_syms(f'{args.file}.tmp')
 
 	copy_command = [args.copy]
 
