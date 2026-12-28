@@ -111,7 +111,7 @@ manifest:
     - name: sof-utils
       repo-path: sof-utils
       path: sof-utils
-      revision: 57eceb89a575a15ff98c8805064c7be1b3e213ed
+      revision: 89917481bbbc1bf50998854cf39ef4a82a8eb1a4
       groups:
         - tools
 

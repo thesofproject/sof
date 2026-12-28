@@ -130,14 +130,16 @@ jobs:
                 -DSOF_SRC_DIR="${GITHUB_WORKSPACE}/sof"
           ninja -C build-testbench
 
-      # run the component tests with it
-      - name: run testbench
-        run: |
-          TESTBENCH_BIN=build-testbench/sof-testbench4 ./sof/scripts/host-testbench.sh
-
-      # the sof-utils test suite: modules, multi-pipeline, DP, multi-core and
-      # remote control tests, and the check of its SOF API header copies
+      # the sof-utils test suite: modules, multi-pipeline, DP, multi-core,
+      # remote control, API copy check, tplg-parser, CLI, and Octave/Valgrind
+      # audio component tests (audio_tests/host_testbench.sh)
       - name: testbench test suite
         working-directory: build-testbench
+        env:
+          SOF_SRC_DIR: ${{ github.workspace }}/sof
+          TPLG_DIR: ${{ github.workspace }}/sof/tools/build_tools/topology/topology2
+          REQUIRE_TOPOLOGIES: "1"
+          REQUIRE_VALGRIND: "1"
+          VALGRIND: "true"
         run: |
-          SOF_SRC_DIR="${GITHUB_WORKSPACE}/sof" ctest --output-on-failure --timeout 1800
+          ctest --output-on-failure -V --timeout 1800
