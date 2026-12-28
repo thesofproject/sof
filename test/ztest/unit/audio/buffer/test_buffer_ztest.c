@@ -578,6 +578,8 @@ ZTEST(audio_buffer_suite, test_comp_buffer_reset_on_drain_and_slot_guard)
 	edge2 = test_buffer_new(128);
 	comp_buffer_attach_shared_pool(edge0, pool, 0);
 	comp_buffer_attach_shared_pool(edge2, pool, 0);
+	zassert_true(shared_buffer_pool_slot_is_shared(pool, 0));
+	zassert_false(shared_buffer_pool_slot_is_shared(pool, 1));
 
 	s0 = audio_buffer_get_sink(&edge0->audio_buffer);
 	r0 = audio_buffer_get_source(&edge0->audio_buffer);
