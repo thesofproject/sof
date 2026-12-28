@@ -236,7 +236,9 @@ jobs:
 
       - name: build
         run: |
-          ./sof/zephyr/docker-build.sh --cmake-args=-DEXTRA_CFLAGS=-Werror \
+          ln -s /opt/toolchains/zephyr-sdk-* ~/ || true
+          ./sof/scripts/xtensa-build-zephyr.py --no-interactive \
+            --cmake-args=-DEXTRA_CFLAGS=-Werror \
             --cmake-args=-DEXTRA_CXXFLAGS=-Werror \
             --cmake-args=-DEXTRA_AFLAGS='-Werror -Wa,--fatal-warnings' \
             --cmake-args=--warn-uninitialized \
@@ -347,8 +349,8 @@ jobs:
           path: wget-1.11.4-1-bin.zip
           key: ${{ runner.os }}-cache-wget-1-11-4-1
 
-      # Keep this SDK version identical to the one in
-      # sof/zephyr/docker-run.sh
+      # Keep this SDK version identical to
+      # sof/scripts/docker_build/zephyr_lite/Dockerfile
       - name: Cache Zephyr SDK 1.0.1
         id: cache-zephyr-sdk
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0

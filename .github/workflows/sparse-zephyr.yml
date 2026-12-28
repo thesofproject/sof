@@ -84,7 +84,9 @@ jobs:
       # see https://github.com/zephyrproject-rtos/zephyr/issues/63003
       - name: analyze zephyr
         run: |
-          ./sof/zephyr/docker-build.sh ${{ matrix.platform }} \
+          PATH="$(pwd)"/sparse:/opt/sparse/bin:"$PATH"
+          ln -s /opt/toolchains/zephyr-sdk-* ~/ || true
+          ./sof/scripts/xtensa-build-zephyr.py --no-interactive ${{ matrix.platform }} \
             --cmake-args=-DZEPHYR_SCA_VARIANT=sparse --cmake-args=-DCONFIG_LOG_USE_VLA=n \
             --cmake-args=-DCONFIG_MINIMAL_LIBC=y \
             --pristine 2>&1 | tee _.log
