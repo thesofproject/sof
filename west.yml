@@ -70,24 +70,22 @@ manifest:
       revision: c823d30ac87a09ab22903b716b22c87de5bfdf9b
 
     # Standalone ALSA topologies and build/packaging tooling.
-    # Imports pinned alsa-lib and alsa-utils revisions from sof-topologies/west.yml.
+    # For ALSA dependencies (alsa-lib, alsa-utils), use sof-topologies/west.yml
+    # or sof-topologies/scripts/build-alsa-tools.sh.
     #
     # Workspace update conventions (when initialized via `west init -l sof`):
     # - Standard sync (updates all pinned projects, not `sof` itself):
     #     git -C sof pull && west update
     # - Developing on a branch inside sof-topologies/ or sof-utils/:
     #     west update --keep-descendants   (avoids detaching local feature branches)
-    # - Firmware-only CI/builds that want to skip sof-utils:
-    #     west config manifest.group-filter -- -tools && west update
+    # - Firmware-only CI/builds that want to skip sof-utils and sof-topologies:
+    #     west config manifest.group-filter -- -tools,-topologies && west update
     - name: sof-topologies
       repo-path: sof-topologies
       path: sof-topologies
       revision: 2f71e226f9f33508b299bedebde64bc1eee11448
-      import:
-        file: west.yml
-        name-allowlist:
-          - alsa-lib
-          - alsa-utils
+      groups:
+        - topologies
 
     # Host utilities, visual tools, remote server, and sof-testbench4.
     # Do NOT import sof-utils/west.yml here: sof-utils/west.yml references `sof`,

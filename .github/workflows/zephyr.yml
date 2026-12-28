@@ -79,6 +79,7 @@ jobs:
         working-directory: sof
         run: |
           west init -l
+          west config manifest.group-filter -- -tools,-topologies
           west update --narrow --fetch-opt=--filter=tree:0
 
       - name: print all available sdks in /opt/toolchains/
@@ -161,6 +162,7 @@ jobs:
         working-directory: sof
         run: |
           west init -l
+          west config manifest.group-filter -- -tools,-topologies
           west update --narrow --fetch-opt=--filter=tree:0
 
       - name: select zephyr revision
@@ -388,6 +390,7 @@ jobs:
         # Keep in sync with build-linux above
         run: |
           west init -l sof
+          west config manifest.group-filter '--' '-tools,-topologies'
           west update --narrow --fetch-opt=--filter=tree:0
 
       - name: select zephyr revision

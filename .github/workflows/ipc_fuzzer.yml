@@ -79,6 +79,7 @@ jobs:
           cd workspace/sof
           pip3 install west
           west init -l
+          west config manifest.group-filter -- -tools,-topologies
           west update --narrow --fetch-opt=--filter=tree:0
 
       - name: generate IPC dictionary
