@@ -5,7 +5,7 @@
  * Author: Adrian Bonislawski <adrian.bonislawski@intel.com>
  */
 
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <stdint.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>

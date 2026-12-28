@@ -16,7 +16,7 @@
 
 #include <sof/common.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <errno.h>

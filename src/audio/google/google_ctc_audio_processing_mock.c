@@ -5,7 +5,7 @@
 // Author: Eddy Hsu <eddyhsu@google.com>
 #include "google_ctc_audio_processing.h"
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

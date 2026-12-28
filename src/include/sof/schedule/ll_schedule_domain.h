@@ -17,10 +17,10 @@
 #include <zephyr/sys/atomic.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/__assert.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/lib/cpu.h>
 #include <sof/schedule/ll_schedule.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
 #include <ipc/topology.h>

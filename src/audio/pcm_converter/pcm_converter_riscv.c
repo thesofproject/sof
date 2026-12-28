@@ -25,7 +25,7 @@
 #include <sof/common.h>
 #include <sof/compiler_attributes.h>
 #include <ipc/stream.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 #include <errno.h>
 #include <stddef.h>

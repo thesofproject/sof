@@ -11,7 +11,7 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/sys/dlist.h>
 #include <zephyr/spinlock.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <stdint.h>
 
 /* notifier target core masks */

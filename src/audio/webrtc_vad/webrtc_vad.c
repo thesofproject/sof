@@ -25,7 +25,7 @@
 #include <sof/audio/audio_stream.h>
 #include <sof/math/numbers.h>
 #include <module/module/init.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include <stdint.h>
 #include "webrtc_vad.h"

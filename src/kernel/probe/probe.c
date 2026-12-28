@@ -11,7 +11,7 @@
 #include <sof/probe/probe.h>
 #include <zephyr/logging/log.h>
 #include <user/trace.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <module/module/init.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/dma.h>
@@ -22,7 +22,7 @@
 #include <sof/lib/cycle.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/schedule.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <zephyr/toolchain/common.h>
 #include <ipc4/gateway.h>
 #include <string.h>

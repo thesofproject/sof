@@ -15,8 +15,8 @@
 #ifndef __SOF_IPC_SCHEDULE_H__
 #define __SOF_IPC_SCHEDULE_H__
 
-#include <rtos/task.h>
-#include <rtos/sof.h>
+#include <sof/schedule/task.h>
+#include <sof/sof.h>
 #include <stdbool.h>
 #include <stdint.h>
 

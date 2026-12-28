@@ -21,7 +21,7 @@
 #include <ipc4/header.h>
 #include <ipc4/module.h>
 #include <ipc4/notification.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include <stdint.h>
 

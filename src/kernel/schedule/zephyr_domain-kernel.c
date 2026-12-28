@@ -5,7 +5,7 @@
 // Author: Tomasz Lauda <tomasz.lauda@linux.intel.com>
 
 #include <sof/lib/cycle.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <zephyr/llext/symbol.h>
 #include <sof/kernel/userspace_helper.h>
 #include <sof/lib/cpu.h>
@@ -17,7 +17,7 @@
 #include <sof/schedule/zephyr_ll.h>
 #include <sof/schedule/schedule.h>
 #include <sof/userspace/syscall_caller.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <ipc/topology.h>
 #include <limits.h>
 #include <stdbool.h>

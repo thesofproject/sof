@@ -4,7 +4,7 @@
 //
 // Author: Daniel Baluta <daniel.baluta@nxp.com>
 
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 #include <stddef.h>
 #include <stdint.h>

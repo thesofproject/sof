@@ -6,7 +6,7 @@
 
 #include <sof/common.h>
 #include <sof/audio/arm_simd.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <zephyr/sys/__assert.h>
 
 #include "mixin_mixout.h"

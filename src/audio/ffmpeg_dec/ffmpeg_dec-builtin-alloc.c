@@ -28,11 +28,11 @@
 // sys_heap over it.
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <rtos/userspace_data.h>
+#include <sof/userspace/userspace_data.h>
 #include <zephyr/sys/sys_heap.h>
 #include <zephyr/sys/mem_stats.h>
 #include <zephyr/spinlock.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

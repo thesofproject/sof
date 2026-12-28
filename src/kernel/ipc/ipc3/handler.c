@@ -25,14 +25,14 @@
 #include <sof/ipc/msg.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/schedule.h>
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <sof/lib/mailbox.h>
 #include <sof/debug/telemetry/telemetry.h>
 #include <zephyr/pm/policy.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/kernel/platform.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <zephyr/toolchain/common.h>
 #include <zephyr/logging/log.h>
 #include <ipc/control.h>

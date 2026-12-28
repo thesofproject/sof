@@ -33,10 +33,10 @@
 #include <ipc4/module.h>
 #include <kernel/header.h>
 #include <module/ipc4/base-config.h>
-#include <rtos/sof.h>
-#include <rtos/alloc.h>
-#include <rtos/task.h>
-#include <rtos/userspace_data.h>
+#include <sof/sof.h>
+#include <sof/lib/alloc.h>
+#include <sof/schedule/task.h>
+#include <sof/userspace/userspace_data.h>
 #include <sof/schedule/schedule.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <zephyr/logging/log.h>

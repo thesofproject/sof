@@ -5,7 +5,7 @@
 // Author: Janusz Jankowski <janusz.jankowski@linux.intel.com>
 
 #include <sof/kernel/lib/clk.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <sof/common.h>
 #include <sof/lib/memory.h>
 #include <zephyr/device.h>

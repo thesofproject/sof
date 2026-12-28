@@ -31,8 +31,8 @@
 #include <zephyr/sys/mutex.h>
 #include <zephyr/sys/sys_heap.h>
 
-#include <rtos/alloc.h>
-#include <rtos/userspace_data.h>
+#include <sof/lib/alloc.h>
+#include <sof/userspace/userspace_data.h>
 
 #include <sof/common.h>
 #include <sof/lib/vregion.h>

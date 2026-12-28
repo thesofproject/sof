@@ -8,7 +8,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 #ifdef __ZEPHYR__
 #include <zephyr/sys/util.h>

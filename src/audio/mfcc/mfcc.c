@@ -28,7 +28,7 @@
 #include <user/mfcc.h>
 #include <user/trace.h>
 #include <module/module/init.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>

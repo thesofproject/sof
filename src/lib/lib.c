@@ -5,7 +5,7 @@
 // Author: Liam Girdwood <liam.r.girdwood@linux.intel.com>
 
 #include <sof/common.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 #include <stddef.h>
 #include <stdint.h>

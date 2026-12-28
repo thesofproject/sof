@@ -9,9 +9,9 @@
 #include <ipc4/header.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/audio_stream.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <module/module/init.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 
 LOG_MODULE_REGISTER(webrtc_agc, CONFIG_SOF_LOG_LEVEL);

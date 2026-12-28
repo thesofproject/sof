@@ -10,7 +10,7 @@
 #include <sof/ipc/msg.h>
 #include <sof/ipc/schedule.h>
 #include <sof/kernel/drivers/mu.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/memory.h>
@@ -19,7 +19,7 @@
 #include <sof/kernel/platform.h>
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/schedule.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <zephyr/spinlock.h>
 #include <ipc/header.h>
 #include <ipc/topology.h>

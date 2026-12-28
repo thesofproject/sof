@@ -21,7 +21,7 @@
 #include <sof/common.h>
 #include <sof/compiler_attributes.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/ut.h>
 #include <sof/lib/dai.h>
 #include <ipc/control.h>

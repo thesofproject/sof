@@ -19,7 +19,7 @@
 #include <sof/audio/format.h>
 #include <sof/common.h>
 #include <math.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 LOG_MODULE_REGISTER(test_exponential, LOG_LEVEL_INF);
 

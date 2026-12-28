@@ -15,7 +15,7 @@
 #define __SOF_MATH_MATRIX_H__
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <ipc/topology.h>
 #include <stdint.h>
 #include <string.h>

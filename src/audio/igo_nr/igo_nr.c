@@ -15,7 +15,7 @@
 #include <module/module/init.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/data_blob.h>

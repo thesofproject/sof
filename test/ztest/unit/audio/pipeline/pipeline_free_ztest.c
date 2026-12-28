@@ -11,9 +11,9 @@
 
 #include <zephyr/ztest.h>
 
-#include <rtos/alloc.h>
-#include <rtos/sof.h>
-#include <rtos/task.h>
+#include <sof/lib/alloc.h>
+#include <sof/sof.h>
+#include <sof/schedule/task.h>
 #include <sof/audio/pipeline.h>
 
 #include <stdbool.h>

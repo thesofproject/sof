@@ -15,7 +15,7 @@
 #define __ZEPHYR_RTOS_IDC_H__
 
 #include <stdint.h>
-#include <rtos/cache.h>
+#include <sof/lib/cache.h>
 #include <sof/ipc/idc_msg.h>
 
 #include <sof/debug/telemetry/performance_monitor.h>

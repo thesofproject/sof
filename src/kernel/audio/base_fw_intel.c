@@ -6,7 +6,7 @@
 
 #include <zephyr/logging/log_ctrl.h>
 
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/lib/cycle.h>
 #include <sof/tlv.h>
 #include <sof/lib/dai.h>

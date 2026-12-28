@@ -11,7 +11,7 @@
 #include <sof/kernel/lib/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <zephyr/sys/atomic.h>
 #include <sof/audio/component.h>
 #include <zephyr/sys/util.h>
@@ -21,7 +21,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/timer/system_timer.h>
 #include <zephyr/logging/log_output.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/kernel/lib/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>

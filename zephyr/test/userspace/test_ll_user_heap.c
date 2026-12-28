@@ -36,7 +36,7 @@
 #include <sof/lib/fast-get.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/userspace/syscall_caller.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 
 #include <zephyr/cache.h>
 #include <zephyr/kernel.h>

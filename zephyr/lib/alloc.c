@@ -5,7 +5,7 @@
  */
 
 #include <sof/init.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/kernel/idc.h>
 #include <sof/schedule/schedule.h>
 #include <sof/lib/memory.h>
@@ -460,7 +460,7 @@ static void vpage_heap_free(void *ptr)
 #endif /* CONFIG_SOF_VREGIONS */
 
 #if CONFIG_SOF_FULL_ZEPHYR_APPLICATION
-/* unit-test builds get a static inline NULL stub from rtos/alloc.h */
+/* unit-test builds get a static inline NULL stub from sof/lib/alloc.h */
 struct k_heap *sof_sys_heap_get(void)
 {
 	return &sof_heap;
@@ -977,7 +977,7 @@ void z_impl_sof_heap_free(struct k_heap *heap, void *addr)
 
 /*
  * Putting these as inlines in alloc.h breaks Zephyr native
- * ztests like sof/test/ztest/unit/fast-get that include rtos/alloc.h
+ * ztests like sof/test/ztest/unit/fast-get that include sof/lib/alloc.h
  * but do not link lib/alloc.c . To to keep the tests happy,
  * implement the functions here.
  */

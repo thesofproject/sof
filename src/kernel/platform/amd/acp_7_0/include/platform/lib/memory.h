@@ -11,7 +11,7 @@
 #ifndef __PLATFORM_LIB_MEMORY_H__
 #define __PLATFORM_LIB_MEMORY_H__
 
-#include <rtos/cache.h>
+#include <sof/lib/cache.h>
 
 #define PU_REGISTER_BASE        (0x9FD00000 - 0x01240000)
 #define PU_SCRATCH_REG_BASE	    (0x9FF00000 - 0x01250000)

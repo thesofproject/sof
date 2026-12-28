@@ -7,7 +7,7 @@
 #include <sof/common.h>
 #include <sof/kernel/lib/clk.h>
 #include <sof/lib/memory.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 
 #include <zephyr/sys/util.h>
 

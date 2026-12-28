@@ -14,7 +14,7 @@
 #include <sof/audio/format.h>
 #include <sof/math/log.h>
 #include <math.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 /* Test data tables from MATLAB-generated reference */
 #include "log2_tables.h"

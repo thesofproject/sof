@@ -5,7 +5,7 @@
 // Author: Liam Girdwood <lgirdwood@gmail.com>
 
 #include <sof/common.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <zephyr/sys/__assert.h>
 
 #include "mixin_mixout.h"

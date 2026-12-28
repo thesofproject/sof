@@ -4,9 +4,9 @@
 //
 // Author: Daniel Baluta <daniel.baluta@nxp.com>
 
-#include <rtos/cache.h>
+#include <sof/lib/cache.h>
 #include <module/module/init.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/format.h>
 #include <sof/audio/pipeline.h>

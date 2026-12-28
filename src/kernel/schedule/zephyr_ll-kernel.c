@@ -15,7 +15,7 @@
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/schedule/zephyr_ll.h>
 #include <sof/schedule/schedule.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <sof/lib/perf_cnt.h>
 #include <zephyr/kernel.h>
 #include <ipc/header.h>

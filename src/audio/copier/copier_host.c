@@ -4,7 +4,7 @@
 //
 // Author: Baofeng Tian <baofeng.tian@intel.com>
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/lib/cold.h>
 #include <sof/tlv.h>
 #include <zephyr/logging/log.h>

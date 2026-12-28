@@ -17,13 +17,13 @@
 #include <sof/lib/cold.h>
 #include <sof/lib/vregion.h>
 #include <zephyr/llext/symbol.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/lib/uuid.h>
 #include <sof/compiler_attributes.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/lib/mailbox.h>
 #include <zephyr/spinlock.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>

@@ -2,7 +2,7 @@
 //
 // Copyright(c) 2025 Intel Corporation.
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <zephyr/sys/util.h>
 #include <sof/objpool.h>
 #include <sof/common.h>

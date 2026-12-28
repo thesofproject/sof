@@ -4,7 +4,7 @@
 
 #include <zephyr/logging/log.h>
 #include <zephyr/kernel.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <ipc/topology.h>
 #include <stdio.h>
 #include <soc.h>

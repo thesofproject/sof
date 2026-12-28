@@ -10,7 +10,7 @@
 
 #include <stdint.h>
 #include <string.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/compiler_attributes.h>
 
 /**

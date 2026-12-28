@@ -21,7 +21,7 @@
 #include <module/audio/sink_api.h>
 #include <sof/math/numbers.h>
 #include <module/module/init.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include <stdint.h>
 #include "webrtc_ns2.h"

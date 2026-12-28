@@ -7,7 +7,7 @@
 
 #include "webrtc_agc.h"
 #include <sof/audio/format.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <stdint.h>
 
 /* Overload limiter constants (matching digital_agc.c) using SOF Q-format macros */

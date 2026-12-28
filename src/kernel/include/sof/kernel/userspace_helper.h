@@ -14,7 +14,7 @@
 
 #include <zephyr/kernel.h>
 
-#include <rtos/userspace_data.h>
+#include <sof/userspace/userspace_data.h>
 
 #ifdef CONFIG_USERSPACE
 #include <zephyr/cache.h>

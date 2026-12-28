@@ -12,8 +12,8 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <sof/common.h>
-#include <rtos/sof.h>
-#include <rtos/string.h>
+#include <sof/sof.h>
+#include <sof/lib/string.h>
 #include <ipc4/notification.h>
 #include <sof/ipc/msg.h>
 #include <native_system_service.h>

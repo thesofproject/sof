@@ -10,7 +10,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/audio/shared_buffer.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 
 #include <string.h>
 

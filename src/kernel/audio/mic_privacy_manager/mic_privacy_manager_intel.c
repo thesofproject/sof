@@ -11,7 +11,7 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/mic_privacy_manager.h>
 #include <sof/lib/memory.h>
-#include <rtos/userspace_data.h>
+#include <sof/userspace/userspace_data.h>
 
 const struct device *mic_priv_dev;
 

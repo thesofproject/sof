@@ -13,7 +13,7 @@
 #include <sof/audio/buffer.h>
 #include <sof/common.h>
 #include <ipc/stream.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 #include <float.h>
 #include <math.h>

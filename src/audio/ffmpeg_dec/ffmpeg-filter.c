@@ -19,7 +19,7 @@
 #include <sof/audio/sink_api.h>
 #include <sof/math/numbers.h>
 #include <ipc/compress_params.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include <stdio.h>
 #include "ffmpeg_dec.h"

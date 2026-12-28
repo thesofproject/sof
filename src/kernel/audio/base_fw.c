@@ -24,11 +24,11 @@
 #include <sof/math/numbers.h>
 #include <sof/kernel/platform.h>
 #include <sof/lib_manager.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/kernel/lib/clk.h>
 #include <module/module/init.h>
 #include <zephyr/spinlock.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/lib/cycle.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/schedule/dp_schedule.h>

@@ -19,7 +19,7 @@
 #include <zephyr/sys/util.h>
 #include <sof/lib/dma.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
 #include <sof/ipc/topology.h>

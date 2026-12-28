@@ -6,7 +6,7 @@
  */
 
 #include "webrtc_hpf.h"
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 static const int16_t kFilterCoefficients8kHz[5] = {
 	3798, -7596, 3798, 7807, -3733

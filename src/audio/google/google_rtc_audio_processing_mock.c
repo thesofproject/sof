@@ -13,7 +13,7 @@
 #include <sof/audio/format.h>
 #include <sof/math/numbers.h>
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <ipc/topology.h>
 
 #define GOOGLE_RTC_AUDIO_PROCESSING_FREQENCY_TO_PERIOD_FRAMES 100

@@ -12,10 +12,10 @@
 #include <sof/audio/buffer.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/audio/pipeline.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/task.h>
-#include <rtos/sof.h>
+#include <sof/schedule/task.h>
+#include <sof/sof.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
 #include <sof/ipc/common.h>

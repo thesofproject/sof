@@ -6,7 +6,7 @@
 
 #include <stdint.h>
 #include <stdlib.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/lib/notifier.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/common.h>

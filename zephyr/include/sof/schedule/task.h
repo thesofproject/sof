@@ -6,13 +6,13 @@
  */
 
 /**
- * @file rtos/task.h
+ * @file sof/schedule/task.h
  * @brief Core task descriptor, task operations, and task execution state machine.
  * @ingroup scheduling_api rtos_api
  */
 
-#ifndef __ZEPHYR_RTOS_TASK_H__
-#define __ZEPHYR_RTOS_TASK_H__
+#ifndef __ZEPHYR_SOF_SCHEDULE_TASK_H__
+#define __ZEPHYR_SOF_SCHEDULE_TASK_H__
 
 #include <zephyr/sys/__assert.h>
 #include <zephyr/sys/dlist.h>
@@ -168,4 +168,4 @@ int start_complete(void);
 
 /** @}*/
 
-#endif /* __ZEPHYR_RTOS_TASK_H__ */
+#endif /* __ZEPHYR_SOF_SCHEDULE_TASK_H__ */

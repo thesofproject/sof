@@ -21,7 +21,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 #include <sof/audio/mfcc/mfcc_vad.h>
 

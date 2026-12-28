@@ -14,7 +14,7 @@
 #include <sof/math/numbers.h>
 #include <zephyr/logging/log.h>
 #include <module/module/init.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <ipc4/base-config.h>
 #include <errno.h>
 #include <stdbool.h>

@@ -9,7 +9,7 @@
 #include <sof/math/exp_fcn.h>
 #include <sof/math/numbers.h>
 #include <sof/common.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <stdint.h>
 
 #include "drc.h"

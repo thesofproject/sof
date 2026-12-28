@@ -10,11 +10,11 @@
 #define __SOF_IPC_COMMON_H__
 
 #include <zephyr/sys/util.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <zephyr/spinlock.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <user/trace.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>

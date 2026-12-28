@@ -17,7 +17,7 @@
 #include <sof/compiler_attributes.h>
 #include <sof/ipc/topology.h>
 
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <zephyr/spinlock.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/cpu-clk-manager.h>

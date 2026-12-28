@@ -11,7 +11,7 @@
 #include <zephyr/logging/log.h>
 #include <sof/lib/uuid.h>
 #include <sof/common.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/math/fft.h>
 #include "fft_common.h"
 

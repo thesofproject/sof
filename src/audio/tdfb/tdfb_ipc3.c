@@ -9,7 +9,7 @@
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/component.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <ipc/topology.h>
 #include <user/trace.h>
 #include <ipc/header.h>

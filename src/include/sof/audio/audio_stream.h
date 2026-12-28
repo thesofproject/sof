@@ -20,8 +20,8 @@
 #include <sof/compiler_attributes.h>
 #include <zephyr/sys/__assert.h>
 #include <sof/math/numbers.h>
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <ipc/stream.h>
 #include <ipc4/base-config.h>
 #include <module/audio/audio_stream.h>

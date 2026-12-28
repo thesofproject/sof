@@ -17,7 +17,7 @@
 #ifndef __SOF_SCHEDULE_ZEPHYR_DP_SCHEDULE_H__
 #define __SOF_SCHEDULE_ZEPHYR_DP_SCHEDULE_H__
 
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <sof/audio/component.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <zephyr/sys/dlist.h>

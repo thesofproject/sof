@@ -3,7 +3,7 @@
  * Copyright 2026 Intel Corporation. All rights reserved.
  */
 
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/audio/audio_stream.h>
 #include <sof/audio/dsrc.h>
 #include <zephyr/sys/__assert.h>

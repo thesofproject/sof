@@ -17,8 +17,8 @@
 #include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <sof/lib/cycle.h>
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <module/module/init.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/uuid.h>
@@ -27,7 +27,7 @@
 #include <sof/lib/host_addr.h>
 #include <zephyr/sys/dlist.h>
 #include <zephyr/spinlock.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>
 #include <ipc/dai.h>

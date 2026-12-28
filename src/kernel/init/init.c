@@ -18,8 +18,8 @@
 #include <sof/lib/memory.h>
 #include <sof/lib/notifier.h>
 #include <sof/kernel/platform.h>
-#include <rtos/task.h>
-#include <rtos/sof.h>
+#include <sof/schedule/task.h>
+#include <sof/sof.h>
 #include <zephyr/logging/log.h>
 #include <sof/kernel/idc.h>
 #include <zephyr/toolchain/common.h>

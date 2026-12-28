@@ -8,7 +8,7 @@
 #include <sof/audio/sink_source_utils.h>
 #include <sof/audio/source_api.h>
 #include <ipc/compress_params.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include <limits.h>
 #if !defined(CONFIG_COMP_FFMPEG_DEC_STUB)

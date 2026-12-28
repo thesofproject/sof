@@ -9,7 +9,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/kernel/llext_manager.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <sof/kernel/userspace_helper.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule.h>

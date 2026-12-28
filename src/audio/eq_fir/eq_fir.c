@@ -19,7 +19,7 @@
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/math/fir_config.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>
 #include <ipc/control.h>

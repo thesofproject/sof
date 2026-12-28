@@ -13,7 +13,7 @@
 #define __SOF_AUDIO_BT_CODEC_ALGOS_H__
 
 #include <sof/audio/format.h>
-#include <rtos/cache.h>
+#include <sof/lib/cache.h>
 #include <zephyr/toolchain.h>
 #include <stdint.h>
 #include <stdbool.h>

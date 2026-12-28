@@ -13,7 +13,7 @@
 #include <sof/audio/shared_buffer.h>
 #include <sof/audio/linear_ring_buffer.h>
 #include <sof/audio/component.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 #include <stdint.h>
 #include <string.h>

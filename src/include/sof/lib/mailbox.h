@@ -13,8 +13,8 @@
 #include <kernel/mailbox.h>
 #include <platform/lib/mailbox.h>
 #include <zephyr/sys/__assert.h>
-#include <rtos/cache.h>
-#include <rtos/string.h>
+#include <sof/lib/cache.h>
+#include <sof/lib/string.h>
 #include <stddef.h>
 #include <stdint.h>
 

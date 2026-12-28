@@ -17,8 +17,8 @@
 #include <sof/ipc/msg.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/schedule.h>
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/memory.h>
@@ -29,7 +29,7 @@
 #if CONFIG_SOF_USERSPACE_LL
 #include <sof/schedule/zephyr_ll.h>
 #endif
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <zephyr/spinlock.h>
 #include <ipc/dai.h>
 #include <ipc/header.h>

@@ -21,7 +21,7 @@
 #include <sof/lib_manager.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule_domain.h>
-#include <rtos/cache.h>
+#include <sof/lib/cache.h>
 #include <sof/lib/cycle.h>
 
 #include "../../../audio/copier/host_copier.h"

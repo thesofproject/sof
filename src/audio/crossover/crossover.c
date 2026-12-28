@@ -22,7 +22,7 @@
 #include <sof/lib/uuid.h>
 #include <sof/math/iir_df1.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>

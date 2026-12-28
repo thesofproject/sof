@@ -6,16 +6,16 @@
  */
 
 /**
- * @file rtos/sof.h
+ * @file sof/sof.h
  * @brief Sound Open Firmware global runtime context.
  * @ingroup rtos_api
  */
 
-#ifndef __ZEPHYR_RTOS_SOF_H__
-#define __ZEPHYR_RTOS_SOF_H__
+#ifndef __ZEPHYR_SOF_SOF_H__
+#define __ZEPHYR_SOF_SOF_H__
 
 #include <sof/common.h>
-#include <rtos/cache.h> /* PLATFORM_DCACHE_ALIGN */
+#include <sof/lib/cache.h> /* PLATFORM_DCACHE_ALIGN */
 #include <zephyr/spinlock.h>
 
 struct clock_info;
@@ -95,4 +95,4 @@ struct sof {
  */
 struct sof *sof_get(void);
 
-#endif /* __ZEPHYR_RTOS_SOF_H__ */
+#endif /* __ZEPHYR_SOF_SOF_H__ */

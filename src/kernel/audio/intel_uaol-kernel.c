@@ -5,8 +5,8 @@
 
 #include <zephyr/drivers/uaol.h>
 #include <zephyr/logging/log.h>
-#include <rtos/alloc.h>
-#include <rtos/string.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/string.h>
 #include <sof/tlv.h>
 #include <sof/lib/dai-zephyr.h>
 #include <sof/audio/intel_uaol.h>

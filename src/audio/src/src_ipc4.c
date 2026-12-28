@@ -19,12 +19,12 @@
 #include <sof/audio/sink_source_utils.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/ipc/msg.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/math/numbers.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>
 #include <ipc/control.h>

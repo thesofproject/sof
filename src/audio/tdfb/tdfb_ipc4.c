@@ -18,7 +18,7 @@
 #include <ipc4/module.h>
 #include <ipc4/header.h>
 #include <ipc4/base-config.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <ipc/stream.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/data_blob.h>

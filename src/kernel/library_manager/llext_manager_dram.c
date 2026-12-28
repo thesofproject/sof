@@ -2,7 +2,7 @@
 //
 // Copyright(c) 2025 Intel Corporation.
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 
 #include <sof/lib_manager.h>
 #include <sof/kernel/lib/vpage.h>

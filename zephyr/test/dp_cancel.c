@@ -29,7 +29,7 @@
 #include <zephyr/sys/dlist.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/zephyr_dp_schedule.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
