@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Copyright(c) 2026 Intel Corporation.
+#
+# Module copier copy unit tests
+
+common:
+  tags:
+    - SOF
+    - unit_test
+    - audio
+    - copier
+  integration_platforms:
+    - native_sim
+  arch_exclude: xtensa
+
+tests:
+  sof.unit.audio.copier:
+    platform_allow:
+      - native_sim
+    build_only: false
