@@ -16,7 +16,6 @@
 #include <sof/lib/memory.h>
 #include <sof/kernel/platform.h>
 #include <sof/lib/notifier.h>
-#include <sof/lib/pm_runtime.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/component_ext.h>
 #include <sof/lib/cycle.h>

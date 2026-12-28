@@ -16,7 +16,6 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
 #include <zephyr/arch/cpu.h>
-#include <sof/lib/pm_runtime.h>
 #include <sof/lib/notifier.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/schedule.h>

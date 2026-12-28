@@ -49,7 +49,6 @@ zephyr/include/rtos/interrupt-legacy.h
 zephyr/include/rtos/userspace_helper.h
 zephyr/include/sof/lib/dma-legacy.h
 zephyr/include/sof/lib/memory.h
-zephyr/include/sof/lib/pm_runtime.h
 
 # Zephyr headers that only kernel code may include: kernel internals and
 # driver APIs that are not system calls.

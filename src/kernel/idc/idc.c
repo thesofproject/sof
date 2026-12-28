@@ -17,7 +17,6 @@
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/notifier.h>
-#include <sof/lib/pm_runtime.h>
 #include <sof/lib/uuid.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/edf_schedule.h>
@@ -299,12 +298,6 @@ static int idc_ppl_state(uint32_t ppl_id, uint32_t phase)
 
 static void idc_prepare_d0ix(void)
 {
-	/* set prepare_d0ix flag, which indicates that in the next
-	 * platform_wait_for_interrupt invocation(), core should get ready for
-	 * d0ix power down - it is required by D0->D0ix flow, when primary
-	 * core disables all secondary cores.
-	 */
-	platform_pm_runtime_prepare_d0ix_en(cpu_get_id());
 }
 
 /**

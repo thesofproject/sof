@@ -21,7 +21,8 @@
 #include <sof/kernel/ipc/driver.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/memory.h>
-#include <sof/lib/pm_runtime.h>
+#include <sof/debug/telemetry/telemetry.h>
+#include <zephyr/pm/policy.h>
 #include <sof/kernel/llext_manager.h>
 #include <sof/math/numbers.h>
 #include <sof/tlv.h>
@@ -279,10 +280,13 @@ __cold static int ipc4_module_process_d0ix(struct ipc4_message_request *ipc4)
 		return IPC4_INVALID_RESOURCE_ID;
 	}
 
-	if (d0ix.extension.r.prevent_power_gating)
-		pm_runtime_disable(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID);
-	else
-		pm_runtime_enable(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID);
+	if (d0ix.extension.r.prevent_power_gating) {
+		pm_policy_state_lock_get(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
+		telemetry_notify_d0ix_disabled();
+	} else {
+		pm_policy_state_lock_put(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
+		telemetry_notify_d0ix_enabled();
+	}
 
 	return 0;
 }

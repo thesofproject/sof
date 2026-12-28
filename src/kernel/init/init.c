@@ -18,7 +18,6 @@
 #include <sof/lib/cpu-clk-manager.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/notifier.h>
-#include <sof/lib/pm_runtime.h>
 #include <sof/kernel/platform.h>
 #include <rtos/task.h>
 #include <rtos/sof.h>
@@ -212,8 +211,6 @@ __cold static int primary_core_init(int argc, char *argv[], struct sof *sof)
 	print_version_banner();
 
 	init_system_notify(sof);
-
-	pm_runtime_init(sof);
 
 #ifdef CONFIG_SOF_TELEMETRY_IO_PERFORMANCE_MEASUREMENTS
 	/* init I/O performance before any I/O interfaces */

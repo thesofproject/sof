@@ -28,7 +28,8 @@
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <sof/lib/mailbox.h>
-#include <sof/lib/pm_runtime.h>
+#include <sof/debug/telemetry/telemetry.h>
+#include <zephyr/pm/policy.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/kernel/platform.h>
 #include <rtos/string.h>
@@ -738,15 +739,16 @@ static int ipc_pm_gate(uint32_t header)
 	LOG_INF("ipc: pm gate flags 0x%x", pm_gate.flags);
 
 	if (pm_gate.flags & SOF_PM_PPG) {
-		pm_runtime_disable(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID);
+		pm_policy_state_lock_get(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
+		telemetry_notify_d0ix_disabled();
 	} else {
-		/* before we enable pm runtime and perform D0->D0ix flow
-		 * (primary core powers off secondary cores in
-		 * platform_pg_int_handler) we have to prepare all secondary
-		 * cores data for powering off (disable interrupt, perform
-		 * cache writeback).
+		/* before we enable D0->D0ix flow (primary core powers off
+		 * secondary cores in platform_pg_int_handler) we have to
+		 * prepare all secondary cores data for powering off (disable
+		 * interrupt, perform cache writeback).
 		 */
-		pm_runtime_enable(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID);
+		pm_policy_state_lock_put(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
+		telemetry_notify_d0ix_enabled();
 	}
 
 	return 0;
