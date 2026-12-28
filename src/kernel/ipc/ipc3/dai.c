@@ -17,7 +17,6 @@
 #include <sof/lib/mailbox.h>
 #include <sof/lib/notifier.h>
 #include <sof/kernel/drivers/afe-dai.h>
-#include <sof/kernel/drivers/edma.h>
 #include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -67,20 +66,12 @@ int dai_config_dma_channel(struct dai_data *dd, struct comp_dev *dev, const void
 	case SOF_DAI_IMX_ESAI:
 		handshake = dai_get_handshake(dd->dai, dai->direction,
 					      dd->stream_id);
-/* TODO: remove this when transition to native drivers is complete on all NXP platforms */
-#ifndef CONFIG_ZEPHYR_NATIVE_DRIVERS
-		channel = EDMA_HS_GET_CHAN(handshake);
-#else
 		channel = handshake & GENMASK(7, 0);
-#endif /* CONFIG_ZEPHYR_NATIVE_DRIVERS */
 		break;
 	case SOF_DAI_IMX_MICFIL:
 		channel = dai_get_handshake(dd->dai, dai->direction,
 					    dd->stream_id);
-/* TODO: remove ifdef when transitioning to native drivers is complete on all NXP platforms */
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 		channel = channel & GENMASK(7, 0);
-#endif
 		break;
 	case SOF_DAI_AMD_BT:
 		channel = dai_get_handshake(dd->dai, dai->direction,
@@ -273,11 +264,7 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 		}
 		pin_data->pin_num = dd->dai->index;
 		pin_data->pin_dir = dai->direction;
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 		pin_data->dma_channel = dd->chan_index >= 0 ? dd->chan_index : DAI_INDEX_INVALID;
-#else
-		pin_data->dma_channel = dd->chan ? dd->chan->index : DAI_INDEX_INVALID;
-#endif
 #if defined(CONFIG_SOC_ACP_7_X)
 		for (int i = 0; i < SDW_INSTANCES; i++) {
 			pin_data->index[i] = DAI_INDEX_INVALID;
@@ -397,20 +384,10 @@ void dai_dma_release(struct dai_data *dd, struct comp_dev *dev)
 #endif
 
 	/* put the allocated DMA channel first */
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 	if (dd->chan_index >= 0) {
 		dma_release_channel(dd->dma->z_dev, dd->chan_index);
 		dd->chan_index = -EINVAL;
 	}
-#else
-	if (dd->chan) {
-		/* remove callback */
-		notifier_unregister(dev, dd->chan, NOTIFIER_ID_DMA_COPY);
-		dma_channel_put_legacy(dd->chan);
-		dd->chan->dev_data = NULL;
-		dd->chan = NULL;
-	}
-#endif /* CONFIG_ZEPHYR_NATIVE_DRIVERS */
 }
 
 int dai_config(struct dai_data *dd, struct comp_dev *dev, struct ipc_config_dai *common_config,
@@ -441,36 +418,19 @@ int dai_config(struct dai_data *dd, struct comp_dev *dev, struct ipc_config_dai 
 		if (SOF_DAI_QUIRK_IS_SET(config->flags, SOF_DAI_CONFIG_FLAGS_2_STEP_STOP))
 			dd->delayed_dma_stop = true;
 
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 		if (dd->chan_index >= 0) {
 			LOG_INF_COMP(dev, "Configured. dma channel index %d, ignore...",
 				  dd->chan_index);
 			return 0;
 		}
-#else
-		if (dd->chan) {
-			LOG_INF_COMP(dev, "Configured. dma channel index %d, ignore...",
-				  dd->chan->index);
-			return 0;
-		}
-#endif
 		break;
 	case SOF_DAI_CONFIG_FLAGS_HW_FREE:
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 		if (dd->chan_index < 0)
 			return 0;
-#else
-		if (!dd->chan)
-			return 0;
-#endif
 
 		/* stop DMA and reset config for two-step stop DMA */
 		if (dd->delayed_dma_stop) {
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 			ret = dma_stop(dd->dma->z_dev, dd->chan_index);
-#else
-			ret = dma_stop_delayed_legacy(dd->chan);
-#endif
 			if (ret < 0)
 				return ret;
 
@@ -479,15 +439,9 @@ int dai_config(struct dai_data *dd, struct comp_dev *dev, struct ipc_config_dai 
 
 		return 0;
 	case SOF_DAI_CONFIG_FLAGS_PAUSE:
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 		if (dd->chan_index < 0)
 			return 0;
 		return dma_stop(dd->dma->z_dev, dd->chan_index);
-#else
-		if (!dd->chan)
-			return 0;
-		return dma_stop_delayed_legacy(dd->chan);
-#endif
 	default:
 		break;
 	}

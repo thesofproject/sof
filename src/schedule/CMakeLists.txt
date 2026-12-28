@@ -1,35 +1,16 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
-set(base_files
-	schedule.c
-)
-
-if(CONFIG_SCHEDULE_DMA_MULTI_CHANNEL AND NOT(CONFIG_DMA_DOMAIN))
-	list(APPEND base_files dma_multi_chan_domain.c)
-endif()
-
-if(CONFIG_SCHEDULE_DMA_SINGLE_CHANNEL AND NOT(CONFIG_DMA_DOMAIN))
-	list(APPEND base_files dma_single_chan_domain.c)
-endif()
-
 is_zephyr(zephyr)
 if(zephyr) ###  Zephyr ###
 
 zephyr_library_sources(
-	${base_files}
+	schedule.c
 	zephyr_domain.c
+	zephyr_ll.c
 )
 
 zephyr_library_sources_ifdef(CONFIG_SOF_USERSPACE_LL
 	zephyr_ll_user_heap.c
-)
-
-zephyr_library_sources(
-	zephyr_ll.c
-)
-
-zephyr_library_sources_ifdef(CONFIG_DMA_DOMAIN
-	zephyr_dma_domain.c
 )
 
 if (CONFIG_SOF_USERSPACE_APPLICATION)

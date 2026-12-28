@@ -144,13 +144,8 @@ endif()
 if(CONFIG_UAOL_INTEL_ADSP)
 	add_local_sources(sof intel_uaol.c dsrc.c)
 endif()
-if(CONFIG_ZEPHYR_NATIVE_DRIVERS)
-	list(APPEND base_files host-zephyr.c)
-	sof_list_append_ifdef(CONFIG_COMP_DAI base_files dai-zephyr.c)
-else()
-	list(APPEND base_files host-legacy.c)
-	sof_list_append_ifdef(CONFIG_COMP_DAI base_files dai-legacy.c)
-endif()
+list(APPEND base_files host-zephyr.c)
+sof_list_append_ifdef(CONFIG_COMP_DAI base_files dai-zephyr.c)
 
 ### Common files
 

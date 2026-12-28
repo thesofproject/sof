@@ -87,9 +87,6 @@ config L3_HEAP
 config ZEPHYR_DP_SCHEDULER
 	default y
 
-config ZEPHYR_NATIVE_DRIVERS
-	default y
-
 # Zephyr / device drivers
 # ----------------------------------------
 

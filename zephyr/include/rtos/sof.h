@@ -25,9 +25,6 @@ struct dma_info;
 struct ipc;
 struct ll_schedule_domain;
 struct mm;
-#ifndef CONFIG_ZEPHYR_NATIVE_DRIVERS
-struct mn;
-#endif
 struct notify_data;
 struct pipeline_posn;
 struct probe_pdata;
@@ -55,9 +52,6 @@ struct sof {
 	/* timer domain for driving timer LL scheduler */
 	struct ll_schedule_domain *platform_timer_domain;
 
-	/* DMA domain for driving DMA LL scheduler */
-	struct ll_schedule_domain *platform_dma_domain;
-
 	/* memory map */
 	struct mm *memory_map;
 
@@ -72,11 +66,6 @@ struct sof {
 
 	/* list of registered component drivers */
 	struct comp_driver_list *comp_drivers;
-
-#ifndef CONFIG_ZEPHYR_NATIVE_DRIVERS
-	/* M/N dividers */
-	struct mn *mn;
-#endif
 
 	/* probes */
 	struct probe_pdata *probe;

@@ -172,15 +172,6 @@ static inline struct ll_schedule_domain *timer_domain_get(void)
 	return sof_get()->platform_timer_domain;
 }
 
-/**
- * @brief Get the primary platform DMA scheduling domain.
- * @return Pointer to global DMA scheduling domain.
- */
-static inline struct ll_schedule_domain *dma_domain_get(void)
-{
-	return sof_get()->platform_dma_domain;
-}
-
 #ifdef CONFIG_SOF_USERSPACE_LL
 /**
  * @brief Allocate a task structure in the user-space LL heap.
@@ -551,21 +542,6 @@ static inline bool domain_is_pending(struct ll_schedule_domain *domain,
  */
 struct ll_schedule_domain *timer_domain_init(struct timer *timer, int clk);
 #else
-#if CONFIG_DMA_DOMAIN
-#define dma_multi_chan_domain_init(dma_array, num_dma, clk, aggregated_irq)\
-	zephyr_dma_domain_init(dma_array, num_dma, clk)
-/**
- * @brief Initialize DMA interrupt-driven Low-Latency scheduling domain on Zephyr.
- * @param[in] dma_array Array of DMA controllers tied to the domain.
- * @param[in] num_dma Number of DMA controllers in the array.
- * @param[in] clk Clock source identifier.
- * @return Pointer to initialized scheduling domain, or NULL on error.
- */
-struct ll_schedule_domain *zephyr_dma_domain_init(struct dma *dma_array,
-						  uint32_t num_dma,
-						  int clk);
-#endif /* CONFIG_DMA_DOMAIN */
-
 /**
  * @brief Retrieve the global Low-Latency timer scheduling domain descriptor on Zephyr.
  * @return Pointer to active domain descriptor.
@@ -657,29 +633,6 @@ int z_impl_zephyr_ll_task_sem_free(struct task *task);
 #define zephyr_ll_task_sem_free z_impl_zephyr_ll_task_sem_free
 #endif /* CONFIG_SOF_FULL_ZEPHYR_APPLICATION */
 #endif /* __ZEPHYR__ */
-
-/**
- * @brief Initialize multi-channel DMA scheduling domain.
- * @param[in] dma_array Array of DMA controllers.
- * @param[in] num_dma Number of DMA controllers.
- * @param[in] clk Clock source identifier.
- * @param[in] aggregated_irq True if IRQs from channels are aggregated into a single line.
- * @return Pointer to initialized scheduling domain.
- */
-struct ll_schedule_domain *dma_multi_chan_domain_init(struct dma *dma_array,
-						      uint32_t num_dma, int clk,
-						      bool aggregated_irq);
-
-/**
- * @brief Initialize single-channel DMA scheduling domain.
- * @param[in] dma_array Array of DMA controllers.
- * @param[in] num_dma Number of DMA controllers.
- * @param[in] clk Clock source identifier.
- * @return Pointer to initialized scheduling domain.
- */
-struct ll_schedule_domain *dma_single_chan_domain_init(struct dma *dma_array,
-						       uint32_t num_dma,
-						       int clk);
 
 /** @}*/
 

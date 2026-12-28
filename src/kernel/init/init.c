@@ -111,7 +111,6 @@ __cold int secondary_core_init(struct sof *sof)
 	unsigned int core = cpu_get_id();
 #endif
 	int err;
-	struct ll_schedule_domain *dma_domain;
 
 	assert_can_be_cold();
 
@@ -127,10 +126,6 @@ __cold int secondary_core_init(struct sof *sof)
 	init_system_notify(sof);
 
 	scheduler_init_ll(timer_domain_get());
-
-	dma_domain = dma_domain_get();
-	if (dma_domain)
-		scheduler_init_ll(dma_domain);
 
 #if CONFIG_SOF_USERSPACE_LL
 	err = ipc_user_init_secondary(core);
