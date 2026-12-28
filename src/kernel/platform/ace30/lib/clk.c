@@ -6,7 +6,7 @@
 //         Janusz Jankowski <janusz.jankowski@linux.intel.com>
 
 #include <sof/common.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 
 static const struct freq_table platform_cpu_freq[] = {
 	{ 38400000, 38400 },

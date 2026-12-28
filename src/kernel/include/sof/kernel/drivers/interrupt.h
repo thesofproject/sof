@@ -11,7 +11,7 @@
  */
 #if defined(CONFIG_AMD) && !defined(CONFIG_ZEPHYR_NATIVE_DRIVERS)
 /* AMD platforms without native drivers use the legacy SOF interrupt API */
-#include <rtos/interrupt-legacy.h>
+#include <sof/kernel/drivers/interrupt-legacy.h>
 #else
 
 #include <zephyr/device.h>

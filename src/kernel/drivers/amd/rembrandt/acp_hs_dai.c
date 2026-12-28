@@ -8,7 +8,7 @@
 
 #include <sof/audio/component.h>
 #include <sof/kernel/drivers/acp_dai_dma.h>
-#include <rtos/interrupt.h>
+#include <sof/kernel/drivers/interrupt.h>
 #include <rtos/alloc.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/dma.h>

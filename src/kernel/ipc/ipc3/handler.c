@@ -19,8 +19,8 @@
 #include <sof/common.h>
 #include <sof/debug/gdb/gdb.h>
 #include <zephyr/sys/__assert.h>
-#include <sof/kernel/rtos/idc.h>
-#include <rtos/interrupt.h>
+#include <sof/kernel/idc.h>
+#include <zephyr/irq.h>
 #include <sof/ipc/common.h>
 #include <sof/ipc/msg.h>
 #include <sof/kernel/ipc/driver.h>

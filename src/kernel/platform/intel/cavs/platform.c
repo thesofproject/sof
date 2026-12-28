@@ -10,12 +10,12 @@
 #include <cavs/version.h>
 #include <sof/common.h>
 #include <sof/debug/debug.h>
-#include <sof/kernel/rtos/idc.h>
+#include <sof/kernel/idc.h>
 #include <sof/ipc/common.h>
 #include <sof/lib/cycle.h>
 #include <sof/fw-ready-metadata.h>
 #include <zephyr/cache.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/dma.h>

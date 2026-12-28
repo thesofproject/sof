@@ -8,7 +8,7 @@
 //         Janusz Jankowski <janusz.jankowski@linux.intel.com>
 
 #include <sof/debug/debug.h>
-#include <sof/kernel/rtos/idc.h>
+#include <sof/kernel/idc.h>
 #include <sof/ipc/common.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/msg.h>
@@ -23,7 +23,7 @@
 #include <ipc/header.h>
 #include <ipc/info.h>
 #include <kernel/abi.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
 #if CONFIG_INTEL_ADSP_MIC_PRIVACY

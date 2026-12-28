@@ -25,7 +25,7 @@
 #include <sof/kernel/platform.h>
 #include <sof/lib_manager.h>
 #include <rtos/alloc.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <module/module/init.h>
 #include <zephyr/spinlock.h>
 #include <rtos/string.h>

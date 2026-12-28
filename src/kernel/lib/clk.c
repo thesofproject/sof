@@ -8,7 +8,7 @@
 //         Janusz Jankowski <janusz.jankowski@linux.intel.com>
 
 #include <sof/lib/cycle.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>
 #include <sof/kernel/platform.h>

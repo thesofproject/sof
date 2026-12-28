@@ -8,12 +8,12 @@
  */
 
 #include <sof/debug/debug.h>
-#include <rtos/interrupt.h>
+#include <sof/kernel/drivers/interrupt.h>
 #include <sof/kernel/drivers/acp_dai_dma.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/lib/cycle.h>
 #include <sof/fw-ready-metadata.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/dma.h>

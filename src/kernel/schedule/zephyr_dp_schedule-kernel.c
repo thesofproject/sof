@@ -10,12 +10,11 @@
 #include <sof/debug/telemetry/telemetry.h>
 #include <sof/kernel/llext_manager.h>
 #include <rtos/task.h>
-#include <rtos/userspace_helper.h>
+#include <sof/kernel/userspace_helper.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <zephyr/logging/log.h>
-#include <rtos/interrupt.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/clock.h>
 #include <zephyr/sys/sem.h>

@@ -19,7 +19,7 @@
 #include <sof/audio/component.h>
 #include <ipc/topology.h>
 /* in user-space LL builds idc_send_msg() forwards to the remote user IPC thread */
-#include <rtos/idc_msg.h>
+#include <sof/ipc/idc_msg.h>
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/schedule.h>
 #include <zephyr/sys/__assert.h>

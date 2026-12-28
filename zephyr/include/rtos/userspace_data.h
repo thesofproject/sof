@@ -9,7 +9,7 @@
  *
  * Only the memory partition placement attributes, so that user-space code
  * can use them without the kernel memory domain helpers in
- * rtos/userspace_helper.h.
+ * sof/kernel/userspace_helper.h.
  */
 #ifndef __ZEPHYR_RTOS_USERSPACE_DATA_H__
 #define __ZEPHYR_RTOS_USERSPACE_DATA_H__

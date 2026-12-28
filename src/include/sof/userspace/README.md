@@ -362,7 +362,7 @@ some pointers stored in user-writable memory, for example `task->sch` and the do
 
 User threads can only touch memory that is mapped into their memory domain. SOF exposes shared
 globals to user threads through Zephyr application memory partitions. The markers live in
-[`rtos/userspace_helper.h`](../../../../zephyr/include/rtos/userspace_helper.h):
+[`sof/kernel/userspace_helper.h`](../../../../zephyr/include/sof/kernel/userspace_helper.h):
 
 | Marker | Partition | Availability | Use for |
 |--------|-----------|--------------|---------|
@@ -458,7 +458,7 @@ validators.
 
 ## Related files
 
-- [`zephyr/include/rtos/userspace_helper.h`](../../../../zephyr/include/rtos/userspace_helper.h)
+- [`zephyr/include/sof/kernel/userspace_helper.h`](../../../../zephyr/include/sof/kernel/userspace_helper.h)
   — partition markers and user-space helper API.
 - [`schedule/README.md`](../../../schedule/README.md),
   [`ipc/README.md`](../../../ipc/README.md),

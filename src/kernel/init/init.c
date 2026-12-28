@@ -11,7 +11,6 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/init.h>
-#include <rtos/interrupt.h>
 #include <sof/init.h>
 #include <sof/ipc/common.h>
 #include <sof/lib/cpu.h>
@@ -22,7 +21,7 @@
 #include <rtos/task.h>
 #include <rtos/sof.h>
 #include <zephyr/logging/log.h>
-#include <sof/kernel/rtos/idc.h>
+#include <sof/kernel/idc.h>
 #include <zephyr/toolchain/common.h>
 #include <zephyr/llext/symbol.h>
 #include <sof/schedule/schedule.h>

@@ -14,7 +14,6 @@
 #include <sof/audio/pipeline.h>
 #include <module/module/base.h>
 #include <sof/common.h>
-#include <rtos/interrupt.h>
 #include <sof/ipc/topology.h>
 #include <sof/ipc/common.h>
 #include <ipc/dai.h>

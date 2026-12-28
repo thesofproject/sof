@@ -7,7 +7,7 @@
 
 #include <sof/audio/component.h>
 #include <zephyr/sys/util.h>
-#include <rtos/interrupt.h>
+#include <sof/kernel/drivers/interrupt.h>
 #include <zephyr/irq.h>
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>

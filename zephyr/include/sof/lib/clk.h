@@ -4,7 +4,7 @@
  */
 
 /**
- * @file rtos/clk.h
+ * @file sof/lib/clk.h
  * @brief RTOS DSP clock frequency management interfaces.
  * @ingroup rtos_api
  */

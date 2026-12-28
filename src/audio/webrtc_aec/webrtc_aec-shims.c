@@ -19,7 +19,7 @@
 #include <zephyr/kernel.h>
 #include "webrtc_aec.h"
 #if !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
-#include <rtos/userspace_helper.h>
+#include <rtos/userspace_data.h>
 #define WEBRTC_AEC_BSS APP_SYSUSER_BSS
 #else
 #define WEBRTC_AEC_BSS

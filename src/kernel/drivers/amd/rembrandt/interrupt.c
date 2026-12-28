@@ -7,7 +7,7 @@
 #include <sof/common.h>
 #include <platform/chip_offset_byte.h>
 #include <platform/chip_registers.h>
-#include <rtos/interrupt.h>
+#include <sof/kernel/drivers/interrupt.h>
 #include <sof/lib/cpu.h>
 #include <zephyr/arch/cpu.h>
 #include <sof/lib/memory.h>

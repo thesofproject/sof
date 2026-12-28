@@ -11,7 +11,7 @@
 #include <sof/common.h>
 #include <sof/debug/gdb/gdb.h>
 #include <sof/debug/telemetry/telemetry.h>
-#include <rtos/idc_msg.h>
+#include <sof/ipc/idc_msg.h>
 #include <zephyr/llext/symbol.h>
 #include <sof/ipc/topology.h>
 #include <sof/ipc/common.h>

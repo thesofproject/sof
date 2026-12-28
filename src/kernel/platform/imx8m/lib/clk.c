@@ -5,7 +5,7 @@
 // Author: Daniel Baluta <daniel.baluta@nxp.com>
 
 #include <sof/common.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <sof/lib/memory.h>
 #include <rtos/sof.h>
 

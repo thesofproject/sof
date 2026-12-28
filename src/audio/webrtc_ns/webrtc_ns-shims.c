@@ -14,7 +14,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <rtos/alloc.h>
 #if !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
-#include <rtos/userspace_helper.h>
+#include <rtos/userspace_data.h>
 static APP_SYSUSER_BSS struct processing_module *active_ns_mod;
 #else
 static struct processing_module *active_ns_mod;

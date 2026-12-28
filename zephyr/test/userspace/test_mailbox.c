@@ -10,7 +10,7 @@
 
 #include <sof/boot_test.h>
 #include <sof/lib/mailbox.h>
-#include <rtos/userspace_helper.h>
+#include <sof/kernel/userspace_helper.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>

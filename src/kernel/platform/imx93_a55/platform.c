@@ -4,7 +4,7 @@
  */
 
 #include <rtos/sof.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/dai.h>
 #include <sof/kernel/platform.h>
