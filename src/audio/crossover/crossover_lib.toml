@@ -1,0 +1,6 @@
+	[[module.entry]]
+	name = "XOVRLIB"
+	uuid = "73F61818-4F4D-4684-A1A5-7A0B0F31840B"
+	load_type = "3"
+
+	index = __COUNTER__

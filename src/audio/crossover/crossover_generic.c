@@ -19,80 +19,6 @@
 #include "crossover.h"
 
 /*
- * \brief Splits x into two based on the coefficients set in the lp
- *        and hp filters. The output of the lp is in y1, the output of
- *        the hp is in y2.
- *
- * As a side effect, this function mutates the delay values of both
- * filters.
- */
-static inline void crossover_generic_lr4_split(struct iir_state_df1 *lp,
-					       struct iir_state_df1 *hp,
-					       int32_t x, int32_t *y1,
-					       int32_t *y2)
-{
-	*y1 = crossover_generic_process_lr4(x, lp);
-	*y2 = crossover_generic_process_lr4(x, hp);
-}
-
-/*
- * \brief Splits input signal into two and merges it back to it's
- *        original form.
- *
- * With 3-way crossovers, one output goes through only one LR4 filter,
- * whereas the other two go through two LR4 filters. This causes the signals
- * to be out of phase. We need to pass the signal through another set of LR4
- * filters to align back the phase.
- */
-static inline void crossover_generic_lr4_merge(struct iir_state_df1 *lp,
-					       struct iir_state_df1 *hp,
-					       int32_t x, int32_t *y)
-{
-	int32_t z1, z2;
-
-	z1 = crossover_generic_process_lr4(x, lp);
-	z2 = crossover_generic_process_lr4(x, hp);
-	*y = sat_int32(((int64_t)z1) + z2);
-}
-
-static void crossover_generic_split_2way(int32_t in,
-					 int32_t out[],
-					 struct crossover_state *state)
-{
-	crossover_generic_lr4_split(&state->lowpass[0], &state->highpass[0],
-				    in, &out[0], &out[1]);
-}
-
-static void crossover_generic_split_3way(int32_t in,
-					 int32_t out[],
-					 struct crossover_state *state)
-{
-	int32_t z1, z2;
-
-	crossover_generic_lr4_split(&state->lowpass[0], &state->highpass[0],
-				    in, &z1, &z2);
-	/* Realign the phase of z1 */
-	crossover_generic_lr4_merge(&state->lowpass[1], &state->highpass[1],
-				    z1, &out[0]);
-	crossover_generic_lr4_split(&state->lowpass[2], &state->highpass[2],
-				    z2, &out[1], &out[2]);
-}
-
-static void crossover_generic_split_4way(int32_t in,
-					 int32_t out[],
-					 struct crossover_state *state)
-{
-	int32_t z1, z2;
-
-	crossover_generic_lr4_split(&state->lowpass[1], &state->highpass[1],
-				    in, &z1, &z2);
-	crossover_generic_lr4_split(&state->lowpass[0], &state->highpass[0],
-				    z1, &out[0], &out[1]);
-	crossover_generic_lr4_split(&state->lowpass[2], &state->highpass[2],
-				    z2, &out[2], &out[3]);
-}
-
-/*
  * \brief Passthrough copy of the source samples to every assigned sink.
  *
  * Used when the component runs without a configuration blob. The source
@@ -379,66 +305,6 @@ static int crossover_s32_default(struct comp_data *cd,
 #endif /* CONFIG_FORMAT_S32LE */
 
 #if CONFIG_FORMAT_FLOAT
-static inline void crossover_generic_lr4_split_float(struct iir_state_df1_float *lp,
-						     struct iir_state_df1_float *hp,
-						     float x, float *y1, float *y2)
-{
-	*y1 = crossover_generic_process_lr4_float(x, lp);
-	*y2 = crossover_generic_process_lr4_float(x, hp);
-}
-
-static inline void crossover_generic_lr4_merge_float(struct iir_state_df1_float *lp,
-						     struct iir_state_df1_float *hp,
-						     float x, float *y)
-{
-	float z1 = crossover_generic_process_lr4_float(x, lp);
-	float z2 = crossover_generic_process_lr4_float(x, hp);
-
-	*y = z1 + z2;
-}
-
-static void crossover_generic_split_2way_float(float in,
-					       float out[],
-					       struct crossover_state_float *state)
-{
-	crossover_generic_lr4_split_float(&state->lowpass[0], &state->highpass[0],
-					  in, &out[0], &out[1]);
-}
-
-static void crossover_generic_split_3way_float(float in,
-					       float out[],
-					       struct crossover_state_float *state)
-{
-	float z1, z2;
-
-	crossover_generic_lr4_split_float(&state->lowpass[0], &state->highpass[0],
-					  in, &z1, &z2);
-	crossover_generic_lr4_merge_float(&state->lowpass[1], &state->highpass[1],
-					  z1, &out[0]);
-	crossover_generic_lr4_split_float(&state->lowpass[2], &state->highpass[2],
-					  z2, &out[1], &out[2]);
-}
-
-static void crossover_generic_split_4way_float(float in,
-					       float out[],
-					       struct crossover_state_float *state)
-{
-	float z1, z2;
-
-	crossover_generic_lr4_split_float(&state->lowpass[1], &state->highpass[1],
-					  in, &z1, &z2);
-	crossover_generic_lr4_split_float(&state->lowpass[0], &state->highpass[0],
-					  z1, &out[0], &out[1]);
-	crossover_generic_lr4_split_float(&state->lowpass[2], &state->highpass[2],
-					  z2, &out[2], &out[3]);
-}
-
-const crossover_split_float crossover_split_float_fnmap[] = {
-	crossover_generic_split_2way_float,
-	crossover_generic_split_3way_float,
-	crossover_generic_split_4way_float,
-};
-
 static int crossover_float_default(struct comp_data *cd,
 				   struct sof_source *source,
 				   struct sof_sink **sinks,
@@ -558,11 +424,3 @@ const struct crossover_proc_fnmap crossover_proc_fnmap_pass[] = {
 };
 
 const size_t crossover_proc_fncount = ARRAY_SIZE(crossover_proc_fnmap);
-
-const crossover_split crossover_split_fnmap[] = {
-	crossover_generic_split_2way,
-	crossover_generic_split_3way,
-	crossover_generic_split_4way,
-};
-
-const size_t crossover_split_fncount = ARRAY_SIZE(crossover_split_fnmap);

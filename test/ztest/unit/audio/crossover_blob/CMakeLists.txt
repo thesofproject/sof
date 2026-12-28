@@ -39,6 +39,7 @@ target_sources(app PRIVATE
 	# Allocator and SOF context stubs, shared with the DRC suite
 	${SOF_ROOT}/test/ztest/unit/audio/drc/drc_test_alloc.c
 	${SOF_ROOT}/src/audio/crossover/crossover.c
+	${SOF_ROOT}/src/audio/crossover/crossover_common.c
 	${SOF_ROOT}/src/audio/crossover/crossover_generic.c
 	${SOF_ROOT}/src/audio/crossover/crossover_ipc3.c
 	${SOF_ROOT}/src/math/iir_df1.c
