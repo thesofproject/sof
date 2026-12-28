@@ -14,7 +14,6 @@
 #include <sof/kernel/drivers/interrupt-legacy.h>
 #else
 
-#include <zephyr/device.h>
 #include <zephyr/kernel.h>
 #include <stdint.h>
 
@@ -71,9 +70,6 @@ static inline uint32_t interrupt_disable(uint32_t irq, void *arg)
 void interrupt_mask(uint32_t irq, unsigned int cpu);
 void interrupt_unmask(uint32_t irq, unsigned int cpu);
 void interrupt_clear_mask(uint32_t irq, uint32_t mask);
-
-/* handled by Zephyr */
-static inline void platform_interrupt_init(void) {}
 
 #endif /* CONFIG_AMD && !CONFIG_ZEPHYR_NATIVE_DRIVERS */
 

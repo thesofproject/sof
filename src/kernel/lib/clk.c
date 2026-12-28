@@ -14,16 +14,13 @@
 #include <sof/kernel/platform.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/logging/log.h>
-#include <user/trace.h>
 #include <stdint.h>
 
 LOG_MODULE_REGISTER(clock, CONFIG_SOF_LOG_LEVEL);
 
 SOF_DEFINE_REG_UUID(clock);
 
-/* unused with Zephyr, generates no output */
-
-struct k_spinlock clk_lock;
+static struct k_spinlock clk_lock;
 
 static inline uint32_t clock_get_nearest_freq_idx(const struct freq_table *tab,
 						  uint32_t size, uint32_t hz)
@@ -55,7 +52,7 @@ void clock_set_freq(int clock, uint32_t hz)
 	k_spinlock_key_t key;
 
 	/* atomic context for changing clocks */
-	key = clock_lock();
+	key = k_spin_lock(&clk_lock);
 
 	/* get nearest frequency that is >= requested Hz */
 	idx = clock_get_nearest_freq_idx(clk_info->freqs, clk_info->freqs_num,
@@ -71,25 +68,5 @@ void clock_set_freq(int clock, uint32_t hz)
 		clk_info->current_freq_idx = idx;
 	}
 
-	clock_unlock(key);
-}
-
-void clock_low_power_mode(int clock, bool enable)
-{
-	struct clock_info *clk_info = clocks_get() + clock;
-
-	if (clk_info->low_power_mode)
-		clk_info->low_power_mode(clock, enable);
-}
-
-uint64_t clock_ticks_per_sample(int clock, uint32_t sample_rate)
-{
-	struct clock_info *clk_info = clocks_get() + clock;
-	uint32_t ticks_per_msec;
-	uint64_t ticks_per_sample;
-
-	ticks_per_msec = clk_info->freqs[clk_info->current_freq_idx].ticks_per_msec;
-	ticks_per_sample = sample_rate ? ticks_per_msec * 1000 / sample_rate : 0;
-
-	return ticks_per_sample;
+	k_spin_unlock(&clk_lock, key);
 }

@@ -46,7 +46,6 @@
 
 /** \brief IDC power down message. */
 #define IDC_MSG_POWER_DOWN	IDC_TYPE(0x2)
-#define IDC_MSG_POWER_DOWN_EXT	IDC_EXTENSION(0x0)
 
 /** \brief IDC notify message. */
 #define IDC_MSG_NOTIFY		IDC_TYPE(0x3)
@@ -74,7 +73,6 @@
 
 /** \brief IDC prepare D0ix message. */
 #define IDC_MSG_PREPARE_D0ix		IDC_TYPE(0x9)
-#define IDC_MSG_PREPARE_D0ix_EXT	IDC_EXTENSION(0x0)
 
 #define IDC_MSG_BIND IDC_TYPE(0xD)
 #define IDC_MSG_UNBIND IDC_TYPE(0xE)

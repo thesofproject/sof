@@ -14,17 +14,11 @@
 #ifndef __ZEPHYR_RTOS_IDC_H__
 #define __ZEPHYR_RTOS_IDC_H__
 
-#include <rtos/task.h>
-#include <zephyr/logging/log.h>
-#include <user/trace.h>
 #include <stdint.h>
 #include <rtos/cache.h>
 #include <sof/ipc/idc_msg.h>
 
 #include <sof/debug/telemetry/performance_monitor.h>
-
-/** \brief IDC task deadline. */
-#define IDC_DEADLINE	100
 
 /** \brief ROM wake version parsed by ROM during core wake up. */
 #define IDC_ROM_WAKE_VERSION	0x2
@@ -32,13 +26,9 @@
 /** \brief IDC power up message. */
 #define IDC_MSG_POWER_UP	(IDC_TYPE(0x1) | \
 					IDC_HEADER(IDC_ROM_WAKE_VERSION))
-#define IDC_MSG_POWER_UP_EXT	IDC_EXTENSION(SOF_TEXT_START >> 2)
 
 /** \brief Max IDC message payload size in bytes. */
 #define IDC_MAX_PAYLOAD_SIZE	(DCACHE_LINE_SIZE * 2)
-
-/** \brief IDC free function flags */
-#define IDC_FREE_IRQ_ONLY	BIT(0)	/**< disable only irqs */
 
 /**
  * \brief IDC message payload.
@@ -51,11 +41,8 @@ struct idc_payload {
 
 /** \brief IDC data. */
 struct idc {
-	uint32_t busy_bit_mask;		/**< busy interrupt mask */
 	struct idc_msg received_msg;	/**< received message */
-	struct task idc_task;		/**< IDC processing task */
 	struct idc_payload *payload;
-	int irq;
 #ifdef CONFIG_SOF_TELEMETRY_IO_PERFORMANCE_MEASUREMENTS
 	/* io performance measurement */
 	struct io_perf_data_item *io_perf_in_msg_count;
@@ -63,19 +50,11 @@ struct idc {
 #endif
 };
 
-/* idc trace context, used by multiple units */
-
 static inline struct idc_payload *idc_payload_get(struct idc *idc,
 						  uint32_t core)
 {
 	return idc->payload + core;
 }
-
-void idc_enable_interrupts(int target_core, int source_core);
-
-void idc_free(uint32_t flags);
-
-enum task_state idc_do_cmd(void *data);
 
 void idc_cmd(struct idc_msg *msg);
 
