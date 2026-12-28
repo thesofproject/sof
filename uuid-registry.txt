@@ -70,6 +70,7 @@ bc3526a7-9b86-4ab4-84a52e02ae70cc10 dma
 87858bc2-baa9-40b6-8e4c2c95ba8b1545 dp_sched
 ee755917-96b9-4130-b49e37b9d0501993 dp_task
 b36ee4da-006f-47f9-a06dfecbe2d8b6ce drc
+d96a95ef-e7aa-4604-8fa31a3683706a9e drc_lib
 d95fc34f-370f-4ac7-bc86bfdc5be241e6 dts
 f6d15ad3-b122-458c-ae9b0ab0b5867aa0 dummy_dma
 298873bc-d532-4d93-a54095ee6bcf3456 dw_dma

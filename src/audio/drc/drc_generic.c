@@ -11,6 +11,7 @@
 #include <sof/common.h>
 #include <rtos/string.h>
 #include <stdint.h>
+#include <zephyr/llext/symbol.h>
 
 #include "drc.h"
 #include "drc_algorithm.h"
@@ -182,6 +183,7 @@ void drc_update_detector_average(struct drc_state *state,
 
 	state->detector_average = detector_average;
 }
+EXPORT_SYMBOL(drc_update_detector_average);
 
 /* Updates the envelope_rate used for the next division */
 void drc_update_envelope(struct drc_state *state, const struct sof_drc_params *p)
@@ -275,6 +277,7 @@ void drc_update_envelope(struct drc_state *state, const struct sof_drc_params *p
 	state->envelope_rate = sat_int32(Q_SHIFT_LEFT((int64_t)envelope_rate, 20, 30));
 	state->scaled_desired_gain = scaled_desired_gain;
 }
+EXPORT_SYMBOL(drc_update_envelope);
 
 /* Calculate compress_gain from the envelope and apply total_gain to compress
  * the next output division. */
@@ -524,6 +527,7 @@ void drc_compress_output(struct drc_state *state,
 		state->compressor_gain = x[3];
 	}
 }
+EXPORT_SYMBOL(drc_compress_output);
 
 #endif /* DRC_HIFI_NONE */
 
@@ -570,6 +574,7 @@ void drc_default_pass(struct processing_module *mod,
 		bytes -= n;
 	}
 }
+EXPORT_SYMBOL(drc_default_pass);
 
 static inline void drc_pre_delay_index_inc(int *idx, int increment)
 {
@@ -926,4 +931,6 @@ const struct drc_proc_fnmap drc_proc_fnmap[] = {
 };
 
 const size_t drc_proc_fncount = ARRAY_SIZE(drc_proc_fnmap);
+EXPORT_SYMBOL(drc_proc_fnmap);
+EXPORT_SYMBOL(drc_proc_fncount);
 #endif /* SOF_USE_HIFI(NONE, DRC) || SOF_USE_HIFI(3, DRC) || SOF_USE_RISCV_SIMD(DRC) */

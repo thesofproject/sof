@@ -15,6 +15,14 @@ config COMP_DRC
 	  to reduce the volume of loud sounds and amplify silent sounds thus
 	  compressing an audio signal's dynamic range.
 
+config COMP_DRC_LIB
+	tristate
+	default COMP_DRC || COMP_MULTIBAND_DRC
+	help
+	  The DRC algorithm library used by the DRC and multiband DRC
+	  components. It is built into the base firmware if either of them
+	  is, otherwise as the aux1_drc library module that they link to.
+
 config DRC_MAX_PRE_DELAY_FRAMES
 	depends on COMP_DRC
 	int "DRC max number of pre-delay frames"

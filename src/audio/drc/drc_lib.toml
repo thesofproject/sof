@@ -1,0 +1,6 @@
+	[[module.entry]]
+	name = "DRCLIB"
+	uuid = "D96A95EF-E7AA-4604-8FA3-1A3683706A9E"
+	load_type = "3"
+
+	index = __COUNTER__
