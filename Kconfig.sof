@@ -61,8 +61,6 @@ config SOF_UAOL_ALWAYS_ENABLED
 	  effect without UAOL_INTEL_ADSP. It is enabled by
 	  app/internal_ci_overlay.conf.
 
-rsource "Kconfig.xtos"
-
 rsource "src/Kconfig"
 
 if ZEPHYR_SOF_MODULE
