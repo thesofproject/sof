@@ -281,6 +281,7 @@ class KernelWidget:
     input_pin_binding: Optional[list] = None
     output_pin_binding: Optional[list] = None
     no_wname_in_kcontrol_name: bool = False
+    hostless: bool = False
     comp_ext: dict = field(default_factory=dict)  # token -> value
     tuples: list = field(default_factory=list)  # [Tuple]
     trace: Trace = field(default_factory=Trace)
@@ -317,6 +318,9 @@ def widget_ready(widget) -> KernelWidget:
     kw = KernelWidget()
     data = widget.priv.data
     gt = kt.GENERIC_TABLES
+    if widget.type_name in ("aif_in", "aif_out") and not data:
+        kw.hostless = True
+        return kw
     try:
         d = parse_tokens(data, gt["dapm_widget_tokens"], kw.trace)
         kw.no_wname_in_kcontrol_name = bool(d)

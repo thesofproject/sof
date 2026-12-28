@@ -9,6 +9,7 @@
 #include <sof/math/log.h>
 #include <sof/math/trig.h>
 #include <sof/math/window.h>
+#include <rtos/symbol.h>
 #include <errno.h>
 #include <stdint.h>
 
@@ -118,6 +119,7 @@ void win_hann_16b(int16_t win[], int length)
 		win[n] = sat_int16(val);
 	}
 }
+EXPORT_SYMBOL(win_hann_16b);
 
 void win_hann_32b(int32_t win[], int length)
 {

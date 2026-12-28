@@ -816,3 +816,49 @@ def test_base_chain_does_not_duplicate(tmp_path):
     # one scheduler widget from each of the three earlier bases
     assert sorted(w.name for w in last.base_widgets) == ["pipeline.10", "pipeline.11",
                                                          "pipeline.12"]
+
+
+def test_hostless_virtual_aif_widgets_and_routes():
+    """Hostless aif_in/aif_out widgets have empty private data and connect only
+    at the DAPM level to 0-input source / 0-output sink firmware modules."""
+    t = Topology()
+    t.pipeline(1)
+    t.widget("hostless-aif.1.1", "aif_in", 1, b"", sname="Hostless TX")
+    t.widget("source-mod.1.1", "effect", 1,
+             module_tuples(in_pins=0, out_pins=1, n_in=1, n_out=1,
+                           ins=[in_format()], outs=[out_format()]))
+    t.widget("dai-copier.SSP.NoCodec-0.playback", "dai_in", 1,
+             module_tuples(out_pins=0, extra=[(TupleType.STRING, [(154, "SSP")]),
+                                              words(dai_index=0, node_type=12)]),
+             sname="NoCodec-0")
+    t.route("hostless-aif.1.1", "source-mod.1.1", 1)
+    t.route("source-mod.1.1", "dai-copier.SSP.NoCodec-0.playback", 1)
+    t.pcm("Hostless TX", pcm_id=0, playback="Hostless TX")
+
+    t.pipeline(2)
+    t.widget("dai-copier.SSP.NoCodec-0.capture", "dai_out", 2,
+             module_tuples(in_pins=0, extra=[(TupleType.STRING, [(154, "SSP")]),
+                                             words(dai_index=0, node_type=13)]),
+             sname="NoCodec-0")
+    t.widget("sink-mod.2.1", "effect", 2,
+             module_tuples(in_pins=1, out_pins=0, n_in=1, n_out=1,
+                           ins=[in_format()], outs=[out_format()]))
+    t.widget("hostless-aif.2.1", "aif_out", 2, b"", sname="Hostless RX")
+    t.route("dai-copier.SSP.NoCodec-0.capture", "sink-mod.2.1", 2)
+    t.route("sink-mod.2.1", "hostless-aif.2.1", 2)
+    t.pcm("Hostless RX", pcm_id=1, capture="Hostless RX")
+    t.link("NoCodec-0")
+
+    data = t.build()
+    found = run(data)
+    assert not [f for f in found if f.severity in (checks.ERROR, checks.WARNING)]
+
+    tplg = model.build(binary.parse_bytes(data), "hostless.tplg")
+    paths = {p.pcm.name: [w.name for w in p.widgets]
+             for p in pcm_paths(checks.Context(tplg, checks.Options()))}
+    assert paths["Hostless TX"] == [
+        "hostless-aif.1.1", "source-mod.1.1", "dai-copier.SSP.NoCodec-0.playback"
+    ]
+    assert paths["Hostless RX"] == [
+        "hostless-aif.2.1", "sink-mod.2.1", "dai-copier.SSP.NoCodec-0.capture"
+    ]

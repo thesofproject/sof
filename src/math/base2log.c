@@ -7,6 +7,7 @@
 //
 
 #include <sof/math/log.h>
+#include <rtos/symbol.h>
 
 /* Defines Constant*/
 #define BASE2LOG_WRAP_SCHAR_BITS 0xFF
@@ -119,4 +120,5 @@ int32_t base2_logarithm(uint32_t u)
 	l3_i = iv1[(slice_temp - 127) - 1];
 	return s_v + (((x & BASE2LOG_UPPERBYTES) * (int64_t)(l2_i - l3_i)) >> 24);
 }
+EXPORT_SYMBOL(base2_logarithm);
 
