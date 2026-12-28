@@ -94,7 +94,7 @@ static void vol_s24_to_s24_s32(struct processing_module *mod, struct cir_buf_sou
 	while (samples) {
 		m = cir_buf_samples_without_wrap_s32(in, source->buf_end);
 		n = MIN(m, samples);
-		m = cir_buf_samples_without_wrap_s16(out, sink->buf_end);
+		m = cir_buf_samples_without_wrap_s32(out, sink->buf_end);
 		n = MIN(m, n);
 		inu = AE_LA128_PP(in);
 		/* process four continuous samples per loop */
@@ -182,7 +182,7 @@ static void vol_passthrough_s24_to_s24_s32(struct processing_module *mod,
 	while (samples) {
 		m = cir_buf_samples_without_wrap_s32(in, source->buf_end);
 		n = MIN(m, samples);
-		m = cir_buf_samples_without_wrap_s16(out, sink->buf_end);
+		m = cir_buf_samples_without_wrap_s32(out, sink->buf_end);
 		n = MIN(m, n);
 		inu = AE_LA128_PP(in);
 		/* process four continuous samples per loop */
