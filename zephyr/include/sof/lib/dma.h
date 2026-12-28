@@ -6,12 +6,11 @@
 #ifndef __SOF_LIB_DMA_H__
 #define __SOF_LIB_DMA_H__
 
-#if defined(CONFIG_SCHEDULE_DMA_MULTI_CHANNEL) || \
-	defined(CONFIG_SCHEDULE_DMA_SINGLE_CHANNEL)
+#if defined(CONFIG_SCHEDULE_DMA_MULTI_CHANNEL)
 /*
  * The platform/lib/dma.h definitions are only needed
- * when using old dma_{single,multi}_chan_domain
- * implementations. For new SOF build targets, it is
+ * when using the old dma_multi_chan_domain
+ * implementation. For new SOF build targets, it is
  * recommended to use CONFIG_DMA_DOMAIN instead if
  * DMA-driven scheduling is needed.
  */
@@ -280,8 +279,7 @@ int dmac_init(struct sof *sof);
 #include "dma-legacy.h"
 #endif /* !CONFIG_ZEPHYR_NATIVE_DRIVERS */
 
-#if defined(CONFIG_SCHEDULE_DMA_MULTI_CHANNEL) || \
-	defined(CONFIG_SCHEDULE_DMA_SINGLE_CHANNEL)
+#if defined(CONFIG_SCHEDULE_DMA_MULTI_CHANNEL)
 
 static inline bool dma_is_scheduling_source(struct dma_chan_data *channel)
 {

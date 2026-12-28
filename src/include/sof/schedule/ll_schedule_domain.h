@@ -627,17 +627,6 @@ struct ll_schedule_domain *dma_multi_chan_domain_init(struct dma *dma_array,
 						      uint32_t num_dma, int clk,
 						      bool aggregated_irq);
 
-/**
- * @brief Initialize single-channel DMA scheduling domain.
- * @param[in] dma_array Array of DMA controllers.
- * @param[in] num_dma Number of DMA controllers.
- * @param[in] clk Clock source identifier.
- * @return Pointer to initialized scheduling domain.
- */
-struct ll_schedule_domain *dma_single_chan_domain_init(struct dma *dma_array,
-						       uint32_t num_dma,
-						       int clk);
-
 /** @}*/
 
 #endif /* __SOF_SCHEDULE_LL_SCHEDULE_DOMAIN_H__ */

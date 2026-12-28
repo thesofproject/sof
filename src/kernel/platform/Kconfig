@@ -109,7 +109,6 @@ config IMX8
 	select XT_INTERRUPT_LEVEL_2
 	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select DUMMY_DMA
 	select XT_WAITI_DELAY
 	select IMX
 	help
@@ -122,7 +121,6 @@ config IMX8X
 	select XT_INTERRUPT_LEVEL_2
 	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select DUMMY_DMA
 	select XT_WAITI_DELAY
 	select IMX
 	help
@@ -135,7 +133,6 @@ config IMX8M
 	select XT_INTERRUPT_LEVEL_2
 	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select DUMMY_DMA
 	select XT_WAITI_DELAY
 	select IMX
 	help
@@ -156,7 +153,6 @@ config IMX8ULP
 	select XT_INTERRUPT_LEVEL_2
 	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select DUMMY_DMA
 	select XT_WAITI_DELAY
 	select IMX
 	help

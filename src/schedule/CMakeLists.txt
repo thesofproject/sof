@@ -8,10 +8,6 @@ if(CONFIG_SCHEDULE_DMA_MULTI_CHANNEL AND NOT(CONFIG_DMA_DOMAIN))
 	list(APPEND base_files dma_multi_chan_domain.c)
 endif()
 
-if(CONFIG_SCHEDULE_DMA_SINGLE_CHANNEL AND NOT(CONFIG_DMA_DOMAIN))
-	list(APPEND base_files dma_single_chan_domain.c)
-endif()
-
 is_zephyr(zephyr)
 if(zephyr) ###  Zephyr ###
 
