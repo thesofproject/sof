@@ -16,7 +16,6 @@
 
 #include <sof/common.h>
 #include <sof/lib/cache.h> /* PLATFORM_DCACHE_ALIGN */
-#include <zephyr/spinlock.h>
 
 struct clock_info;
 struct comp_driver_list;
@@ -24,7 +23,6 @@ struct dai_info;
 struct dma_info;
 struct ipc;
 struct ll_schedule_domain;
-struct mm;
 struct notify_data;
 struct pipeline_posn;
 struct probe_pdata;
@@ -37,10 +35,6 @@ struct probe_pdata;
  * to avoid potential before and after data evictions.
  */
 struct sof {
-	/* init data */
-	int argc;
-	char **argv;
-
 #ifndef CONFIG_SOF_USERSPACE_LL
 	/* ipc */
 	struct ipc *ipc;
@@ -51,9 +45,6 @@ struct sof {
 
 	/* timer domain for driving timer LL scheduler */
 	struct ll_schedule_domain *platform_timer_domain;
-
-	/* memory map */
-	struct mm *memory_map;
 
 	/* shared notifier data */
 	struct notify_data *notify_data;

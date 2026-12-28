@@ -38,12 +38,6 @@
 /** \brief Allocate memory accessible by DMA controllers (e.g. Host or DSP DMA). */
 #define SOF_MEM_FLAG_DMA		BIT(2)
 /**
- * \brief realloc() skips copying the original content.
- * @deprecated Legacy realloc optimization flag. rbrealloc() and rbrealloc_align()
- *             have been removed from the allocation API.
- */
-#define SOF_MEM_FLAG_NO_COPY		BIT(3)
-/**
  * \brief Allocate uncached / coherent memory address.
  *
  * Directs the allocator to return an uncached pointer (e.g. bypassing cache alias

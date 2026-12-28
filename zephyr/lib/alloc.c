@@ -609,35 +609,6 @@ void *rmalloc(uint32_t flags, size_t bytes)
 	return rmalloc_align(flags, bytes, 0);
 }
 
-void *rbrealloc_align(void *ptr, uint32_t flags, size_t bytes,
-		      size_t old_bytes, uint32_t alignment)
-{
-	void *new_ptr;
-
-	if (!ptr)
-		return rmalloc_align(flags, bytes, alignment);
-
-	if (!bytes) {
-		void *raw = ((void **)ptr)[-1];
-
-		nsi_host_free(raw);
-		return NULL;
-	}
-
-	new_ptr = rmalloc_align(flags, bytes, alignment);
-	if (!new_ptr)
-		return NULL;
-
-	if (!(flags & SOF_MEM_FLAG_NO_COPY))
-		memcpy_s(new_ptr, bytes, ptr, MIN(bytes, old_bytes));
-
-	void *raw_old = ((void **)ptr)[-1];
-
-	nsi_host_free(raw_old);
-
-	return new_ptr;
-}
-
 void *rzalloc(uint32_t flags, size_t bytes)
 {
 	void *ptr = rmalloc_align(flags, bytes, 0);
@@ -740,36 +711,6 @@ void *rmalloc(uint32_t flags, size_t bytes)
 	return rmalloc_align(flags, bytes, 0);
 }
 EXPORT_SYMBOL(rmalloc);
-
-void *rbrealloc_align(void *ptr, uint32_t flags, size_t bytes,
-		      size_t old_bytes, uint32_t alignment)
-{
-	void *new_ptr;
-
-	if (!ptr) {
-		return rballoc_align(flags, bytes, alignment);
-	}
-
-	/* Original version returns NULL without freeing this memory */
-	if (!bytes) {
-		/* TODO: Should we call rfree(ptr); */
-		LOG_ERR("realloc failed for 0 bytes");
-		return NULL;
-	}
-
-	new_ptr = rballoc_align(flags, bytes, alignment);
-	if (!new_ptr)
-		return NULL;
-
-	if (!(flags & SOF_MEM_FLAG_NO_COPY))
-		memcpy_s(new_ptr, bytes, ptr, MIN(bytes, old_bytes));
-
-	rfree(ptr);
-
-	LOG_DBG("rbealloc: new ptr %p", new_ptr);
-
-	return new_ptr;
-}
 
 /**
  * Similar to rmalloc(), guarantees that returned block is zeroed.

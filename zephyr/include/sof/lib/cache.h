@@ -12,12 +12,9 @@
 #ifndef __ZEPHYR_SOF_LIB_CACHE_H__
 #define __ZEPHYR_SOF_LIB_CACHE_H__
 
-#define __SOF_LIB_CACHE_H__
-
 #if !defined(__ASSEMBLER__) && !defined(LINKER)
 
 #include <zephyr/cache.h>
-#include <zephyr/debug/sparse.h>
 
 /* sanity check - make sure CONFIG_DCACHE_LINE_SIZE is valid */
 #if !defined(CONFIG_DCACHE_LINE_SIZE_DETECT) && (CONFIG_DCACHE_LINE_SIZE > 0)

@@ -189,13 +189,9 @@ static log_timestamp_t default_get_timestamp(void)
 }
 #endif
 
-__cold static int primary_core_init(int argc, char *argv[], struct sof *sof)
+__cold static int primary_core_init(struct sof *sof)
 {
 	assert_can_be_cold();
-
-	/* setup context */
-	sof->argc = argc;
-	sof->argv = argv;
 
 #if defined(CONFIG_LOG) && !defined(CONFIG_LOG_MODE_MINIMAL)
 	log_set_timestamp_func(default_get_timestamp,
@@ -247,7 +243,7 @@ int sof_main(int argc, char *argv[])
 
 static int sof_init(void)
 {
-	return primary_core_init(0, NULL, &sof);
+	return primary_core_init(&sof);
 }
 
 SYS_INIT(sof_init, POST_KERNEL, 99);

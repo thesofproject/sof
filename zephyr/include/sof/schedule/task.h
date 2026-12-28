@@ -25,7 +25,6 @@
  *  @{
  */
 
-struct comp_dev;
 struct sof;
 struct schedule_data;
 
@@ -39,9 +38,6 @@ struct schedule_data;
 #define SOF_TASK_DEADLINE_ALMOST_IDLE	(SOF_TASK_DEADLINE_IDLE - 1) /**< Almost idle deadline. */
 #define SOF_TASK_DEADLINE_NOW		0		/**< Immediate deadline; run as soon as possible. */
 
-/** @brief Task counter initial value. */
-#define SOF_TASK_SKIP_COUNT		0xFFFFu
-
 /**
  * @brief Lifecycle and execution states of an SOF task.
  */
@@ -50,12 +46,8 @@ enum task_state {
 	SOF_TASK_STATE_INIT = 0,
 	/** @brief Task queued in scheduler run list awaiting tick or trigger. */
 	SOF_TASK_STATE_QUEUED,
-	/** @brief Task waiting for preconditions, audio data, or buffer space. */
-	SOF_TASK_STATE_PENDING,
 	/** @brief Task actively executing in thread or timer/DMA handler. */
 	SOF_TASK_STATE_RUNNING,
-	/** @brief Task preempted by higher priority thread or ISR. */
-	SOF_TASK_STATE_PREEMPTED,
 	/** @brief Task execution finished; removed from active scheduling. */
 	SOF_TASK_STATE_COMPLETED,
 	/** @brief Task resources released. */
@@ -92,16 +84,13 @@ struct task {
 	void *priv_data;	/**< Scheduler-specific private task context. */
 	struct task_ops ops;	/**< Task operations callbacks table. */
 	struct k_work_delayable z_delayed_work; /**< Zephyr delayable work item (used by legacy EDF). */
-	uint32_t cycles_sum;	/**< Cumulative execution cycles. */
-	uint32_t cycles_max;	/**< Maximum cycle count recorded in a single run. */
-	uint32_t cycles_cnt;	/**< Number of completed execution runs. */
 #if CONFIG_PERFORMANCE_COUNTERS
 	struct perf_cnt_data pcd; /**< Performance counter telemetry data. */
 #endif
 };
 
 /**
- * @brief Check whether a task is active (queued, running, pending, or rescheduling).
+ * @brief Check whether a task is active (queued, running, or rescheduling).
  * @param[in] task Task to check.
  * @return true if task is in an active execution state, false otherwise.
  */
@@ -109,9 +98,7 @@ static inline bool task_is_active(struct task *task)
 {
 	switch (task->state) {
 	case SOF_TASK_STATE_QUEUED:
-	case SOF_TASK_STATE_PENDING:
 	case SOF_TASK_STATE_RUNNING:
-	case SOF_TASK_STATE_PREEMPTED:
 	case SOF_TASK_STATE_RESCHEDULE:
 		return true;
 	default:
