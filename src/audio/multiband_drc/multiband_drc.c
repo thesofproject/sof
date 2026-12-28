@@ -17,7 +17,7 @@
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <rtos/alloc.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <zephyr/sys/__assert.h>
 #include <rtos/string.h>
 #include <sof/common.h>

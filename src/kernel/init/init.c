@@ -10,7 +10,7 @@
  */
 
 #include <zephyr/kernel.h>
-#include <rtos/init.h>
+#include <zephyr/init.h>
 #include <rtos/interrupt.h>
 #include <sof/init.h>
 #include <sof/ipc/common.h>

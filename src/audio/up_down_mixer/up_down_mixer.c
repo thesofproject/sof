@@ -13,7 +13,7 @@
 #include <sof/lib/uuid.h>
 #include <sof/math/numbers.h>
 #include <zephyr/logging/log.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <rtos/string.h>
 #include <ipc4/base-config.h>
 #include <errno.h>

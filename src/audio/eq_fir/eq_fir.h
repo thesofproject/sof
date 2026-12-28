@@ -140,7 +140,7 @@ static inline void set_s32_fir(struct comp_data *cd)
 #endif
 
 #ifdef UNIT_TEST
-void sys_comp_module_eq_fir_interface_init(void);
+int sys_comp_module_eq_fir_interface_init(void);
 #endif
 
 #endif /* __SOF_AUDIO_EQ_FIR_EQ_FIR_H__ */

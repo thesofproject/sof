@@ -11,7 +11,7 @@
 #include <user/igo_nr.h>
 #include <user/trace.h>
 #include <sof/common.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <rtos/string.h>

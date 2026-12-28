@@ -26,7 +26,7 @@
 #include <sof/lib_manager.h>
 #include <rtos/alloc.h>
 #include <rtos/clk.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <zephyr/spinlock.h>
 #include <rtos/string.h>
 #include <sof/lib/cycle.h>
@@ -1062,9 +1062,9 @@ static struct comp_driver_info comp_basefw_info = {
 	.drv = &comp_basefw,
 };
 
-UT_STATIC void sys_comp_basefw_init(void)
+UT_STATIC int sys_comp_basefw_init(void)
 {
-	comp_register(&comp_basefw_info);
+	return comp_register(&comp_basefw_info);
 }
 
 DECLARE_MODULE(sys_comp_basefw_init);

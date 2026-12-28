@@ -13,7 +13,7 @@
 #include <sof/common.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <sof/math/numbers.h>
@@ -459,9 +459,9 @@ static struct comp_driver_info ghd_driver_info = {
 	.drv = &ghd_driver,
 };
 
-UT_STATIC void sys_comp_ghd_init(void)
+UT_STATIC int sys_comp_ghd_init(void)
 {
-	comp_register(&ghd_driver_info);
+	return comp_register(&ghd_driver_info);
 }
 
 DECLARE_MODULE(sys_comp_ghd_init);

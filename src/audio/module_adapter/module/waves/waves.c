@@ -5,7 +5,7 @@
 // Author: Oleksandr Strelchenko <oleksandr.strelchenko@waves.com>
 //
 
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/debug/debug.h>
 #include <sof/compiler_attributes.h>

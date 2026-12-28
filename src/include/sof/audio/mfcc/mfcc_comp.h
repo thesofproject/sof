@@ -255,7 +255,7 @@ static inline int mfcc_set_config(struct processing_module *mod, uint32_t config
 #endif
 
 #ifdef UNIT_TEST
-void sys_comp_module_mfcc_interface_init(void);
+int sys_comp_module_mfcc_interface_init(void);
 #endif
 
 #endif /* __SOF_AUDIO_MFCC_MFCC_COMP_H__ */

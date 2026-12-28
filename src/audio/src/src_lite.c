@@ -4,7 +4,7 @@
 //
 // Author: Fabiola Jasinska <fabiola.jasinska@intel.com>
 
-#include <rtos/init.h>
+#include <module/module/init.h>
 
 #include "src_common.h"
 #include "src_config.h"

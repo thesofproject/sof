@@ -9,7 +9,7 @@
 #include <sof/audio/ipc-config.h>
 #include <zephyr/logging/log.h>
 #include <sof/ipc/msg.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/ut.h>
 #include <zephyr/sys/__assert.h>
 
@@ -561,9 +561,9 @@ static struct comp_driver_info comp_smart_amp_info = {
 	.drv = &comp_smart_amp,
 };
 
-UT_STATIC void sys_comp_smart_amp_test_init(void)
+UT_STATIC int sys_comp_smart_amp_test_init(void)
 {
-	comp_register(&comp_smart_amp_info);
+	return comp_register(&comp_smart_amp_info);
 }
 
 DECLARE_MODULE(sys_comp_smart_amp_test_init);

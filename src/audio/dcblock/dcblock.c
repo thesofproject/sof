@@ -16,7 +16,7 @@
 #include <sof/common.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <rtos/string.h>

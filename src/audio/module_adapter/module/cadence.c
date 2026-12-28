@@ -7,7 +7,6 @@
 #include <sof/audio/module_adapter/module/cadence.h>
 #include <sof/audio/cadence/flac_dec/xa_flac_dec_api.h>
 #include <ipc/compress_params.h>
-#include <rtos/init.h>
 
 LOG_MODULE_REGISTER(cadence_codec, CONFIG_SOF_LOG_LEVEL);
 

@@ -9,7 +9,7 @@
 #include <sof/audio/ipc-config.h>
 #include <zephyr/logging/log.h>
 #include <sof/ipc/msg.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/ut.h>
 
 #ifndef __ZEPHYR__

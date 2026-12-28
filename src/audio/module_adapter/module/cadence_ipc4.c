@@ -15,7 +15,7 @@
 #include <sof/schedule/ll_schedule.h>
 #include <ipc/compress_params.h>
 #include <ipc4/notification.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 
 SOF_DEFINE_REG_UUID(cadence_codec);
 LOG_MODULE_DECLARE(cadence_codec, CONFIG_SOF_LOG_LEVEL);
@@ -1149,7 +1149,7 @@ static const uint32_t cadence_codec_info_items[] = {
 };
 #endif
 
-static __maybe_unused void sys_comp_cadence_codec_init(void)
+static __maybe_unused int sys_comp_cadence_codec_init(void)
 {
 	sys_comp_module_cadence_codec_interface_init();
 #if defined(CONFIG_CADENCE_CODEC_AAC_DEC) || defined(CONFIG_CADENCE_CODEC_MP3_DEC) || \
@@ -1158,6 +1158,7 @@ static __maybe_unused void sys_comp_cadence_codec_init(void)
 	sof_codec_info_add_items(&cadence_codec_interface, cadence_codec_info_items,
 				 ARRAY_SIZE(cadence_codec_info_items));
 #endif
+	return 0;
 }
 
 SOF_MODULE_INIT(cadence_codec, sys_comp_cadence_codec_init);

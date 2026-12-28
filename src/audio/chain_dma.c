@@ -23,7 +23,7 @@
 #include <ipc4/pipeline.h>
 #include <sof/ut.h>
 #include <zephyr/pm/policy.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #if CONFIG_XRUN_NOTIFICATIONS_ENABLE
 #include <ipc4/notification.h>
 #endif
@@ -800,9 +800,9 @@ static struct comp_driver_info comp_chain_dma_info = {
 	.drv = &comp_chain_dma,
 };
 
-UT_STATIC void sys_comp_chain_dma_init(void)
+UT_STATIC int sys_comp_chain_dma_init(void)
 {
-	comp_register(&comp_chain_dma_info);
+	return comp_register(&comp_chain_dma_info);
 }
 
 DECLARE_MODULE(sys_comp_chain_dma_init);

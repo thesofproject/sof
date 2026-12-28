@@ -14,7 +14,7 @@
 #include <ipc/compress_params.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/module_adapter/module/cadence.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 
 SOF_DEFINE_REG_UUID(cadence_codec);
 LOG_MODULE_DECLARE(cadence_codec, CONFIG_SOF_LOG_LEVEL);

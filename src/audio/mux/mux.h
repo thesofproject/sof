@@ -212,8 +212,8 @@ int64_t calc_sample_s32le(const struct audio_stream *source,
 			  uint32_t offset, uint8_t mask);
 #endif /* CONFIG_FORMAT_S32LE */
 
-void sys_comp_module_mux_interface_init(void);
-void sys_comp_module_demux_interface_init(void);
+int sys_comp_module_mux_interface_init(void);
+int sys_comp_module_demux_interface_init(void);
 
 #endif /* UNIT_TEST */
 

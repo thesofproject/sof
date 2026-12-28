@@ -37,11 +37,9 @@ src/*
 zephyr/include/*
 
 # SOF headers that only kernel code may include.
-# Not listed on purpose: rtos/init.h, which only provides the
-# SOF_MODULE_INIT() registration hook used by every module, and
-# sof/lib/mailbox.h: the mailbox windows are mapped into the user-space
-# LL and IPC threads, and their layout is in the user-space platform
-# headers in src/platform.
+# Not listed on purpose: sof/lib/mailbox.h: the mailbox windows are mapped
+# into the user-space LL and IPC threads, and their layout is in the
+# user-space platform headers in src/platform.
 [kernel-headers]
 src/kernel/include/*
 src/kernel/platform/*

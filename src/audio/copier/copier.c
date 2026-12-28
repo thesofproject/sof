@@ -16,7 +16,7 @@
 #include <sof/ipc/topology.h>
 #include <sof/schedule/ll_schedule.h>
 #include <rtos/cache.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>

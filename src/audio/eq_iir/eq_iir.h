@@ -54,7 +54,7 @@ struct comp_data {
 };
 
 #ifdef UNIT_TEST
-void sys_comp_module_eq_iir_interface_init(void);
+int sys_comp_module_eq_iir_interface_init(void);
 #endif
 
 void eq_iir_s16_default(struct processing_module *mod, const struct cir_buf_source *source,

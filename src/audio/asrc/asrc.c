@@ -13,7 +13,7 @@
 #include <sof/audio/ipc-config.h>
 #include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/uuid.h>
 #include <sof/math/numbers.h>
 #include <zephyr/logging/log.h>

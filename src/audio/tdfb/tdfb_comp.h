@@ -187,7 +187,7 @@ int tdfb_params(struct processing_module *mod, struct sof_source *source,
 		struct sof_sink *sink);
 
 #ifdef UNIT_TEST
-void sys_comp_module_tdfb_interface_init(void);
+int sys_comp_module_tdfb_interface_init(void);
 #endif
 
 #endif /* __SOF_AUDIO_TDFB_CONFIG_H__ */

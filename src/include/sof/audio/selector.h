@@ -165,7 +165,7 @@ extern const struct comp_func_map func_map[];
 sel_func sel_get_processing_function(struct processing_module *mod);
 
 #ifdef UNIT_TEST
-void sys_comp_module_selector_interface_init(void);
+int sys_comp_module_selector_interface_init(void);
 #endif
 #else
 /**
@@ -175,7 +175,7 @@ void sys_comp_module_selector_interface_init(void);
 sel_func sel_get_processing_function(struct comp_dev *dev);
 
 #ifdef UNIT_TEST
-void sys_comp_selector_init(void);
+int sys_comp_selector_init(void);
 #endif
 #endif
 

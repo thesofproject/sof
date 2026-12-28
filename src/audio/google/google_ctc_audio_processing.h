@@ -16,7 +16,6 @@
 #include <sof/audio/data_blob.h>
 #include <sof/audio/format.h>
 #include <sof/audio/pipeline.h>
-#include <rtos/init.h>
 
 #include <google_ctc_audio_processing.h>
 
