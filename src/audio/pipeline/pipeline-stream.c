@@ -107,13 +107,18 @@ void pipeline_comp_copy_error_notify(const struct comp_dev *component, int err)
  * If a pooled input buffer still holds unread bytes from the previous tick
  * (e.g. downstream back-pressure), drain this component before recursing
  * upstream so an earlier edge sharing the same ping-pong slot cannot collide.
+ * Only a slot that another edge also uses can collide. Holding the walk back
+ * for any other slot would stall a component which consumes its input in
+ * blocks, like SRC at 44.1 kHz: it waits for more input than the buffer holds,
+ * so the buffer never drains and the upstream components never run again.
  */
 static inline bool pipeline_comp_has_pending_shared_input(struct comp_dev *current)
 {
 	struct comp_buffer *buf;
 
 	comp_dev_for_each_producer(current, buf) {
-		if (buf->uses_shared_pool &&
+		if (buf->uses_shared_pool && buf->shared_pool &&
+		    shared_buffer_pool_slot_is_shared(buf->shared_pool, buf->shared_slot_idx) &&
 		    audio_stream_get_avail_bytes(&buf->stream) > 0)
 			return true;
 	}
@@ -123,7 +128,8 @@ static inline bool pipeline_comp_has_pending_shared_input(struct comp_dev *curre
 
 /*
  * For downstream (capture) walks, skip producing into a shared ping-pong slot
- * that is still occupied by unread data so downstream consumers can drain it.
+ * that another edge still occupies with unread data so downstream consumers
+ * can drain it. Unread data in the output buffer itself does not collide.
  */
 static inline bool pipeline_comp_has_busy_shared_output(struct comp_dev *current)
 {
@@ -134,7 +140,8 @@ static inline bool pipeline_comp_has_busy_shared_output(struct comp_dev *current
 			uint8_t idx = buf->shared_slot_idx & 1U;
 			struct comp_buffer *owner = buf->shared_pool->slot_owner[idx];
 
-			if (owner && audio_stream_get_avail_bytes(&owner->stream) > 0)
+			if (owner && owner != buf &&
+			    audio_stream_get_avail_bytes(&owner->stream) > 0)
 				return true;
 		}
 	}

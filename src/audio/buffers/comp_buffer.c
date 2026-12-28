@@ -72,6 +72,15 @@ static inline void comp_buffer_release_shared_slot(struct comp_buffer *buffer)
 	}
 }
 
+static inline void comp_buffer_detach_shared_pool(struct comp_buffer *buffer)
+{
+	if (buffer->uses_shared_pool && buffer->shared_pool)
+		buffer->shared_pool->slot_users[buffer->shared_slot_idx]--;
+
+	buffer->uses_shared_pool = false;
+	buffer->shared_pool = NULL;
+}
+
 static inline void comp_buffer_on_consume(struct comp_buffer *buffer)
 {
 	/*
@@ -502,8 +511,7 @@ int buffer_set_size(struct comp_buffer *buffer, uint32_t size, uint32_t alignmen
 					      audio_stream_get_addr(&buffer->stream));
 		}
 #if CONFIG_PIPELINE_2_0
-		buffer->uses_shared_pool = false;
-		buffer->shared_pool = NULL;
+		comp_buffer_detach_shared_pool(buffer);
 #endif
 
 		audio_stream_set_addr(&buffer->stream, new_ptr);
@@ -575,8 +583,7 @@ int buffer_set_size_range(struct comp_buffer *buffer, size_t preferred_size, siz
 					      audio_stream_get_addr(&buffer->stream));
 		}
 #if CONFIG_PIPELINE_2_0
-		buffer->uses_shared_pool = false;
-		buffer->shared_pool = NULL;
+		comp_buffer_detach_shared_pool(buffer);
 #endif
 
 		audio_stream_set_addr(&buffer->stream, new_ptr);
@@ -811,5 +818,6 @@ __cold void comp_buffer_attach_shared_pool(struct comp_buffer *buffer,
 	buffer->uses_shared_pool = true;
 	buffer->reset_on_drain = true;
 	buffer->shared_slot_idx = slot_idx & 1U;
+	pool->slot_users[buffer->shared_slot_idx]++;
 }
 #endif /* CONFIG_PIPELINE_2_0 */

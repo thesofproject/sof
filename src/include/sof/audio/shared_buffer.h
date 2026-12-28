@@ -42,6 +42,7 @@ struct shared_buffer_pool {
 	size_t slot_size;			/**< Usable capacity per slot in bytes */
 	size_t slot_stride;			/**< DCACHE-aligned stride between slots */
 	uint32_t next_slot_idx;			/**< Alternating slot cursor (0/1) for chain bind */
+	uint8_t slot_users[SHARED_BUFFER_NUM_SLOTS]; /**< Edges attached to each slot */
 	uint32_t slot_conflict_count;		/**< Count of prevented partial-drain slot clashes */
 };
 
@@ -92,6 +93,15 @@ static inline uint8_t *shared_buffer_pool_slot(const struct shared_buffer_pool *
 					       uint8_t slot_idx)
 {
 	return pool->slots[slot_idx & 1U];
+}
+
+/**
+ * \brief Check whether more than one edge is attached to a ping-pong slot of the pool.
+ */
+static inline bool shared_buffer_pool_slot_is_shared(const struct shared_buffer_pool *pool,
+						     uint8_t slot_idx)
+{
+	return pool->slot_users[slot_idx & 1U] > 1;
 }
 
 /**
