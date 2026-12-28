@@ -15,7 +15,7 @@
 #include <sof/audio/component.h>
 #include <sof/audio/component_ext.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/idc_msg.h>
+#include <sof/ipc/idc_msg.h>
 #include <rtos/string.h>
 #include <ipc/topology.h>
 

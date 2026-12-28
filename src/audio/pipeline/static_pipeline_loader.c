@@ -36,7 +36,7 @@
 #include <rtos/sof.h>
 #include <rtos/alloc.h>
 #include <rtos/task.h>
-#include <rtos/userspace_helper.h>
+#include <rtos/userspace_data.h>
 #include <sof/schedule/schedule.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <zephyr/logging/log.h>

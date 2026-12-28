@@ -10,7 +10,7 @@
 #include <sof/schedule/ll_schedule.h>
 #include <rtos/alloc.h>
 #include <zephyr/llext/symbol.h>
-#include <rtos/userspace_helper.h>
+#include <sof/kernel/userspace_helper.h>
 #include <sof/lib/cpu.h>
 #include <ipc/topology.h>
 

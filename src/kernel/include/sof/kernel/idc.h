@@ -6,7 +6,7 @@
  */
 
 /**
- * \file include/sof/kernel/rtos/idc.h
+ * \file sof/kernel/idc.h
  * \brief IDC header file
  * \authors Tomasz Lauda <tomasz.lauda@linux.intel.com>
  */
@@ -19,7 +19,7 @@
 #include <user/trace.h>
 #include <stdint.h>
 #include <rtos/cache.h>
-#include <rtos/idc_msg.h>
+#include <sof/ipc/idc_msg.h>
 
 #include <sof/debug/telemetry/performance_monitor.h>
 

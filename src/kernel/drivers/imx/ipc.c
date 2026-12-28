@@ -5,7 +5,7 @@
 // Author: Daniel Baluta <daniel.baluta@nxp.com>
 
 #include <zephyr/kernel.h>
-#include <rtos/interrupt.h>
+#include <zephyr/irq.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/msg.h>
 #include <sof/ipc/schedule.h>
@@ -212,7 +212,7 @@ int platform_ipc_init(struct ipc *ipc)
 #endif
 
 	/* Disable interrupt for DSP Core */
-	interrupt_disable(PLATFORM_IPC_INTERRUPT, ipc);
+	irq_disable(PLATFORM_IPC_INTERRUPT);
 
 	/* Disable interrupt from MU:
 	 * GP #0 for Host -> DSP message notification
@@ -236,8 +236,9 @@ int platform_ipc_init(struct ipc *ipc)
 	interrupt_clear(PLATFORM_IPC_INTERRUPT);
 
 	/* Configure interrupt for DSP Core */
-	interrupt_register(PLATFORM_IPC_INTERRUPT, irq_handler, ipc);
-	interrupt_enable(PLATFORM_IPC_INTERRUPT, ipc);
+	arch_irq_connect_dynamic(PLATFORM_IPC_INTERRUPT, 0,
+				 (void (*)(const void *))irq_handler, ipc, 0);
+	irq_enable(PLATFORM_IPC_INTERRUPT);
 
 	/* Enable interrupt from MU:
 	 * enable GP #0 for Host -> DSP message notification

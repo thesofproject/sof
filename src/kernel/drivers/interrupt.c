@@ -6,7 +6,7 @@
 //         Liam Girdwood <liam.r.girdwood@linux.intel.com>
 
 #include <sof/common.h>
-#include <rtos/interrupt.h>
+#include <sof/kernel/drivers/interrupt.h>
 #include <rtos/alloc.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>

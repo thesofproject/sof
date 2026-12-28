@@ -13,7 +13,7 @@
  * that user threads can write.
  */
 
-#include <rtos/userspace_helper.h>
+#include <sof/kernel/userspace_helper.h>
 #include <sof/audio/component.h>
 #include <sof/boot_test.h>
 #include <sof/lib/cpu.h>

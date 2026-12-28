@@ -5,12 +5,11 @@
 // Author: Daniel Baluta <daniel.baluta@nxp.com>
 
 #include <sof/debug/debug.h>
-#include <rtos/interrupt.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/kernel/drivers/mu.h>
 #include <sof/lib/cycle.h>
 #include <sof/fw-ready-metadata.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/dma.h>
@@ -143,7 +142,6 @@ int platform_init(struct sof *sof)
 {
 	int ret;
 
-	platform_interrupt_init();
 	platform_clock_init(sof);
 	scheduler_init_edf();
 

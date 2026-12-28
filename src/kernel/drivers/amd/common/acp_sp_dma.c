@@ -9,10 +9,10 @@
 #include <sof/audio/component.h>
 #include <zephyr/sys/util.h>
 #include <sof/kernel/drivers/acp_dai_dma.h>
-#include <rtos/interrupt.h>
+#include <sof/kernel/drivers/interrupt.h>
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/notifier.h>

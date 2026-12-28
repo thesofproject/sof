@@ -28,7 +28,7 @@
 // sys_heap over it.
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <rtos/userspace_helper.h>
+#include <rtos/userspace_data.h>
 #include <zephyr/sys/sys_heap.h>
 #include <zephyr/sys/mem_stats.h>
 #include <zephyr/spinlock.h>

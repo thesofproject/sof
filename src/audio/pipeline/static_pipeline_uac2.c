@@ -16,7 +16,7 @@
 
 #include <sof/audio/pipeline/static_pipeline.h>
 #include <sof/common.h>
-#include <rtos/userspace_helper.h>
+#include <rtos/userspace_data.h>
 #include <zephyr/logging/log.h>
 
 LOG_MODULE_REGISTER(static_pipeline_uac2, CONFIG_SOF_LOG_LEVEL);

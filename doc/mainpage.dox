@@ -182,9 +182,9 @@
  *   <td><b>RTOS Abstraction Layer (RAL)</b></td>
  *   <td>@ref rtos_api</td>
  *   <td>
- *     - @ref zephyr/include/rtos/clk.h "rtos/clk.h"<br/>
+ *     - @ref zephyr/include/sof/lib/clk.h "sof/lib/clk.h"<br/>
  *     - @ref zephyr/include/rtos/cache.h "rtos/cache.h"<br/>
- *     - @ref zephyr/include/rtos/interrupt.h "rtos/interrupt.h"
+ *     - @ref src/kernel/include/sof/kernel/drivers/interrupt.h "interrupt.h"
  *   </td>
  *   <td>
  *     Operating system abstraction bridging Zephyr RTOS and hardware primitives:

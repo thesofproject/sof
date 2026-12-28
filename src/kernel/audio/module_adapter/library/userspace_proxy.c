@@ -31,7 +31,7 @@
 #include <sof/ipc/msg.h>
 #include <sof/schedule/dp_schedule.h>
 #include <sof/lib/mailbox.h>
-#include <rtos/userspace_helper.h>
+#include <sof/kernel/userspace_helper.h>
 #include <utilities/array.h>
 #include <zephyr/sys/sem.h>
 #include <sof/audio/module_adapter/module/generic.h>

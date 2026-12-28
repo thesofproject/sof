@@ -4,7 +4,7 @@
 //
 // Author: Janusz Jankowski <janusz.jankowski@linux.intel.com>
 
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <rtos/sof.h>
 #include <sof/common.h>
 #include <sof/lib/memory.h>

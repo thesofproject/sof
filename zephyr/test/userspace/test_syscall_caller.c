@@ -17,7 +17,7 @@
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/userspace/syscall_caller.h>
-#include <rtos/userspace_helper.h>
+#include <sof/kernel/userspace_helper.h>
 #include <ipc4/handler.h>
 
 #include <zephyr/kernel.h>

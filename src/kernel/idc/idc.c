@@ -6,14 +6,14 @@
 
 #include <sof/audio/component.h>
 #include <sof/audio/component_ext.h>
-#include <sof/kernel/rtos/idc.h>
+#include <sof/kernel/idc.h>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/ipc/msg.h>
 #include <sof/ipc/topology.h>
 #include <sof/ipc/schedule.h>
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/notifier.h>

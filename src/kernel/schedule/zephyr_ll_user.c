@@ -9,7 +9,7 @@
 
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
-#include <rtos/userspace_helper.h>
+#include <sof/kernel/userspace_helper.h>
 
 #include <sof/common.h>
 #include <sof/schedule/ll_schedule_domain.h>

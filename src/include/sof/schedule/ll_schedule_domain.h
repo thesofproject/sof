@@ -21,7 +21,7 @@
 #include <sof/lib/cpu.h>
 #ifndef __ZEPHYR__
 /* for clock_ms_to_ticks() in domain_init() */
-#include <rtos/clk.h>
+#include <sof/lib/clk.h>
 #endif
 #include <sof/schedule/ll_schedule.h>
 #include <rtos/sof.h>

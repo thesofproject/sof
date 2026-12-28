@@ -10,12 +10,11 @@
 //         Adrian Warecki <adrian.warecki@intel.com>
 
 #include <sof/common.h>
-#include <rtos/interrupt.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/memory.h>
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>
-#include <rtos/userspace_helper.h>
+#include <sof/kernel/userspace_helper.h>
 #include <zephyr/device.h>
 
 #define DW_DMA_BUFFER_PERIOD_COUNT	0x4

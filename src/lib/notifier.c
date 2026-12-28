@@ -7,7 +7,7 @@
 #include <sof/common.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/__assert.h>
-#include <rtos/idc_msg.h>
+#include <sof/ipc/idc_msg.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <sof/lib/cpu.h>

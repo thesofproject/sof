@@ -10,7 +10,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/common.h>
 #include <sof/debug/gdb/gdb.h>
-#include <sof/kernel/rtos/idc.h>
+#include <sof/kernel/idc.h>
 #include <zephyr/llext/symbol.h>
 #include <sof/ipc/topology.h>
 #include <sof/ipc/common.h>
@@ -47,7 +47,7 @@
 #include <zephyr/internal/syscall_handler.h>
 
 #ifdef CONFIG_SOF_USERSPACE_LL
-#include <rtos/userspace_helper.h>
+#include <sof/kernel/userspace_helper.h>
 #endif
 
 #include <sof/debug/telemetry/performance_monitor.h>
