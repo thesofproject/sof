@@ -105,12 +105,6 @@ extra_platform_configs = {
 		ipc4 = True
 	),
 	# AMD platforms
-	"acp_6_0" : PlatformConfig(
-		"amd", "acp_6_0_adsp/acp_6_0",
-		f"RI-2019.1{xtensa_tools_version_postfix}",
-		"rmb_LX7_HiFi5_PROD",
-		RIMAGE_KEY = "key param ignored by acp_6_0"
-	),
 	"acp_7_0" : PlatformConfig(
 		"amd", "acp_7_0_adsp/acp_7_0",
 		f"RI-2023.11{xtensa_tools_version_postfix}",
@@ -126,30 +120,10 @@ extra_platform_configs = {
 	),
 	# MediaTek platforms
 	# (move to platform_configs_all on next Zephyr SDK release after 0.17.0)
-	"mt8195" : PlatformConfig(
-		"mtk", "mt8195/mt8195/adsp",
-		f"RJ-2024.3{xtensa_tools_version_postfix}",
-		"hifi4_8195_PROD",
-	),
-	"mt8186" : PlatformConfig(
-		"mtk", "mt8186/mt8186/adsp",
-		f"RJ-2024.3{xtensa_tools_version_postfix}",
-		"hifi5_7stg_I64D128",
-	),
-	"mt8188" : PlatformConfig(
-		"mtk", "mt8188/mt8188/adsp",
-		f"RJ-2024.3{xtensa_tools_version_postfix}",
-		"hifi5_7stg_I64D128",
-	),
 	"mt8196" : PlatformConfig(
 		"mtk", "mt8196/mt8196/adsp",
 		f"RJ-2024.3{xtensa_tools_version_postfix}",
 		"HiFi5_MPU_lock_2023_11",
-	),
-	"mt8365" : PlatformConfig(
-		"mtk", "mt8365/mt8365/adsp",
-		f"RJ-2024.3{xtensa_tools_version_postfix}",
-		"hifi4_Aquila_E2_PROD",
 	),
 }
 
@@ -1351,8 +1325,8 @@ def gzip_compress(fname, gzdst=None):
 RI_INFO_UNSUPPORTED = []
 
 RI_INFO_UNSUPPORTED += ['imx8', 'imx8x', 'imx8m', 'imx8m_cm7', 'imx8ulp', 'imx95']
-RI_INFO_UNSUPPORTED += ['rn', 'acp_6_0', 'acp_7_0', 'acp_7_x']
-RI_INFO_UNSUPPORTED += ['mt8186', 'mt8188', 'mt8195', 'mt8196', 'mt8365']
+RI_INFO_UNSUPPORTED += ['rn', 'acp_7_0', 'acp_7_x']
+RI_INFO_UNSUPPORTED += ['mt8196']
 RI_INFO_UNSUPPORTED += ['qemu_xtensa', 'qemu_xtensa_mmu', 'native_sim']
 
 

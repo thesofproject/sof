@@ -109,7 +109,6 @@ config IMX8
 	select XT_INTERRUPT_LEVEL_2
 	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select DUMMY_DMA
 	select XT_WAITI_DELAY
 	select IMX
 	help
@@ -122,7 +121,6 @@ config IMX8X
 	select XT_INTERRUPT_LEVEL_2
 	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select DUMMY_DMA
 	select XT_WAITI_DELAY
 	select IMX
 	help
@@ -135,7 +133,6 @@ config IMX8M
 	select XT_INTERRUPT_LEVEL_2
 	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select DUMMY_DMA
 	select XT_WAITI_DELAY
 	select IMX
 	help
@@ -156,7 +153,6 @@ config IMX8ULP
 	select XT_INTERRUPT_LEVEL_2
 	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select DUMMY_DMA
 	select XT_WAITI_DELAY
 	select IMX
 	help
@@ -178,19 +174,6 @@ config IMX95
 	select IMX
 	help
 	  Select if your target platform is imx95-compatible.
-
-config REMBRANDT
-	bool "Build for Rembrandt"
-	select XT_INTERRUPT_LEVEL_5
-	select XT_INTERRUPT_LEVEL_3
-	select XT_INTERRUPT_LEVEL_1
-	select XT_INTERRUPT_LEVEL_4
-	select XT_WAITI_DELAY
-	select XTENSA_EXCLUSIVE
-	select AMD
-	select SCHEDULE_DMA_MULTI_CHANNEL
-	help
-	 Select if your target platform is rembrandt-compatible
 
 config ACP_7_0
 	bool "Build for ACP_7_0"
@@ -220,7 +203,6 @@ config ACP_7_X
 
 config MTK
 	bool "Build for Mediatek (Zephyr)"
-	select SCHEDULE_DMA_MULTI_CHANNEL if !ZEPHYR_NATIVE_DRIVERS
 	select HOST_PTABLE
 	help
 	  Select if your target is a Mediatek DSP.  Builds Zephyr firmware.
@@ -459,7 +441,6 @@ config RIMAGE_SIGNING_SCHEMA
 	default "imx8m_cm7" if IMX8M_CM7
 	default "imx8ulp" if IMX8ULP
 	default "imx95" if IMX95
-	default "rmb" if REMBRANDT
 	default "acp_7_0" if ACP_7_0
 	default "acp_7_x" if ACP_7_X
 	default ""

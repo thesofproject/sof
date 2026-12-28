@@ -36,7 +36,6 @@ LOG_MODULE_REGISTER(ipc1, CONFIG_SOF_LOG_LEVEL);
 volatile acp_scratch_mem_config_t *pscratch_mem_cfg = (volatile acp_scratch_mem_config_t *)
 						      (PU_SCRATCH_REG_BASE + SCRATCH_REG_OFFSET);
 
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 /* Clear the Acknowledge ( status) for the host to DSP interrupt */
 void acp_ack_intr_from_host(void)
 {
@@ -61,7 +60,6 @@ void acp_dsp_to_host_intr_trig(void)
 	/* Write the Software Interrupt controller register */
 	sys_write32(sw_intr_trig.u32all, (PU_REGISTER_BASE + ACP_SW_INTR_TRIG));
 }
-#endif /* CONFIG_ZEPHYR_NATIVE_DRIVERS */
 
 void amd_irq_handler(void *arg)
 {

@@ -23,25 +23,12 @@
 
 void mtk_dai_init(struct sof *sof);
 
-#ifndef CONFIG_SOC_MT8365
 #define MBOX0 DEVICE_DT_GET(DT_INST(0, mediatek_mbox))
 #define MBOX1 DEVICE_DT_GET(DT_INST(1, mediatek_mbox))
-#else
-#define IPI DEVICE_DT_GET(DT_INST(0, mediatek_ipi))
-
-#define MAILBOX_DEBUG_BASE MTK_IPC_WIN_BASE(DEBUG)
-
-#define SRAM_REG_OP_CPU2DSP		0x8
-#define SRAM_REG_OP_DSP2CPU		0xC
-
-#define ADSP_IPI_OP_REQ		0x1
-#define ADSP_IPI_OP_RSP		0x2
-#endif
 
 /* Use the same UUID as in "ipc-zephyr.c", which is actually an Intel driver */
 SOF_DEFINE_REG_UUID(zipc_task);
 
-#ifndef CONFIG_SOC_MT8365
 static void mbox_cmd_fn(const struct device *mbox, void *arg)
 {
 	/* We're in ISR context.  This unblocks the IPC task thread,
@@ -50,7 +37,6 @@ static void mbox_cmd_fn(const struct device *mbox, void *arg)
 	 */
 	ipc_schedule_process(ipc_get());
 }
-#endif
 
 enum task_state ipc_platform_do_cmd(struct ipc *ipc)
 {
@@ -67,23 +53,13 @@ enum task_state ipc_platform_do_cmd(struct ipc *ipc)
 
 void ipc_platform_complete_cmd(struct ipc *ipc)
 {
-#ifndef CONFIG_SOC_MT8365
 	mtk_adsp_mbox_signal(MBOX0, 1);
-#else
-	*(uint32_t *)(MAILBOX_DEBUG_BASE + SRAM_REG_OP_DSP2CPU) = ADSP_IPI_OP_RSP;
-	mtk_adsp_ipi_signal(IPI, 1);
-#endif
 }
 
 static void mtk_ipc_send(const void *msg, size_t sz)
 {
 	mailbox_dspbox_write(0, msg, sz);
-#ifndef CONFIG_SOC_MT8365
 	mtk_adsp_mbox_signal(MBOX1, 0);
-#else
-	*(uint32_t *)(MAILBOX_DEBUG_BASE + SRAM_REG_OP_DSP2CPU) = ADSP_IPI_OP_REQ;
-	mtk_adsp_ipi_signal(IPI, 1);
-#endif
 }
 
 int ipc_platform_send_msg(const struct ipc_msg *msg)
@@ -98,35 +74,10 @@ int ipc_platform_send_msg(const struct ipc_msg *msg)
 	return 0;
 }
 
-#ifndef CONFIG_SOC_MT8365
 static void mbox_reply_fn(const struct device *mbox, void *arg)
 {
 	ipc_get()->is_notification_pending = false;
 }
-
-#else
-
-static void ipi_handler_fn(const struct device *ipi, void *arg)
-{
-	uint32_t op;
-
-	op = *(uint32_t *)(MAILBOX_DEBUG_BASE + SRAM_REG_OP_CPU2DSP);
-
-	switch (op) {
-	case ADSP_IPI_OP_REQ:
-		/* new message from host */
-		ipc_schedule_process(ipc_get());
-		break;
-	case ADSP_IPI_OP_RSP:
-		/* reply message(done) from host */
-		ipc_get()->is_notification_pending = false;
-		break;
-	default:
-		/* do nothing */
-		break;
-	}
-}
-#endif
 
 /* "Host Page Table" support.  The platform is responsible for
  * providing a buffer into which the IPC layer reads a DMA "page
@@ -156,23 +107,14 @@ struct ipc_data_host_buffer *ipc_platform_get_host_buffer(struct ipc *ipc)
 int platform_ipc_init(struct ipc *ipc)
 {
 	mtk_host_buffer.page_table = hostbuf_ptable;
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 	mtk_host_buffer.dmac = sof_dma_get(SOF_DMA_DIR_HMEM_TO_LMEM, 0,
 					    SOF_DMA_DEV_HOST, SOF_DMA_ACCESS_SHARED);
-#else
-	mtk_host_buffer.dmac = dma_get(DMA_DIR_HMEM_TO_LMEM, 0, DMA_DEV_HOST,
-				       DMA_ACCESS_SHARED);
-#endif
 
 	schedule_task_init_edf(&ipc->ipc_task, SOF_UUID(zipc_task_uuid),
 			       &ipc_task_ops, ipc, 0, 0);
 
-#ifndef CONFIG_SOC_MT8365
 	mtk_adsp_mbox_set_handler(MBOX0, 0, mbox_cmd_fn, NULL);
 	mtk_adsp_mbox_set_handler(MBOX1, 1, mbox_reply_fn, NULL);
-#else
-	mtk_adsp_ipi_set_handler(IPI, 0, ipi_handler_fn, NULL);
-#endif
 	return 0;
 }
 
@@ -184,14 +126,6 @@ int platform_context_save(struct sof *sof)
 static int set_cpuclk(int clock, int hz)
 {
 	return clock == 0 && hz == CONFIG_XTENSA_CCOUNT_HZ ? 0 : -EINVAL;
-}
-
-/* This is required out of dma_multi_chan_domain but nothing
- * defines it in Zephyr builds.  Stub with a noop here,
- * knowing that MTK "DMA" "devices" don't have interrupts.
- */
-void interrupt_clear_mask(uint32_t irq, uint32_t mask)
-{
 }
 
 /* Dummy CPU clock driver that supports one known frequency.  This
@@ -212,14 +146,11 @@ void clocks_init(struct sof *sof)
 	sof->clocks = clks;
 }
 
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
 /*
  * Allocate SOF-level channel descriptor arrays (struct dma_chan_data[]) for
  * each sof_dma entry. Native Zephyr DMA drivers manage their own internal
  * channel state but do not allocate the SOF-layer chan[] array that
  * dai-zephyr.c and host-zephyr.c rely on (e.g. dd->chan = &dd->dma->chan[i]).
- * Legacy DMA drivers (dummy-dma, afe-memif) did this in their own probe();
- * in the native path we do it here after dmac_init() registers the DMA info.
  */
 static int mtk_dma_chan_alloc(struct sof *sof)
 {
@@ -244,7 +175,6 @@ static int mtk_dma_chan_alloc(struct sof *sof)
 
 	return 0;
 }
-#endif
 
 int platform_init(struct sof *sof)
 {
@@ -255,20 +185,11 @@ int platform_init(struct sof *sof)
 	sof->platform_timer_domain = zephyr_domain_init(PLATFORM_DEFAULT_CLOCK);
 	scheduler_init_ll(sof->platform_timer_domain);
 	mtk_dai_init(sof);
-#ifdef CONFIG_ZEPHYR_NATIVE_DRIVERS
-	/* In native mode, DMA is registered in sof/zephyr/lib/dma.c */
 	dmac_init(sof);
 	ret = mtk_dma_chan_alloc(sof);
 	if (ret < 0)
 		return ret;
-#endif
 	ipc_init(sof);
-#if CONFIG_SCHEDULE_DMA_MULTI_CHANNEL
-	sof->platform_dma_domain =
-		dma_multi_chan_domain_init(&sof->dma_info->dma_array[0],
-					   sof->dma_info->num_dmas,
-					   PLATFORM_DEFAULT_CLOCK, false);
-#endif
 	return 0;
 }
 

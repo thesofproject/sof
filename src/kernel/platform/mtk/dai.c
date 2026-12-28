@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright(c) 2024 Google LLC.  All rights reserved.
 // Author: Andy Ross <andyross@google.com>
-#ifndef CONFIG_ZEPHYR_NATIVE_DRIVERS
-#include <sof/lib/dai-legacy.h>
-#endif
 #include <ipc/dai.h>
 #include <sof/kernel/drivers/afe-drv.h>
 #include <stdbool.h>
@@ -15,21 +12,9 @@
  * AFE-related registers), where DTS naturally wants to provide full
  * addresses.  We store the base here, pending a Zephyrized driver.
  */
-#if defined(CONFIG_SOC_MT8186)
-#define MTK_AFE_BASE 0x11210000
-#define SRAM_CPU_START 0x10800000
-#elif defined(CONFIG_SOC_SERIES_MT818X)
-#define MTK_AFE_BASE 0x10b10000
-#define SRAM_CPU_START 0x10d00000
-#elif defined(CONFIG_SOC_MT8195)
-#define MTK_AFE_BASE 0x10890000
-#define SRAM_CPU_START 0x10840000
-#elif defined(CONFIG_SOC_MT8196)
+#if defined(CONFIG_SOC_MT8196)
 #define MTK_AFE_BASE 0x1a110000
 #define SRAM_CPU_START 0x1a210000
-#elif defined(CONFIG_SOC_MT8365)
-#define MTK_AFE_BASE 0x11220000
-#define SRAM_CPU_START 0x1e000000
 #else
 #error Unrecognized device
 #endif
@@ -163,137 +148,10 @@ static struct mtk_base_memif_data afe_memifs[] = {
 	DT_FOREACH_STATUS_OKAY(mediatek_afe, EMPTY_STRUCT)
 };
 
-#ifndef CONFIG_ZEPHYR_NATIVE_DRIVERS
-static struct dai mtk_dais[] = {
-	DT_FOREACH_STATUS_OKAY(mediatek_afe, EMPTY_STRUCT)
-};
-
-extern const struct dma_ops memif_ops;
-extern const struct dma_ops dummy_dma_ops;
-
-// FIXME: remove this ID field?  Nothing seems to use it
-enum dma_id {
-	DMA_ID_AFE_MEMIF,
-	DMA_ID_HOST,
-};
-
-static struct dma mtk_dma[] = {
-	{
-		.plat_data = {
-			.id		= DMA_ID_HOST,
-			.dir		= DMA_DIR_HMEM_TO_LMEM | DMA_DIR_LMEM_TO_HMEM,
-			.devs		= DMA_DEV_HOST,
-			.channels	= 16,
-		},
-		.ops	= &dummy_dma_ops,
-	},
-	{
-		.plat_data = {
-			.id		= DMA_ID_AFE_MEMIF,
-			.dir		= DMA_DIR_MEM_TO_DEV | DMA_DIR_DEV_TO_MEM,
-			.devs		= SOF_DMA_DEV_AFE_MEMIF,
-			.base		= MTK_AFE_BASE,
-			.channels	= ARRAY_SIZE(mtk_dais),
-		},
-		.ops = &memif_ops,
-	},
-};
-
-static const struct dma_info mtk_dma_info = {
-	.dma_array = mtk_dma,
-	.num_dmas = ARRAY_SIZE(mtk_dma),
-};
-
-static const struct dai_type_info mtk_dai_types[] = {
-	{
-		.type = SOF_DAI_MEDIATEK_AFE,
-		.dai_array = mtk_dais,
-		.num_dais = ARRAY_SIZE(mtk_dais),
-	},
-};
-
-static const struct dai_info mtk_dai_info = {
-	.dai_type_array = mtk_dai_types,
-	.num_dai_types = ARRAY_SIZE(mtk_dai_types),
-};
-#endif /* !CONFIG_ZEPHYR_NATIVE_DRIVERS */
-
-#if defined(CONFIG_SOC_SERIES_MT818X) || defined(CONFIG_SOC_MT8195)
-static unsigned int mtk_afe2adsp_addr(unsigned int addr)
-{
-	/* CPU -> ADSP address remap */
-	if ((addr >=  SRAM_CPU_START) && (addr <  SRAM_CPU_END)) {
-		addr = SRAM_ADSP_START + (addr -  SRAM_CPU_START);
-	}
-
-	return addr;
-}
-
-static unsigned int mtk_adsp2afe_addr(unsigned int addr)
-{
-	/* ADSP -> CPU address remap */
-	if ((addr >=  SRAM_ADSP_START) && (addr <  SRAM_ADSP_END)) {
-		addr = SRAM_CPU_START + (addr -  SRAM_ADSP_START);
-	}
-
-	return addr;
-}
-#endif
-
 /* Static table of fs register values.  TODO: binary search */
 static unsigned int mtk_afe_fs_timing(unsigned int rate)
 {
 	static const struct { int hz, reg; } rate2reg[] = {
-#if defined(CONFIG_SOC_MT8188) || defined(CONFIG_SOC_MT8195)
-		{   7350, 16 },
-		{   8000,  0 },
-		{  11025, 17 },
-		{  12000,  1 },
-		{  14700, 18 },
-		{  16000,  2 },
-		{  22050, 19 },
-		{  24000,  3 },
-		{  29400, 20 },
-		{  32000,  4 },
-		{  44100, 21 },
-		{  48000,  5 },
-		{  88200, 22 },
-		{  96000,  6 },
-		{ 176400, 23 },
-		{ 192000,  7 },
-		{ 352800, 24 },
-		{ 384000,  8 },
-#elif defined(CONFIG_SOC_MT8186)
-		{   8000,  0 },
-		{  11025,  1 },
-		{  12000,  2 },
-		{  16000,  4 },
-		{  22050,  5 },
-		{  24000,  6 },
-		{  32000,  8 },
-		{  44100,  9 },
-		{  48000, 10 },
-		{  88200, 11 },
-		{  96000, 12 },
-		{ 176400, 13 },
-		{ 192000, 14 },
-		{ 352800,  7 },
-		{ 384000,  3 },
-#elif defined(CONFIG_SOC_MT8365)
-		{   8000,  0 },
-		{  11025,  1 },
-		{  12000,  2 },
-		{  16000,  4 },
-		{  22050,  5 },
-		{  24000,  6 },
-		{  32000,  8 },
-		{  44100,  9 },
-		{  48000, 10 },
-		{  88200, 11 },
-		{  96000, 12 },
-		{ 176400, 13 },
-		{ 192000, 14 },
-#else
 		{   8000,  0 },
 		{  11025,  1 },
 		{  12000,  2 },
@@ -309,7 +167,6 @@ static unsigned int mtk_afe_fs_timing(unsigned int rate)
 		{ 192000, 18 },
 		{ 352800, 21 },
 		{ 384000, 22 },
-#endif
 	};
 
 	for (int i = 0; i < ARRAY_SIZE(rate2reg); i++)
@@ -334,47 +191,20 @@ struct mtk_base_afe_platform mtk_afe_platform = {
 	.dais_size = ARRAY_SIZE(afes),
 	.afe_fs = mtk_afe_fs,
 	.irq_fs = mtk_afe_fs_timing,
-#if defined(CONFIG_SOC_SERIES_MT818X) || defined(CONFIG_SOC_MT8195)
-	.afe2adsp_addr = mtk_afe2adsp_addr,
-	.adsp2afe_addr = mtk_adsp2afe_addr,
-#endif
 };
 
 int mtk_dai_init(struct sof *sof)
 {
 	int i;
 
-	/* Convert our DTS-defined AFE devices to legacy memif structs */
+	/* Convert our DTS-defined AFE devices to memif structs */
 	for (i = 0; i < ARRAY_SIZE(afes); i++) {
 		afe_memifs[i].id = i;
 		cfg_convert(&afes[i], &afe_memifs[i]);
-
-#ifndef CONFIG_ZEPHYR_NATIVE_DRIVERS
-		/* Also initialize the dais array */
-		extern const struct dai_driver afe_dai_driver;
-
-		mtk_dais[i].index = i;
-		mtk_dais[i].drv = &afe_dai_driver;
-
-		/* Also construct the mtk_dais[] array, which is the
-		 * mapping from the host-visible DAI index to a driver
-		 * defined in afe_memifs[].  The mapping is ad-hoc,
-		 * and stored, bitpacked, in the "handshake" variable
-		 * in plat data.  The DAI index is the low byte, the
-		 * AFE index is in the third byte.  There is an IRQ
-		 * traditionally defined in the middle byte but unused
-		 * here because the driver doesn't support
-		 * interrupts.
-		 */
-		int di = afes[i].dai_id;
-		int hs = (i << 16) | di;
-
-		mtk_dais[di].plat_data.fifo[0].handshake = hs;
-#endif
 	}
 
 	/* DTS stores the direction as a boolean property, but the
-	 * legacy driver wants all the DL devices at the start of the
+	 * driver wants all the DL devices at the start of the
 	 * array.  Compute memif_dl_num (and validate the order!).
 	 */
 	for (i = 0; i < ARRAY_SIZE(afes); i++) {
@@ -386,9 +216,5 @@ int mtk_dai_init(struct sof *sof)
 	for (/**/; i < ARRAY_SIZE(afes); i++)
 		__ASSERT_NO_MSG(!afes[i].downlink);
 
-#ifndef CONFIG_ZEPHYR_NATIVE_DRIVERS
-	sof->dai_info = &mtk_dai_info;
-	sof->dma_info = &mtk_dma_info;
-#endif
 	return 0;
 }

@@ -101,12 +101,6 @@ case "$platform" in
 	HOST="xtensa-rn-elf"
 	TOOLCHAIN_VER="RI-2019.1-linux"
 	;;
-    rmb)
-	PLATFORM="rembrandt"
-	XTENSA_CORE="LX7_HiFi5_PROD"
-	HOST="xtensa-rmb-elf"
-	TOOLCHAIN_VER="RI-2019.1-linux"
-	;;
     vangogh)
 	XTENSA_CORE="ACP_5_0_001_PROD"
 	HOST="xtensa-vangogh-elf"
@@ -124,31 +118,10 @@ case "$platform" in
 	;;
 
     # Mediatek
-    mt8186)
-	XTENSA_CORE="hifi5_7stg_I64D128"
-	HOST="xtensa-mt8186-elf"
-	TOOLCHAIN_VER="RI-2020.5-linux"
-	;;
-    mt8188)
-	XTENSA_CORE="hifi5_7stg_I64D128"
-	HOST="xtensa-mt8188-elf"
-	TOOLCHAIN_VER="RI-2020.5-linux"
-	;;
-    mt8195)
-	XTENSA_CORE="hifi4_8195_PROD"
-	HOST="xtensa-mt8195-elf"
-	TOOLCHAIN_VER="RI-2019.1-linux"
-	;;
     mt8196)
 	XTENSA_CORE="HiFi5_MPU_lock_2023_11"
 	HOST="xtensa-mt8196-elf"
 	TOOLCHAIN_VER="RI-2023.11-linux"
-	;;
-    mt8365)
-	PLATFORM="mt8365"
-	XTENSA_CORE="hifi4_Aquila_E2_PROD"
-	HOST="xtensa-mt8365-elf"
-	TOOLCHAIN_VER="RG-2018.9-linux"
 	;;
     qemu_xtensa | qemu_xtensa_mmu)
 	PLATFORM="$1"
