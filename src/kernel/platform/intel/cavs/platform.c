@@ -15,7 +15,7 @@
 #include <sof/lib/cycle.h>
 #include <sof/fw-ready-metadata.h>
 #include <zephyr/cache.h>
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/dma.h>

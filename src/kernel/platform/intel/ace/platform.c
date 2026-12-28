@@ -23,7 +23,7 @@
 #include <ipc/header.h>
 #include <ipc/info.h>
 #include <kernel/abi.h>
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/dma.h>
 #if CONFIG_INTEL_ADSP_MIC_PRIVACY

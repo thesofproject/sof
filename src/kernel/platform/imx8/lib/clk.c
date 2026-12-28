@@ -6,7 +6,7 @@
 //         Janusz Jankowski <janusz.jankowski@linux.intel.com>
 
 #include <sof/common.h>
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 #include <sof/lib/memory.h>
 #include <rtos/sof.h>
 

@@ -13,7 +13,7 @@
 #ifndef __PLATFORM_PLATFORM_H__
 #define __PLATFORM_PLATFORM_H__
 
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 
 /* Host page size */
 #define HOST_PAGE_SIZE		4096

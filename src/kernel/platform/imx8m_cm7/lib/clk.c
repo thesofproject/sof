@@ -3,7 +3,7 @@
  * Copyright 2026 NXP
  */
 
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 
 static const struct freq_table platform_cpu_freq[] = {
 	{
