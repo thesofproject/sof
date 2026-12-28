@@ -9,7 +9,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/ipc/msg.h>
 #include <rtos/cache.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/notifier.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>

@@ -12,7 +12,7 @@
 #include <sof/math/iir_df1.h>
 #include <kernel/abi.h>
 #include <kernel/header.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <user/eq.h>
 #include <user/sound_dose.h>
 #include "sound_dose.h"

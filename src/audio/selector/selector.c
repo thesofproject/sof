@@ -22,7 +22,7 @@
 #include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <rtos/string.h>
@@ -634,9 +634,9 @@ static struct comp_driver_info comp_selector_info = {
 };
 
 /** \brief Initializes selector component. */
-UT_STATIC void sys_comp_selector_init(void)
+UT_STATIC int sys_comp_selector_init(void)
 {
-	comp_register(&comp_selector_info);
+	return comp_register(&comp_selector_info);
 }
 
 DECLARE_MODULE(sys_comp_selector_init);

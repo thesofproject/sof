@@ -16,7 +16,7 @@
 #include <sof/audio/audio_stream.h>
 #include <ipc4/header.h>
 #include <sof/math/numbers.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <rtos/string.h>
 #include <limits.h>
 #include <stddef.h>

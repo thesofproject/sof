@@ -19,7 +19,7 @@
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <module/module/llext.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <rtos/string.h>
 #include <sof/common.h>
 #include <sof/list.h>

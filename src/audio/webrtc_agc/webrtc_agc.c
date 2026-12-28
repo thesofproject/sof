@@ -10,7 +10,7 @@
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/audio_stream.h>
 #include <rtos/alloc.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <rtos/string.h>
 #include <errno.h>
 

@@ -27,7 +27,7 @@
 #include <ipc/topology.h>
 #include <user/mfcc.h>
 #include <user/trace.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <rtos/string.h>
 #include <errno.h>
 #include <stdbool.h>
@@ -347,11 +347,12 @@ SOF_LLEXT_BUILDINFO;
 /* unused with Zephyr, generates no output */
 DECLARE_MODULE_ADAPTER(mfcc_interface, mfcc_uuid, mfcc_tr);
 
-static __maybe_unused void sys_comp_mfcc_init(void)
+static __maybe_unused int sys_comp_mfcc_init(void)
 {
 	sys_comp_module_mfcc_interface_init();
 	sof_codec_info_add_items(&mfcc_interface, mfcc_codec_info_items,
 				 ARRAY_SIZE(mfcc_codec_info_items));
+	return 0;
 }
 
 SOF_MODULE_INIT(mfcc, sys_comp_mfcc_init);

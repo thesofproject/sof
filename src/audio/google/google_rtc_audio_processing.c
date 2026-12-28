@@ -19,7 +19,7 @@
 #include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/notifier.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>

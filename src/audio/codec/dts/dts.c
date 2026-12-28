@@ -4,7 +4,7 @@
 //
 // Author: Mark Barton <mark.barton@xperi.com>
 
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include "DtsSofInterface.h"
 

@@ -19,7 +19,7 @@
 #include <sof/audio/ipc-config.h>
 #include <module/ipc4/base-config.h>
 #include <sof/common.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/logging/log.h>
 #include <ipc/stream.h>

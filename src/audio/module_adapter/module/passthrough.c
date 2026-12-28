@@ -7,7 +7,7 @@
 // Passthrough codec implementation to demonstrate Codec Adapter API
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 
 LOG_MODULE_REGISTER(passthrough, CONFIG_SOF_LOG_LEVEL);
 

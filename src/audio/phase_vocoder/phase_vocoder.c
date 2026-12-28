@@ -7,7 +7,7 @@
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
 #include <ipc4/base-config.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include "phase_vocoder.h"
 
 /* UUID identifies the components. Use e.g. command uuidgen from package

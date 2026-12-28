@@ -74,9 +74,9 @@ static struct comp_driver_info comp_module_##adapter##_info = { \
 	.drv = &comp_##adapter##_module, \
 }; \
 \
-UT_STATIC void sys_comp_module_##adapter##_init(void) \
+UT_STATIC int sys_comp_module_##adapter##_init(void) \
 { \
-	comp_register(&comp_module_##adapter##_info); \
+	return comp_register(&comp_module_##adapter##_info); \
 } \
 \
 DECLARE_MODULE(sys_comp_module_##adapter##_init)

@@ -13,7 +13,7 @@
 #include <sof/audio/format.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/sink_source_utils.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 
 #include <google_ctc_audio_processing.h>
 

@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 #ifdef UNIT_TEST
-void sys_comp_module_mixer_interface_init(void);
+int sys_comp_module_mixer_interface_init(void);
 #endif
 
 #define MIXER_GENERIC

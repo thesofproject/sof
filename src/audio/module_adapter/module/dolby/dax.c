@@ -8,7 +8,7 @@
 //
 
 #include <zephyr/sys/atomic.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/audio/data_blob.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/compiler_attributes.h>

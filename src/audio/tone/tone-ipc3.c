@@ -14,7 +14,7 @@
 #include <sof/common.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <sof/math/trig.h>
@@ -407,9 +407,9 @@ static struct comp_driver_info comp_tone_info = {
 	.drv = &comp_tone,
 };
 
-UT_STATIC void sys_comp_tone_init(void)
+UT_STATIC int sys_comp_tone_init(void)
 {
-	comp_register(&comp_tone_info);
+	return comp_register(&comp_tone_info);
 }
 
 DECLARE_MODULE(sys_comp_tone_init);

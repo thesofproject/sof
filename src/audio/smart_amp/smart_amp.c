@@ -10,7 +10,7 @@
 
 #include <sys/types.h>
 
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <zephyr/logging/log.h>
 #include <sof/ipc/msg.h>

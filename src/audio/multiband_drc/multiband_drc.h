@@ -136,7 +136,7 @@ int multiband_drc_get_ipc_config(struct processing_module *mod, struct sof_ipc_c
 int multiband_drc_params(struct processing_module *mod);
 
 #ifdef UNIT_TEST
-void sys_comp_module_multiband_drc_interface_init(void);
+int sys_comp_module_multiband_drc_interface_init(void);
 #endif
 
 #endif //  __SOF_AUDIO_MULTIBAND_DRC_MULTIBAND_DRC_H__

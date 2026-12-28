@@ -19,7 +19,7 @@
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/uuid.h>
 #include <sof/lib/dma.h>
@@ -2243,9 +2243,9 @@ static struct comp_driver_info comp_dai_info = {
 	.drv = &comp_dai,
 };
 
-UT_STATIC void sys_comp_dai_init(void)
+UT_STATIC int sys_comp_dai_init(void)
 {
-	comp_register(&comp_dai_info);
+	return comp_register(&comp_dai_info);
 }
 
 DECLARE_MODULE(sys_comp_dai_init);

@@ -15,7 +15,7 @@
 #include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <zephyr/kernel.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
@@ -1063,9 +1063,9 @@ static struct comp_driver_info comp_keyword_info = {
 	.drv = &comp_keyword,
 };
 
-UT_STATIC void sys_comp_keyword_init(void)
+UT_STATIC int sys_comp_keyword_init(void)
 {
-	comp_register(&comp_keyword_info);
+	return comp_register(&comp_keyword_info);
 }
 
 DECLARE_MODULE(sys_comp_keyword_init);

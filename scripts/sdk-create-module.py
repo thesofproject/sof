@@ -281,7 +281,7 @@ def insert_c_declaration(header_path: str, name: str) -> bool:
     start and end markers.
 
     The function declaration format is:
-    "void sys_comp_module_${name}_interface_init(void);"
+    "int sys_comp_module_${name}_interface_init(void);"
 
     Args:
         header_path (str): The full path to the C header file.
@@ -292,7 +292,7 @@ def insert_c_declaration(header_path: str, name: str) -> bool:
     Returns:
         bool: True if the file was modified or already up-to-date, False on error.
     """
-    new_declaration = f"void sys_comp_module_{name}_interface_init(void);"
+    new_declaration = f"int sys_comp_module_{name}_interface_init(void);"
     line_to_insert = new_declaration + "\n"
 
     # --- 1. Read existing lines from the header file ---

@@ -24,7 +24,7 @@
 #include <module/audio/sink_api.h>
 #include <sof/audio/audio_stream.h>
 #include <sof/math/numbers.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <rtos/string.h>
 #include <errno.h>
 #include <stdint.h>

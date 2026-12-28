@@ -322,7 +322,7 @@ static inline int kpb_notifier_schedule(uint32_t id, uint32_t drain_req)
 #endif
 
 #ifdef UNIT_TEST
-void sys_comp_kpb_init(void);
+int sys_comp_kpb_init(void);
 #endif
 
 #endif /* __SOF_AUDIO_KPB_H__ */

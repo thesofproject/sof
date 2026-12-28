@@ -12,7 +12,7 @@
 #include <sof/compiler_attributes.h>
 #include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
 #include <sof/math/numbers.h>

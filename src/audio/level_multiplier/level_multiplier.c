@@ -6,7 +6,7 @@
 #include <sof/audio/sink_source_utils.h>
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include "level_multiplier.h"
 
 /* UUID identifies the components. Use e.g. command uuidgen from package

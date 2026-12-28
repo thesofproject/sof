@@ -25,7 +25,7 @@
 #include <sof/ipc/msg.h>
 #include <sof/lib/cycle.h>
 #include <rtos/alloc.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
 #include <sof/list.h>
@@ -2705,9 +2705,9 @@ static struct comp_driver_info comp_kpb_info = {
 	.drv = &comp_kpb,
 };
 
-UT_STATIC void sys_comp_kpb_init(void)
+UT_STATIC int sys_comp_kpb_init(void)
 {
-	comp_register(&comp_kpb_info);
+	return comp_register(&comp_kpb_info);
 }
 
 DECLARE_MODULE(sys_comp_kpb_init);

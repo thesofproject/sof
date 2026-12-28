@@ -9,7 +9,7 @@
  * to create separation between defines in different src types.
  */
 
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <module/module/llext.h>
 
 #include "src_common.h"

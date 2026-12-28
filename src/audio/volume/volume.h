@@ -290,7 +290,7 @@ static inline vol_scale_func vol_get_processing_function(struct comp_dev *dev,
 #endif
 
 #ifdef UNIT_TEST
-void sys_comp_module_volume_interface_init(void);
+int sys_comp_module_volume_interface_init(void);
 #endif
 
 /* source_or_sink, true means source, false means sink */

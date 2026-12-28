@@ -25,7 +25,7 @@
 
 #include "webrtc_aec.h"
 
-extern void sys_comp_module_webrtc_aec_interface_init(void);
+extern int sys_comp_module_webrtc_aec_interface_init(void);
 
 struct aec_test_ctx {
 	struct comp_dev *dev;

@@ -15,7 +15,7 @@
 #include <zephyr/kernel.h>
 #include <sof/ipc/msg.h>
 #include <rtos/alloc.h>
-#include <rtos/init.h>
+#include <module/module/init.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/uuid.h>
@@ -1438,9 +1438,9 @@ static struct comp_driver_info comp_host_info = {
 	.drv = &comp_host,
 };
 
-UT_STATIC void sys_comp_host_init(void)
+UT_STATIC int sys_comp_host_init(void)
 {
-	comp_register(&comp_host_info);
+	return comp_register(&comp_host_info);
 }
 
 DECLARE_MODULE(sys_comp_host_init);
