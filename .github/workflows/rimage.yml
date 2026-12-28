@@ -18,9 +18,13 @@ on:
   pull_request:
     paths:
       - tools/rimage/**
+      - .github/workflows/rimage.yml
+      - west.yml
   push:
     paths:
       - tools/rimage/**
+      - .github/workflows/rimage.yml
+      - west.yml
 
 permissions:
   contents: read
@@ -41,24 +45,62 @@ jobs:
       _CFLGS: -Werror -Wall -Wmissing-prototypes
         -Wimplicit-fallthrough=3
 
-
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with: {submodules: recursive, fetch-depth: 0, filter: 'tree:0'}
+        with:
+          path: sof
+          fetch-depth: 0
+          filter: 'tree:0'
+          persist-credentials: false
 
-      - run: cmake -B build-rimage/ -S tools/rimage/ -DCMAKE_C_FLAGS="${_CFLGS}"
+      - name: tomlc99 revision
+        id: tomlc99
+        run: |
+          rev=$(awk '/- name: tomlc99/ {f = 1} f && /revision:/ {print $2; exit}' \
+                sof/west.yml)
+          test -n "$rev"
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout tomlc99
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: thesofproject/tomlc99
+          ref: ${{ steps.tomlc99.outputs.rev }}
+          path: modules/rimage/tomlc99
+          persist-credentials: false
+
+      - run: cmake -B build-rimage/ -S sof/tools/rimage/ -DCMAKE_C_FLAGS="${_CFLGS}"
 
       # VERBOSE because CFLAGS (and -Wpointer-arith) used to be ignored
       # for years and no one noticed
       - run: cmake --build build-rimage/ --  -j$(nproc) VERBOSE=1
-
 
   # cppcheck
   cppcheck:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with: {submodules: recursive, fetch-depth: 0, filter: 'tree:0'}
+        with:
+          path: sof
+          fetch-depth: 0
+          filter: 'tree:0'
+          persist-credentials: false
+
+      - name: tomlc99 revision
+        id: tomlc99
+        run: |
+          rev=$(awk '/- name: tomlc99/ {f = 1} f && /revision:/ {print $2; exit}' \
+                sof/west.yml)
+          test -n "$rev"
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout tomlc99
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: thesofproject/tomlc99
+          ref: ${{ steps.tomlc99.outputs.rev }}
+          path: modules/rimage/tomlc99
+          persist-credentials: false
 
       - name: apt install cppcheck
         run: sudo apt update && sudo apt-get -y install cppcheck
@@ -67,4 +109,4 @@ jobs:
       - name: run cppcheck
         run: cppcheck --platform=unix32 --force --max-configs=1024
           --inconclusive --inline-suppr
-          --error-exitcode=1 tools/rimage/
+          --error-exitcode=1 -I modules/rimage/tomlc99 sof/tools/rimage/

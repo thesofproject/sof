@@ -56,24 +56,6 @@ jobs:
           west init -l
           west update --fetch-opt=--filter=tree:0
 
-      # Temporary check until we change west.yml and stop nesting rimage
-      # and tomlc99 inside sof which will cleanly separate them from
-      # XTOS submodules and... temporarily break every CI, which is why
-      # it hasn't been done yet.
-      - name: git submodules consistency
-        working-directory: sof
-        run: |
-          git submodule update --init --recursive
-
-          west update
-          if git status --porcelain=v2 | grep ^ ; then
-             git status
-             echo 'FAIL: inconsistency between git submodules and west.yml!'
-             echo 'See rimage comment in west.yml.'
-             echo 'Always use "git status"'
-             exit 1
-          fi
-
 
   # Temporary hacks to compile the very first LP64 configuration early
   # before it becomes supported by the regular
