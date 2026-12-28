@@ -84,6 +84,20 @@ struct task_dp_pdata {
 /** @brief Per-core DP thread start and IPC completion semaphores. */
 extern struct k_sem dp_sync[CONFIG_CORE_COUNT];
 
+/** @brief Per-core DP task freeing locks, see scheduler_dp_free_lock(). */
+extern struct k_mutex dp_free_lock[CONFIG_CORE_COUNT];
+
+/**
+ * @brief Grant a thread access to the DP task freeing lock of a core.
+ *
+ * Only for threads that free DP tasks, i.e. the IPC user thread. DP threads
+ * must not get it, they could otherwise block DP task freeing on their core.
+ *
+ * @param[in] thread_id Thread to grant access to.
+ * @param[in] core Core of the lock.
+ */
+void scheduler_dp_free_lock_grant(k_tid_t thread_id, uint16_t core);
+
 struct ipc4_flat {
 	unsigned int cmd;
 	int ret;

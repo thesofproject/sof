@@ -284,6 +284,22 @@ __syscall int scheduler_dp_vregion_map(struct processing_module *mod, struct vre
  */
 __syscall void scheduler_dp_vregion_unmap(struct processing_module *mod, struct vregion *vreg);
 
+#if CONFIG_SOF_USERSPACE_APPLICATION
+/**
+ * @brief Get the core of the DP task of a component from its kernel DP task record.
+ *
+ * The core in the IPC configuration of the component is in module memory,
+ * which the DP thread can write, so pipeline_comp_dp_task_free() takes the
+ * DP task freeing lock of the core returned by this. In user mode only the
+ * IPC user thread may call this.
+ *
+ * @param[in] dev Component of the DP module, only compared with the records.
+ * @return Core of the DP task, or -ENOENT if @p dev has no DP task record,
+ *	   for example once the DP fault recovery has freed its DP task.
+ */
+__syscall int scheduler_dp_task_core(const struct comp_dev *dev);
+#endif
+
 #include <zephyr/syscalls/dp_schedule.h>
 #else
 static inline void scheduler_dp_check_deadline(uint16_t core, uint32_t deadline_clock_ticks)
@@ -320,6 +336,36 @@ static inline void scheduler_dp_vregion_unmap(struct processing_module *mod, str
  * @param[in] core Core ID of the calling LL scheduler.
  */
 void scheduler_dp_ll_post_tick(unsigned int core);
+
+#if CONFIG_ZEPHYR_DP_SCHEDULER && CONFIG_SOF_USERSPACE_APPLICATION
+/**
+ * @brief Take the per-core lock serializing DP task freeing.
+ *
+ * Held by the DP fault recovery work, by pipeline_comp_dp_task_free() and by
+ * scheduler_dp_task_abort(), so that a DP task is freed exactly once when the
+ * host deletes a module whose DP thread has faulted, or when the creation of
+ * such a module fails.
+ *
+ * @param[in] core Core of the DP task.
+ */
+void scheduler_dp_free_lock(uint16_t core);
+
+/**
+ * @brief Release the lock taken by scheduler_dp_free_lock().
+ * @param[in] core Core of the DP task.
+ */
+void scheduler_dp_free_unlock(uint16_t core);
+#else
+static inline void scheduler_dp_free_lock(uint16_t core)
+{
+	(void)core;
+}
+
+static inline void scheduler_dp_free_unlock(uint16_t core)
+{
+	(void)core;
+}
+#endif
 
 #if CONFIG_SOF_BOOT_TEST_STANDALONE && CONFIG_SOF_USERSPACE_APPLICATION
 /* Test hooks: add and remove kernel-only DP task records without a DP task */
