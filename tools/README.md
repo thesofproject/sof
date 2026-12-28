@@ -140,13 +140,10 @@ On QEMU (`qemu_xtensa`), build with `CONFIG_DEBUG_COREDUMP=y` and
 `zephyr/scripts/coredump/coredump_serial_log_parser.py` turns the console log
 into a dump file for the gdb server.
 
-### tests
+### topologies
 
-To generate all test configuration files:
-
-```bash
-make tests
-```
+ALSA topologies, the topology validator, and test topologies now live in
+[sof-topologies](https://github.com/thesofproject/sof-topologies).
 
 ### testbench
 
