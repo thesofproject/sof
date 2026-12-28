@@ -5,7 +5,6 @@
 //Author:       Basavaraj Hiregoudar <basavaraj.hiregoudar@amd.com>
 //              Bala Kishore <balakishore.pati@amd.com>
 
-#include <sof/compiler_info.h>
 #include <sof/debug/debug.h>
 #include <rtos/interrupt.h>
 #include <sof/kernel/drivers/acp_dai_dma.h>

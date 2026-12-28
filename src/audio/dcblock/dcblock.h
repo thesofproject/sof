@@ -10,7 +10,6 @@
 
 #include <stdint.h>
 #include <ipc/stream.h>
-#include <sof/compiler_info.h>
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
 #include <module/module/base.h>
