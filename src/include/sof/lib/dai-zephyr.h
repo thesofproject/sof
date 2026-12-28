@@ -342,7 +342,11 @@ void dai_release_llp_slot(struct dai_data *dd);
 /**
  * \brief Retrieve a pointer to the Zephyr device structure for a DAI of a given type and index.
  */
+#if !CONFIG_LIBRARY
 __syscall const struct device *dai_get_device(enum sof_ipc_dai_type type, uint32_t index);
+#else
+const struct device *dai_get_device(enum sof_ipc_dai_type type, uint32_t index);
+#endif
 
 /**
  * \brief Retrieve the list of all DAI devices.
@@ -352,6 +356,8 @@ __syscall const struct device *dai_get_device(enum sof_ipc_dai_type type, uint32
 const struct device **dai_get_device_list(size_t *count);
 /** @}*/
 
+#if !CONFIG_LIBRARY
 #include <zephyr/syscalls/dai-zephyr.h>
+#endif
 
 #endif /* __SOF_LIB_DAI_ZEPHYR_H__ */

@@ -1,17 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
-config SCHEDULE_DMA_SINGLE_CHANNEL
-	bool
-	default n
-	help
-	  Enable single-channel DMA scheduler
-
-config SCHEDULE_DMA_MULTI_CHANNEL
-	bool
-	default n
-	help
-	  Enable multi-channel DMA scheduler
-
 config SCHEDULE_LL_STATS_LOG
 	bool "Log low-latency scheduler statistics"
 	default y

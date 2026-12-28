@@ -376,7 +376,7 @@ struct comp_ops {
 	 * \param[out] tsd Receives timestamp data.
 	 * \return 0 on success, negative error code on failure.
 	 */
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
+#if !CONFIG_LIBRARY
 	int (*dai_ts_get)(struct comp_dev *dev, struct dai_ts_data *tsd);
 #else
 	int (*dai_ts_get)(struct comp_dev *dev,

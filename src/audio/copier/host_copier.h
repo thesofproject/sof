@@ -51,7 +51,7 @@ struct hc_buf {
  */
 struct host_data {
 	/* local DMA config */
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
+#if !CONFIG_LIBRARY
 	struct sof_dma *dma;
 	int chan_index;
 #else

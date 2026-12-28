@@ -267,7 +267,7 @@ void ipc_free(struct ipc *ipc);
  */
 struct ipc_data_host_buffer {
 	/* DMA */
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
+#if !CONFIG_LIBRARY
 	struct sof_dma *dmac;
 #else
 	struct dma *dmac;

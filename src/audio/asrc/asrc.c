@@ -643,7 +643,7 @@ err:
 
 static int asrc_control_loop(struct comp_dev *dev, struct comp_data *cd)
 {
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
+#if !CONFIG_LIBRARY
 	struct dai_ts_data tsd;
 #else
 	struct timestamp_data tsd;

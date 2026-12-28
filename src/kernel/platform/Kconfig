@@ -90,7 +90,7 @@ config ZEPHYR_POSIX_FUZZ_TICKS
 
 config DAI_POSIX
 	bool "Virtual DAI devices for the native_sim build"
-	depends on DAI && ZEPHYR_NATIVE_DRIVERS
+	depends on DAI
 	help
 	  Register the devicetree-described virtual DAI instances handled by
 	  src/kernel/platform/posix/dai_virtual.c. native_sim has no audio hardware,

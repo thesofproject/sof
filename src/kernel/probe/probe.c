@@ -131,7 +131,6 @@ __cold static int probe_dma_buffer_init(struct probe_dma_buf *buffer, uint32_t s
 	return 0;
 }
 
-#if !CONFIG_ZEPHYR_NATIVE_DRIVERS
 /**
  * \brief Request DMA and initialize DMA for probes with correct alignment,
  *	  size and specific channel.
@@ -140,67 +139,6 @@ __cold static int probe_dma_buffer_init(struct probe_dma_buf *buffer, uint32_t s
  * \param[in] direction of the DMA
  * \return 0 on success, error code otherwise.
  */
-__cold static int probe_dma_init(struct probe_dma_ext *dma, uint32_t direction)
-{
-	uint32_t elem_addr, addr_align;
-	const uint32_t elem_size = sizeof(uint64_t) * DMA_ELEM_SIZE;
-	const uint32_t elem_num = PROBE_BUFFER_LOCAL_SIZE / elem_size;
-	uint32_t channel;
-	int err = 0;
-
-	assert_can_be_cold();
-
-#if CONFIG_IPC_MAJOR_4
-	channel = ((union ipc4_connector_node_id)dma->stream_tag).f.v_index + 1;
-#else
-	channel = dma->stream_tag;
-#endif
-	/* request DMA in the dir LMEM->HMEM with shared access */
-	dma->dc.dmac = dma_get(direction, 0, SOF_DMA_DEV_HOST,
-			       SOF_DMA_ACCESS_SHARED);
-	if (!dma->dc.dmac) {
-		LOG_ERR("dma->dc.dmac = NULL");
-		return -ENODEV;
-	}
-	dma->dc.dmac->priv_data = &dma->dc.dmac->chan->index;
-	/* get required address alignment for dma buffer */
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
-	err = dma_get_attribute(dma->dc.dmac->z_dev, DMA_ATTR_BUFFER_ADDRESS_ALIGNMENT,
-				&addr_align);
-#else
-	err = dma_get_attribute_legacy(dma->dc.dmac, DMA_ATTR_BUFFER_ADDRESS_ALIGNMENT,
-				       &addr_align);
-#endif
-	if (err < 0)
-		return err;
-
-	/* initialize dma buffer */
-	err = probe_dma_buffer_init(&dma->dmapb, PROBE_BUFFER_LOCAL_SIZE, addr_align);
-	if (err < 0)
-		return err;
-
-	err = dma_copy_set_stream_tag(&dma->dc, channel);
-	if (err < 0)
-		return err;
-
-	elem_addr = (uint32_t)dma->dmapb.addr;
-
-	dma->config.direction = direction;
-	dma->config.src_width = sizeof(uint32_t);
-	dma->config.dest_width = sizeof(uint32_t);
-	dma->config.cyclic = 0;
-
-	err = dma_sg_alloc(NULL, &dma->config.elem_array, SOF_MEM_FLAG_USER,
-			   dma->config.direction, elem_num, elem_size, elem_addr, 0);
-	if (err < 0)
-		return err;
-
-	err = dma_set_config_legacy(dma->dc.chan, &dma->config);
-	if (err < 0)
-		return err;
-	return 0;
-}
-#else
 __cold static int probe_dma_init(struct probe_dma_ext *dma, uint32_t direction)
 {
 	uint32_t addr_align;
@@ -291,7 +229,7 @@ __cold static int probe_dma_init(struct probe_dma_ext *dma, uint32_t direction)
 
 	return 0;
 }
-#endif
+
 /**
  * \brief Stop, deinit and free DMA and buffer used by probes.
  *
@@ -304,16 +242,11 @@ __cold static int probe_dma_deinit(struct probe_dma_ext *dma)
 	assert_can_be_cold();
 
 	dma_sg_free(NULL, &dma->config.elem_array);
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 	err = dma_stop(dma->dc.dmac->z_dev, dma->dc.chan->index);
-#else
-	err = dma_stop_legacy(dma->dc.chan);
-#endif
 	if (err < 0) {
 		LOG_ERR("dma_stop() failed");
 		return err;
 	}
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 #if CONFIG_AMD_ACP_HOST_DMA_PROBE
 	{
 		struct acp_dma_dev_data *dev_data = dma->dc.dmac->z_dev->data;
@@ -326,10 +259,6 @@ __cold static int probe_dma_deinit(struct probe_dma_ext *dma)
 #endif
 	dma_release_channel(dma->dc.dmac->z_dev, dma->dc.chan->index);
 	sof_dma_put(dma->dc.dmac);
-#else
-	dma_channel_put_legacy(dma->dc.chan);
-	dma_put(dma->dc.dmac);
-#endif
 
 	rfree((void *)dma->dmapb.addr);
 	dma->dmapb.addr = 0;
@@ -404,13 +333,8 @@ static enum task_state probe_task(void *data)
 
 	if (!_probe->ext_dma.dmapb.avail)
 		return SOF_TASK_STATE_RESCHEDULE;
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 	err = dma_get_attribute(_probe->ext_dma.dc.dmac->z_dev, DMA_ATTR_COPY_ALIGNMENT,
 				&copy_align);
-#else
-	err = dma_get_attribute_legacy(_probe->ext_dma.dc.dmac, DMA_ATTR_COPY_ALIGNMENT,
-				       &copy_align);
-#endif
 	if (err < 0) {
 		LOG_ERR("dma_get_attribute failed.");
 		return SOF_TASK_STATE_COMPLETED;
@@ -430,15 +354,8 @@ static enum task_state probe_task(void *data)
 		return SOF_TASK_STATE_COMPLETED;
 	}
 #endif
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 	err = dma_reload(_probe->ext_dma.dc.dmac->z_dev,
 			 _probe->ext_dma.dc.chan->index, 0, 0, avail);
-#else
-	err = dma_copy_to_host_nowait(&_probe->ext_dma.dc,
-				      &_probe->ext_dma.config, 0,
-				      (void *)_probe->ext_dma.dmapb.r_ptr,
-				      avail);
-#endif
 	if (err < 0) {
 		LOG_ERR("dma_copy_to_host() failed.");
 		return err;
@@ -552,11 +469,7 @@ __cold int probe_init(const struct probe_dma *probe_dma)
 			_probe->ext_dma.stream_tag = PROBE_DMA_INVALID;
 			return err;
 		}
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 		err = dma_start(_probe->ext_dma.dc.dmac->z_dev, _probe->ext_dma.dc.chan->index);
-#else
-		err = dma_start_legacy(_probe->ext_dma.dc.chan);
-#endif
 		if (err < 0) {
 			LOG_ERR("failed to start extraction dma");
 
@@ -1139,7 +1052,6 @@ static void probe_cb_produce(struct sof_sink *sink, void *arg,
 		}
 		dma = &_probe->inject_dma[j];
 		/* get avail data info */
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 		struct dma_status stat;
 
 		ret = dma_get_status(dma->dc.dmac->z_dev, dma->dc.chan->index, &stat);
@@ -1149,16 +1061,6 @@ static void probe_cb_produce(struct sof_sink *sink, void *arg,
 		}
 		dma->dmapb.avail = stat.pending_length;
 		free_bytes = stat.free;
-#else
-		ret = dma_get_data_size_legacy(dma->dc.chan,
-					       &dma->dmapb.avail,
-					       &free_bytes);
-		if (ret < 0) {
-			LOG_ERR("dma_get_data_size() failed, ret = %d",
-			       ret);
-			goto err;
-		}
-#endif
 
 		/* check if transaction amount exceeds circular buffer end addr */
 		/* if yes: divide copying into two stages, head and tail */
@@ -1192,15 +1094,8 @@ static void probe_cb_produce(struct sof_sink *sink, void *arg,
 
 		/* check if copy_bytes is still valid for dma copy */
 		if (copy_bytes > 0) {
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 			ret = dma_reload(dma->dc.dmac->z_dev,
 					 dma->dc.chan->index, 0, 0, copy_bytes);
-#else
-			ret = dma_copy_to_host_nowait(&dma->dc,
-						      &dma->config, 0,
-						      (void *)dma->dmapb.r_ptr,
-						      copy_bytes);
-#endif
 			if (ret < 0)
 				goto err;
 
@@ -1426,12 +1321,8 @@ __cold int probe_point_add(uint32_t count, const struct probe_point *probe)
 
 				return -EINVAL;
 			}
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 			if (dma_start(_probe->inject_dma[j].dc.dmac->z_dev,
 				      _probe->inject_dma[j].dc.chan->index) < 0) {
-#else
-			if (dma_start_legacy(_probe->inject_dma[j].dc.chan) < 0) {
-#endif
 				LOG_ERR("failed to start dma");
 
 				return -EBUSY;

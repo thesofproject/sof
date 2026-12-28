@@ -35,11 +35,9 @@ SOF_DEFINE_REG_UUID(dma);
 
 /* Kernel part of the DMA library: the DMA controller lookup, reference counting and
  * channel allocation, i.e. the kernel half of the sof_dma_get() and sof_dma_put()
- * system calls, and the getters of the legacy DMA drivers. The DMA buffer helpers
- * are in src/lib/dma.c
+ * system calls. The DMA buffer helpers are in src/lib/dma.c
  */
 
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 static int dma_init(struct sof_dma *dma);
 
 #ifdef CONFIG_SOF_USERSPACE_INTERFACE_DMA
@@ -262,120 +260,3 @@ __cold static int dma_init(struct sof_dma *dma)
 
 	return 0;
 }
-#else
-struct dma *dma_get(uint32_t dir, uint32_t cap, uint32_t dev, uint32_t flags)
-{
-	const struct dma_info *info = dma_info_get();
-	int users, ret;
-	int min_users = INT32_MAX;
-	struct dma *d = NULL, *dmin = NULL;
-	k_spinlock_key_t key;
-
-	if (!info->num_dmas) {
-		LOG_ERR("dma_get(): No DMACs installed");
-		return NULL;
-	}
-
-	/* find DMAC with free channels that matches request */
-	for (d = info->dma_array; d < info->dma_array + info->num_dmas;
-	     d++) {
-		/* skip if this DMAC does not support the requested dir */
-		if (dir && (d->plat_data.dir & dir) == 0)
-			continue;
-
-		/* skip if this DMAC does not support the requested caps */
-		if (cap && (d->plat_data.caps & cap) == 0)
-			continue;
-
-		/* skip if this DMAC does not support the requested dev */
-		if (dev && (d->plat_data.devs & dev) == 0)
-			continue;
-
-		/* skip if this DMAC has 1 user per avail channel */
-		/* TODO: this should be fixed in dai.c to allow more users */
-		if (d->sref >= d->plat_data.channels)
-			continue;
-
-		/* if exclusive access is requested */
-		if (flags & DMA_ACCESS_EXCLUSIVE) {
-			/* ret DMA with no users */
-			if (!d->sref) {
-				dmin = d;
-				break;
-			}
-		} else {
-			/* get number of users for this DMAC*/
-			users = d->sref;
-
-			/* pick DMAC with the least num of users */
-			if (users < min_users) {
-				dmin = d;
-				min_users = users;
-			}
-		}
-	}
-
-	if (!dmin) {
-		LOG_ERR("No DMAC dir %d caps 0x%x dev 0x%x flags 0x%x",
-		       dir, cap, dev, flags);
-
-		for (d = info->dma_array;
-		     d < info->dma_array + info->num_dmas;
-		     d++) {
-			LOG_ERR(" DMAC ID %d users %d busy channels %ld",
-			       d->plat_data.id, d->sref,
-			       atomic_get(&d->num_channels_busy));
-			LOG_ERR("  caps 0x%x dev 0x%x",
-			       d->plat_data.caps, d->plat_data.devs);
-		}
-
-		return NULL;
-	}
-
-	/* return DMAC */
-	LOG_DBG("dma_get(), dma-probe id = %d",
-	       dmin->plat_data.id);
-
-	/* Shared DMA controllers with multiple channels
-	 * may be requested many times, let the probe()
-	 * do on-first-use initialization.
-	 */
-	key = k_spin_lock(&dmin->lock);
-
-	ret = 0;
-	if (!dmin->sref) {
-		ret = dma_probe_legacy(dmin);
-		if (ret < 0) {
-			LOG_ERR("dma_get(): dma-probe failed id = %d, ret = %d",
-			       dmin->plat_data.id, ret);
-		}
-	}
-	if (!ret)
-		dmin->sref++;
-
-	LOG_INF("dma_get() ID %d sref = %d busy channels %ld",
-		dmin->plat_data.id, dmin->sref,
-		atomic_get(&dmin->num_channels_busy));
-
-	k_spin_unlock(&dmin->lock, key);
-	return !ret ? dmin : NULL;
-}
-
-void dma_put(struct dma *dma)
-{
-	k_spinlock_key_t key;
-	int ret;
-
-	key = k_spin_lock(&dma->lock);
-	if (--dma->sref == 0) {
-		ret = dma_remove_legacy(dma);
-		if (ret < 0) {
-			LOG_ERR("dma_remove() failed id  = %d, ret = %d",
-			       dma->plat_data.id, ret);
-		}
-	}
-	LOG_INF("dma = %p, sref = %d",
-		dma, dma->sref);
-	k_spin_unlock(&dma->lock, key);
-}
-#endif

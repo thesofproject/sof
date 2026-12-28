@@ -19,10 +19,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 #include <zephyr/device.h>
 #include <zephyr/drivers/dai.h>
-#endif
 LOG_MODULE_DECLARE(dai, CONFIG_SOF_LOG_LEVEL);
 
 
@@ -30,8 +28,6 @@ LOG_MODULE_DECLARE(dai, CONFIG_SOF_LOG_LEVEL);
  * dai_get_device() system call and the DAI getters, which probe and remove the DAI
  * drivers. The DAI groups are in src/lib/dai.c
  */
-
-#if CONFIG_ZEPHYR_NATIVE_DRIVERS
 
 #define GET_DEVICE_LIST(node) DEVICE_DT_GET(node),
 
@@ -274,76 +270,3 @@ __cold void dai_put(struct dai *dai)
 
 	sof_heap_free(heap, dai);
 }
-#else
-static inline const struct dai_type_info *dai_find_type(uint32_t type)
-{
-	const struct dai_info *info = dai_info_get();
-	const struct dai_type_info *dti;
-
-	for (dti = info->dai_type_array;
-	     dti < info->dai_type_array + info->num_dai_types; dti++) {
-		if (dti->type == type)
-			return dti;
-	}
-	return NULL;
-}
-
-__cold struct dai *dai_get(uint32_t type, uint32_t index, uint32_t flags)
-{
-	int ret = 0;
-	const struct dai_type_info *dti;
-	struct dai *d;
-	k_spinlock_key_t key;
-
-	assert_can_be_cold();
-
-	dti = dai_find_type(type);
-	if (!dti)
-		return NULL; /* type not found */
-
-	for (d = dti->dai_array; d < dti->dai_array + dti->num_dais; d++) {
-		if (d->index != index) {
-			continue;
-		}
-		/* device created? */
-		key = k_spin_lock(&d->lock);
-		if (d->sref == 0) {
-			if (flags & DAI_CREAT)
-				ret = dai_probe(d);
-			else
-				ret = -ENODEV;
-		}
-		if (!ret)
-			d->sref++;
-
-		LOG_INF("dai_get type %d index %d new sref %d",
-			type, index, d->sref);
-
-		k_spin_unlock(&d->lock, key);
-
-		return !ret ? d : NULL;
-	}
-	LOG_ERR("dai_get: type %d index %d not found", type, index);
-	return NULL;
-}
-
-__cold void dai_put(struct dai *dai)
-{
-	int ret;
-	k_spinlock_key_t key;
-
-	assert_can_be_cold();
-
-	key = k_spin_lock(&dai->lock);
-	if (--dai->sref == 0) {
-		ret = dai_remove(dai);
-		if (ret < 0) {
-			LOG_ERR("type %d index %d dai_remove() failed ret = %d",
-			       dai->drv->type, dai->index, ret);
-		}
-	}
-	LOG_INF("type %d index %d new sref %d",
-		dai->drv->type, dai->index, dai->sref);
-	k_spin_unlock(&dai->lock, key);
-}
-#endif
