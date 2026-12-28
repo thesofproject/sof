@@ -98,7 +98,7 @@ manifest:
     - name: sof-topologies
       repo-path: sof-topologies
       path: sof-topologies
-      revision: 2f71e226f9f33508b299bedebde64bc1eee11448
+      revision: 604efe4abc64751eb78a09eb24673be09af37590
       import:
         file: west.yml
         name-allowlist:

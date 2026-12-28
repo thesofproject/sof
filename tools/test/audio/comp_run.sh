@@ -131,8 +131,9 @@ run_testbench ()
 
 parse_args "$@"
 
-# Path to topologies
-TPLG_DIR=../../build_tools/test/topology
+# Path to topologies (sof-topologies sibling checkout by default)
+SOF_TOPOLOGIES_DIR=${SOF_TOPOLOGIES_DIR:-../../../../sof-topologies}
+TPLG_DIR="${SOF_TOPOLOGIES_DIR}/build/test/topology"
 
 # Testbench path and executable: the sof-utils testbench next to sof, as in
 # the west workspace, or TESTBENCH_DIR. TESTBENCH_BIN overrides the host build.
@@ -162,7 +163,7 @@ HOST_EXE="$XTRUN_CMD $PATH_TESTBENCH"
 INFMT=s${BITS_IN}le
 OUTFMT=s${BITS_OUT}le
 TPLGFN=test-${DIRECTION}-ssp5-mclk-0-I2S-${COMP}-${INFMT}-${OUTFMT}-48k-24576k-codec.tplg
-TPLG_BUILD_TIP="Please run scripts/build-tools.sh -t"
+TPLG_BUILD_TIP="Please build test topologies in sof-topologies (./scripts/build-topology.sh -t)"
 PIPELINES=
 
 [[ $TESTBENCH == "sof-testbench4" ]] && {
@@ -170,8 +171,12 @@ PIPELINES=
     [[ $DIRECTION == "playback" ]] && PIPELINES="-p 1,2"
     [[ $DIRECTION == "capture" ]] && PIPELINES="-p 3,4"
     TPLGFN=sof-hda-benchmark-${COMP}${BITS_IN}.tplg
-    TPLG_DIR="../../build_tools/topology/topology2/development"
-    TPLG_BUILD_TIP="Please run scripts/build-tools.sh"
+    if [[ -n "${SOF_TPLG_DIR:-}" ]]; then
+        TPLG_DIR="${SOF_TPLG_DIR}/development"
+    else
+        TPLG_DIR="${SOF_TOPOLOGIES_DIR}/build/topology2/development"
+    fi
+    TPLG_BUILD_TIP="Please build topology2 in sof-topologies (./scripts/build-topology.sh -2)"
 }
 
 TPLG=${TPLG_DIR}/${TPLGFN}
