@@ -12,7 +12,6 @@
 #include <sof/schedule/schedule.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/notifier.h>
-#include <sof/lib/pm_runtime.h>
 #include <sof/kernel/platform.h>
 #include <sof/audio/pipeline.h>
 #include <sof/debug/telemetry/telemetry.h>

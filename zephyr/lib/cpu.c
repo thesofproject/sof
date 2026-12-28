@@ -20,7 +20,6 @@ static uint32_t mic_disable_status;
 #include <sof/init.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
-#include <sof/lib/pm_runtime.h>
 #include <sof/kernel/platform.h>
 #include <sof/lib/dai.h>
 #include <ipc/topology.h>
@@ -320,8 +319,6 @@ static int w_core_enable_mask = 0x1; /*Core 0 is always active*/
 
 int cpu_enable_core(int id)
 {
-	pm_runtime_get(PM_RUNTIME_DSP, PWRD_BY_TPLG | id);
-
 	/* only called from single core, no RMW lock */
 	__ASSERT_NO_MSG(cpu_get_id() == PLATFORM_PRIMARY_CORE_ID);
 

@@ -23,7 +23,6 @@ sequenceDiagram
     participant primary_core as primary_core_init
     participant trace as trace_init
     participant notify as init_system_notify
-    participant pm as pm_runtime_init
     participant platform as platform_init
     participant mbox as mailbox (IPC4)
     participant task as task_main_start
@@ -33,7 +32,6 @@ sequenceDiagram
 
     primary_core->>trace: Setup DMA Tracing & Logging
     primary_core->>notify: Setup System Notifiers
-    primary_core->>pm: Initialize Runtime Power Management
 
     primary_core->>platform: Platform-Specific HW Config
     note right of platform: e.g., interrupts, IPC windows (Intel, i.MX)
@@ -47,7 +45,6 @@ sequenceDiagram
 2. **Logging**: Initializes Zephyr's logging timestamps and prints the firmware version and ABI banner.
 3. **System Subsystems**:
    - Initializes the system notifier (`init_system_notify()`) for inter-component messaging.
-   - Sets up runtime power management (`pm_runtime_init()`).
 4. **Platform-Specific Initialization**: Calls `platform_init()` to allow the specific hardware platform (e.g., Intel cAVS, i.MX) to configure its hardware IPs, interrupts, and IPC mailbox memory windows.
 5. **Architectural Handoff**: For IPC4, it sets the Firmware Registers ABI version in the mailbox. It may also unpack boot manifests if configured.
 6. **Task Scheduler**: Finally, it calls `task_main_start()` to kick off the main SOF processing task loop.

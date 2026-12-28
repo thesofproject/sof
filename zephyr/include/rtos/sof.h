@@ -32,7 +32,6 @@ struct mm;
 struct mn;
 #endif
 struct notify_data;
-struct pm_runtime_data;
 struct pipeline_posn;
 struct probe_pdata;
 
@@ -64,9 +63,6 @@ struct sof {
 
 	/* memory map */
 	struct mm *memory_map;
-
-	/* runtime power management data */
-	struct pm_runtime_data *prd;
 
 	/* shared notifier data */
 	struct notify_data *notify_data;

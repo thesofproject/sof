@@ -19,7 +19,8 @@
 #include <sof/audio/component.h>
 #include <sof/audio/kpb.h>
 #include <sof/lib/cpu.h>
-#include <sof/lib/pm_runtime.h>
+#include <sof/debug/telemetry/telemetry.h>
+#include <zephyr/pm/policy.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/atomic.h>
 #include <errno.h>
@@ -78,7 +79,11 @@ EXPORT_SYMBOL(z_impl_kpb_notifier_schedule);
 /* the KPB is draining: the DSP must stay out of D0ix until the host allows it */
 void z_impl_kpb_d0ix_prevent(void)
 {
-	if (!pm_runtime_is_active(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID))
-		pm_runtime_disable(PM_RUNTIME_DSP, PLATFORM_PRIMARY_CORE_ID);
+#if defined(CONFIG_PM)
+	if (!pm_policy_state_lock_is_active(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES)) {
+		pm_policy_state_lock_get(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
+		telemetry_notify_d0ix_disabled();
+	}
+#endif
 }
 EXPORT_SYMBOL(z_impl_kpb_d0ix_prevent);

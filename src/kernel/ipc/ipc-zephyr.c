@@ -31,8 +31,6 @@
 #include <zephyr/pm/state.h>
 #include <zephyr/irq.h>
 #include <zephyr/pm/policy.h>
-#else
-#include <sof/lib/pm_runtime.h>
 #endif /* CONFIG_PM */
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>

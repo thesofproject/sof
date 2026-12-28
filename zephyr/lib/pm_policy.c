@@ -3,23 +3,16 @@
 // Copyright(c) 2022 Intel Corporation. All rights reserved.
 
 #include <sof/ipc/common.h>
-#include <sof/lib/pm_runtime.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/logging/log.h>
-#include <user/trace.h>
-#include <sof_versions.h>
 #include <stdint.h>
-#if defined(CONFIG_PM)
-#include <sof/debug/telemetry/telemetry.h>
-#endif
 #include <zephyr/pm/policy.h>
 #include <sof/kernel/ipc/driver.h>
 
 LOG_MODULE_REGISTER(power, CONFIG_SOF_LOG_LEVEL);
 
 SOF_DEFINE_REG_UUID(power);
-
 
 #if defined(CONFIG_PM_POLICY_CUSTOM)
 const struct pm_state_info *pm_policy_next_state(uint8_t cpu, int32_t ticks)
@@ -58,7 +51,7 @@ const struct pm_state_info *pm_policy_next_state(uint8_t cpu, int32_t ticks)
 		if (ticks == K_TICKS_FOREVER ||
 		    (ticks >= (min_residency + exit_latency))) {
 			LOG_DBG("transition to state %x (min_residency = %u, exit_latency = %u)",
-			       state->state, min_residency, exit_latency);
+				state->state, min_residency, exit_latency);
 			return state;
 		}
 	}
@@ -66,51 +59,3 @@ const struct pm_state_info *pm_policy_next_state(uint8_t cpu, int32_t ticks)
 	return NULL;
 }
 #endif /* CONFIG_PM_POLICY_CUSTOM */
-
-void pm_runtime_enable(enum pm_runtime_context context, uint32_t index)
-{
-	switch (context) {
-	case PM_RUNTIME_DSP:
-		pm_policy_state_lock_put(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
-#if defined(CONFIG_PM)
-		telemetry_notify_d0ix_enabled();
-#endif
-		LOG_DBG("removing prevent on d0i3 (lock is active=%d)",
-		       pm_policy_state_lock_is_active(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES));
-		break;
-	default:
-		break;
-	}
-}
-
-/** Disables power _management_. The management, not the power. */
-void pm_runtime_disable(enum pm_runtime_context context, uint32_t index)
-{
-	switch (context) {
-	case PM_RUNTIME_DSP:
-		LOG_DBG("putting prevent on d0i3");
-		pm_policy_state_lock_get(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
-#if defined(CONFIG_PM)
-		telemetry_notify_d0ix_disabled();
-#endif
-		break;
-	default:
-		break;
-	}
-}
-
-/** Is the _power_ active. The power, not its management. */
-bool pm_runtime_is_active(enum pm_runtime_context context, uint32_t index)
-{
-	switch (context) {
-	case PM_RUNTIME_DSP:
-#if defined(CONFIG_PM)
-		return pm_policy_state_lock_is_active(PM_STATE_RUNTIME_IDLE, PM_ALL_SUBSTATES);
-#else
-		return true;
-#endif
-	default:
-		break;
-	}
-	return false;
-}

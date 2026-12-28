@@ -618,7 +618,7 @@ zephyr_library_sources(
 	schedule.c
 	lib/alloc.c
 	lib/cpu.c
-	lib/pm_runtime.c
+	lib/pm_policy.c
 	lib/userspace_helper.c
 
 	# Common library functions - Will be moved to Zephyr over time
