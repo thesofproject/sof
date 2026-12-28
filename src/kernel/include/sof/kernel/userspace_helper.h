@@ -23,9 +23,6 @@
 #define USER_MOD_HEAP_SIZE	ROUND_UP(CONFIG_SOF_ZEPHYR_USERSPACE_MODULE_HEAP_SIZE, \
 					 CONFIG_MM_DRV_PAGE_SIZE)
 
-struct processing_module;
-struct userspace_context;
-
 /**
  * Initialize private processing module heap.
  * @param N/A.

@@ -21,11 +21,8 @@
 
 /* TODO: most of the below is tied to the CLK drivers that need wrapped */
 #include <rtos/sof.h>
-#include <zephyr/spinlock.h>
 #include <stdbool.h>
 #include <stdint.h>
-
-struct timer;
 
 struct freq_table {
 	uint32_t freq;
@@ -41,30 +38,11 @@ struct clock_info {
 
 	/* persistent change clock value in active state, caller must hold clk_lock */
 	int (*set_freq)(int clock, int freq_idx);
-
-	/* temporary change clock - don't modify default clock settings */
-	void (*low_power_mode)(int clock, bool enable);
 };
 
 uint32_t clock_get_freq(int clock);
 
 void clock_set_freq(int clock, uint32_t hz);
-
-void clock_low_power_mode(int clock, bool enable);
-
-uint64_t clock_ticks_per_sample(int clock, uint32_t sample_rate);
-
-extern struct k_spinlock clk_lock;
-
-static inline k_spinlock_key_t clock_lock(void)
-{
-	return k_spin_lock(&clk_lock);
-}
-
-static inline void clock_unlock(k_spinlock_key_t key)
-{
-	k_spin_unlock(&clk_lock, key);
-}
 
 static inline struct clock_info *clocks_get(void)
 {
