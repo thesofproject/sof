@@ -182,7 +182,7 @@
  *   <td><b>RTOS Abstraction Layer (RAL)</b></td>
  *   <td>@ref rtos_api</td>
  *   <td>
- *     - @ref zephyr/include/sof/lib/clk.h "sof/lib/clk.h"<br/>
+ *     - @ref src/kernel/include/sof/kernel/lib/clk.h "sof/kernel/lib/clk.h"<br/>
  *     - @ref zephyr/include/rtos/cache.h "rtos/cache.h"<br/>
  *     - @ref src/kernel/include/sof/kernel/drivers/interrupt.h "interrupt.h"
  *   </td>

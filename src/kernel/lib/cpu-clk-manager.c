@@ -8,7 +8,7 @@
 #include <rtos/sof.h>
 #include <stdint.h>
 #include <sof/lib/cpu-clk-manager.h>
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 #include <sof/math/numbers.h>
 #include <errno.h>
 #include <zephyr/sys/util.h>

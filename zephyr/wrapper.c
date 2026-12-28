@@ -19,7 +19,7 @@
 #include <sof/audio/pipeline.h>
 #include <sof/audio/component_ext.h>
 #include <sof/lib/cycle.h>
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 #if CONFIG_IPC_MAJOR_4
 #include <ipc4/notification.h>
 #endif

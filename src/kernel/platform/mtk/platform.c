@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright(c) 2024 Google LLC.  All rights reserved.
 // Author: Andy Ross <andyross@google.com>
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 #include <platform/lib/memory.h>
 #include <kernel/ext_manifest.h>
 #include <sof/kernel/platform.h>

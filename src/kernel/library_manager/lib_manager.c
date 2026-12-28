@@ -17,7 +17,7 @@
 #include <sof/compiler_attributes.h>
 #include <sof/ipc/topology.h>
 
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 #include <rtos/sof.h>
 #include <zephyr/spinlock.h>
 #include <sof/kernel/userspace_helper.h>

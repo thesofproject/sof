@@ -14,7 +14,7 @@
 #if !defined(__ASSEMBLER__) && !defined(LINKER)
 
 #include <sof/kernel/drivers/interrupt.h>
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 #include <sof/lib/mailbox.h>
 #include <stddef.h>
 #include <stdint.h>

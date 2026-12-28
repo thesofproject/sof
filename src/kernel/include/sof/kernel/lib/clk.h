@@ -4,13 +4,13 @@
  */
 
 /**
- * @file sof/lib/clk.h
+ * @file sof/kernel/lib/clk.h
  * @brief RTOS DSP clock frequency management interfaces.
  * @ingroup rtos_api
  */
 
-#ifndef __ZEPHYR_RTOS_CLK_H__
-#define __ZEPHYR_RTOS_CLK_H__
+#ifndef __SOF_KERNEL_LIB_CLK_H__
+#define __SOF_KERNEL_LIB_CLK_H__
 
 #ifndef CONFIG_SOF_ZEPHYR_NO_SOF_CLOCK
 
@@ -51,4 +51,4 @@ static inline struct clock_info *clocks_get(void)
 
 #endif /* CONFIG_SOF_ZEPHYR_NO_SOF_CLOCK */
 
-#endif /* __ZEPHYR_RTOS_CLK_H__ */
+#endif /* __SOF_KERNEL_LIB_CLK_H__ */

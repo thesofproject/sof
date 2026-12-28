@@ -32,6 +32,6 @@
 
 #else
 
-#error "This file shouldn't be included from outside of sof/lib/clk.h"
+#error "This file shouldn't be included from outside of sof/kernel/lib/clk.h"
 
 #endif /* __SOF_LIB_CLK_H__ */

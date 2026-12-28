@@ -15,7 +15,7 @@
 
 #if !defined(__ASSEMBLER__) && !defined(LINKER)
 
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 #include <stddef.h>
 #include <stdint.h>
 

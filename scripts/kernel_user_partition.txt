@@ -43,7 +43,6 @@ zephyr/include/*
 [kernel-headers]
 src/kernel/include/*
 src/kernel/platform/*
-zephyr/include/sof/lib/clk.h
 zephyr/include/sof/lib/dma-legacy.h
 zephyr/include/sof/lib/memory.h
 

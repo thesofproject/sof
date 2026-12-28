@@ -11,7 +11,7 @@
 #define __SOF_DRIVERS_MU_H__
 
 #include <zephyr/sys/util.h>
-#include <sof/lib/clk.h>
+#include <sof/kernel/lib/clk.h>
 #include <sof/lib/memory.h>
 #include <stdint.h>
 
