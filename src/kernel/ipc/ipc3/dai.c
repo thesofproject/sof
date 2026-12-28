@@ -192,7 +192,7 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 		if (dd->dma_buffer)
 			audio_stream_set_frm_fmt(&dd->dma_buffer->stream,
 						 dev->ipc_config.frame_fmt);
-#if defined(CONFIG_AMD) && !defined(CONFIG_SOC_ACP_6_0)
+#if defined(CONFIG_AMD)
 		{
 			struct acp_dma_dev_data *dmic_data = dd->dma->z_dev->data;
 			struct dmic_context *dmic_ctx;
@@ -220,7 +220,7 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 	case SOF_DAI_AMD_HS:
 	case SOF_DAI_AMD_HS_VIRTUAL:
 	case SOF_DAI_AMD_TDM:
-#if defined(CONFIG_AMD) && !defined(CONFIG_SOC_ACP_6_0)
+#if defined(CONFIG_AMD)
 	{
 		struct acp_dma_dev_data *tdm_data = dd->dma->z_dev->data;
 		struct tdm_context *tdm_ctx;
@@ -248,10 +248,10 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 			}
 		}
 	}
-#endif /* defined(CONFIG_AMD) && !defined(CONFIG_SOC_ACP_6_0) */
+#endif /* defined(CONFIG_AMD) */
 		break;
 	case SOF_DAI_AMD_SDW:
-#if defined(CONFIG_AMD) && !defined(CONFIG_SOC_ACP_6_0)
+#if defined(CONFIG_AMD)
 	{
 		/* AMD SDW/HS HW needs 24-bit data MSB-aligned in 32-bit word */
 		if (dev->ipc_config.frame_fmt == SOF_IPC_FRAME_S24_4LE)
@@ -288,7 +288,7 @@ int ipc_dai_data_config(struct dai_data *dd, struct comp_dev *dev)
 		pin_data->instance = DAI_INDEX_INVALID;
 		dev_data->dai_index_ptr = pin_data;
 	}
-#endif /* defined(CONFIG_AMD) && !defined(CONFIG_SOC_ACP_6_0) */
+#endif /* defined(CONFIG_AMD) */
 		break;
 	case SOF_DAI_MEDIATEK_AFE:
 		break;

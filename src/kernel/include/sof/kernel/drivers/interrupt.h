@@ -6,14 +6,6 @@
 #ifndef __ZEPHYR_RTOS_INTERRUPT_H__
 #define __ZEPHYR_RTOS_INTERRUPT_H__
 
-/* TODO: to be removed completely when the following platforms are switched
- * to native drivers.
- */
-#if defined(CONFIG_AMD) && !defined(CONFIG_ZEPHYR_NATIVE_DRIVERS)
-/* AMD platforms without native drivers use the legacy SOF interrupt API */
-#include <sof/kernel/drivers/interrupt-legacy.h>
-#else
-
 #include <zephyr/kernel.h>
 #include <stdint.h>
 
@@ -65,12 +57,5 @@ static inline uint32_t interrupt_disable(uint32_t irq, void *arg)
 
 	return 0;
 }
-
-/* TODO: using SOF versions */
-void interrupt_mask(uint32_t irq, unsigned int cpu);
-void interrupt_unmask(uint32_t irq, unsigned int cpu);
-void interrupt_clear_mask(uint32_t irq, uint32_t mask);
-
-#endif /* CONFIG_AMD && !CONFIG_ZEPHYR_NATIVE_DRIVERS */
 
 #endif /* __ZEPHYR_RTOS_INTERRUPT_H__ */

@@ -43,70 +43,6 @@ extern K_KERNEL_STACK_ARRAY_DEFINE(z_interrupt_stacks, CONFIG_MP_MAX_NUM_CPUS,
 
 SOF_DEFINE_REG_UUID(zephyr);
 
-
-/*
- * Interrupts.
- */
-
-/* AMD platforms without native drivers use the legacy SOF interrupt API */
-#if defined(CONFIG_AMD) && !defined(CONFIG_ZEPHYR_NATIVE_DRIVERS)
-int interrupt_register(uint32_t irq, void(*handler)(void *arg), void *arg)
-{
-#ifdef CONFIG_DYNAMIC_INTERRUPTS
-	return arch_irq_connect_dynamic(irq, 0, (void (*)(const void *))handler,
-					arg, 0);
-#else
-	LOG_ERR("Cannot register handler for IRQ %u: dynamic IRQs are disabled",
-		irq);
-	return -EOPNOTSUPP;
-#endif
-}
-
-/* unregister an IRQ handler - matches on IRQ number and data ptr */
-void interrupt_unregister(uint32_t irq, const void *arg)
-{
-	/*
-	 * There is no "unregister" (or "disconnect") for
-	 * interrupts in Zephyr.
-	 */
-	irq_disable(irq);
-}
-
-/* enable an interrupt source - IRQ needs mapped to Zephyr,
- * arg is used to match.
- */
-uint32_t interrupt_enable(uint32_t irq, void *arg)
-{
-	irq_enable(irq);
-
-	return 0;
-}
-
-/* disable interrupt */
-uint32_t interrupt_disable(uint32_t irq, void *arg)
-{
-	irq_disable(irq);
-
-	return 0;
-}
-#endif
-
-/*
- * i.MX uses the IRQ_STEER
- */
-#if !CONFIG_IMX && !CONFIG_AMD
-
-void interrupt_mask(uint32_t irq, unsigned int cpu)
-{
-	/* TODO: how do we mask on other cores with Zephyr APIs */
-}
-
-void interrupt_unmask(uint32_t irq, unsigned int cpu)
-{
-	/* TODO: how do we unmask on other cores with Zephyr APIs */
-}
-#endif
-
 /*
  * Notifier.
  *
@@ -121,20 +57,6 @@ struct notify **arch_notify_get(void)
 {
 	return host_notify + cpu_get_id();
 }
-
-#if defined(CONFIG_AMD) && !defined(CONFIG_ZEPHYR_NATIVE_DRIVERS)
-/*
- * Xtensa. Used by arch_interrupt_disable_mask() in the legacy interrupt
- * code of the AMD platforms without native drivers.
- * TODO: remove with the legacy interrupt code.
- */
-unsigned int _xtos_ints_off(unsigned int mask)
-{
-	/* turn all local IRQs OFF */
-	irq_lock();
-	return 0;
-}
-#endif
 
 int task_main_start(struct sof *sof)
 {
