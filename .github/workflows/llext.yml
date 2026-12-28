@@ -40,10 +40,9 @@ jobs:
           filter: 'tree:0'
 
       - name: west update
-        working-directory: sof
-        run: |
-          west init -l
-          west update --narrow --fetch-opt=--depth=5
+        uses: redzynix/west-update@ae698a05c61686ba9e46b876f4ca7707a36d8310  # v2
+        with:
+          directory: sof
 
       - name: print all available sdks in /opt/toolchains/
         run: |

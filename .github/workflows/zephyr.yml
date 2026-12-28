@@ -42,19 +42,18 @@ jobs:
           path: sof
           filter: 'tree:0'
 
+      # This plain 'west update' does not provide 100% certainty that
+      # all the manifest revisions make sense but it is quick and
+      # will catch many revision problems. Other jobs typically
+      # use 'west update --narrow' which is faster but
+      # also able to fetch "wild" SHA1s from any random place! --narrow
+      # is useful for testing unmerged Zephyr commits but risks
+      # accepting "invalid" ones, this will not.
       - name: plain west update
-        working-directory: sof
-        run: |
-          : This plain 'west update' does not provide 100% certainty that
-          : all the manifest revisions make sense but it is quick and
-          : will catch many revision problems. Other jobs typically
-          : use 'west update --narrow' which is faster but
-          : also able to fetch "wild" SHA1s from any random place! --narrow
-          : is useful for testing unmerged Zephyr commits but risks
-          : accepting "invalid" ones, this will not.
-
-          west init -l
-          west update --fetch-opt=--filter=tree:0
+        uses: redzynix/west-update@ae698a05c61686ba9e46b876f4ca7707a36d8310  # v2
+        with:
+          directory: sof
+          args: --fetch-opt=--filter=tree:0
 
       # Temporary check until we change west.yml and stop nesting rimage
       # and tomlc99 inside sof which will cleanly separate them from
@@ -94,10 +93,9 @@ jobs:
           filter: 'tree:0'
 
       - name: west update
-        working-directory: sof
-        run: |
-          west init -l
-          west update --narrow --fetch-opt=--filter=tree:0
+        uses: redzynix/west-update@ae698a05c61686ba9e46b876f4ca7707a36d8310  # v2
+        with:
+          directory: sof
 
       - name: print all available sdks in /opt/toolchains/
         run: |
@@ -176,10 +174,9 @@ jobs:
           path: sof
 
       - name: west update
-        working-directory: sof
-        run: |
-          west init -l
-          west update --narrow --fetch-opt=--filter=tree:0
+        uses: redzynix/west-update@ae698a05c61686ba9e46b876f4ca7707a36d8310  # v2
+        with:
+          directory: sof
 
       - name: select zephyr revision
         run: |
@@ -396,15 +393,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: West install
-        run: pip3 install west
-
-      - name: West clone
-        working-directory: ${{ github.workspace }}/workspace
-        # Keep in sync with build-linux above
-        run: |
-          west init -l sof
-          west update --narrow --fetch-opt=--filter=tree:0
+      - name: west update
+        uses: redzynix/west-update@ae698a05c61686ba9e46b876f4ca7707a36d8310  # v2
+        with:
+          directory: ${{ github.workspace }}/workspace/sof
 
       - name: select zephyr revision
         working-directory: ${{ github.workspace }}/workspace

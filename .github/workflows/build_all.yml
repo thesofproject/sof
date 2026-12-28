@@ -60,18 +60,16 @@ jobs:
           filter: 'tree:0'
 
       - name: west update
-        run: |
-          cd workspace/sof
-          pip3 install west
-          west init -l
-          west update --narrow --fetch-opt=--filter=tree:0
+        uses: redzynix/west-update@ae698a05c61686ba9e46b876f4ca7707a36d8310  # v2
+        with:
+          directory: workspace/sof
 
       # This is not fuzzing. Fuzzing just happens to require stubbing
       # which provides be a great solution to compile-check many CONFIG_*
       # at once.
       - name: stubs build
+        working-directory: workspace
         run: |
-          cd workspace
           clang --verbose
           set -x
           sof/scripts/fuzz.sh -b -i '${{ matrix.IPC }}' --                           \
