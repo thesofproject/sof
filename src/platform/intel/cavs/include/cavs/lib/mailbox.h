@@ -12,7 +12,8 @@
 #define __CAVS_LIB_MAILBOX_H__
 
 #include <platform/lib/mailbox_layout.h>
-#include <rtos/cache.h>
+#include <zephyr/cache.h>
+#include <zephyr/debug/sparse.h>
 #include <rtos/string.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -66,7 +67,7 @@ static inline void mailbox_sw_reg_write(size_t offset, uint32_t src)
 	volatile uint32_t __sparse_cache *ptr_c;
 
 	ptr_c = (volatile uint32_t __sparse_cache *)(MAILBOX_SW_REG_BASE + offset);
-	ptr = cache_to_uncache((uint32_t __sparse_cache *)ptr_c);
+	ptr = sys_cache_uncached_ptr_get((uint32_t __sparse_cache *)ptr_c);
 	*ptr = src;
 }
 
@@ -76,7 +77,7 @@ static inline uint32_t mailbox_sw_reg_read(size_t offset)
 	volatile uint32_t __sparse_cache *ptr_c;
 
 	ptr_c = (volatile uint32_t __sparse_cache *)(MAILBOX_SW_REG_BASE + offset);
-	ptr = cache_to_uncache((uint32_t __sparse_cache *)ptr_c);
+	ptr = sys_cache_uncached_ptr_get((uint32_t __sparse_cache *)ptr_c);
 
 	return *ptr;
 }
@@ -87,7 +88,7 @@ static inline uint64_t mailbox_sw_reg_read64(size_t offset)
 	volatile uint64_t __sparse_cache *ptr_c;
 
 	ptr_c = (volatile uint64_t __sparse_cache *)(MAILBOX_SW_REG_BASE + offset);
-	ptr = cache_to_uncache((uint64_t __sparse_cache *)ptr_c);
+	ptr = sys_cache_uncached_ptr_get((uint64_t __sparse_cache *)ptr_c);
 
 	return *ptr;
 }
@@ -98,7 +99,7 @@ static inline void mailbox_sw_regs_write(size_t offset, const void *src, size_t 
 	uint32_t *ptr;
 
 	ptr_c = (uint32_t __sparse_cache *)(MAILBOX_SW_REG_BASE + offset);
-	ptr = cache_to_uncache(ptr_c);
+	ptr = sys_cache_uncached_ptr_get(ptr_c);
 	memcpy_s(ptr, MAILBOX_SW_REG_SIZE - offset, src, bytes);
 }
 

@@ -20,7 +20,6 @@
 #include <zephyr/sys/util.h>
 #include <sof/common.h>
 #include <ipc/topology.h>
-#include <sof/coherent.h>
 
 /** \addtogroup audio_buffer_api
  *  @{

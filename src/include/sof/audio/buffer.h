@@ -22,7 +22,6 @@
 #include <rtos/alloc.h>
 #include <rtos/cache.h>
 #include <zephyr/sys/dlist.h>
-#include <sof/coherent.h>
 #include <sof/math/numbers.h>
 #include <zephyr/spinlock.h>
 #include <rtos/string.h>

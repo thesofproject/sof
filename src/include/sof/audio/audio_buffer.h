@@ -14,9 +14,24 @@
 
 #include <sof/common.h>
 #include <ipc/topology.h>
-#include <sof/coherent.h>
 #include <sof/audio/sink_api.h>
 #include <sof/audio/source_api.h>
+
+#ifdef COHERENT_CHECK_NONSHARED_CORES
+#include <zephyr/cache.h>
+#include <zephyr/sys/__assert.h>
+#include <sof/lib/cpu.h>
+
+#define CORE_CHECK_STRUCT_FIELD uint32_t __core; bool __is_shared
+#define CORE_CHECK_STRUCT_INIT(_c, is_shared) { (_c)->__core = cpu_get_id(); \
+						(_c)->__is_shared = is_shared; }
+#define CORE_CHECK_STRUCT(_c) { __ASSERT_NO_MSG(!!(_c)->__is_shared == !!sys_cache_is_ptr_uncached(_c)); \
+				__ASSERT_NO_MSG(cpu_get_id() == (_c)->__core || (_c)->__is_shared); }
+#else
+#define CORE_CHECK_STRUCT_FIELD
+#define CORE_CHECK_STRUCT_INIT(_c, is_shared)
+#define CORE_CHECK_STRUCT(_c)
+#endif
 
 /** \addtogroup audio_buffer_api
  *  @{

@@ -3,6 +3,7 @@
  * Copyright 2026 Intel Corporation. All rights reserved.
  */
 
+#include <zephyr/cache.h>
 #include <zephyr/drivers/uaol.h>
 #include <zephyr/logging/log.h>
 #include <rtos/alloc.h>
@@ -72,7 +73,7 @@ void process_uaol_feedback(struct comp_dev *dev, struct dai_data *dd)
 	if (stat.pending_length < 4)
 		return;		/* No feedback is normal as it might be sent rarely. */
 
-	__ASSERT_NO_MSG(is_uncached(dd->uaol.fb_dma_buf));	/* Use uncached pointer to read DMA buffer */
+	__ASSERT_NO_MSG(sys_cache_is_ptr_uncached(dd->uaol.fb_dma_buf));	/* Use uncached pointer to read DMA buffer */
 	__ASSERT_NO_MSG(dd->uaol.fb_dma_buf_size >= 4);
 
 	/* NOTE: Not all DMA drivers populate stat.write_position. Intel ACE HDA does. */
