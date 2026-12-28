@@ -372,6 +372,7 @@ static int ctl_setup(struct ctl_data *ctl_data)
 		ctrl_size = get_file_size(ctl_data->in_fd);
 		if (ctrl_size <= 0) {
 			fprintf(stderr, "Error: Input file unavailable.\n");
+			ret = -EINVAL;
 			goto value_free;
 		}
 
@@ -390,10 +391,12 @@ static int ctl_setup(struct ctl_data *ctl_data)
 
 	if (!read && !write) {
 		fprintf(stderr, "Error: Not a read/write control\n");
+		ret = -EINVAL;
 		goto value_free;
 	}
 	if (type != SND_CTL_ELEM_TYPE_BYTES) {
 		fprintf(stderr, "Error: control type has no bytes support.\n");
+		ret = -EINVAL;
 		goto value_free;
 	}
 
