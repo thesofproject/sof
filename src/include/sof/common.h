@@ -11,9 +11,6 @@
 
 #if !defined(LINKER)
 
-/* callers must check/use the return value */
-#define __must_check __attribute__((warn_unused_result))
-
 #include <zephyr/sys/util.h>
 
 /* This most basic ALIGN() must be used in header files that are

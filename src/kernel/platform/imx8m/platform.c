@@ -4,7 +4,6 @@
 //
 // Author: Daniel Baluta <daniel.baluta@nxp.com>
 
-#include <sof/compiler_info.h>
 #include <sof/debug/debug.h>
 #include <rtos/interrupt.h>
 #include <sof/kernel/ipc/driver.h>

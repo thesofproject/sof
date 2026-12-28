@@ -9,7 +9,6 @@
 
 #include <cavs/version.h>
 #include <sof/common.h>
-#include <sof/compiler_info.h>
 #include <sof/debug/debug.h>
 #include <sof/kernel/rtos/idc.h>
 #include <sof/ipc/common.h>
