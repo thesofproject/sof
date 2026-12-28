@@ -150,9 +150,6 @@ make tests
 
 ### testbench
 
-The host testbench is meant to serve as a vehicle to test components for
-functionality and quality of processed samples. It is in
-[sof-utils](https://github.com/thesofproject/sof-utils), in `sof-testbench/`,
-and builds the modules of this SOF tree: see its README.
-
-`scripts/host-testbench.sh` runs the component tests of `test/audio` with it.
+The host testbench and its audio component tests (`sof-testbench/audio_tests/`)
+are maintained in [sof-utils](https://github.com/thesofproject/sof-utils), in
+`sof-testbench/`, and build the modules of this SOF tree: see its README.

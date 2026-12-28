@@ -20,7 +20,7 @@ circular_one_beam(48e3, 100e-3, 8, 64, az);
 end
 
 % Note: In the example all designs are made 2ch out for the test script
-% in tools/test/audio/tdfb_test.m to work correctly. So in this one beam
+% in sof-utils/sof-testbench/audio_tests/tdfb_test.m to work correctly. So in this one beam
 % example there's a dual mono (stereo) output. If there would be no need
 % to build two beams design with same array this could be one channel out.
 

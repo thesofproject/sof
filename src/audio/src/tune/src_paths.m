@@ -9,7 +9,12 @@ function src_paths(enable)
 %
 % Copyright (c) 2024, Intel Corporation. All rights reserved.
 
-audio_test = '../../../../tools/test/audio/';
+sof_utils_dir = getenv('SOF_UTILS_DIR');
+if isempty(sof_utils_dir)
+	sof_utils_dir = fullfile(fileparts(mfilename('fullpath')), ...
+		'..', '..', '..', '..', '..', 'sof-utils');
+end
+audio_test = fullfile(sof_utils_dir, 'sof-testbench', 'audio_tests');
 
 if enable
 	addpath(fullfile(audio_test, 'std_utils'));
