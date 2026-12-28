@@ -446,21 +446,9 @@ static int pipeline_comp_complete(struct comp_dev *current,
 }
 
 #if CONFIG_PIPELINE_2_0
-static bool pipeline_comp_allows_shared_buffer(const struct comp_dev *dev)
+static bool pipeline_comp_type_allows_shared_buffer(enum sof_comp_type type)
 {
-	if (!dev || dev->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_LL)
-		return false;
-
-	/*
-	 * Exclude all endpoint/copier modules (including generic non-gateway
-	 * IPC4 copiers, which perform partial-period MIN(avail, free) copies
-	 * against DMA-paced neighbors and may leave unread bytes across ticks).
-	 */
-	if (dev->drv && dev->drv->type == SOF_COMP_MODULE_ADAPTER &&
-	    dev->drv->adapter_ops && dev->drv->adapter_ops->endpoint_ops)
-		return false;
-
-	switch (dev->ipc_config.type) {
+	switch (type) {
 	case SOF_COMP_HOST:
 	case SOF_COMP_DAI:
 	case SOF_COMP_ASRC:
@@ -474,6 +462,35 @@ static bool pipeline_comp_allows_shared_buffer(const struct comp_dev *dev)
 	default:
 		return true;
 	}
+}
+
+static bool pipeline_comp_allows_shared_buffer(const struct comp_dev *dev)
+{
+	if (!dev || !dev->drv || dev->ipc_config.proc_domain != COMP_PROCESSING_DOMAIN_LL)
+		return false;
+
+	/*
+	 * Exclude all endpoint/copier modules (including generic non-gateway
+	 * IPC4 copiers, which perform partial-period MIN(avail, free) copies
+	 * against DMA-paced neighbors and may leave unread bytes across ticks)
+	 * and multi-pin modules (e.g. mixin/mixout, mixer, mux/demux, where
+	 * mixin writes pending_frames past w_ptr before mixout calls produce()).
+	 */
+	if (dev->drv->type == SOF_COMP_MODULE_ADAPTER) {
+		const struct processing_module *mod = comp_mod(dev);
+
+		if (dev->drv->adapter_ops && dev->drv->adapter_ops->endpoint_ops)
+			return false;
+		if (mod && (mod->max_sources > 1 || mod->max_sinks > 1))
+			return false;
+	}
+
+	/*
+	 * Check both drv->type (needed on IPC4 where ipc_config.type is 0 for
+	 * non-copier drivers such as KPB) and ipc_config.type (IPC3 / gateways).
+	 */
+	return pipeline_comp_type_allows_shared_buffer(dev->drv->type) &&
+	       pipeline_comp_type_allows_shared_buffer(dev->ipc_config.type);
 }
 
 static inline bool list_has_single_item(const sys_dlist_t *head)
