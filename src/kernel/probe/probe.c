@@ -15,6 +15,7 @@
 #include <module/module/init.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/dma.h>
+#include <sof/lib/host_addr.h>
 #include <sof/lib/uuid.h>
 #include <sof/ipc/topology.h>
 #include <sof/kernel/ipc/driver.h>
@@ -540,7 +541,7 @@ __cold int probe_init(const struct probe_dma *probe_dma)
 		_probe->ext_dma.dma_buffer_size = probe_dma->dma_buffer_size;
 #if CONFIG_PROBE_IMX_HOST_DMA
 		/* i.MX: stream_tag holds the physical address of the host ring buffer */
-		_probe->ext_dma.host_base = probe_dma->stream_tag;
+		_probe->ext_dma.host_base = host_to_local(probe_dma->stream_tag);
 		_probe->ext_dma.host_size = probe_dma->dma_buffer_size;
 		_probe->ext_dma.host_wr = 0;
 #endif
