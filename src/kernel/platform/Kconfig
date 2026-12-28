@@ -104,36 +104,21 @@ endif # ZEPHYR_POSIX && ARCH_POSIX_LIBFUZZER
 
 config IMX8
 	bool "Build for NXP i.MX8"
-	select XT_HAVE_RESET_VECTOR_ROM
-	select XT_INTERRUPT_LEVEL_1
-	select XT_INTERRUPT_LEVEL_2
-	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select XT_WAITI_DELAY
 	select IMX
 	help
 	  Select if your target platform is imx8-compatible
 
 config IMX8X
 	bool "Build for NXP i.MX8X"
-	select XT_HAVE_RESET_VECTOR_ROM
-	select XT_INTERRUPT_LEVEL_1
-	select XT_INTERRUPT_LEVEL_2
-	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select XT_WAITI_DELAY
 	select IMX
 	help
 	  Select if your target platform is imx8x-compatible
 
 config IMX8M
 	bool "Build for NXP i.MX8M"
-	select XT_HAVE_RESET_VECTOR_ROM
-	select XT_INTERRUPT_LEVEL_1
-	select XT_INTERRUPT_LEVEL_2
-	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select XT_WAITI_DELAY
 	select IMX
 	help
 	  Select if your target platform is imx8m-compatible
@@ -148,12 +133,7 @@ config IMX8M_CM7
 
 config IMX8ULP
 	bool "Build for NXP i.MX8ULP"
-	select XT_HAVE_RESET_VECTOR_ROM
-	select XT_INTERRUPT_LEVEL_1
-	select XT_INTERRUPT_LEVEL_2
-	select XT_INTERRUPT_LEVEL_3
 	select HOST_PTABLE
-	select XT_WAITI_DELAY
 	select IMX
 	help
 	 Select if your target platform is imx8ulp-compatible.
@@ -177,12 +157,6 @@ config IMX95
 
 config ACP_7_0
 	bool "Build for ACP_7_0"
-	select XT_INTERRUPT_LEVEL_5
-	select XT_INTERRUPT_LEVEL_3
-	select XT_INTERRUPT_LEVEL_1
-	select XT_INTERRUPT_LEVEL_4
-	select XT_WAITI_DELAY
-	select XTENSA_EXCLUSIVE
 	select AMD
 	select AMD_BINARY_BUILD
 	help
@@ -190,12 +164,6 @@ config ACP_7_0
 
 config ACP_7_X
 	bool "Build for ACP_7_X"
-	select XT_INTERRUPT_LEVEL_5
-	select XT_INTERRUPT_LEVEL_3
-	select XT_INTERRUPT_LEVEL_1
-	select XT_INTERRUPT_LEVEL_4
-	select XT_WAITI_DELAY
-	select XTENSA_EXCLUSIVE
 	select AMD
 	select AMD_BINARY_BUILD
 	help
@@ -446,12 +414,6 @@ config RIMAGE_SIGNING_SCHEMA
 	default ""
 	help
 	  Signing schema name used by rimage to decide how to build final binary
-
-config XTENSA_EXCLUSIVE
-	bool
-	help
-	  This has to be selected for xtensa exclusive instructions.
-	  There is a definition for EXCLUSIVE option in xtensa-config.h
 
 config FORCE_DMA_COPY_WHOLE_BLOCK
 	bool

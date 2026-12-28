@@ -10,7 +10,6 @@
 #include <sof/kernel/llext_manager.h>
 #include <sof/kernel/idc.h>
 #include <sof/kernel/drivers/interrupt.h>
-#include <sof/kernel/drivers/interrupt-map.h>
 #include <sof/lib/dma.h>
 #include <sof/schedule/schedule.h>
 #include <sof/lib/memory.h>

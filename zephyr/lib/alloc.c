@@ -7,7 +7,6 @@
 #include <sof/init.h>
 #include <rtos/alloc.h>
 #include <sof/kernel/idc.h>
-#include <sof/kernel/drivers/interrupt-map.h>
 #include <sof/schedule/schedule.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/notifier.h>
