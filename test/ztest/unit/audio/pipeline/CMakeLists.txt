@@ -27,6 +27,7 @@ target_include_directories(app PRIVATE
 target_compile_definitions(app PRIVATE
 	-DCONFIG_ZEPHYR_POSIX=1
 	-DCONFIG_LIBRARY=1
+	-DCONFIG_PIPELINE_2_0=1
 	-DUNIT_TEST=1
 )
 
@@ -39,11 +40,22 @@ target_sources(app PRIVATE
 	pipeline_new_ztest.c
 	pipeline_connect_upstream_ztest.c
 	pipeline_free_ztest.c
+	pipeline_shared_buffer_ztest.c
 	pipeline_connection_mocks.c
 	${SOF_ROOT}/test/ztest/unit/common/sof_context.c
 	${SOF_ROOT}/zephyr/lib/alloc.c
 	# sof_context.c needs sys_comp_init()
 	${SOF_ROOT}/src/audio/component.c
+	${SOF_ROOT}/src/audio/buffers/comp_buffer.c
+	${SOF_ROOT}/src/audio/buffers/audio_buffer.c
+	${SOF_ROOT}/src/audio/buffers/shared_buffer.c
+	${SOF_ROOT}/src/audio/source_api_helper.c
+	${SOF_ROOT}/src/audio/sink_api_helper.c
+	${SOF_ROOT}/src/audio/sink_source_utils.c
+	${SOF_ROOT}/src/audio/audio_stream.c
+	${SOF_ROOT}/src/module/audio/source_api.c
+	${SOF_ROOT}/src/module/audio/sink_api.c
+	${SOF_ROOT}/src/math/numbers.c
 	${SOF_ROOT}/src/audio/pipeline/pipeline-graph.c
 	# pipeline_free() needs pipeline_comp_ll_task_free()
 	${SOF_ROOT}/src/audio/pipeline/pipeline-schedule.c
