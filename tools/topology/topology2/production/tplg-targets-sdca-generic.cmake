@@ -37,6 +37,19 @@ DEEP_BUF_SPK=true"
 SDW_AMP_FEEDBACK=false,SDW_SPK_STREAM=Playback-SmartAmp,NUM_HDMIS=0,\
 DEEP_BUF_SPK=true"
 
+# Speaker topologies with multiband DRC in place of the single-band DRC
+"cavs-sdw\;sof-sdca-1amp-id2-mbdrc\;NUM_SDW_AMP_LINKS=1,SDW_JACK=false,\
+SDW_AMP_FEEDBACK=false,SDW_SPK_STREAM=Playback-SmartAmp,NUM_HDMIS=0,\
+DEEP_BUF_SPK=true,EFX_SPK_DRC_COMPONENT=multiband,EFX_SPK_MBDRC_PARAMS=default"
+
+"cavs-sdw\;sof-sdca-2amp-id2-mbdrc\;NUM_SDW_AMP_LINKS=2,SDW_JACK=false,\
+SDW_AMP_FEEDBACK=false,SDW_SPK_STREAM=Playback-SmartAmp,NUM_HDMIS=0,\
+DEEP_BUF_SPK=true,EFX_SPK_DRC_COMPONENT=multiband,EFX_SPK_MBDRC_PARAMS=default"
+
+"cavs-sdw\;sof-sdca-3amp-id2-mbdrc\;NUM_SDW_AMP_LINKS=3,SDW_JACK=false,\
+SDW_AMP_FEEDBACK=false,SDW_SPK_STREAM=Playback-SmartAmp,NUM_HDMIS=0,\
+DEEP_BUF_SPK=true,EFX_SPK_DRC_COMPONENT=multiband,EFX_SPK_MBDRC_PARAMS=default"
+
 "cavs-sdw\;sof-sdca-4amp-id2\;NUM_SDW_AMP_LINKS=4,SDW_JACK=false,\
 SDW_AMP_FEEDBACK=false,SDW_SPK_STREAM=Playback-SmartAmp,NUM_HDMIS=0,\
 DEEP_BUF_SPK=true"
