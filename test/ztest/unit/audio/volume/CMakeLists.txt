@@ -36,10 +36,31 @@ if(CONFIG_ASAN)
 	target_compile_options(app PRIVATE -fno-omit-frame-pointer)
 endif()
 
+set(VOLUME_TEST_HIFI "" CACHE STRING "Select Xtensa HiFi PeakVol kernel for native_sim (4 or 5)")
+if(VOLUME_TEST_HIFI STREQUAL "4")
+	target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/xtensa_shim)
+	target_compile_definitions(app PRIVATE
+		-DCONFIG_VOLUME_HIFI_4=1
+		-DVOLUME_TEST_HIFI=4
+	)
+	set(VOLUME_KERNEL_SRC ${SOF_ROOT}/src/audio/volume/volume_hifi4_with_peakvol.c)
+elseif(VOLUME_TEST_HIFI STREQUAL "5")
+	target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/xtensa_shim)
+	target_compile_definitions(app PRIVATE
+		-DCONFIG_VOLUME_HIFI_5=1
+		-DVOLUME_TEST_HIFI=5
+	)
+	set(VOLUME_KERNEL_SRC ${SOF_ROOT}/src/audio/volume/volume_hifi5_with_peakvol.c)
+elseif(VOLUME_TEST_HIFI STREQUAL "")
+	set(VOLUME_KERNEL_SRC ${SOF_ROOT}/src/audio/volume/volume_generic.c)
+else()
+	message(FATAL_ERROR "Unsupported VOLUME_TEST_HIFI='${VOLUME_TEST_HIFI}' (expected '4' or '5')")
+endif()
+
 target_sources(app PRIVATE
 	volume_process_ztest.c
-	# the generic C volume processing functions under test
-	${SOF_ROOT}/src/audio/volume/volume_generic.c
+	# the volume processing functions under test
+	${VOLUME_KERNEL_SRC}
 	# the test buffers
 	${SOF_ROOT}/zephyr/lib/alloc.c
 	${SOF_ROOT}/src/audio/buffers/comp_buffer.c

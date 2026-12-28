@@ -23,3 +23,27 @@ tests:
     platform_allow:
       - native_sim
     build_only: false
+  sof.unit.audio.volume.hifi4_peakvol:
+    platform_allow:
+      - native_sim
+    build_only: false
+    extra_args:
+      - VOLUME_TEST_HIFI=4
+    extra_configs:
+      - CONFIG_LIBRARY=y
+      - CONFIG_IPC_MAJOR_4=y
+      - CONFIG_COMP_PEAK_VOL=y
+      - CONFIG_FORMAT_S16LE=n
+      - CONFIG_FORMAT_S32LE=n
+  sof.unit.audio.volume.hifi5_peakvol:
+    platform_allow:
+      - native_sim
+    build_only: false
+    extra_args:
+      - VOLUME_TEST_HIFI=5
+    extra_configs:
+      - CONFIG_LIBRARY=y
+      - CONFIG_IPC_MAJOR_4=y
+      - CONFIG_COMP_PEAK_VOL=y
+      - CONFIG_FORMAT_S16LE=n
+      - CONFIG_FORMAT_S32LE=n
