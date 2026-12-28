@@ -285,7 +285,7 @@ __syscall int scheduler_dp_vregion_map(struct processing_module *mod, struct vre
  */
 __syscall void scheduler_dp_vregion_unmap(struct processing_module *mod, struct vregion *vreg);
 
-#if CONFIG_SOF_USERSPACE_APPLICATION
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 /**
  * @brief Get the core of the DP task of a component from its kernel DP task record.
  *
@@ -338,7 +338,7 @@ static inline void scheduler_dp_vregion_unmap(struct processing_module *mod, str
  */
 void scheduler_dp_ll_post_tick(unsigned int core);
 
-#if CONFIG_ZEPHYR_DP_SCHEDULER && CONFIG_SOF_USERSPACE_APPLICATION
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 /**
  * @brief Report that a user thread faulted, if it is a DP thread.
  *
@@ -382,6 +382,11 @@ void scheduler_dp_free_unlock(uint16_t core);
  */
 void scheduler_dp_tick_cancel_idle(uint16_t core);
 #else
+/*
+ * Without the DP fault recovery only the module delete path frees DP tasks, so
+ * there is nothing to serialize, and scheduler_dp_task_stop() cancels the DP
+ * tick source when the last DP task of a core goes.
+ */
 static inline void scheduler_dp_free_lock(uint16_t core)
 {
 	(void)core;

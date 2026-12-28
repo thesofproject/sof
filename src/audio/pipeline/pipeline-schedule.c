@@ -608,7 +608,7 @@ int pipeline_comp_dp_task_init(const struct scheduler_dp_module *dpm,
 
 void pipeline_comp_dp_task_free(struct comp_dev *comp)
 {
-#if CONFIG_SOF_USERSPACE_APPLICATION
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	/*
 	 * If the DP thread has faulted, the DP fault recovery frees the task
 	 * with the free lock of its core held, clears comp->task and frees the

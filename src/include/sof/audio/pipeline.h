@@ -458,7 +458,7 @@ int pipeline_comp_dp_task_init(const struct scheduler_dp_module *dpm,
 /**
  * \brief Frees the DP task of a component, if it still has one.
  *
- * With CONFIG_SOF_USERSPACE_APPLICATION this is serialized with the DP fault
+ * With CONFIG_ZEPHYR_DP_FAULT_RECOVERY this is serialized with the DP fault
  * recovery by scheduler_dp_free_lock(), for the core in the kernel DP task
  * record, see scheduler_dp_task_core(): if the DP thread faulted and the
  * recovery has already freed the task, there is no record and only an idle DP
