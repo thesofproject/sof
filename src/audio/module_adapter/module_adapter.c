@@ -695,6 +695,26 @@ int module_adapter_prepare(struct comp_dev *dev)
 		}
 	}
 #endif
+#if CONFIG_IPC_MAJOR_4
+	/*
+	 * A DP module has no period when it is created, so its period frames
+	 * are zero then. The period calculated in an earlier prepare is kept,
+	 * so set the frames here when preparing again.
+	 */
+	if (dev->ipc_config.proc_domain == COMP_PROCESSING_DOMAIN_DP && dev->period) {
+		uint32_t rate = mod->priv.cfg.base_cfg.audio_fmt.sampling_frequency;
+		uint64_t frames = comp_nearest_period_frames(rate, dev->period);
+
+		/* the module can write its base config, so check the result */
+		if (frames > UINT32_MAX) {
+			LOG_ERR_COMP(dev, "invalid period frames, rate %u period %u us",
+				     rate, dev->period);
+			return -EINVAL;
+		}
+
+		dev->frames = frames;
+	}
+#endif
 #if CONFIG_SOF_USERSPACE_APPLICATION
 	mod->dp_period_set = false;
 	mod->dp_frames_set = false;
