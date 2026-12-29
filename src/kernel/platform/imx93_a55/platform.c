@@ -3,7 +3,7 @@
  * Copyright 2023 NXP
  */
 
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <sof/kernel/lib/clk.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/dai.h>

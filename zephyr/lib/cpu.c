@@ -24,7 +24,7 @@ static uint32_t mic_disable_status;
 #include <sof/lib/dai.h>
 #include <ipc/topology.h>
 #include <module/module/base.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 
 #include "../audio/copier/copier.h"
 

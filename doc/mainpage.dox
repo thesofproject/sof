@@ -134,7 +134,7 @@
  *     - @ref src/include/sof/schedule/ll_schedule_domain.h "sof/schedule/ll_schedule_domain.h"<br/>
  *     - @ref src/include/sof/schedule/dp_schedule.h "sof/schedule/dp_schedule.h"<br/>
  *     - @ref src/include/sof/schedule/twb_schedule.h "sof/schedule/twb_schedule.h"<br/>
- *     - @ref zephyr/include/rtos/task.h "rtos/task.h"
+ *     - @ref zephyr/include/sof/schedule/task.h "sof/schedule/task.h"
  *   </td>
  *   <td>
  *     Multi-tiered real-time scheduling infrastructure: Low-Latency (LL) timer and DMA domains,
@@ -165,7 +165,7 @@
  *   <td><b>Memory Management Infrastructure</b></td>
  *   <td>@ref memory_api</td>
  *   <td>
- *     - @ref zephyr/include/rtos/alloc.h "rtos/alloc.h"<br/>
+ *     - @ref zephyr/include/sof/lib/alloc.h "sof/lib/alloc.h"<br/>
  *     - @ref src/include/sof/lib/vregion.h "sof/lib/vregion.h"<br/>
  *     - @ref src/kernel/include/sof/kernel/lib/regions_mm.h "sof/kernel/lib/regions_mm.h"<br/>
  *     - @ref src/kernel/include/sof/kernel/lib/vpage.h "sof/kernel/lib/vpage.h"<br/>
@@ -183,7 +183,7 @@
  *   <td>@ref rtos_api</td>
  *   <td>
  *     - @ref src/kernel/include/sof/kernel/lib/clk.h "sof/kernel/lib/clk.h"<br/>
- *     - @ref zephyr/include/rtos/cache.h "rtos/cache.h"<br/>
+ *     - @ref zephyr/include/sof/lib/cache.h "sof/lib/cache.h"<br/>
  *     - @ref src/kernel/include/sof/kernel/drivers/interrupt.h "interrupt.h"
  *   </td>
  *   <td>

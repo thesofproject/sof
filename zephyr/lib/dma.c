@@ -12,7 +12,7 @@
 #include <sof/common.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/memory.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <zephyr/spinlock.h>
 #include <sof/kernel/userspace_helper.h>
 #include <zephyr/device.h>

@@ -36,7 +36,7 @@
 #include <adsp_memory.h>
 #endif
 
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <zephyr/spinlock.h>
 #include <rimage/cavs/cavs_ext_manifest.h>
 #include <rimage/sof/user/manifest.h>

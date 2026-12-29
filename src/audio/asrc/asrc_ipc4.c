@@ -7,7 +7,7 @@
 #include <sof/lib/uuid.h>
 #include <zephyr/logging/log.h>
 #include <sof/common.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <ipc/stream.h>
 #include <user/trace.h>
 #include <errno.h>

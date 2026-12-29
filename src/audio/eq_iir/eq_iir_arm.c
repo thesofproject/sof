@@ -15,11 +15,11 @@
 #include <sof/audio/arm_simd.h>
 #include <sof/common.h>
 #include <sof/ipc/msg.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/math/iir_df1.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>
 #include <ipc/control.h>

@@ -24,7 +24,7 @@
 #include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
 #include <sof/lib/cycle.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <module/module/init.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
@@ -32,8 +32,8 @@
 #include <sof/math/numbers.h>
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/schedule.h>
-#include <rtos/task.h>
-#include <rtos/string.h>
+#include <sof/schedule/task.h>
+#include <sof/lib/string.h>
 #include <sof/ut.h>
 #include <ipc/topology.h>
 #include <ipc4/module.h>

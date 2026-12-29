@@ -6,17 +6,16 @@
  */
 
 /**
- * @file rtos/sof.h
+ * @file sof/sof.h
  * @brief Sound Open Firmware global runtime context.
  * @ingroup rtos_api
  */
 
-#ifndef __ZEPHYR_RTOS_SOF_H__
-#define __ZEPHYR_RTOS_SOF_H__
+#ifndef __ZEPHYR_SOF_SOF_H__
+#define __ZEPHYR_SOF_SOF_H__
 
 #include <sof/common.h>
-#include <rtos/cache.h> /* PLATFORM_DCACHE_ALIGN */
-#include <zephyr/spinlock.h>
+#include <sof/lib/cache.h> /* PLATFORM_DCACHE_ALIGN */
 
 struct clock_info;
 struct comp_driver_list;
@@ -24,7 +23,6 @@ struct dai_info;
 struct dma_info;
 struct ipc;
 struct ll_schedule_domain;
-struct mm;
 struct notify_data;
 struct pipeline_posn;
 struct probe_pdata;
@@ -37,10 +35,6 @@ struct probe_pdata;
  * to avoid potential before and after data evictions.
  */
 struct sof {
-	/* init data */
-	int argc;
-	char **argv;
-
 #ifndef CONFIG_SOF_USERSPACE_LL
 	/* ipc */
 	struct ipc *ipc;
@@ -51,9 +45,6 @@ struct sof {
 
 	/* timer domain for driving timer LL scheduler */
 	struct ll_schedule_domain *platform_timer_domain;
-
-	/* memory map */
-	struct mm *memory_map;
 
 	/* shared notifier data */
 	struct notify_data *notify_data;
@@ -95,4 +86,4 @@ struct sof {
  */
 struct sof *sof_get(void);
 
-#endif /* __ZEPHYR_RTOS_SOF_H__ */
+#endif /* __ZEPHYR_SOF_SOF_H__ */

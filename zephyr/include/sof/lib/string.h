@@ -3,17 +3,14 @@
  * Copyright(c) 2022 Intel Corporation. All rights reserved.
  */
 
-#ifndef __ZEPHYR_RTOS_STRING_H__
-#define __ZEPHYR_RTOS_STRING_H__
+#ifndef __ZEPHYR_SOF_LIB_STRING_H__
+#define __ZEPHYR_SOF_LIB_STRING_H__
 
 /* Zephyr uses a C library so lets use it */
 #include <string.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <errno.h>
-
-void *__vec_memcpy(void *dst, const void *src, size_t len);
-void *__vec_memset(void *dest, int data, size_t src_size);
 
 #ifdef __cplusplus
 extern "C" {
@@ -70,4 +67,4 @@ static inline int memset_s(void *dest, size_t dest_size, int data, size_t count)
 } /* extern "C" */
 #endif
 
-#endif /* __ZEPHYR_RTOS_STRING_H__ */
+#endif /* __ZEPHYR_SOF_LIB_STRING_H__ */

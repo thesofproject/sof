@@ -10,7 +10,7 @@
 #ifndef __PLATFORM_LIB_MEMORY_H__
 #define __PLATFORM_LIB_MEMORY_H__
 
-#include <rtos/cache.h>
+#include <sof/lib/cache.h>
 
 /* physical DSP addresses */
 

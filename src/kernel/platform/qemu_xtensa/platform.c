@@ -4,7 +4,7 @@
 //
 #include <sof/lib/mailbox.h>
 #include <sof/ipc/common.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 
 void ipc_platform_complete_cmd(struct ipc *ipc)
 {

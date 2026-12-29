@@ -9,9 +9,9 @@
 
 #include <sof/common.h>
 #include <sof/lib/cold.h>
-#include <rtos/cache.h>
-#include <rtos/alloc.h>
-#include <rtos/string.h>
+#include <sof/lib/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/string.h>
 #include <sof/audio/audio_buffer.h>
 #include <sof/audio/shared_buffer.h>
 #include <sof/audio/sink_api.h>

@@ -8,8 +8,8 @@
 
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
-#include <rtos/alloc.h>
-#include <rtos/sof.h>
+#include <sof/lib/alloc.h>
+#include <sof/sof.h>
 #include <zephyr/spinlock.h>
 #include <stdbool.h>
 #include <stddef.h>

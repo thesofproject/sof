@@ -11,8 +11,8 @@
 
 #include <zephyr/ztest.h>
 
-#include <rtos/alloc.h>
-#include <rtos/sof.h>
+#include <sof/lib/alloc.h>
+#include <sof/sof.h>
 #include <sof/audio/pipeline.h>
 #include <sof/ipc/msg.h>
 

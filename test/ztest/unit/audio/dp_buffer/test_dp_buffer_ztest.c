@@ -5,7 +5,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/audio_buffer.h>
 #include <sof/audio/component.h>

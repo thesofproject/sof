@@ -3,7 +3,7 @@
 // Copyright(c) 2026 Sound Open Firmware Authors. All rights reserved.
 
 #include <sof/common.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include "mixin_mixout.h"
 #include "ref_kernel.h"
 

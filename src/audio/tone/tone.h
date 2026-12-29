@@ -11,11 +11,11 @@
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
 #include <sof/ipc/msg.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/math/trig.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <ipc/control.h>

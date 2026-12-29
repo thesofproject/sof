@@ -15,7 +15,7 @@
 #include <sof/audio/sink_source_utils.h>
 #include <sof/audio/source_api.h>
 #include <module/module/init.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include "ffmpeg_dec.h"
 

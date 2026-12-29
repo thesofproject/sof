@@ -8,9 +8,9 @@
 #include <stdint.h>
 #include <string.h>
 #include <sof/audio/module_adapter/module/generic.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #if !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
-#include <rtos/userspace_data.h>
+#include <sof/userspace/userspace_data.h>
 static APP_SYSUSER_BSS struct processing_module *active_ns2_mod;
 #else
 static struct processing_module *active_ns2_mod;

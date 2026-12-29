@@ -14,14 +14,14 @@
 #include <sof/common.h>
 #include <zephyr/kernel.h>
 #include <sof/ipc/msg.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <module/module/init.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/math/numbers.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>
 #include <sof/debug/telemetry/performance_monitor.h>

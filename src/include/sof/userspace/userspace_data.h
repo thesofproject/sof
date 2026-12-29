@@ -4,15 +4,15 @@
  */
 
 /**
- * \file zephyr/include/rtos/userspace_data.h
+ * \file sof/userspace/userspace_data.h
  * \brief Placement of data that user-space threads must be able to access.
  *
  * Only the memory partition placement attributes, so that user-space code
  * can use them without the kernel memory domain helpers in
  * sof/kernel/userspace_helper.h.
  */
-#ifndef __ZEPHYR_RTOS_USERSPACE_DATA_H__
-#define __ZEPHYR_RTOS_USERSPACE_DATA_H__
+#ifndef __SOF_USERSPACE_USERSPACE_DATA_H__
+#define __SOF_USERSPACE_USERSPACE_DATA_H__
 
 #ifndef CONFIG_USERSPACE
 
@@ -38,4 +38,4 @@
 
 #endif /* CONFIG_USERSPACE */
 
-#endif /* __ZEPHYR_RTOS_USERSPACE_DATA_H__ */
+#endif /* __SOF_USERSPACE_USERSPACE_DATA_H__ */

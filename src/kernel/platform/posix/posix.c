@@ -3,7 +3,7 @@
 // Author: Andy Ross <andyross@google.com>
 #include <sof/kernel/ipc/driver.h>
 #include <sof/kernel/lib/clk.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>

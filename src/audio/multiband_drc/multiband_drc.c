@@ -16,10 +16,10 @@
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <module/module/init.h>
 #include <zephyr/sys/__assert.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/common.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/ut.h>

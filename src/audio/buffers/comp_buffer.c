@@ -15,8 +15,8 @@
 #endif
 #include <sof/audio/sink_source_utils.h>
 #include <sof/common.h>
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/vregion.h>
 #include <zephyr/sys/dlist.h>

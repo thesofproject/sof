@@ -8,7 +8,7 @@
 //
 
 #include <dax_inf.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 #define PLACEHOLDER_BUF_SZ 8
 

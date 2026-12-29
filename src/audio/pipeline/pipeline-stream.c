@@ -16,7 +16,7 @@
 #include <sof/lib/cycle.h>
 #include <zephyr/sys/dlist.h>
 #include <zephyr/spinlock.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <ipc4/module.h>

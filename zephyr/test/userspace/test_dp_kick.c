@@ -19,7 +19,7 @@
 #include <sof/schedule/dp_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/userspace/syscall_caller.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 
 #include <zephyr/app_memory/app_memdomain.h>
 #include <zephyr/kernel.h>

@@ -15,12 +15,12 @@
 #include <sof/ipc/msg.h>
 #include <sof/ipc/topology.h>
 #include <sof/schedule/ll_schedule.h>
-#include <rtos/cache.h>
+#include <sof/lib/cache.h>
 #include <module/module/init.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/ut.h>
 #include <zephyr/logging/log.h>
 #include <ipc4/alh.h>

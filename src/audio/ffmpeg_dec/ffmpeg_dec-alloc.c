@@ -19,7 +19,7 @@
 // and does not require reading privileged processor ID registers.
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "ffmpeg_dec.h"

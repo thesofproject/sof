@@ -9,7 +9,7 @@
 
 #include <zephyr/ztest.h>
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/audio/module_adapter/module/generic.h>
 
 #include <errno.h>

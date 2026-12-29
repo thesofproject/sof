@@ -6,8 +6,8 @@
 
 #include <sof/audio/component.h>
 #include <sof/lib/memory.h>
-#include <rtos/alloc.h>
-#include <rtos/task.h>
+#include <sof/lib/alloc.h>
+#include <sof/schedule/task.h>
 #include <stdint.h>
 #include <sof/schedule/edf_schedule.h>
 #include <sof/schedule/schedule.h>

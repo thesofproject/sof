@@ -568,9 +568,6 @@ zephyr_library_sources(
 	lib/cpu.c
 	lib/pm_policy.c
 	lib/userspace_helper.c
-
-	# Common library functions - Will be moved to Zephyr over time
-	lib.c
 )
 
 # SOF module interface functions

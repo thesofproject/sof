@@ -4,17 +4,17 @@
  */
 
 /**
- * @file rtos/alloc.h
+ * @file sof/lib/alloc.h
  * @brief Memory allocation API, zones, heaps, and alignment utilities.
  * @ingroup memory_api
  */
 
-#ifndef __ZEPHYR_RTOS_ALLOC_H__
-#define __ZEPHYR_RTOS_ALLOC_H__
+#ifndef __ZEPHYR_SOF_LIB_ALLOC_H__
+#define __ZEPHYR_SOF_LIB_ALLOC_H__
 
 #include <zephyr/sys/util.h>
-#include <rtos/string.h>
-#include <rtos/cache.h> /* PLATFORM_DCACHE_ALIGN */
+#include <sof/lib/string.h>
+#include <sof/lib/cache.h> /* PLATFORM_DCACHE_ALIGN */
 #include <zephyr/logging/log.h>
 #include <user/trace.h>
 
@@ -37,12 +37,6 @@
 
 /** \brief Allocate memory accessible by DMA controllers (e.g. Host or DSP DMA). */
 #define SOF_MEM_FLAG_DMA		BIT(2)
-/**
- * \brief realloc() skips copying the original content.
- * @deprecated Legacy realloc optimization flag. rbrealloc() and rbrealloc_align()
- *             have been removed from the allocation API.
- */
-#define SOF_MEM_FLAG_NO_COPY		BIT(3)
 /**
  * \brief Allocate uncached / coherent memory address.
  *
@@ -363,4 +357,4 @@ static inline void sof_ctx_free(struct mod_alloc_ctx *ctx, void *ptr)
 
 /** @}*/
 
-#endif /* __ZEPHYR_RTOS_ALLOC_H__ */
+#endif /* __ZEPHYR_SOF_LIB_ALLOC_H__ */

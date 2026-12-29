@@ -15,7 +15,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/__assert.h>
 #include <zephyr/sys/mutex.h>
-#include <rtos/userspace_data.h>
+#include <sof/userspace/userspace_data.h>
 #include <sof/compiler_attributes.h>
 #include <sof/objpool.h>
 #include <sof/audio/module_adapter/module/generic.h>

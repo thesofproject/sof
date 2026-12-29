@@ -10,7 +10,7 @@
 // src/init/init.c. The context is created on first use and its component driver
 // and IPC component lists are initialised.
 
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <sof/audio/component_ext.h>
 #include <sof/ipc/common.h>
 

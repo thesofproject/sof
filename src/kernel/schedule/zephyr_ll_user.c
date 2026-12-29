@@ -7,8 +7,8 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/bitarray.h>
 
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <sof/kernel/userspace_helper.h>
 
 #include <sof/common.h>

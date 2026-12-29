@@ -22,7 +22,7 @@
 #include <sof/debug/telemetry/telemetry.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/mutex.h>
-#include <rtos/userspace_data.h>
+#include <sof/userspace/userspace_data.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
 #include <ipc/control.h>

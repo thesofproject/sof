@@ -16,12 +16,12 @@
 #include <sof/ipc/msg.h>
 #include <sof/ipc/schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <sof/lib/cpu.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/llext/symbol.h>
 #include <ipc/dai.h>

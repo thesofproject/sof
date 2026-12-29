@@ -22,7 +22,7 @@
 #include <zephyr/drivers/dai.h>
 #include <zephyr/drivers/dma.h>
 
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <sof/audio/component_ext.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/dma.h>

@@ -17,7 +17,7 @@
 #include <sof/audio/source_api.h>
 #include <sof/audio/sink_api.h>
 #include <ipc/compress_params.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include "ffmpeg_dec.h"
 

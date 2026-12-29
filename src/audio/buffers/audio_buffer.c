@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <errno.h>
 #include <zephyr/sys/__assert.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <ipc/stream.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <module/ipc4/base-config.h>

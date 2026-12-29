@@ -5,7 +5,7 @@
  * Author: Marcin Szkudlinski
  */
 
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/component.h>

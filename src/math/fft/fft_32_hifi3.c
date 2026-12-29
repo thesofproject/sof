@@ -6,7 +6,7 @@
 
 #include <sof/audio/format.h>
 #include <sof/common.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/math/fft.h>
 
 #ifdef FFT_HIFI3

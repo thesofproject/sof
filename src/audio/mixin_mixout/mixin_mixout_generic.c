@@ -5,7 +5,7 @@
 // Author: Andrula Song <xiaoyuan.song@intel.com>
 
 #include <sof/common.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 
 #include "mixin_mixout.h"
 #include <zephyr/sys/__assert.h>

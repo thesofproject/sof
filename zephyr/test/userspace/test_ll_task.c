@@ -14,7 +14,7 @@
 #include <sof/schedule/ll_schedule.h>
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/audio/pipeline.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <sof/kernel/userspace_helper.h>
 #include <sof/userspace/syscall_caller.h>
 #include <sof/lib/cpu.h>

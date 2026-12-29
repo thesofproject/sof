@@ -8,7 +8,7 @@
 // and for topology/LLEXT packaging validation without the WebRTC NS library.
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include "webrtc_ns.h"
 

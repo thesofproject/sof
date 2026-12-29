@@ -12,8 +12,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <rtos/string.h>
-#include <rtos/userspace_data.h>
+#include <sof/lib/string.h>
+#include <sof/userspace/userspace_data.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/util.h>
 #include <utilities/array.h>

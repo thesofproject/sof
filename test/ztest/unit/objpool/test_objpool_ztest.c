@@ -10,7 +10,7 @@
 #include <sof/common.h>
 #include <zephyr/sys/dlist.h>
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 
 #include <stdlib.h>
 #include <string.h>

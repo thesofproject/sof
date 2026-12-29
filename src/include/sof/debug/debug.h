@@ -16,10 +16,10 @@
 #define __SOF_DEBUG_DEBUG_H__
 
 #include <sof/common.h>
-#include <rtos/cache.h>
+#include <sof/lib/cache.h>
 #include <sof/lib/cpu.h>
-#include <rtos/sof.h>
-#include <rtos/string.h>
+#include <sof/sof.h>
+#include <sof/lib/string.h>
 #include <ipc/info.h>
 #include <ipc/trace.h>
 

@@ -14,8 +14,8 @@
 
 #include <stdint.h>
 
-#include <rtos/alloc.h>
-#include <rtos/sof.h>
+#include <sof/lib/alloc.h>
+#include <sof/sof.h>
 #include <sof/kernel/userspace_helper.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/pipeline.h>

@@ -12,8 +12,8 @@
 #if CONFIG_INTEL_ADSP_MIC_PRIVACY
 #include <sof/audio/mic_privacy_manager.h>
 #endif
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <sof/lib/dma.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/uuid.h>

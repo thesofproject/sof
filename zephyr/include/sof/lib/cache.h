@@ -4,20 +4,17 @@
  */
 
 /**
- * @file rtos/cache.h
+ * @file sof/lib/cache.h
  * @brief RTOS cache line size alignment definitions.
  * @ingroup rtos_api
  */
 
-#ifndef __ZEPHYR_RTOS_CACHE_H__
-#define __ZEPHYR_RTOS_CACHE_H__
-
-#define __SOF_LIB_CACHE_H__
+#ifndef __ZEPHYR_SOF_LIB_CACHE_H__
+#define __ZEPHYR_SOF_LIB_CACHE_H__
 
 #if !defined(__ASSEMBLER__) && !defined(LINKER)
 
 #include <zephyr/cache.h>
-#include <zephyr/debug/sparse.h>
 
 /* sanity check - make sure CONFIG_DCACHE_LINE_SIZE is valid */
 #if !defined(CONFIG_DCACHE_LINE_SIZE_DETECT) && (CONFIG_DCACHE_LINE_SIZE > 0)
@@ -35,4 +32,4 @@
 
 #endif /* !defined(__ASSEMBLER__) && !defined(LINKER) */
 
-#endif /* __ZEPHYR_RTOS_CACHE_H__ */
+#endif /* __ZEPHYR_SOF_LIB_CACHE_H__ */

@@ -11,7 +11,7 @@
 #define __ACE_LIB_MEMORY_H__
 
 #include <sof/common.h>
-#include <rtos/cache.h>
+#include <sof/lib/cache.h>
 #if !defined(__ASSEMBLER__) && !defined(LINKER)
 #include <sof/lib/cpu.h>
 #endif

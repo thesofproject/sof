@@ -10,13 +10,13 @@
 #include <sof/debug/telemetry/performance_monitor.h>
 #include <zephyr/sys/__assert.h>
 #include <sof/ipc/msg.h>
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <sof/lib/perf_cnt.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/sof.h>
-#include <rtos/string.h>
+#include <sof/sof.h>
+#include <sof/lib/string.h>
 #include <zephyr/llext/symbol.h>
 #include <ipc/topology.h>
 #include <errno.h>

@@ -20,7 +20,7 @@
 #include <platform/lib/clk.h>
 
 /* TODO: most of the below is tied to the CLK drivers that need wrapped */
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <stdbool.h>
 #include <stdint.h>
 

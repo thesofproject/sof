@@ -8,14 +8,14 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/__assert.h>
 #include <sof/ipc/idc_msg.h>
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/memory.h>
 #include <sof/lib/notifier.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <zephyr/llext/symbol.h>
 #include <ipc/topology.h>
 #include <stdint.h>

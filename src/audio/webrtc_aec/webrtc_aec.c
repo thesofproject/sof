@@ -17,7 +17,7 @@
 #include <ipc4/header.h>
 #include <sof/math/numbers.h>
 #include <module/module/init.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <limits.h>
 #include <stddef.h>
 #include <errno.h>

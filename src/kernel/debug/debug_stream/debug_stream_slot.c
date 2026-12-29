@@ -7,7 +7,7 @@
 #include <adsp_debug_window.h>
 #include <adsp_memory.h>
 #include <sof/common.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <user/debug_stream.h>
 #include <user/debug_stream_slot.h>
 #include <zephyr/kernel.h>

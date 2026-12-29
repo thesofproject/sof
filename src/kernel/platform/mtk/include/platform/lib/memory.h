@@ -5,7 +5,7 @@
 #ifndef _SOF_PLATFORM_MTK_LIB_MEMORY_H
 #define _SOF_PLATFORM_MTK_LIB_MEMORY_H
 
-#include <rtos/cache.h>
+#include <sof/lib/cache.h>
 #include <xtensa/config/core-isa.h>
 #include <ipc/info.h>
 

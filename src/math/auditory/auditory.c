@@ -6,7 +6,7 @@
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/audio/format.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/math/auditory.h>
 #include <sof/math/decibels.h>
 #include <sof/math/fft.h>

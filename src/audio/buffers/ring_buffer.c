@@ -13,7 +13,7 @@
 #include <sof/audio/ring_buffer.h>
 #include <sof/audio/component.h>
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <ipc/topology.h>
 #include <string.h>
 #include <zephyr/sys/__assert.h>

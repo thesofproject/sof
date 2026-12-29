@@ -3,7 +3,7 @@
  * Copyright 2026 NXP
  */
 
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <sof/kernel/lib/clk.h>
 #include <sof/kernel/platform.h>
 #include <sof/schedule/edf_schedule.h>

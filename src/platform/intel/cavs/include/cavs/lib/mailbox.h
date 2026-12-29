@@ -14,7 +14,7 @@
 #include <platform/lib/mailbox_layout.h>
 #include <zephyr/cache.h>
 #include <zephyr/debug/sparse.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <stddef.h>
 #include <stdint.h>
 

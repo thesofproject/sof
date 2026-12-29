@@ -28,7 +28,7 @@
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <module/module/init.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/common.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/ut.h>

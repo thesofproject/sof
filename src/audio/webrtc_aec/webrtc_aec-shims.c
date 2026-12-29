@@ -15,11 +15,11 @@
 #include <string.h>
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/common.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <zephyr/kernel.h>
 #include "webrtc_aec.h"
 #if !defined(LLEXT_MODULE) && !defined(LL_EXTENSION_BUILD)
-#include <rtos/userspace_data.h>
+#include <sof/userspace/userspace_data.h>
 #define WEBRTC_AEC_BSS APP_SYSUSER_BSS
 #else
 #define WEBRTC_AEC_BSS

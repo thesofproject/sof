@@ -13,7 +13,7 @@
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <sof/math/numbers.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include "ffmpeg_dec.h"
 

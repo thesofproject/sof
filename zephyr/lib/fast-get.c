@@ -19,8 +19,8 @@
 #include <sof/schedule/ll_schedule_domain.h>
 #endif
 #include <sof/objpool.h>
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <zephyr/kernel.h>
 #include <zephyr/spinlock.h>
 #include <zephyr/llext/symbol.h>

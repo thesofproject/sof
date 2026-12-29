@@ -15,12 +15,12 @@
 #include <sof/ipc/topology.h>
 #include <sof/ipc/common.h>
 #include <sof/ipc/msg.h>
-#include <rtos/alloc.h>
-#include <rtos/cache.h>
+#include <sof/lib/alloc.h>
+#include <sof/lib/cache.h>
 #include <sof/lib/mailbox.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/kernel/platform.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <ipc/dai.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>

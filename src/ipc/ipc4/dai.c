@@ -9,13 +9,13 @@
 #include <sof/audio/component_ext.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/mutex.h>
 #include <sof/lib/dai.h>
 #include <sof/lib/mailbox.h>
 #include <sof/lib/notifier.h>
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <sof/lib/cycle.h>
 #include <ipc4/gateway.h>
 #include <ipc/header.h>

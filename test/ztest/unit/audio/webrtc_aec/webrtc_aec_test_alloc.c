@@ -2,7 +2,7 @@
 //
 // Copyright(c) 2026 Intel Corporation.
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 
 #include <stddef.h>
 #include <stdbool.h>

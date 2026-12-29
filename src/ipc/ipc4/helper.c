@@ -27,7 +27,7 @@
 #include <sof/schedule/ll_schedule_domain.h>
 #include <zephyr/llext/symbol.h>
 
-#include <rtos/sof.h>
+#include <sof/sof.h>
 #include <zephyr/spinlock.h>
 #include <ipc4/base-config.h>
 #include <ipc/header.h>

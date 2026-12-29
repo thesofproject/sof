@@ -13,7 +13,7 @@
 #include <zephyr/sys/dlist.h>
 #include <sof/lib/mailbox.h>
 #include <zephyr/spinlock.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <ipc/header.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>

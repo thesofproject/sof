@@ -5,7 +5,7 @@
  * Author: Kai Vehmanen <kai.vehmanen@linux.intel.com>
  */
 
-#include <rtos/sof.h> /* sof_get() */
+#include <sof/sof.h> /* sof_get() */
 #include <sof/schedule/ll_schedule_domain.h>
 #include <sof/audio/module_adapter/module/generic.h>
 

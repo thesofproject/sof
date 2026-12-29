@@ -19,8 +19,8 @@
 #include <ipc/topology.h>
 #include <ipc/control.h>
 #include <module/ipc4/base-config.h>
-#include <rtos/alloc.h>
-#include <rtos/userspace_data.h>
+#include <sof/lib/alloc.h>
+#include <sof/userspace/userspace_data.h>
 #include <string.h>
 #include <errno.h>
 

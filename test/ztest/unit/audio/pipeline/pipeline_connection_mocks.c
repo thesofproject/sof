@@ -16,7 +16,7 @@
 #include <sof/audio/pipeline.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/schedule/schedule.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 
 #include <stdlib.h>
 

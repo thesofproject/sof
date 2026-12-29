@@ -12,11 +12,11 @@
 #ifndef __SOF_SCHEDULE_ZEPHYR_LL_H__
 #define __SOF_SCHEDULE_ZEPHYR_LL_H__
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/lib/cpu.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/schedule/ll_schedule_domain.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <zephyr/kernel.h>
 #include <stdbool.h>
 #include <stdint.h>

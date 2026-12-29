@@ -6,7 +6,7 @@
 // Returns VAD probability = 1.0 (always speech).
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include "webrtc_ns2.h"
 
 LOG_MODULE_DECLARE(webrtc_ns2, CONFIG_SOF_LOG_LEVEL);

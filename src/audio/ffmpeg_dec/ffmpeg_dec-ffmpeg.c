@@ -15,7 +15,7 @@
 // only compiled when CONFIG_COMP_FFMPEG_DEC_STUB is not selected.
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdarg.h>

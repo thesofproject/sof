@@ -7,7 +7,7 @@
 
 #include <sof/audio/rtnr/rtklib/include/RTK_MA_API.h>
 #include <sof/audio/audio_stream.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <stddef.h>
 #include <stdint.h>
 

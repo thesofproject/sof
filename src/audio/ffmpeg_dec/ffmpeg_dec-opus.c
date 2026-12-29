@@ -6,7 +6,7 @@
 
 #include <sof/audio/module_adapter/module/generic.h>
 #include <ipc/compress_params.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include "ffmpeg_dec.h"
 
 LOG_MODULE_DECLARE(ffmpeg_dec, CONFIG_SOF_LOG_LEVEL);

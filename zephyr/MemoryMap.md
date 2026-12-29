@@ -539,7 +539,7 @@ configuration:
 `CONFIG_SOF_ZEPHYR_HEAP_SIZE=0` and neither `CONFIG_ACE` nor `CONFIG_IMX` is
 set, so the system heap takes the generic branch of `alloc.c:153-157`:
 `heapmem = ALIGN_UP(_end, PLATFORM_DCACHE_ALIGN)` (64, from
-`CONFIG_DCACHE_LINE_SIZE` via `sof/zephyr/include/rtos/cache.h:45`) and
+`CONFIG_DCACHE_LINE_SIZE` via `sof/zephyr/include/sof/lib/cache.h`) and
 `HEAPMEM_SIZE = _heap_sentry - heapmem`, i.e. all of `sram0` after `.bss`.
 `_end` and `_heap_sentry` are set in `xtensa-cavs-linker.ld:284-288`.
 
@@ -1032,7 +1032,7 @@ peak, about 85% is audio data that does not use the pipeline vregion:
   to `sof_heap_alloc(sof_sys_user_heap_get(), ... | SOF_MEM_FLAG_LARGE_BUFFER)`.
 - The host copier allocates its DMA buffer from its own `hd->alloc_ctx`,
   which has no vregion (`sof_ctx_alloc()` falls back to the heap when
-  `ctx->vreg` is NULL, `sof/zephyr/include/rtos/alloc.h:274`).
+  `ctx->vreg` is NULL, `sof/zephyr/include/sof/lib/alloc.h`).
 
 Where these allocations land by target, at this tree:
 

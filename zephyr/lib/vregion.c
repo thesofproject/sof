@@ -20,7 +20,7 @@
 #include <sof/kernel/lib/vpage.h>
 #include <sof/lib/vregion.h>
 #include <sof/debug/telemetry/telemetry.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/common.h>
 #include <sof/lib/cold.h>
 #include <sof/schedule/ll_schedule_domain.h>

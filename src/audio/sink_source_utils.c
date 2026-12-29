@@ -8,7 +8,7 @@
 #include <sof/audio/source_api.h>
 #include <sof/common.h>
 #include <zephyr/sys/__assert.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <zephyr/llext/symbol.h>
 #include <sof/math/numbers.h>
 #include <limits.h>

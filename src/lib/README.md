@@ -7,7 +7,7 @@
 > `src/kernel/lib/dma-kernel.c` and `dai-kernel.c`. `notifier.c` takes Zephyr spinlocks and is
 > restricted to kernel context. The clock and KCPS code (`clk.c`, `cpu-clk-manager.c`) is
 > kernel-only and lives in `src/kernel/lib`. Truly context-agnostic helpers
-> (`lib.c`, `objpool.c`) can safely be linked into user builds. See [User/kernel
+> (`objpool.c`) can safely be linked into user builds. See [User/kernel
 > split](../include/sof/userspace/README.md).
 
 This directory collects cross-cutting helpers that don't belong to a single subsystem. When

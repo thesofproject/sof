@@ -8,7 +8,7 @@
 #include <sof/audio/cadence/xa_apicmd_standards.h>
 #include <sof/audio/cadence/xa_memory_standards.h>
 #include <sof/audio/compress_other/pcm_dec/xa_pcm_dec_api.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <stdint.h>
 
 /* For XA_API_CMD_GET_MEM_INFO_SIZE */

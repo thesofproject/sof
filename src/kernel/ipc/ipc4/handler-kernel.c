@@ -37,7 +37,7 @@
 #include <user/trace.h>
 
 #include <zephyr/sys/atomic.h>
-#include <rtos/string.h>
+#include <sof/lib/string.h>
 #include <sof/lib_manager.h>
 
 #include <zephyr/kernel.h>

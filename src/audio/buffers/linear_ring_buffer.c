@@ -9,7 +9,7 @@
 
 #include <sof/common.h>
 #include <sof/lib/cold.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/audio/audio_buffer.h>
 #include <sof/audio/linear_ring_buffer.h>
 #include <sof/audio/sink_api.h>

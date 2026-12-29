@@ -6,13 +6,13 @@
 
 /* Generic scheduler */
 
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <sof/lib/cpu.h>
 #include <sof/lib/cold.h>
 #include <sof/lib/uuid.h>
 #include <zephyr/sys/dlist.h>
 #include <sof/schedule/schedule.h>
-#include <rtos/task.h>
+#include <sof/schedule/task.h>
 #include <ipc/topology.h>
 #include <errno.h>
 #include <stdint.h>

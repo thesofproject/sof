@@ -10,7 +10,7 @@
 
 #include <sof/common.h>
 #include <zephyr/arch/cpu.h>
-#include <rtos/alloc.h>
+#include <sof/lib/alloc.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
 #include <sof/lib/uuid.h>
