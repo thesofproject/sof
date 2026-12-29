@@ -333,7 +333,6 @@ int copier_host_params(struct copier_data *cd, struct comp_dev *dev,
 {
 	int ret;
 
-	component_set_nearest_period_frames(dev, params->rate);
 	ret = host_common_params(cd->hd, dev, params,
 				 copier_notifier_cb);
 
