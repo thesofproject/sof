@@ -74,8 +74,6 @@ src/kernel/schedule			@dbaluta @LaurentiuM1234
 
 # tools(old 'soft' repo)
 # tools/logger/*			TODO
-# tools/topology/**			TODO
-# tools/topology/topology2/**		TODO
 tools/test/audio/*			@singalsu
 tools/ctl/*				@singalsu
 tools/tune/*				@singalsu
@@ -98,8 +96,6 @@ zephyr/lib/cpu.c			@tmleman
 
 # There's a small enough number of files in tools/ and little
 # churn: keep it simple and take them all.
-# FIXME: some topology CMakeLists.txt files are configuration files
-# in disguise. Move them to actual configuration files.
 # /tools/**/CMakeLists.txt		TODO
 
 # *.sh					TODO

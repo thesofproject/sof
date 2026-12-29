@@ -4,9 +4,9 @@
 
 #
 # Usage:
-# please run following scrits for the test tplg and the sof-utils testbench
-# build, with sof-utils next to sof as in the west workspace
-# ./scripts/build-tools.sh -Y
+# Build test topologies in sof-topologies and the testbench in sof-utils
+# (with sof-topologies and sof-utils next to sof as in the west workspace):
+# ../sof-topologies/scripts/build-topology.sh -2
 # ../sof-utils/sof-testbench/scripts/rebuild-testbench.sh
 # Run test
 # ./scripts/host-testbench.sh

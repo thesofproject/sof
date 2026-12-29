@@ -51,7 +51,11 @@ function  [n_fail, n_pass, n_na] = process_test(comp, bits_in_list, bits_out_lis
 	end
 
 	%% Paths
-	t.blobpath = '../../topology/topology1/m4';
+	tplg_repo = getenv('SOF_TOPOLOGIES_DIR');
+	if isempty(tplg_repo)
+		tplg_repo = '../../../../sof-topologies';
+	end
+	t.blobpath = fullfile(tplg_repo, 'topology1', 'm4');
 	plots = 'plots';
 	reports = 'reports';
 

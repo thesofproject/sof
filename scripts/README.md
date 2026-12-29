@@ -28,7 +28,9 @@ source ~/work/sof/.venv/bin/activate
 
 ## Tools and Topologies
 
-Tooling and topology can be built together using one script. To build all topologies please run:
+Topologies and ALSA compiler setup have moved to [sof-topologies](https://github.com/thesofproject/sof-topologies) (`../sof-topologies/scripts/build-topology.sh`).
+
+Remaining host tools in `tools/` (`ctl`, `logger`, `probes`) can be built with:
 
 ```bash
 ./scripts/build-tools.sh
@@ -39,23 +41,9 @@ Tooling and topology can be built together using one script. To build all topolo
 * `-c` : Rebuild `ctl/` tool
 * `-l` : Rebuild `logger/` tool
 * `-p` : Rebuild `probes/` tool
-* `-T` : Rebuild ALL `topology/` targets
-* `-X` : Rebuild topology1 only
-* `-Y` : Rebuild topology2 only
-* `-s` : Force sequential (one at a time) topology builds, for debugging. Topologies build in parallel by default.
-* `-t` : Rebuild test topologies
-* `-A` : Clone and rebuild the local ALSA git version for `alsa-lib` and `alsa-utils` with latest non-distro features.
 * `-C` : No build, only CMake re-configuration. Shows CMake targets.
 
 *Warning: building tools is incremental by default. To build from scratch delete the `tools/build_tools` directory or use `-C`.*
-
-### ALSA Specific Build (`build-alsa-tools.sh`)
-
-If you want to pull down and explicitly recompile only the associated ALSA libraries from their public `alsa-lib` GitHub upstream independently of SOF topologies:
-
-```bash
-./scripts/build-alsa-tools.sh
-```
 
 ## Testbench and Emulation
 

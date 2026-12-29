@@ -19,11 +19,6 @@ endif()
 
 set(SOF_ROOT_SOURCE_DIRECTORY "${PROJECT_SOURCE_DIR}/..")
 
-# Most (too) verbose, keep this one first (assuming -j1)
-add_subdirectory(topology)
-# Includes test/topology/
-add_subdirectory(test)
-
 add_subdirectory(probes)
 add_subdirectory(logger)
 add_subdirectory(ctl)
