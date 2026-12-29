@@ -9,6 +9,7 @@
 #ifndef WEBRTC_AEC_FASTMATH_H
 #define WEBRTC_AEC_FASTMATH_H
 
+#include <float.h>
 #include <stdint.h>
 
 static inline float aec_fast_sqrtf(float x)
@@ -16,7 +17,8 @@ static inline float aec_fast_sqrtf(float x)
 	union { float f; uint32_t i; } u = { .f = x };
 	float y, xh;
 
-	if (x <= 0.0f)
+	/* the estimate below needs a normal x and 0.5f * x */
+	if (x < 2.0f * FLT_MIN)
 		return 0.0f;
 	xh = 0.5f * x;
 	u.i = 0x5f3759df - (u.i >> 1);	/* 1/sqrt(x) estimate, then 3 Newton steps, then * x */
