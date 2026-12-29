@@ -70,7 +70,7 @@ const struct sof_static_module_ops *sof_static_find_module_ops(const struct sof_
 	SYS_DLIST_FOR_EACH_NODE(&s_module_ops_list, item) {
 		struct sof_static_module_ops *ops =
 			container_of(item, struct sof_static_module_ops, list);
-		if (!memcmp(ops->uuid, uuid, UUID_SIZE))
+		if (!memcmp(ops->uuid, uuid, SOF_UUID_SIZE))
 			return ops;
 	}
 

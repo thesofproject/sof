@@ -85,7 +85,7 @@ int comp_set_adapter_ops(const struct comp_driver *drv, const struct module_inte
 	SYS_DLIST_FOR_EACH_NODE(&drivers->list, clist) {
 		struct comp_driver_info *info = container_of(clist, struct comp_driver_info, list);
 
-		if (!memcmp(info->drv->uid, drv->uid, UUID_SIZE)) {
+		if (!memcmp(info->drv->uid, drv->uid, SOF_UUID_SIZE)) {
 			/*
 			 * This function should only be called for dynamically
 			 * loaded component drivers and their driver info cannot
@@ -118,7 +118,7 @@ const struct comp_driver *comp_driver_find(const struct sof_uuid *uuid, uint32_t
 		struct comp_driver_info *info = container_of(clist, struct comp_driver_info, list);
 
 		/* Match by UUID if provided (used for audio processing modules) */
-		if (uuid && info->drv->uid && !memcmp(info->drv->uid, uuid, UUID_SIZE))
+		if (uuid && info->drv->uid && !memcmp(info->drv->uid, uuid, SOF_UUID_SIZE))
 			return info->drv;
 
 		/* Match by driver type if no UUID is specified (used for Host and DAI endpoints) */
