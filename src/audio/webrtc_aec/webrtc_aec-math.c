@@ -42,7 +42,7 @@ static inline float aec_ldexp2(int n)
 
 
 
-/* --- fast log2f: bit conversion + degree-3 polynomial without division --- */
+/* --- fast log2f: bit conversion + degree-5 polynomial without division --- */
 static float aec_log2f(float x)
 {
 	union { float f; uint32_t i; } u = { .f = x };
@@ -57,7 +57,9 @@ static float aec_log2f(float x)
 	m = u.f;
 
 	z = m - 1.0f;
-	return (float)e + z * (1.44269504f - z * (0.72134752f - z * 0.48089834f));
+	/* fit of log2(1 + z) for z = 0..1, at most 1.7e-5 off */
+	return (float)e + z * (1.4418799f + z * (-0.708865218f + z * (0.41524556f +
+	       z * (-0.193516525f + z * 0.0452682926f))));
 }
 
 /* --- fast exp2f: split x = n + f, degree-3 polynomial --- */
