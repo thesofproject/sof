@@ -475,13 +475,15 @@ static bool pipeline_comp_allows_shared_buffer(const struct comp_dev *dev)
 	 * against DMA-paced neighbors and may leave unread bytes across ticks)
 	 * and multi-pin modules (e.g. mixin/mixout, mixer, mux/demux, where
 	 * mixin writes pending_frames past w_ptr before mixout calls produce()).
+	 * Also exclude modules which ask for it, like SRC and ASRC, which leave
+	 * input data unread or produce a varying amount of data.
 	 */
 	if (dev->drv->type == SOF_COMP_MODULE_ADAPTER) {
 		const struct processing_module *mod = comp_mod(dev);
 
 		if (dev->drv->adapter_ops && dev->drv->adapter_ops->endpoint_ops)
 			return false;
-		if (mod && (mod->max_sources > 1 || mod->max_sinks > 1))
+		if (mod && (mod->max_sources > 1 || mod->max_sinks > 1 || mod->no_shared_buffer))
 			return false;
 	}
 

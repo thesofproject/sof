@@ -218,6 +218,9 @@ __cold int src_init(struct processing_module *mod)
 	if (!cd)
 		return -ENOMEM;
 
+	/* SRC consumes its input in filter blocks */
+	mod->no_shared_buffer = true;
+
 	md->private = cd;
 	memcpy_s(&cd->ipc_config, sizeof(cd->ipc_config), cfg->init_data, sizeof(cd->ipc_config));
 

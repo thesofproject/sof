@@ -183,4 +183,28 @@ ZTEST(pipeline_shared_buffer_suite, test_ipc4_multipin_adapters_excluded)
 	test_env_cleanup(&env);
 }
 
+ZTEST(pipeline_shared_buffer_suite, test_ipc4_opted_out_adapter_excluded)
+{
+	struct test_edge_env env;
+	int ret;
+
+	/* 1:1 adapter -> rate converter -> 1:1 adapter */
+	test_env_init(&env);
+	for (unsigned int i = 0; i < ARRAY_SIZE(env.comps); i++)
+		test_init_adapter_comp(&env, i, 1, 1);
+	env.mods[1].no_shared_buffer = true;
+	env.bufs[0] = test_connect_edge(&env.comps[0], &env.comps[1]);
+	env.bufs[1] = test_connect_edge(&env.comps[1], &env.comps[2]);
+
+	ret = pipeline_complete(&env.p, &env.comps[0], &env.comps[2]);
+	zassert_equal(ret, 0);
+	zassert_false(env.bufs[0]->reset_on_drain,
+		      "Input of a module with no_shared_buffer must stay excluded");
+	zassert_false(env.bufs[1]->reset_on_drain,
+		      "Output of a module with no_shared_buffer must stay excluded");
+	zassert_is_null(env.p.shared_pool);
+
+	test_env_cleanup(&env);
+}
+
 ZTEST_SUITE(pipeline_shared_buffer_suite, NULL, NULL, NULL, NULL, NULL);
