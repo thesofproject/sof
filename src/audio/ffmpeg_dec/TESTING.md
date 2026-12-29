@@ -8,7 +8,7 @@ lossless, so a correct decode is **bit-exact** against a reference decode.
 Generate vectors with the helper (needs `ffmpeg` on the host):
 
 ```
-tools/test/audio/ffmpeg_dec_prepare.sh -i song.wav -o vectors/
+../sof-utils/sof-testbench/audio_tests/ffmpeg_dec_prepare.sh -i song.wav -o vectors/
 ```
 
 Produces in `vectors/`:

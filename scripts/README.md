@@ -65,14 +65,14 @@ The testbench is in [sof-utils](https://github.com/thesofproject/sof-utils), in
 `sof-testbench/`, with its build (`scripts/rebuild-testbench.sh`, also for `xt-run`),
 helper and profiling scripts. It builds the modules of this SOF tree; see its README.
 
-### Running the Testbench (`host-testbench.sh`)
+### Running the Testbench
 
-Starts the testing sequences. This invokes specific components to ensure basic inputs process without segfaults.
-It runs the sof-utils testbench next to `sof` in the west workspace, or the binary in `TESTBENCH_BIN`.
+Testbench builds, Octave audio component regression tests, and CTest suites are maintained in
+[sof-utils](https://github.com/thesofproject/sof-utils) under `sof-testbench/`:
 
 ```bash
 ../sof-utils/sof-testbench/scripts/rebuild-testbench.sh
-./scripts/host-testbench.sh
+../sof-utils/sof-testbench/audio_tests/host_testbench.sh
 ```
 
 ### QEMU Check (`qemu-check.sh`)

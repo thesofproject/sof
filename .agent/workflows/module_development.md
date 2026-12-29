@@ -13,10 +13,11 @@ This workflow describes the expected steps to create and validate a new audio pr
 
 2. Develop the module logic within the generated skeleton.
 
-3. Validate the module by executing the module within the host testbench. This ensures that the module functions as expected outside of full system simulations.
+3. Validate the module by executing the module within the host testbench (in the sibling `sof-utils` repository). This ensures that the module functions as expected outside of full system simulations.
     ```bash
-    # Configure and run the testbench against the developed module
-    ./scripts/host-testbench.sh -l <path_to_module_library>
+    # Build and run the host testbench suites from sof-utils against this SOF tree
+    ../sof-utils/sof-testbench/scripts/rebuild-testbench.sh
+    ../sof-utils/sof-testbench/audio_tests/host_testbench.sh
     ```
 
 4. Document the new module using Doxygen comments. Validate that the Doxygen build completes without errors or warnings. Add a README.md for the module.
