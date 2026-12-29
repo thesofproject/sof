@@ -302,6 +302,8 @@ __cold int scheduler_dp_init(void)
 	memset(dp_sch, 0, sizeof(*dp_sch));
 	sys_dlist_init(&dp_sch->tasks);
 
+	dp_sch->cycles_per_ms = sys_clock_hw_cycles_per_sec() / 1000;
+
 	scheduler_init(SOF_SCHEDULE_DP, &schedule_dp_ops, dp_sch);
 
 	/* init src of DP tick */

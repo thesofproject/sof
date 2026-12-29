@@ -13,6 +13,7 @@
 #ifndef __PLATFORM_PLATFORM_H__
 #define __PLATFORM_PLATFORM_H__
 
+#include <ace/version.h>
 #include <rtos/clk.h>
 
 /* Host page size */

@@ -42,6 +42,22 @@ elseif("${_sof_board}" MATCHES "^intel_adsp/ace[3-9][0-9]/" AND
     "${CMAKE_CURRENT_SOURCE_DIR}/ll_userspace_overlay.conf")
 endif()
 
+# FPGA builds are selected with overlays/<platform>/fpga_overlay.conf. The
+# clocks of an FPGA differ from silicon and are described in devicetree,
+# so also add the devicetree overlay that sits next to that file, if any.
+# The overlay lists can be separated by semicolons or by spaces.
+string(REPLACE " " ";" _sof_conf_list "${_sof_conf_files}")
+foreach(_sof_conf IN LISTS _sof_conf_list)
+  if("${_sof_conf}" MATCHES "fpga_overlay\\.conf$")
+    get_filename_component(_sof_fpga_conf "${_sof_conf}" ABSOLUTE
+      BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    get_filename_component(_sof_fpga_dir "${_sof_fpga_conf}" DIRECTORY)
+    if(EXISTS "${_sof_fpga_dir}/fpga.overlay")
+      list(APPEND EXTRA_DTC_OVERLAY_FILE "${_sof_fpga_dir}/fpga.overlay")
+    endif()
+  endif()
+endforeach()
+
 find_package(Zephyr HINTS $ENV{ZEPHYR_BASE})
 project(sample_sof)
 

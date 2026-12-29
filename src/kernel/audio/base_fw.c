@@ -304,7 +304,14 @@ __cold static int basefw_config(uint32_t *data_offset, char *data)
 	tuple = tlv_next(tuple);
 	tlv_value_uint32_set(tuple, IPC4_MEMORY_RECLAIMED_FW_CFG, 1);
 
-#ifndef CONFIG_SOF_ZEPHYR_NO_SOF_CLOCK
+#if defined(CONFIG_SOF_ZEPHYR_CPU_FREQ)
+	tuple = tlv_next(tuple);
+	tlv_value_uint32_set(tuple, IPC4_FAST_CLOCK_FREQ_HZ_FW_CFG, cpu_clk_max_freq());
+
+	/* as before, the frequency the primary core runs at is reported as the slow clock */
+	tuple = tlv_next(tuple);
+	tlv_value_uint32_set(tuple, IPC4_SLOW_CLOCK_FREQ_HZ_FW_CFG, cpu_clk_freq());
+#elif !defined(CONFIG_SOF_ZEPHYR_NO_SOF_CLOCK)
 	tuple = tlv_next(tuple);
 	tlv_value_uint32_set(tuple, IPC4_FAST_CLOCK_FREQ_HZ_FW_CFG, CLK_MAX_CPU_HZ);
 

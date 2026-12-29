@@ -356,7 +356,7 @@ void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch)
 				deadline = deadline / 1000;
 
 				/* calculate number of ticks */
-				deadline = deadline * (CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC / 1000);
+				deadline = deadline * dp_sch->cycles_per_ms;
 
 				if (trigger_task) {
 					/* add to "NOW", overflows are OK */

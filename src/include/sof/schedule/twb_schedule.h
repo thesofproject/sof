@@ -52,13 +52,15 @@
  * @brief Convert Zephyr system clock ticks to DSP hardware clock cycles.
  * @param[in] x System ticks.
  */
-#define SYS_TICKS_TO_HW_CYCLES(x) (x * CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC / CONFIG_SYS_CLOCK_TICKS_PER_SEC)
+#define SYS_TICKS_TO_HW_CYCLES(x) \
+	((x) * sys_clock_hw_cycles_per_sec() / CONFIG_SYS_CLOCK_TICKS_PER_SEC)
 
 /**
  * @brief Convert DSP hardware clock cycles to Zephyr system clock ticks.
  * @param[in] x Hardware cycles.
  */
-#define HW_CYCLES_TO_SYS_TICKS(x) (x * CONFIG_SYS_CLOCK_TICKS_PER_SEC / CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC)
+#define HW_CYCLES_TO_SYS_TICKS(x) \
+	((x) * CONFIG_SYS_CLOCK_TICKS_PER_SEC / sys_clock_hw_cycles_per_sec())
 
 /**
  * @brief Initialize the Thread With Budget (TWB) scheduler on the calling core.

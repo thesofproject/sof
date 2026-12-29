@@ -17,6 +17,46 @@
 #include <stdint.h>
 #include <zephyr/toolchain.h>
 
+/** Base KCPS usage of the primary core, on top of the budgets declared by modules */
+#ifndef PRIMARY_CORE_BASE_CPS_USAGE
+#define PRIMARY_CORE_BASE_CPS_USAGE	20000
+#endif
+
+/** Base KCPS usage of a secondary core, on top of the budgets declared by modules */
+#ifndef SECONDARY_CORE_BASE_CPS_USAGE
+#define SECONDARY_CORE_BASE_CPS_USAGE	10000
+#endif
+
+#ifdef CONFIG_SOF_ZEPHYR_CPU_FREQ
+/*
+ * DSP core clock of platforms that describe it with Zephyr performance states.
+ * All cores share the clock. Kernel only, user space uses the KCPS calls below.
+ */
+
+/**
+ * @brief Get the highest DSP core clock frequency
+ * @return frequency in Hz
+ */
+uint32_t cpu_clk_max_freq(void);
+
+/**
+ * @brief Get the current DSP core clock frequency
+ * @return frequency in Hz, 0 if the selected clock is not a known performance state
+ */
+uint32_t cpu_clk_freq(void);
+
+/**
+ * @brief Select the slowest DSP core clock that provides the requested frequency
+ *
+ * The fastest clock is selected when none is fast enough. The caller must keep
+ * the calling thread on its CPU, e.g. by holding a spinlock.
+ *
+ * @param[in] hz Requested frequency in Hz
+ * @return 0 on success, negative error code on failure
+ */
+int cpu_clk_request(uint32_t hz);
+#endif /* CONFIG_SOF_ZEPHYR_CPU_FREQ */
+
 /*
  * The declared KCPS (kilo cycles per second) usage of the cores sets the
  * DSP clock. These are system calls: the IPC code, which runs in user

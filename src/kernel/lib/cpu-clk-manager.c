@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <sof/lib/cpu-clk-manager.h>
 #include <rtos/clk.h>
+#include <sof/lib/cpu.h>
 #include <sof/math/numbers.h>
 #include <errno.h>
 #include <zephyr/sys/util.h>
@@ -20,6 +21,7 @@ static struct kcps_budget_data {
 	struct k_spinlock lock;
 } kcps_data;
 
+#ifndef CONFIG_SOF_ZEPHYR_CPU_FREQ
 static int request_freq_change(unsigned int core, int freq)
 {
 	int current_freq;
@@ -47,6 +49,7 @@ static int request_freq_change(unsigned int core, int freq)
 
 	return 0;
 }
+#endif /* CONFIG_SOF_ZEPHYR_CPU_FREQ */
 
 static int max_core_consumption(void)
 {
@@ -63,7 +66,6 @@ int z_impl_core_kcps_adjust(int adjusted_core_id, int kcps_delta)
 {
 	k_spinlock_key_t key;
 	int freq;
-	unsigned int core_id;
 	int ret = 0;
 
 	if (adjusted_core_id < 0 || adjusted_core_id >= CONFIG_CORE_COUNT)
@@ -75,14 +77,18 @@ int z_impl_core_kcps_adjust(int adjusted_core_id, int kcps_delta)
 	/* set clock according to maximum requested mcps budget */
 	freq = max_core_consumption();
 
-	for (core_id = 0; core_id < CONFIG_CORE_COUNT; core_id++) {
+#ifdef CONFIG_SOF_ZEPHYR_CPU_FREQ
+	/* All cores share the clock. Convert kcps to cps. */
+	ret = cpu_clk_request(MIN((uint32_t)MAX(freq, 0) * 1000, cpu_clk_max_freq()));
+#else
+	for (unsigned int core_id = 0; core_id < CONFIG_CORE_COUNT; core_id++) {
 		/* Convert kcps to cps */
 		ret = request_freq_change(core_id, MIN(freq * 1000, CLK_MAX_CPU_HZ));
 		if (ret < 0)
-			goto out;
+			break;
 	}
+#endif
 
-out:
 	k_spin_unlock(&kcps_data.lock, key);
 
 	return ret;
@@ -110,7 +116,11 @@ unsigned int z_impl_core_kcps_base(int core)
 
 unsigned int z_impl_core_kcps_max(void)
 {
+#ifdef CONFIG_SOF_ZEPHYR_CPU_FREQ
+	return cpu_clk_max_freq() / 1000;
+#else
 	return CLK_MAX_CPU_HZ / 1000;
+#endif
 }
 
 #ifdef CONFIG_USERSPACE

@@ -1292,7 +1292,7 @@ __cold static int lib_manager_setup(uint32_t dma_id)
 	 * make sure that the DSP is running full speed for the duration of
 	 * library loading
 	 */
-	ret = core_kcps_adjust(cpu_get_id(), CLK_MAX_CPU_HZ / 1000);
+	ret = core_kcps_adjust(cpu_get_id(), core_kcps_max());
 	if (ret < 0)
 		goto err_dma_buffer;
 #endif
@@ -1311,7 +1311,7 @@ __cold static int lib_manager_setup(uint32_t dma_id)
 
 err_dma:
 #if CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
-	core_kcps_adjust(cpu_get_id(), -(CLK_MAX_CPU_HZ / 1000));
+	core_kcps_adjust(cpu_get_id(), -(int)core_kcps_max());
 #endif
 
 err_dma_buffer:
@@ -1407,7 +1407,7 @@ cleanup:
 		ret = llext_manager_add_library(module_id);
 
 #if CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
-	core_kcps_adjust(cpu_get_id(), -(CLK_MAX_CPU_HZ / 1000));
+	core_kcps_adjust(cpu_get_id(), -(int)core_kcps_max());
 #endif
 
 	if (!ret)
