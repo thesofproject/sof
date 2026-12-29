@@ -18,6 +18,9 @@
 
 #include <zephyr/sys/util.h>
 #include <stdint.h>
+#ifdef CONFIG_SOF_USERSPACE_LL
+#include <zephyr/kernel.h>
+#endif
 
 /** \brief IDC send blocking flag. */
 #define IDC_BLOCKING		0
@@ -114,17 +117,33 @@ struct idc_msg {
 };
 
 /**
- * \brief Sends an IDC message to another core.
+ * \brief Sends an IDC message to another core, from kernel code.
  *
- * In user-space LL builds, messages sent from user threads are forwarded
- * to the user IPC thread of the target core.
+ * Kernel-only: kernel code calls this, not idc_send_msg(), which in
+ * user-space LL builds references the user-space cross-core path.
  */
-int idc_send_msg(struct idc_msg *msg, uint32_t mode);
+int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode);
 
 #ifdef CONFIG_SOF_USERSPACE_LL
 /* cross-core component messages between the user-space IPC and LL threads */
 int idc_cmd_user(const struct idc_msg *msg, void *payload);
 int ipc_user_xcore_send(const struct idc_msg *msg);
 #endif
+
+/**
+ * \brief Sends an IDC message to another core.
+ *
+ * For code that can run in user threads. In user-space LL builds, user
+ * threads cannot use IDC, which is kernel-only: their messages are passed to
+ * the IPC user thread of the target core instead, in user-space code.
+ */
+static inline int idc_send_msg(struct idc_msg *msg, uint32_t mode)
+{
+#ifdef CONFIG_SOF_USERSPACE_LL
+	if (k_is_user_context())
+		return ipc_user_xcore_send(msg);
+#endif
+	return idc_send_msg_kernel(msg, mode);
+}
 
 #endif /* __ZEPHYR_RTOS_IDC_MSG_H__ */

@@ -173,9 +173,9 @@ void ipc_user_xcore_release(uint32_t cores)
 /**
  * @brief Pass an IDC message to the user-space IPC thread of another core.
  *
- * Called from user-space threads (IPC or LL) instead of idc_send_msg(),
- * which is kernel-only. Blocks until the target core has processed the
- * message and returns its result.
+ * Called through idc_send_msg() in user-space threads (IPC or LL), which
+ * cannot use IDC, as it is kernel-only. Blocks until the target core has
+ * processed the message and returns its result.
  *
  * @param msg IDC message
  * @return Result from the target core, or negative error code

@@ -454,6 +454,17 @@ __cold int ipc_pipeline_new(struct ipc *ipc, ipc_pipe_new *_pipe_desc)
 	return ipc4_create_pipeline(pipe_desc, valid_pparams ? &pparams : NULL);
 }
 
+/* frees a module on another core, from the IPC user thread with user-space LL */
+__cold int ipc_comp_free_remote(struct comp_dev *dev)
+{
+	struct idc_msg msg = { IDC_MSG_FREE, IDC_MSG_FREE_EXT(dev->ipc_config.id),
+		dev->ipc_config.core,};
+
+	assert_can_be_cold();
+
+	return idc_send_msg(&msg, IDC_BLOCKING);
+}
+
 __cold static int ipc_pipeline_module_free(uint32_t pipeline_id, uint32_t ppl_core)
 {
 	struct ipc *ipc = ipc_get();

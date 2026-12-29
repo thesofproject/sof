@@ -119,7 +119,6 @@ src/kernel/idc/idc.c:ipc_get_comp_by_ppl_id
 src/kernel/idc/idc.c:ipc_get_comp_dev
 src/kernel/idc/idc.c:notifier_notify_remote
 src/kernel/idc/idc.c:zephyr_ll_task_init
-src/kernel/idc/zephyr_idc.c:ipc_user_xcore_send
 src/kernel/init/init.c:init_system_notify
 src/kernel/init/init.c:pipeline_posn_init
 src/kernel/ipc/ipc3/dai.c:audio_stream_recalc_align

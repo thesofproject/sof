@@ -177,16 +177,6 @@ int ipc4_user_module_load(const struct comp_driver *drv,
 }
 #endif /* CONFIG_SOF_USERSPACE_LL */
 
-__cold int ipc_comp_free_remote(struct comp_dev *dev)
-{
-	struct idc_msg msg = { IDC_MSG_FREE, IDC_MSG_FREE_EXT(dev->ipc_config.id),
-		dev->ipc_config.core,};
-
-	assert_can_be_cold();
-
-	return idc_send_msg(&msg, IDC_BLOCKING);
-}
-
 #if CONFIG_COMP_CHAIN_DMA
 /* Only called from the chain DMA message routers, which are __cold */
 __cold const struct comp_driver *ipc4_chain_dma_drv(void)

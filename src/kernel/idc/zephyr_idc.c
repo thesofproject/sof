@@ -56,7 +56,7 @@ void idc_init_thread(void)
 {
 }
 
-int idc_send_msg(struct idc_msg *msg, uint32_t mode)
+int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode)
 {
 	return -ENOTSUP;
 }
@@ -126,7 +126,7 @@ static struct zephyr_idc_msg idc_work[CONFIG_CORE_COUNT * 2];
 /* Protect the above array */
 static K_MUTEX_DEFINE(idc_mutex);
 
-static int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode)
+int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode)
 {
 	struct idc *idc = *idc_get();
 	struct idc_payload *payload = idc_payload_get(idc, msg->core);
@@ -136,6 +136,8 @@ static int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode)
 	struct k_p4wq_work *work = &zmsg->work;
 	int ret;
 	int idc_send_memcpy_err __unused;
+
+	__ASSERT(!k_is_user_context(), "kernel context only");
 
 	if (!cpu_is_core_enabled(target_cpu)) {
 		LOG_ERR("Core %u is down, cannot send IDC message", target_cpu);
@@ -197,21 +199,6 @@ static int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode)
 	}
 
 	return ret;
-}
-
-int idc_send_msg(struct idc_msg *msg, uint32_t mode)
-{
-#ifdef CONFIG_SOF_USERSPACE_LL
-	/*
-	 * IDC uses kernel objects and data. User-space threads instead pass
-	 * the message to the user-space IPC thread of the target core. Such
-	 * messages are always processed synchronously.
-	 */
-	if (k_is_user_context())
-		return ipc_user_xcore_send(msg);
-#endif
-
-	return idc_send_msg_kernel(msg, mode);
 }
 
 __cold void idc_init_thread(void)
