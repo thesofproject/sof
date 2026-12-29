@@ -109,7 +109,7 @@ static const struct comp_driver *get_drv(struct sof_ipc_comp *comp)
 	comp_ext = (struct sof_ipc_comp_ext *)((uint8_t *)comp + offset);
 
 	/* UUID is first item in extended data - check its big enough */
-	if (comp->ext_data_length < UUID_SIZE) {
+	if (comp->ext_data_length < SOF_UUID_SIZE) {
 		LOG_ERR("UUID is invalid!\n");
 		goto out;
 	}
@@ -122,7 +122,7 @@ static const struct comp_driver *get_drv(struct sof_ipc_comp *comp)
 		info = container_of(clist, struct comp_driver_info,
 				    list);
 		if (!memcmp(info->drv->uid, comp_ext->uuid,
-			    UUID_SIZE)) {
+			    SOF_UUID_SIZE)) {
 			drv = info->drv;
 			break;
 		}

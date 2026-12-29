@@ -10,6 +10,7 @@
 
 #include <sof/common.h>
 #include <uuid-registry.h>
+#include <ipc/topology.h>
 
 #ifdef __ZEPHYR__
 #include <zephyr/sys/iterable_sections.h>
@@ -21,9 +22,6 @@
  *  UUID API specification.
  *  @{
  */
-
-/** \brief UUID is 16 bytes long */
-#define UUID_SIZE 16
 
 /** \brief UUID name string max length in bytes, including null termination */
 #define UUID_NAME_MAX_LEN 32
