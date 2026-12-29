@@ -207,6 +207,9 @@ static int asrc_init(struct processing_module *mod)
 	if (!cd)
 		return -ENOMEM;
 
+	/* ASRC consumes and produces a varying number of frames */
+	mod->no_shared_buffer = true;
+
 	mod_data->private = cd;
 	memcpy_s(&cd->ipc_config, sizeof(cd->ipc_config), ipc_asrc, sizeof(cd->ipc_config));
 

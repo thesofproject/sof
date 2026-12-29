@@ -199,6 +199,11 @@ struct processing_module {
 	bool dp_frames_set;
 	bool dp_direction_set;
 #endif
+
+	/* the module does not consume or produce a whole period in every LL
+	 * cycle, keep its buffers out of the shared ping-pong buffers
+	 */
+	bool no_shared_buffer;
 #endif /* SOF_MODULE_PRIVATE */
 };
 
