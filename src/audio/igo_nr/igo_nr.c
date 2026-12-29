@@ -5,7 +5,6 @@
 // Author: Fu-Yun TSUO <fy.tsuo@intelli-go.com>
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <sof/audio/module_adapter/module/period.h>
 #include <ipc/control.h>
 #include <ipc/stream.h>
 #include <ipc/topology.h>
@@ -826,7 +825,6 @@ static int igo_nr_ipc4_params(struct processing_module *mod, struct sof_source *
 	int ret;
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
-	module_set_period_frames(mod, params->rate);
 	ret = source_set_params(source, params, true);
 	if (ret)
 		return ret;
