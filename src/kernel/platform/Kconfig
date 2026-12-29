@@ -330,6 +330,7 @@ config CAVS_VERSION_2_5
 config ACE
 	bool
 	select INTEL
+	select SOF_ZEPHYR_CPU_FREQ
 
 config ACE_VERSION_1_5
 	depends on ACE

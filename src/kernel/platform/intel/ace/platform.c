@@ -95,8 +95,6 @@ __cold int platform_init(struct sof *sof)
 
 	assert_can_be_cold();
 
-	platform_clock_init(sof);
-
 #if CONFIG_KCPS_DYNAMIC_CLOCK_CONTROL
 	ret = core_kcps_adjust(cpu_get_id(), PRIMARY_CORE_BASE_CPS_USAGE);
 	if (ret < 0)

@@ -363,6 +363,15 @@ config SOF_ZEPHYR_NO_SOF_CLOCK
 	  Do not use SOF clk.h interface to set the DSP clock frequency.
 	  Requires implementation of platform/lib/clk.h.
 
+config SOF_ZEPHYR_CPU_FREQ
+	bool
+	select SOF_ZEPHYR_NO_SOF_CLOCK
+	help
+	  The DSP core clock is described by Zephyr performance states in
+	  devicetree and selected with cpu_freq_pstate_set(). SOF keeps no
+	  clock tables or frequency constants for such a platform, see
+	  sof/lib/cpu-clk-manager.h for the interface it uses instead.
+
 config SOF_VREGIONS
 	bool "Enable virtual memory regions"
 	default y if ACE

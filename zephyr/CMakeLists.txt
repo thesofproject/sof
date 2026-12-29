@@ -300,22 +300,6 @@ if (CONFIG_SOC_SERIES_INTEL_ADSP_ACE)
 		lib/dma.c
 	)
 
-	zephyr_library_sources_ifdef(CONFIG_SOC_ACE15_MTPM
-		${SOF_PLATFORM_PATH}/meteorlake/lib/clk.c
-	)
-
-	zephyr_library_sources_ifdef(CONFIG_SOC_ACE20_LNL
-		${SOF_PLATFORM_PATH}/lunarlake/lib/clk.c
-	)
-
-	zephyr_library_sources_ifdef(CONFIG_SOC_ACE30
-		${SOF_PLATFORM_PATH}/ace30/lib/clk.c
-	)
-
-	zephyr_library_sources_ifdef(CONFIG_SOC_ACE40
-		${SOF_PLATFORM_PATH}/novalake/lib/clk.c
-	)
-
 	# the LLEXT library manager reserves virtual pages for loadable modules
 	if(CONFIG_SOF_VREGIONS OR (CONFIG_LIBRARY_MANAGER AND CONFIG_MM_DRV))
 		zephyr_library_sources(lib/vpage.c)
