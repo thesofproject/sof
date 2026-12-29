@@ -315,7 +315,7 @@ void volume_update_current_vol_ipc4(struct vol_data *cd);
 
 void volume_reset_state(struct vol_data *cd);
 
-void volume_prepare_ramp(struct comp_dev *dev, struct vol_data *cd);
+void volume_prepare_ramp(struct processing_module *mod, struct vol_data *cd);
 
 int volume_set_chan(struct processing_module *mod, int chan,
 		    int32_t vol, bool constant_rate_ramp);
