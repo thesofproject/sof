@@ -71,26 +71,26 @@ PIPELINE_PCM_ADD(sof/pipe-highpass-capture.m4,
 	1000, 0, 0,
 	48000, 48000, 48000)
 
-# Low Latency playback pipeline 7 on PCM 3 using max 2 channels of s24le.
+# Low Latency playback pipeline 7 on PCM 3 using max 8 channels of s24le.
 # 1000us deadline with priority 0 on core 0
 PIPELINE_PCM_ADD(sof/pipe-volume-playback.m4,
-        7, 3, 2, s24le,
+        7, 3, 8, s24le,
         1000, 0, 0,
-	48000, 48000, 48000)
+	48000, 192000, 48000)
 
-# Low Latency playback pipeline 8 on PCM 4 using max 2 channels of s24le.
+# Low Latency playback pipeline 8 on PCM 4 using max 8 channels of s24le.
 # 1000us deadline with priority 0 on core 0
 PIPELINE_PCM_ADD(sof/pipe-volume-playback.m4,
-        8, 4, 2, s24le,
+        8, 4, 8, s24le,
         1000, 0, 0,
-	48000, 48000, 48000)
+	48000, 192000, 48000)
 
-# Low Latency playback pipeline 9 on PCM 5 using max 2 channels of s24le.
+# Low Latency playback pipeline 9 on PCM 5 using max 8 channels of s24le.
 # 1000us deadline with priority 0 on core 0
 PIPELINE_PCM_ADD(sof/pipe-volume-playback.m4,
-        9, 5, 2, s24le,
+        9, 5, 8, s24le,
         1000, 0, 0,
-	48000, 48000, 48000)
+	48000, 192000, 48000)
 
 #
 # DAIs configuration
@@ -194,11 +194,11 @@ DAI_CONFIG(HDA, 0, 4, Analog Playback and Capture,
 
 # 3 HDMI/DP outputs (ID: 3,4,5)
 DAI_CONFIG(HDA, 4, 1, iDisp1,
-	HDA_CONFIG(HDA_CONFIG_DATA(HDA, 4, 48000, 2)))
+	HDA_CONFIG(HDA_CONFIG_DATA(HDA, 4, 0, 0)))
 DAI_CONFIG(HDA, 5, 2, iDisp2,
-	HDA_CONFIG(HDA_CONFIG_DATA(HDA, 5, 48000, 2)))
+	HDA_CONFIG(HDA_CONFIG_DATA(HDA, 5, 0, 0)))
 DAI_CONFIG(HDA, 6, 3, iDisp3,
-	HDA_CONFIG(HDA_CONFIG_DATA(HDA, 6, 48000, 2)))
+	HDA_CONFIG(HDA_CONFIG_DATA(HDA, 6, 0, 0)))
 
 
 VIRTUAL_DAPM_ROUTE_IN(codec0_in, HDA, 1, IN, 1)
