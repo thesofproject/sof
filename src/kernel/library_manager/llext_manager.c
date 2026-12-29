@@ -844,7 +844,7 @@ __cold static int llext_manager_link_single(uint32_t module_id, const struct sof
 	struct sof_man_module *mod_array = (struct sof_man_module *)((uint8_t *)desc +
 								     SOF_MAN_MODULE_OFFSET(0));
 	uint32_t entry_index = LIB_MANAGER_GET_MODULE_INDEX(module_id);
-	size_t mod_offset = mod_array[entry_index].segment[LIB_MANAGER_TEXT].file_offset;
+	size_t lib_size, mod_offset;
 	int ret;
 
 	assert_can_be_cold();
@@ -854,6 +854,16 @@ __cold static int llext_manager_link_single(uint32_t module_id, const struct sof
 	if (entry_index >= desc->header.num_module_entries) {
 		LOG_ERR("Invalid driver index %u exceeds %d",
 		       entry_index, desc->header.num_module_entries - 1);
+		return -EINVAL;
+	}
+
+	if (size_mul_overflow(desc->header.preload_page_count, PAGE_SZ, &lib_size))
+		return -EOVERFLOW;
+
+	mod_offset = mod_array[entry_index].segment[LIB_MANAGER_TEXT].file_offset;
+	if (mod_offset >= lib_size) {
+		LOG_ERR("TEXT file_offset %#zx outside the %#zx byte image",
+		       mod_offset, lib_size);
 		return -EINVAL;
 	}
 
@@ -897,10 +907,16 @@ __cold static int llext_manager_link_single(uint32_t module_id, const struct sof
 			break;
 
 	if (i == desc->header.num_module_entries)
-		mod_size = desc->header.preload_page_count * PAGE_SZ - mod_offset;
+		mod_size = lib_size - mod_offset;
 	else
 		mod_size = ROUND_UP(mod_array[i].segment[LIB_MANAGER_TEXT].file_offset - mod_offset,
 				    PAGE_SZ);
+
+	if (mod_size > lib_size - mod_offset) {
+		LOG_ERR("module span %#zx at %#zx outside the %#zx byte image",
+		       mod_size, mod_offset, lib_size);
+		return -EINVAL;
+	}
 
 	if (!mctx->ebl) {
 		/* allocate once, never freed */
