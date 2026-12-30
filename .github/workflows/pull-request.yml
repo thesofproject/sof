@@ -44,14 +44,13 @@ jobs:
 
   doxygen:
     runs-on: ubuntu-26.04
+    container:
+      image: thesofproject/sof-builder:v1.0
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           filter: 'tree:0'
-
-      - name: apt get doxygen graphviz
-        run: sudo apt-get -y install ninja-build doxygen graphviz
 
       - name: Show warnings but fail only on errors
         run: cmake -GNinja -S doc -B docbuild && ninja -C docbuild -v doc
