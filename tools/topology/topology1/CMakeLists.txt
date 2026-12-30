@@ -88,6 +88,7 @@ set(TPLGS
 	## i.MX95 topologies
 	"sof-imx95-wm8962\;sof-imx95-wm8962\;-DPPROC=volume"
 	"sof-imx95-wm8962\;sof-imx95-passthrough-wm8962\;-DPPROC=passthrough"
+	"sof-imx95-cs42448\;sof-imx95-cs42448\;-DPPROC=volume"
 	## end i.MX95 topologies
 
 	"sof-mt8195-mt6359-rt1019-rt5682\;sof-mt8195-mt6359-rt1019-rt5682"
