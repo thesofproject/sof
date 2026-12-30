@@ -611,25 +611,35 @@ void pipeline_comp_dp_task_free(struct comp_dev *comp)
 #if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	/*
 	 * If the DP thread has faulted, the DP fault recovery frees the task
-	 * with the free lock of its core held, clears comp->task and frees the
-	 * kernel-only DP task record, see scheduler_dp_thread_faulted(). So
-	 * take the core from that record, not from comp->ipc_config, which the
-	 * DP thread can write, and look the record up again with the lock held:
-	 * whichever frees the task first, the other one finds no record.
+	 * with the free lock of its core held, clears comp->task and takes the
+	 * kernel-only DP task record off the live records, see
+	 * scheduler_dp_thread_faulted(). If the component is in a page of the
+	 * DP area, the recovery keeps the record for the page, which is freed
+	 * here. So take the core from that record, not from comp->ipc_config,
+	 * which the DP thread can write, and look the record up again with the
+	 * lock held: whichever frees the task first, the other one finds it
+	 * freed.
 	 */
 	int core = scheduler_dp_task_core(comp);
 	bool freed = false;
 
 	if (core >= 0) {
 		scheduler_dp_free_lock(core);
-		if (scheduler_dp_task_core(comp) == core && comp->task) {
-			schedule_task_free(comp->task);
-			freed = true;
+		/*
+		 * The task, or what the recovery kept of it: both free the
+		 * component if it is in a page of the DP area, don't use comp
+		 * after this.
+		 */
+		if (scheduler_dp_task_core(comp) == core) {
+			if (comp->task) {
+				schedule_task_free(comp->task);
+				freed = true;
+			} else {
+				scheduler_dp_recovered_free(comp);
+			}
 		}
 		scheduler_dp_free_unlock(core);
 	}
-
-	comp->task = NULL;
 
 	/*
 	 * The recovery leaves the DP tick source running when it frees the last
@@ -639,10 +649,9 @@ void pipeline_comp_dp_task_free(struct comp_dev *comp)
 	if (!freed)
 		scheduler_dp_tick_cancel_idle(cpu_get_id());
 #else
-	if (comp->task) {
+	/* frees the component page of a DP module: comp is gone after this */
+	if (comp->task)
 		schedule_task_free(comp->task);
-		comp->task = NULL;
-	}
 #endif
 }
 #endif /* CONFIG_ZEPHYR_DP_SCHEDULER */

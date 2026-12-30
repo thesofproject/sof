@@ -186,9 +186,9 @@ static uint32_t dp_task_kobj_gen;
  * in a page of the DP area: the module still uses its component until the
  * host deletes it, so the record keeps the page, see dp_task_kobj_recovery().
  * Under dp_task_kobj_lock like dp_task_kobj_list, so a record is always on
- * one of the two lists. A record is only freed from this list with the DP
- * task freeing lock of its core held, which the recovery holds while it frees
- * what the record held.
+ * one of the two lists. dp_task_kobj_recovered_free() frees a record and its
+ * page with the DP task freeing lock of its core held, which the recovery
+ * holds while it frees what the record held.
  */
 static sys_dlist_t dp_task_kobj_recovered = SYS_DLIST_STATIC_INIT(&dp_task_kobj_recovered);
 #endif
@@ -869,12 +869,88 @@ static bool dp_task_kobj_peek_dev(const struct comp_dev *dev,
 	return kobj != NULL;
 }
 
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+/*
+ * Find the record that the fault recovery kept for the component @dev, caller
+ * holds dp_task_kobj_lock
+ */
+static struct scheduler_dp_task_kobj *dp_task_kobj_find_recovered(const struct comp_dev *dev)
+{
+	struct scheduler_dp_task_kobj *kobj;
+	sys_dnode_t *item;
+
+	SYS_DLIST_FOR_EACH_NODE(&dp_task_kobj_recovered, item) {
+		kobj = container_of(item, struct scheduler_dp_task_kobj, list);
+		if (kobj->dev == dev)
+			return kobj;
+	}
+
+	return NULL;
+}
+
+/*
+ * Free the record that the fault recovery kept for the component @dev, and the
+ * component page: the module is deleted, or its creation failed. The recovery
+ * unmapped the page from the DP domain. It may still be freeing what the
+ * record held, with the DP task freeing lock of the core held, so take that
+ * lock and look the record up again with it held.
+ *
+ * @return true if @dev had a record kept by the recovery
+ */
+static bool dp_task_kobj_recovered_free(const struct comp_dev *dev)
+{
+	struct scheduler_dp_task_kobj *kobj;
+	k_spinlock_key_t key;
+	bool found;
+	int core;
+
+	key = k_spin_lock(&dp_task_kobj_lock);
+	kobj = dp_task_kobj_find_recovered(dev);
+	core = kobj ? kobj->core : -ENOENT;
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	if (core < 0)
+		return false;
+
+	scheduler_dp_free_lock(core);
+
+	key = k_spin_lock(&dp_task_kobj_lock);
+	kobj = dp_task_kobj_find_recovered(dev);
+	if (kobj)
+		sys_dlist_remove(&kobj->list);
+	k_spin_unlock(&dp_task_kobj_lock, key);
+
+	found = kobj != NULL;
+	if (found) {
+		uint32_t comp_id = kobj->comp_id;
+
+		zephyr_ll_dp_page_free((void *)kobj->dev);
+		rfree(kobj);
+		LOG_INF("comp %#x: component page of the faulted DP task freed", comp_id);
+	}
+
+	scheduler_dp_free_unlock(core);
+
+	return found;
+}
+#endif
+
 int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module, struct vregion **vreg)
 {
 	struct scheduler_dp_task_kobj copy;
 
-	if (!dp_task_kobj_peek_dev(dev, &copy))
+	if (!dp_task_kobj_peek_dev(dev, &copy)) {
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+		/*
+		 * The DP fault recovery may have freed the task already and kept
+		 * the record for the component page: free both, so the caller
+		 * doesn't free the page.
+		 */
+		if (dp_task_kobj_recovered_free(dev))
+			return 0;
+#endif
 		return -ENOENT;
+	}
 
 #if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
 	const uint32_t gen = copy.gen;
@@ -890,8 +966,11 @@ int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module, struct
 	 */
 	scheduler_dp_free_lock(core);
 	if (!dp_task_kobj_peek_dev(dev, &copy) || copy.gen != gen) {
+		/* freed by the recovery meanwhile, which may have kept the record */
+		int ret = dp_task_kobj_recovered_free(dev) ? 0 : -ENOENT;
+
 		scheduler_dp_free_unlock(core);
-		return -ENOENT;
+		return ret;
 	}
 #endif
 
@@ -919,11 +998,21 @@ int z_impl_scheduler_dp_task_core(const struct comp_dev *dev)
 {
 	k_spinlock_key_t key = k_spin_lock(&dp_task_kobj_lock);
 	struct scheduler_dp_task_kobj *kobj = dp_task_kobj_find_dev(dev);
-	int core = kobj ? kobj->core : -ENOENT;
+	int core;
+
+	/* both lists in one critical section, the recovery moves records between them */
+	if (!kobj)
+		kobj = dp_task_kobj_find_recovered(dev);
+	core = kobj ? kobj->core : -ENOENT;
 
 	k_spin_unlock(&dp_task_kobj_lock, key);
 
 	return core;
+}
+
+void z_impl_scheduler_dp_recovered_free(const struct comp_dev *dev)
+{
+	dp_task_kobj_recovered_free(dev);
 }
 #endif
 
@@ -1927,6 +2016,16 @@ int z_vrfy_scheduler_dp_task_core(const struct comp_dev *dev)
 	return z_impl_scheduler_dp_task_core(dev);
 }
 #include <zephyr/syscalls/scheduler_dp_task_core_mrsh.c>
+
+/* @dev is only compared with the record keys, never dereferenced */
+void z_vrfy_scheduler_dp_recovered_free(const struct comp_dev *dev)
+{
+	/* the IPC user thread deletes modules, see pipeline_comp_dp_task_free() */
+	SOF_SYSCALL_CALLER_CHECK(SOF_SYSUSER_IPC);
+
+	z_impl_scheduler_dp_recovered_free(dev);
+}
+#include <zephyr/syscalls/scheduler_dp_recovered_free_mrsh.c>
 #endif
 
 #if CONFIG_FAST_GET && CONFIG_SOF_VREGION_OWNER_HEAP && FAST_GET_STAGED
