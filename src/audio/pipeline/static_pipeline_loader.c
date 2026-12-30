@@ -616,9 +616,7 @@ static int sof_static_topology_init_comps(const struct sof_static_topology *topo
 		uint32_t comp_rate = cdesc->caps.default_rate ? cdesc->caps.default_rate :
 				     ((pdesc && pdesc->default_rate) ? pdesc->default_rate :
 				      48000);
-		dev->frames = (comp_rate * dev->period) / 1000000;
-		if (dev->frames == 0)
-			dev->frames = 48;
+		component_set_nearest_period_frames(dev, comp_rate);
 
 		/* Send initial configuration blob if specified (EQ, DRC, etc.) */
 		if (cdesc->init_blob && cdesc->init_blob_size > 0) {
@@ -2139,7 +2137,7 @@ int sof_static_pipeline_set_sample_rate(uint32_t pipeline_id, uint32_t rate)
 				in_frames = 48;
 			if (out_frames == 0)
 				out_frames = 48;
-			cdev->frames = out_frames;
+			component_set_nearest_period_frames(cdev, out_rate);
 
 			/*
 			 * Phase 3: Update IPC4 base_cfg sampling_frequency, input block size (ibs),
