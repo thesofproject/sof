@@ -84,7 +84,16 @@ int ctc_get_config(struct processing_module *mod,
 	case SOF_CTRL_CMD_BINARY:
 		return comp_data_blob_get_cmd(cd->tuning_handler, cdata, fragment_size);
 	case SOF_CTRL_CMD_SWITCH:
-		return comp_data_blob_get_cmd(cd->tuning_handler, cdata, fragment_size);
+		if (cdata->num_elems == 1) {
+			cdata->chanv[0].channel = 0;
+			cdata->chanv[0].value = cd->enabled;
+			LOG_INF_COMP(mod->dev, "enabled = %d", cd->enabled);
+			return 0;
+		}
+		LOG_ERR_COMP(mod->dev,
+			     "Illegal num_elems = %u",
+			     cdata->num_elems);
+		return -EINVAL;
 	default:
 		return -EINVAL;
 	}
