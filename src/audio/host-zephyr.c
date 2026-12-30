@@ -113,11 +113,12 @@ static uint32_t host_get_copy_bytes_one_shot(struct host_data *hd)
 	struct comp_buffer *buffer = hd->local_buffer;
 	uint32_t copy_bytes;
 
-	/* calculate minimum size to copy */
+	/* the local buffer can have another sample size than the DMA */
 	if (hd->ipc_host.direction == SOF_IPC_STREAM_PLAYBACK)
-		copy_bytes = audio_stream_get_free_bytes(&buffer->stream);
+		copy_bytes = audio_stream_get_free_samples(&buffer->stream);
 	else
-		copy_bytes = audio_stream_get_avail_bytes(&buffer->stream);
+		copy_bytes = audio_stream_get_avail_samples(&buffer->stream);
+	copy_bytes *= hd->config.src_width;
 
 	/* copy_bytes should be aligned to minimum possible chunk of
 	 * data to be copied by dma.
@@ -175,11 +176,12 @@ static uint32_t host_get_copy_bytes_one_shot(struct host_data *hd)
 	uint32_t copy_bytes;
 	uint32_t split_value;
 
-	/* calculate minimum size to copy */
+	/* the local buffer can have another sample size than the DMA */
 	if (hd->ipc_host.direction == SOF_IPC_STREAM_PLAYBACK)
-		copy_bytes = audio_stream_get_free_bytes(&buffer->stream);
+		copy_bytes = audio_stream_get_free_samples(&buffer->stream);
 	else
-		copy_bytes = audio_stream_get_avail_bytes(&buffer->stream);
+		copy_bytes = audio_stream_get_avail_samples(&buffer->stream);
+	copy_bytes *= hd->config.src_width;
 
 	/* copy_bytes should be aligned to minimum possible chunk of
 	 * data to be copied by dma.
