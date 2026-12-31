@@ -9,6 +9,7 @@
 #include <zephyr/logging/log.h>
 #include <sof/ut.h>
 #include <sof/lib/mailbox.h>
+#include <ipc4/handler.h>
 #include "copier.h"
 #include "ipcgtw_copier.h"
 
@@ -127,8 +128,7 @@ __cold int copier_ipcgtw_process(const struct ipc4_ipcgtw_cmd *cmd,
 
 	assert_can_be_cold();
 
-	sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
-				  sizeof(struct ipc4_ipc_gateway_cmd_data));
+	ipc4_hostbox_invalidate(sizeof(struct ipc4_ipc_gateway_cmd_data));
 	in = (const struct ipc4_ipc_gateway_cmd_data *)MAILBOX_HOSTBOX_BASE;
 
 	dev = find_ipcgtw_by_node_id(in->node_id);
@@ -174,11 +174,9 @@ __cold int copier_ipcgtw_process(const struct ipc4_ipcgtw_cmd *cmd,
 		if (sink) {
 			data_size = MIN(cmd->extension.r.data_size, SOF_IPC_MSG_MAX_SIZE - 4);
 			data_size = MIN(data_size, sink_get_free_size(sink));
-			sys_cache_data_invd_range((void *)
-						  MAILBOX_HOSTBOX_BASE,
-						  data_size +
-						  offsetof(struct ipc4_ipc_gateway_cmd_data,
-							   payload));
+			ipc4_hostbox_invalidate(data_size +
+						offsetof(struct ipc4_ipc_gateway_cmd_data,
+							 payload));
 			ret = sink_copy_bytes_from_linear(in->payload, sink, data_size);
 			if (ret)
 				return ret;

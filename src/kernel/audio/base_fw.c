@@ -10,6 +10,7 @@
 #include <sof/audio/component.h>
 #include <sof/ut.h>
 #include <sof/tlv.h>
+#include <sof/kernel/ipc/ipc4_route.h>
 #include <ipc4/base_fw.h>
 #include <ipc4/base_fw_vendor.h>
 #include <ipc4/pipeline.h>
@@ -673,33 +674,45 @@ __cold int schedulers_info_get(uint32_t *data_off_size, char *data, uint32_t cor
 __cold static int basefw_pipeline_list_info_get(uint32_t *data_offset, char *data)
 {
 	struct ipc4_pipeline_set_state_data *ppl_data = (struct ipc4_pipeline_set_state_data *)data;
-
+#if !CONFIG_SOF_USERSPACE_LL
 	struct ipc *ipc = ipc_get();
 	struct ipc_comp_dev *ipc_pipe;
+#endif
 	const struct ipc4_pipeline_set_state_data *pipeline_data;
+	uint32_t count, n = 0;
 
 	assert_can_be_cold();
 
 	pipeline_data = ipc4_get_pipeline_data_wrapper();
 	ppl_data->pipelines_count = 0;
 
-	if (pipeline_data->pipelines_count > UINT8_MAX + 1U) {
+	/* read the request once, the check must hold for the value used */
+	count = pipeline_data->pipelines_count;
+	if (count > UINT8_MAX + 1U) {
 		LOG_ERR("pipelines_count %u exceeds instance ID scan limit %u",
-		       pipeline_data->pipelines_count, UINT8_MAX + 1U);
+			count, UINT8_MAX + 1U);
 		return IPC4_ERROR_INVALID_PARAM;
 	}
 
-	for (uint32_t ppl = 0; ppl < pipeline_data->pipelines_count; ppl++) {
+	for (uint32_t ppl = 0; ppl < count; ppl++) {
+#if CONFIG_SOF_USERSPACE_LL
+		/* the component list is user-writable, use the kernel routing record */
+		if (!ipc4_route_ppl_exists(ppl)) {
+			LOG_ERR("No pipeline with instance_id = %u", ppl);
+			continue;
+		}
+		ppl_data->ppl_id[n++] = ppl;
+#else
 		ipc_pipe = ipc_get_pipeline_by_id(ipc, ppl);
 		if (!ipc_pipe)
 			LOG_ERR("No pipeline with instance_id = %u", ppl);
 		else
-			ppl_data->ppl_id[ppl_data->pipelines_count++] =
-				ipc_pipe->pipeline->pipeline_id;
+			ppl_data->ppl_id[n++] = ipc_pipe->pipeline->pipeline_id;
+#endif
 	}
 
-	*data_offset = sizeof(ppl_data->pipelines_count) +
-		       ppl_data->pipelines_count * sizeof(ppl_data->ppl_id[0]);
+	ppl_data->pipelines_count = n;
+	*data_offset = sizeof(ppl_data->pipelines_count) + n * sizeof(ppl_data->ppl_id[0]);
 	return IPC4_SUCCESS;
 }
 

@@ -47,6 +47,7 @@
 
 
 #include "handler-route.h"
+#include <sof/kernel/ipc/ipc4_route.h>
 
 /*
  * IPC4 message routing with the LL scheduler in user space
@@ -63,6 +64,185 @@
 LOG_MODULE_DECLARE(ipc, CONFIG_SOF_LOG_LEVEL);
 
 /*
+ * Kernel-only record of the pipelines and modules that the IPC user threads
+ * created, to route the messages that name them. The component list is on
+ * the LL user heap, which the LL and IPC user threads can write, so kernel
+ * code must not walk it. An entry is reserved before a creation request is
+ * forwarded, kept if the IPC user thread reports success, and dropped when
+ * it reports a deletion. A user thread can at most make the kernel route a
+ * message to another core or see another pipeline state, which only affects
+ * the user threads. The IPC handlers are serialized but can run on any core,
+ * so the table is used through its uncached alias.
+ */
+#define IPC4_ROUTE_PPL		BIT(31)
+#define IPC4_ROUTE_PPL_NONE	UINT16_MAX
+
+struct ipc4_route {
+	uint32_t key;		/* component ID, or IPC4_ROUTE_PPL | pipeline ID */
+	uint16_t ppl_id;	/* module: its pipeline, IPC4_ROUTE_PPL_NONE if none */
+	uint8_t core;
+	uint8_t flags;
+};
+
+#define IPC4_ROUTE_USED		BIT(0)
+/* pipeline: may be running, set to RUNNING and not paused or reset since */
+#define IPC4_ROUTE_ACTIVE	BIT(1)
+/* pipeline: pause or reset accepted, inactive once the request completes */
+#define IPC4_ROUTE_STOPPING	BIT(2)
+
+static struct ipc4_route ipc4_routes_mem[CONFIG_SOF_IPC4_USER_ROUTES]
+	__aligned(PLATFORM_DCACHE_ALIGN);
+
+/*
+ * The table was zeroed at boot through its cached alias. Drop those cache
+ * lines before it is used through the uncached alias, or their write-back
+ * would overwrite entries.
+ */
+static int ipc4_routes_init(void)
+{
+	sys_cache_data_flush_and_invd_range(ipc4_routes_mem, sizeof(ipc4_routes_mem));
+	return 0;
+}
+SYS_INIT(ipc4_routes_init, PRE_KERNEL_2, 0);
+
+static struct ipc4_route *ipc4_routes(void)
+{
+	return sys_cache_uncached_ptr_get((__sparse_force void __sparse_cache *)ipc4_routes_mem);
+}
+
+static struct ipc4_route *ipc4_route_find(uint32_t key)
+{
+	struct ipc4_route *r = ipc4_routes();
+	unsigned int i;
+
+	for (i = 0; i < CONFIG_SOF_IPC4_USER_ROUTES; i++)
+		if ((r[i].flags & IPC4_ROUTE_USED) && r[i].key == key)
+			return r + i;
+
+	return NULL;
+}
+
+/* An entry for @key, the existing one or a new one, NULL if the table is full */
+static struct ipc4_route *ipc4_route_get(uint32_t key, unsigned int core, uint32_t ppl_id)
+{
+	struct ipc4_route *r = ipc4_route_find(key);
+	unsigned int i;
+
+	if (!r) {
+		struct ipc4_route *t = ipc4_routes();
+
+		for (i = 0; i < CONFIG_SOF_IPC4_USER_ROUTES; i++)
+			if (!(t[i].flags & IPC4_ROUTE_USED)) {
+				r = t + i;
+				break;
+			}
+	}
+
+	if (!r) {
+		LOG_ERR("no IPC route entry left for %#x", key);
+		return NULL;
+	}
+
+	r->key = key;
+	r->core = core;
+	r->ppl_id = ppl_id;
+	r->flags = IPC4_ROUTE_USED;
+
+	return r;
+}
+
+static void ipc4_route_put(struct ipc4_route *r)
+{
+	if (r)
+		r->flags = 0;
+}
+
+/* Core of a pipeline, or a negative error code if it is not known */
+static int ipc4_route_ppl_core(uint32_t ppl_id)
+{
+	struct ipc4_route *r = ipc4_route_find(IPC4_ROUTE_PPL | ppl_id);
+
+	return r ? r->core : -ENOENT;
+}
+
+bool ipc4_route_any_ppl_active(void)
+{
+	struct ipc4_route *r = ipc4_routes();
+	unsigned int i;
+
+	for (i = 0; i < CONFIG_SOF_IPC4_USER_ROUTES; i++)
+		if ((r[i].flags & IPC4_ROUTE_ACTIVE) && (r[i].key & IPC4_ROUTE_PPL))
+			return true;
+
+	return false;
+}
+
+bool ipc4_route_ppl_exists(uint32_t ppl_id)
+{
+	return ipc4_route_find(IPC4_ROUTE_PPL | ppl_id) != NULL;
+}
+
+static void ipc4_route_ppl_state(uint32_t ppl_id, uint32_t ppl_state)
+{
+	struct ipc4_route *r = ipc4_route_find(IPC4_ROUTE_PPL | ppl_id);
+
+	if (!r)
+		return;
+
+	switch (ppl_state) {
+	case SOF_IPC4_PIPELINE_STATE_RUNNING:
+		r->flags |= IPC4_ROUTE_ACTIVE;
+		r->flags &= ~IPC4_ROUTE_STOPPING;
+		break;
+	case SOF_IPC4_PIPELINE_STATE_PAUSED:
+	case SOF_IPC4_PIPELINE_STATE_RESET:
+		/* the pipeline task may still have to act, see ipc4_route_state_done() */
+		r->flags |= IPC4_ROUTE_STOPPING;
+		break;
+	default:
+		/* EOS does not stop a pipeline, it still drains */
+		break;
+	}
+}
+
+static void ipc4_route_ppls_state(const uint32_t *ppl_id, unsigned int ppl_count,
+				  uint32_t ppl_state)
+{
+	unsigned int i;
+
+	for (i = 0; i < ppl_count; i++)
+		ipc4_route_ppl_state(ppl_id[i], ppl_state);
+}
+
+void ipc4_route_state_done(bool success)
+{
+	struct ipc4_route *r = ipc4_routes();
+	unsigned int i;
+
+	for (i = 0; i < CONFIG_SOF_IPC4_USER_ROUTES; i++) {
+		if (!(r[i].flags & IPC4_ROUTE_STOPPING))
+			continue;
+
+		if (success)
+			r[i].flags &= ~IPC4_ROUTE_ACTIVE;
+		r[i].flags &= ~IPC4_ROUTE_STOPPING;
+	}
+}
+
+/* Drop a pipeline and the modules on it: deleting a pipeline frees them */
+static void ipc4_route_ppl_drop(uint32_t ppl_id)
+{
+	struct ipc4_route *r = ipc4_routes();
+	unsigned int i;
+
+	for (i = 0; i < CONFIG_SOF_IPC4_USER_ROUTES; i++)
+		if ((r[i].flags & IPC4_ROUTE_USED) &&
+		    (r[i].key == (IPC4_ROUTE_PPL | ppl_id) ||
+		     (!(r[i].key & IPC4_ROUTE_PPL) && r[i].ppl_id == ppl_id)))
+			r[i].flags = 0;
+}
+
+/*
  * Determine the target core for an IPC4 module message.
  * Falls back to current core when no component is bound yet.
  */
@@ -77,10 +257,10 @@ static unsigned int ipc4_user_target_core_module(struct ipc4_message_request *ip
 
 	if (module_id) {
 		uint32_t instance_id = config->primary.r.instance_id;
-		struct comp_dev *dev = ipc4_get_comp_dev(IPC4_COMP_ID(module_id, instance_id));
+		struct ipc4_route *r = ipc4_route_find(IPC4_COMP_ID(module_id, instance_id));
 
-		if (dev)
-			return dev->ipc_config.core;
+		if (r)
+			return r->core;
 	}
 
 	return cpu_get_id();
@@ -101,20 +281,17 @@ __cold static int ipc4_user_set_pipeline_state_multicore(struct ipc4_message_req
 		IDC_PPL_STATE_PHASE_PREPARE,
 		IDC_PPL_STATE_PHASE_TRIGGER,
 	};
-	struct ipc *ipc = ipc_get();
 	struct ipc_user *pdata = ipc_user_get();
 	struct ipc4_pipeline_set_state state;
-	struct ipc_comp_dev *ppl_icd;
 	unsigned int i, j;
-	int ret;
+	int ret, core;
 
 	assert_can_be_cold();
 
 	for (j = 0; j < ARRAY_SIZE(phases); j++) {
 		for (i = 0; i < ppl_count; i++) {
-			ppl_icd = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE, ppl_id[i],
-							 IPC_COMP_ALL);
-			if (!ppl_icd) {
+			core = ipc4_route_ppl_core(ppl_id[i]);
+			if (core < 0) {
 				LOG_ERR("ipc: comp %d not found", ppl_id[i]);
 				return IPC4_INVALID_RESOURCE_ID;
 			}
@@ -125,12 +302,22 @@ __cold static int ipc4_user_set_pipeline_state_multicore(struct ipc4_message_req
 			state.primary.r.ppl_id = ppl_id[i];
 			state.extension.r.multi_ppl = 0;
 
+			/*
+			 * A trigger to RUNNING may start the pipeline even if it
+			 * fails or does not finish in time: record it before.
+			 */
+			if (phases[j] == IDC_PPL_STATE_PHASE_TRIGGER &&
+			    state.primary.r.ppl_state == SOF_IPC4_PIPELINE_STATE_RUNNING)
+				ipc4_route_ppl_state(ppl_id[i], state.primary.r.ppl_state);
+
 			pdata->ppl_phase = phases[j];
-			ret = ipc_user_forward_cmd(state.primary.dat, state.extension.dat,
-						   ppl_icd->core);
+			ret = ipc_user_forward_cmd(state.primary.dat, state.extension.dat, core);
 			pdata->ppl_phase = 0;
 			if (ret != 0)
 				return ret;
+
+			if (phases[j] == IDC_PPL_STATE_PHASE_TRIGGER)
+				ipc4_route_ppl_state(ppl_id[i], state.primary.r.ppl_state);
 		}
 	}
 
@@ -199,43 +386,69 @@ int ipc4_route_create_pipeline(struct ipc4_message_request *ipc4)
 {
 	const struct ipc4_pipeline_create *create =
 		(const struct ipc4_pipeline_create *)ipc4;
+	uint32_t ppl_id = create->primary.r.instance_id;
+	unsigned int core = create->extension.r.core_id;
+	struct ipc4_route *r = NULL;
+	int ret;
 
-	return ipc_user_forward_cmd(ipc4->primary.dat, ipc4->extension.dat,
-				    create->extension.r.core_id);
+	if (core >= CONFIG_CORE_COUNT)
+		return IPC4_INVALID_RESOURCE_ID;
+
+	/*
+	 * An existing entry can be left from a timed out request that failed
+	 * later. It is only rewritten if the pipeline is created now.
+	 */
+	if (!ipc4_route_ppl_exists(ppl_id)) {
+		r = ipc4_route_get(IPC4_ROUTE_PPL | ppl_id, core, IPC4_ROUTE_PPL_NONE);
+		if (!r)
+			return IPC4_OUT_OF_MEMORY;
+	}
+
+	ret = ipc_user_forward_cmd(ipc4->primary.dat, ipc4->extension.dat, core);
+	if (!ret)
+		ipc4_route_get(IPC4_ROUTE_PPL | ppl_id, core, IPC4_ROUTE_PPL_NONE);
+	else if (ret != -EAGAIN)
+		/* a timed out request may still complete, keep the entry then */
+		ipc4_route_put(r);
+
+	return ret;
 }
 
 int ipc4_route_delete_pipeline(struct ipc4_message_request *ipc4)
 {
-	struct ipc *ipc = ipc_get();
 	const struct ipc4_pipeline_delete *del = (const struct ipc4_pipeline_delete *)ipc4;
-	struct ipc_comp_dev *ppl = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE,
-							  del->primary.r.instance_id,
-							  IPC_COMP_ALL);
+	uint32_t ppl_id = del->primary.r.instance_id;
+	int core = ipc4_route_ppl_core(ppl_id);
+	int ret;
 
-	if (!ppl)
+	if (core < 0)
 		return IPC4_INVALID_RESOURCE_ID;
 
-	return ipc_user_forward_cmd(ipc4->primary.dat, ipc4->extension.dat, ppl->core);
+	ret = ipc_user_forward_cmd(ipc4->primary.dat, ipc4->extension.dat, core);
+	/* also if the pipeline is already gone, deleted by a timed out request */
+	if (!ret || ret == IPC4_INVALID_RESOURCE_ID)
+		ipc4_route_ppl_drop(ppl_id);
+
+	return ret;
 }
 
 int ipc4_route_set_pipeline_state(struct ipc4_message_request *ipc4)
 {
-	struct ipc *ipc = ipc_get();
 	struct ipc4_pipeline_set_state state = {
 		.primary.dat = ipc4->primary.dat,
 		.extension.dat = ipc4->extension.dat,
 	};
 	const uint32_t *ppl_id;
 	unsigned int ppl_count;
+	uint32_t single_id;
 	int id = ipc4_pipeline_id_get(ipc4, &state, &ppl_id, &ppl_count);
+	int core, ret;
 
 	if (id < 0)
 		return IPC4_INVALID_RESOURCE_ID;
 
-	struct ipc_comp_dev *ppl = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE, id,
-							  IPC_COMP_ALL);
-
-	if (!ppl)
+	core = ipc4_route_ppl_core(id);
+	if (core < 0)
 		return IPC4_INVALID_RESOURCE_ID;
 
 	/*
@@ -245,30 +458,48 @@ int ipc4_route_set_pipeline_state(struct ipc4_message_request *ipc4)
 	bool multicore = false;
 
 	for (unsigned int i = 1; i < ppl_count; i++) {
-		struct ipc_comp_dev *icd = ipc_get_comp_by_ppl_id(ipc, COMP_TYPE_PIPELINE,
-								  ppl_id[i], IPC_COMP_ALL);
+		int icore = ipc4_route_ppl_core(ppl_id[i]);
 
-		if (!icd) {
+		if (icore < 0) {
 			LOG_ERR("ipc: comp %d not found", ppl_id[i]);
 			return IPC4_INVALID_RESOURCE_ID;
 		}
 
-		if (icd->core != ppl->core)
+		if (icore != core)
 			multicore = true;
 	}
 
 	if (multicore)
 		return ipc4_user_set_pipeline_state_multicore(ipc4, ppl_id, ppl_count);
 
-	return ipc_user_forward_cmd(ipc4->primary.dat, ipc4->extension.dat, ppl->core);
+	if (!ppl_id) {
+		single_id = id;
+		ppl_id = &single_id;
+		ppl_count = 1;
+	}
+
+	/*
+	 * A request to RUNNING may start pipelines even if it fails, as they are
+	 * triggered one after another, or does not finish in time: record them
+	 * before. The other states are only recorded when they were reached.
+	 */
+	if (state.primary.r.ppl_state == SOF_IPC4_PIPELINE_STATE_RUNNING)
+		ipc4_route_ppls_state(ppl_id, ppl_count, state.primary.r.ppl_state);
+
+	ret = ipc_user_forward_cmd(ipc4->primary.dat, ipc4->extension.dat, core);
+	if (!ret)
+		ipc4_route_ppls_state(ppl_id, ppl_count, state.primary.r.ppl_state);
+
+	return ret;
 }
 
-__cold int ipc4_route_init_module(struct ipc4_message_request *ipc4)
+/* Create a module on this core, in the IPC user thread or, for DP modules, in kernel mode */
+__cold static int ipc4_init_module_here(struct ipc4_message_request *ipc4)
 {
 	const struct ipc4_module_init_instance *mi =
 		(const struct ipc4_module_init_instance *)ipc4;
 
-	if (cpu_is_me(mi->extension.r.core_id) && !mi->extension.r.proc_domain) {
+	if (!mi->extension.r.proc_domain) {
 		BUILD_ASSERT(sizeof(struct comp_driver) <=
 			     sizeof(((struct ipc_user *)0)->init_drv_data),
 			     "ipc_user.init_drv_data too small for driver copy");
@@ -305,6 +536,40 @@ __cold int ipc4_route_init_module(struct ipc4_message_request *ipc4)
 	 * call in module_init().
 	 */
 	return ipc4_init_module_instance(ipc4);
+}
+
+__cold int ipc4_route_init_module(struct ipc4_message_request *ipc4)
+{
+	const struct ipc4_module_init_instance *mi =
+		(const struct ipc4_module_init_instance *)ipc4;
+	uint32_t comp_id = IPC4_COMP_ID(mi->primary.r.module_id, mi->primary.r.instance_id);
+	unsigned int core = mi->extension.r.core_id;
+	struct ipc4_route *r = NULL;
+	int ret;
+
+	/* ipc4_init_module_instance() passes it on, the core of the module records it */
+	if (!cpu_is_me(core))
+		return ipc4_init_module_instance(ipc4);
+
+	/* an existing entry is only rewritten if the module is created now, as for pipelines */
+	if (!ipc4_route_find(comp_id)) {
+		r = ipc4_route_get(comp_id, core, mi->extension.r.ppl_instance_id);
+		if (!r)
+			return IPC4_OUT_OF_MEMORY;
+	}
+
+	ret = ipc4_init_module_here(ipc4);
+	if (!ret)
+		ipc4_route_get(comp_id, core, mi->extension.r.ppl_instance_id);
+	else if (ret != -EAGAIN)
+		/* a timed out request may still complete, keep the entry then */
+		ipc4_route_put(r);
+
+	/* the host expects an IPC4 status for a DP module, see ipc4_init_module_instance() */
+	if (ret == -EAGAIN && mi->extension.r.proc_domain)
+		return IPC4_MOD_NOT_INITIALIZED;
+
+	return ret;
 }
 
 __cold int ipc4_route_module_config(struct ipc4_message_request *ipc4, bool set,
@@ -396,6 +661,15 @@ __cold int ipc4_route_unbind(struct ipc4_message_request *ipc4)
 
 __cold int ipc4_route_delete_module(struct ipc4_message_request *ipc4)
 {
-	return ipc_user_forward_cmd(ipc4->primary.dat, ipc4->extension.dat,
-				    ipc4_user_target_core_module(ipc4));
+	const struct ipc4_module_delete_instance *del =
+		(const struct ipc4_module_delete_instance *)ipc4;
+	int ret = ipc_user_forward_cmd(ipc4->primary.dat, ipc4->extension.dat,
+				       ipc4_user_target_core_module(ipc4));
+
+	/* also if the module is already gone, deleted by a timed out request */
+	if (!ret || ret == -ENODEV)
+		ipc4_route_put(ipc4_route_find(IPC4_COMP_ID(del->primary.r.module_id,
+							    del->primary.r.instance_id)));
+
+	return ret == -ENODEV ? IPC4_INVALID_RESOURCE_ID : ret;
 }

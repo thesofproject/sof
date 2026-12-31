@@ -51,8 +51,7 @@ static inline const struct ipc4_pipeline_set_state_data *ipc4_get_pipeline_data(
 	const struct ipc4_pipeline_set_state_data *ppl_data;
 
 	ppl_data = (const struct ipc4_pipeline_set_state_data *)MAILBOX_HOSTBOX_BASE;
-	sys_cache_data_invd_range((void *)ppl_data,
-				  sizeof(*ppl_data));
+	ipc4_hostbox_invalidate(sizeof(*ppl_data));
 
 	return ppl_data;
 }
@@ -399,8 +398,8 @@ int ipc4_pipeline_id_get(struct ipc4_message_request *ipc4,
 			    cnt);
 		return -EINVAL;
 	}
-	sys_cache_data_invd_range((void *)ppl_data->ppl_id,
-				  sizeof(int) * cnt);
+	/* the data is at the start of the host mailbox */
+	ipc4_hostbox_invalidate((const char *)(ppl_data->ppl_id + cnt) - (const char *)ppl_data);
 	if (ppl_count)
 		*ppl_count = cnt;
 	if (ppl_id)
@@ -716,8 +715,7 @@ __cold void ipc4_prepare_for_kcontrol_get(struct comp_dev *dev, uint8_t param_id
 	case SOF_IPC4_ENUM_CONTROL_PARAM_ID:
 	case SOF_IPC4_BYTES_CONTROL_PARAM_ID:
 		/* We have payload in hostbox */
-		sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
-					  data_size);
+		ipc4_hostbox_invalidate(data_size);
 
 		/* Copy the control payload header from inbox to outbox */
 		memcpy_s(data_out, data_size, hostbox,
@@ -889,8 +887,7 @@ __cold static int ipc4_process_large_config_get(struct ipc4_message_request *ipc
 			return IPC4_INVALID_CONFIG_DATA_STRUCT;
 		}
 		/* For now only vendor_config case uses payload from hostbox */
-		sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
-					  config->extension.r.data_off_size);
+		ipc4_hostbox_invalidate(config->extension.r.data_off_size);
 		ret = ipc4_get_vendor_config_module_instance(dev, drv,
 							     config->extension.r.init_block,
 							     config->extension.r.final_block,
@@ -1038,8 +1035,7 @@ __cold int ipc4_process_large_config_set(struct ipc4_message_request *ipc4)
 
 	assert_can_be_cold();
 
-	sys_cache_data_invd_range((void *)MAILBOX_HOSTBOX_BASE,
-				  config->extension.r.data_off_size);
+	ipc4_hostbox_invalidate(config->extension.r.data_off_size);
 	LOG_DBG("%x : %x",
 	       (uint32_t)config->primary.r.module_id, (uint32_t)config->primary.r.instance_id);
 
@@ -1164,9 +1160,19 @@ int ipc_user_thread_dispatch(struct ipc_user *ipc_user)
 							      IPC4_COMP_ID(mi.primary.r.module_id,
 									   mi.primary.r.instance_id),
 							      mi.extension.r.core_id);
-				/* in user mode, see comp_new_ipc4() */
-				if (result == IPC4_SUCCESS)
+				if (result == IPC4_SUCCESS) {
+					struct ipc_comp_dev *ipc_pipe =
+						ipc_get_comp_by_ppl_id(ipc_user->ipc,
+								       COMP_TYPE_PIPELINE,
+								       mi.extension.r.ppl_instance_id,
+								       IPC_COMP_IGNORE_REMOTE);
+
+					/* not looked up in kernel mode, see module_adapter_new_ext() */
+					if (ipc_pipe)
+						kdev->pipeline = ipc_pipe->pipeline;
+					/* in user mode, see comp_new_ipc4() */
 					comp_update_ibs_obs_cpc(kdev);
+				}
 				break;
 			}
 
@@ -1199,7 +1205,8 @@ int ipc_user_thread_dispatch(struct ipc_user *ipc_user)
 			comp_id = IPC4_COMP_ID(module.primary.r.module_id,
 					       module.primary.r.instance_id);
 			result = ipc_comp_free(ipc_user->ipc, comp_id);
-			if (result < 0)
+			/* the kernel router drops its entry of a module that is gone */
+			if (result < 0 && result != -ENODEV)
 				result = IPC4_INVALID_RESOURCE_ID;
 			break;
 		}

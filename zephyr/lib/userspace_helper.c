@@ -131,15 +131,16 @@ int user_access_to_mailbox(struct k_mem_domain *domain, k_tid_t thread_id)
 	if (ret < 0)
 		return ret;
 
-	/* Cached HOSTBOX partition for cache invalidation path.
-	 * sys_cache_data_invd_range() syscall verification requires
-	 * write access to the region, so use RW instead of RO.
+	/* Cached HOSTBOX partition, read-only as well: kernel code parses
+	 * host payloads in place, so user threads must not be able to change
+	 * them. Mapped cached, as in the DP domains, so user threads invalidate
+	 * it with ipc4_hostbox_invalidate() before reading a payload.
 	 */
 	hostbox_partition.start =
 		(uintptr_t)sys_cache_cached_ptr_get((void *)MAILBOX_HOSTBOX_BASE);
 	hostbox_partition.size = ROUND_UP(MAILBOX_HOSTBOX_SIZE,
 					  CONFIG_MMU_PAGE_SIZE);
-	hostbox_partition.attr = K_MEM_PARTITION_P_RW_U_RW;
+	hostbox_partition.attr = K_MEM_PARTITION_P_RO_U_RO | XTENSA_MMU_CACHED_WB;
 
 	ret = k_mem_domain_add_partition(domain, &hostbox_partition);
 	if (ret < 0)

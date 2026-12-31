@@ -149,6 +149,7 @@ struct sof_dma_kinfo {
 	const struct device *z_dev;	/**< Zephyr DMA device */
 	uint32_t dir;			/**< SOF_DMA_DIR_* supported directions */
 	uint32_t caps;			/**< SOF_DMA_CAP_* capabilities */
+	uint32_t devs;			/**< SOF_DMA_DEV_* supported devices */
 	uint32_t channels;		/**< size of the channel array */
 	struct k_spinlock lock;		/**< protects sref, heap and chan */
 	int sref;			/**< reference count, under lock */

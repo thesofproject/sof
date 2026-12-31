@@ -41,7 +41,11 @@
 
 LOG_MODULE_REGISTER(component, CONFIG_SOF_LOG_LEVEL);
 
-static APP_SYSUSER_BSS struct comp_driver_list cd;
+/*
+ * Kernel-only: the kernel walks the list to call the ops of the drivers,
+ * so user threads must not be able to change it. They do not use it.
+ */
+static struct comp_driver_list cd;
 
 #ifdef CONFIG_SOF_USERSPACE_LL
 struct comp_driver_list *comp_drivers_get(void)

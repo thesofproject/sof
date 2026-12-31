@@ -343,6 +343,7 @@ __cold int dmac_init(struct sof *sof)
 		dma_kinfo[i].z_dev = dma[i].z_dev;
 		dma_kinfo[i].dir = dma[i].plat_data.dir;
 		dma_kinfo[i].caps = dma[i].plat_data.caps;
+		dma_kinfo[i].devs = dma[i].plat_data.devs;
 		dma_kinfo[i].channels = dma[i].plat_data.channels;
 	}
 #endif
