@@ -22,7 +22,7 @@
 #include <ipc4/base_fw.h>
 #include <sof/debug/telemetry/telemetry.h>
 
-LOG_MODULE_DECLARE(ll_schedule, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_REGISTER(ll_schedule, CONFIG_SOF_LOG_LEVEL);
 
 /* Kernel part of the Zephyr LL scheduler: the scheduler initialization, the task
  * semaphore syscalls and the access grants to the scheduler objects. The rest is in

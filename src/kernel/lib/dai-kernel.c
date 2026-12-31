@@ -21,7 +21,7 @@
 
 #include <zephyr/device.h>
 #include <zephyr/drivers/dai.h>
-LOG_MODULE_DECLARE(dai, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_REGISTER(dai, CONFIG_SOF_LOG_LEVEL);
 
 
 /* Kernel part of the DAI library: the Zephyr DAI device table, the kernel half of the

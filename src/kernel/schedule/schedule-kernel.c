@@ -21,11 +21,11 @@
 #include <stdint.h>
 #include <ipc4/base_fw.h>
 
-LOG_MODULE_DECLARE(schedule, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_REGISTER(schedule, CONFIG_SOF_LOG_LEVEL);
 
 
-/* Kernel part of the generic scheduler: scheduler registration. The rest is in
- * src/schedule/schedule.c
+/* Kernel part of the generic scheduler: scheduler registration and task
+ * initialisation. The rest is in src/schedule/schedule.c
  */
 
 /*
@@ -98,4 +98,57 @@ __cold void scheduler_init(int type, const struct scheduler_ops *ops, void *data
 	sch->data = data;
 
 	scheduler_register(sch);
+}
+
+/*
+ * Kernel code initialises its tasks here too, the DP and EDF tasks for
+ * example, so this is kernel code. LL user threads call it as well, in
+ * user mode: it only reads the scheduler lists, which they cannot write.
+ */
+int schedule_task_init(struct task *task,
+		       const struct sof_uuid_entry *uid, uint16_t type,
+		       int16_t priority, enum task_state (*run)(void *data),
+		       void *data, uint16_t core, uint32_t flags)
+{
+	struct schedulers *schedulers;
+	struct schedule_data *sch = NULL;
+	sys_dnode_t *slist;
+
+	if (type >= SOF_SCHEDULE_COUNT) {
+		LOG_ERR("invalid task type");
+		return -EINVAL;
+	}
+
+	if (IS_ENABLED(CONFIG_SOF_USERSPACE_LL) && scheduler_is_user(type))
+		schedulers = *arch_user_schedulers_get_for_core(core);
+	else
+		schedulers = *arch_schedulers_get();
+
+	if (!schedulers)
+		return -ENODEV;
+
+	task->sch = NULL;
+	SYS_DLIST_FOR_EACH_NODE(&schedulers->list, slist) {
+		sch = container_of(slist, struct schedule_data, list);
+		if (type == sch->type) {
+			task->sch = sch;
+			break;
+		}
+	}
+
+	if (!task->sch) {
+		LOG_ERR("unable to bind scheduler to task %p (type %d)", task, type);
+		return -ENODEV;
+	}
+
+	task->uid = uid;
+	task->type = type;
+	task->priority = priority;
+	task->core = core;
+	task->flags = flags;
+	task->state = SOF_TASK_STATE_INIT;
+	task->ops.run = run;
+	task->data = data;
+
+	return 0;
 }

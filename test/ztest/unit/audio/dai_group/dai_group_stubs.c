@@ -24,6 +24,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* registered by dai-kernel.c, which the test does not build */
+LOG_MODULE_REGISTER(dai, CONFIG_SOF_LOG_LEVEL);
+
 /* called by dai_common_free(), the tests do not use LLP slots */
 void dai_release_llp_slot(struct dai_data *dd)
 {

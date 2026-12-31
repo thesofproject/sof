@@ -17,7 +17,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-LOG_MODULE_REGISTER(dai, CONFIG_SOF_LOG_LEVEL);
+LOG_MODULE_DECLARE(dai, CONFIG_SOF_LOG_LEVEL);
 
 SOF_DEFINE_REG_UUID(dai_lib);
 

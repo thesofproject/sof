@@ -1,10 +1,12 @@
 # Kernel-only code (`src/kernel`)
 
-> **Runs in:** Kernel-only — everything here runs in supervisor context and never executes in
-> a user thread. User code reaches it only through system calls. See
+> **Runs in:** Kernel — this is kernel code, which runs in supervisor context and which user
+> code reaches through system calls. The exception is a few helpers that user threads also call
+> directly and run in user mode, see
+> [Helpers that user threads call directly](#helpers-that-user-threads-call-directly). See also
 > [User/kernel split](../include/sof/userspace/README.md).
 
-This directory collects the SOF code that only runs in kernel mode: OS, hardware and
+This directory collects the SOF code that belongs to the kernel: OS, hardware and
 memory-domain facing code such as boot and initialization, inter-core communication and
 module loading. Kernel-only code elsewhere in `src/` moves here one subsystem at a time as part
 of the kernel / user-space partition.
@@ -34,8 +36,9 @@ User-space code must not include anything from here: the `codestyle` CI workflow
 `scripts/check_kernel_includes.py --sources --strict`, which fails when a user-space source or
 header includes `<sof/kernel/...>`.
 
-Code here may use kernel-only headers. User-space code must not call into it directly. The
-checker in `scripts/check_kernel_includes.py` reports kernel-only includes from user-space
+Code here may use kernel-only headers. User-space code must not call into it directly, apart
+from the [helpers that user threads call directly](#helpers-that-user-threads-call-directly).
+The checker in `scripts/check_kernel_includes.py` reports kernel-only includes from user-space
 sources, and CI fails when one is added. The user-space sources that still include
 kernel-only headers are listed in the `[leak-baseline]` section of
 `scripts/kernel_user_partition.txt`; that list must only shrink.
@@ -47,3 +50,16 @@ from the objects of a build, and CI fails when a new reference is added. The ref
 still have to be removed are listed in the `[kernel-user-baseline]` section of
 `scripts/kernel_user_partition.txt`; that list must only shrink. `[kernel-user-refs]` lists the
 references that are allowed, such as the entry functions of user threads.
+
+## Helpers that user threads call directly
+
+Kernel code must not call user-space code, so a helper that kernel code and user-space code both
+use is kernel code too, and lives here. User threads call such a helper directly, without a
+system call, and it runs in user mode with the access rights of the calling thread. Examples are
+task initialisation (`schedule_task_init()` in `schedule/schedule-kernel.c`) and allocation from
+the LL user heap (`schedule/zephyr_ll_user_heap.c`).
+
+Code that can run in user mode must use only memory that the caller can access: no kernel-only
+data, no privileged operations and no locks that a user thread can not take. It is not a way
+into the kernel: it gives the caller no rights that the caller does not already have. All other
+functions here are only for kernel code, and user code reaches them through system calls.
