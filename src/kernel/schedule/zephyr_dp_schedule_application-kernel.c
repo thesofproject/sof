@@ -1119,7 +1119,7 @@ unsigned int scheduler_dp_task_count(unsigned int core)
 }
 
 #if CONFIG_SOF_BOOT_TEST_STANDALONE
-/* Add a DP task record for zephyr/test/userspace/test_dp_kick.c */
+/* Add a DP task record for test/ztest/boot/userspace/test_dp_kick.c */
 int scheduler_dp_test_record_add(struct task *task, struct k_event *event,
 				 struct k_thread *thread, uint16_t core,
 				 struct processing_module *mod)

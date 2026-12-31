@@ -272,7 +272,7 @@ add_subdirectory(../src/kernel/ kernel_unused_install/)
 add_subdirectory(../src/lib/ lib_unused_install/)
 add_subdirectory(../src/samples/ samples_unused_install/)
 add_subdirectory(../src/schedule/  schedule_unused_install/)
-add_subdirectory(test/)
+add_subdirectory(../test/ztest/boot/ boot_test_unused_install/)
 
 # Old way below: all .c files added by this giant CMake file.
 

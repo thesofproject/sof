@@ -29,8 +29,8 @@
 #include <sof/lib/dma.h>
 #include <sof/audio/component_ext.h>
 
-#include "../../../src/audio/copier/dai_copier.h"
-#include "../../../../zephyr/drivers/dai/intel/ssp/ssp.h"
+#include "../../../../src/audio/copier/dai_copier.h"
+#include "../../../../../zephyr/drivers/dai/intel/ssp/ssp.h"
 
 LOG_MODULE_DECLARE(sof_boot_test, LOG_LEVEL_DBG);
 
