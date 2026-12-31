@@ -72,6 +72,9 @@ struct task_dp_pdata {
 	uint8_t *ipc_config_data;	/**< Staged IPC configuration buffer for user-space module. */
 	struct ipc4_flat *flat;		/**< Flat IPC4 container for user-space parameter passing. */
 	struct k_mem_partition mpart[SOF_DP_PART_TYPE_COUNT]; /**< Memory partitions assigned to the user thread. */
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+	bool faulted;			/**< Set by the kernel when the thread faults, see scheduler_dp_thread_faulted(). */
+#endif
 #endif
 	struct k_event *event;		/**< Pointer to Zephyr event object signaling work availability. */
 	struct k_event event_struct;	/**< Embedded event object for kernel-mode worker threads. */
@@ -83,6 +86,31 @@ struct task_dp_pdata {
 #if CONFIG_SOF_USERSPACE_APPLICATION
 /** @brief Per-core DP thread start and IPC completion semaphores. */
 extern struct k_sem dp_sync[CONFIG_CORE_COUNT];
+
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+/** @brief Per-core DP task freeing locks, see scheduler_dp_free_lock(). */
+extern struct k_mutex dp_free_lock[CONFIG_CORE_COUNT];
+
+/**
+ * @brief Grant a thread access to the DP task freeing lock of a core.
+ *
+ * Only for threads that free DP tasks, i.e. the IPC user thread. DP threads
+ * must not get it, they could otherwise block DP task freeing on their core.
+ *
+ * @param[in] thread_id Thread to grant access to.
+ * @param[in] core Core of the lock.
+ */
+void scheduler_dp_free_lock_grant(k_tid_t thread_id, uint16_t core);
+
+/**
+ * @brief Start the DP fault recovery work queue of the calling core.
+ *
+ * Called from scheduler_dp_init() on each core.
+ *
+ * @return 0 on success, negative error code on failure.
+ */
+int scheduler_dp_fault_wq_init(void);
+#endif /* CONFIG_ZEPHYR_DP_FAULT_RECOVERY */
 
 struct ipc4_flat {
 	unsigned int cmd;
@@ -162,7 +190,8 @@ void scheduler_dp_recalculate(struct scheduler_dp_data *dp_sch);
  * @param[out] flat IPC parameter area in the task memory.
  * @param[out] config_data LARGE_CONFIG_GET reply buffer, or NULL.
  * @param[out] core Core of the DP task.
- * @return 0 on success, -EINVAL if @p mod has no DP task. Kernel context only.
+ * @return 0 on success, -EINVAL if @p mod has no DP task, -ENODEV if its DP
+ *	   thread has faulted. Kernel context only.
  */
 int scheduler_dp_task_ipc_params(const struct processing_module *mod, struct k_event **event,
 				 struct ipc4_flat **flat, const void **config_data,

@@ -47,6 +47,53 @@ void scheduler_dp_unlock(unsigned int key)
 	k_mutex_unlock(&dp_lock[key]);
 }
 
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+void scheduler_dp_free_lock(uint16_t core)
+{
+	k_mutex_lock(&dp_free_lock[core], K_FOREVER);
+}
+
+void scheduler_dp_free_unlock(uint16_t core)
+{
+	k_mutex_unlock(&dp_free_lock[core]);
+}
+
+void scheduler_dp_tick_cancel_idle(uint16_t core)
+{
+#if CONFIG_SOF_USERSPACE_LL
+	/* the kernel-only copy in kernel context, the published one in user context */
+	struct scheduler_dp_data *dp_sch =
+		scheduler_list_get_data(*arch_user_schedulers_get_for_core(core),
+					SOF_SCHEDULE_DP);
+#else
+	struct scheduler_dp_data *dp_sch = scheduler_get_data(SOF_SCHEDULE_DP);
+#endif
+	unsigned int lock_key;
+
+	if (!dp_sch)
+		return;
+
+	/*
+	 * Take the LL scheduler lock first, as the LL thread does when it starts
+	 * a DP task from a pipeline trigger and then takes dp_lock. So no DP task
+	 * can be scheduled between the check and the cancel, and the cancel,
+	 * which takes the LL scheduler lock again, can't deadlock with it.
+	 */
+#if CONFIG_SOF_USERSPACE_LL
+	user_ll_lock_sched(core);
+#endif
+	lock_key = scheduler_dp_lock(core);
+
+	if (sys_dlist_is_empty(&dp_sch->tasks))
+		schedule_task_cancel(&dp_sch->ll_tick_src);
+
+	scheduler_dp_unlock(lock_key);
+#if CONFIG_SOF_USERSPACE_LL
+	user_ll_unlock_sched(core);
+#endif
+}
+#endif /* CONFIG_ZEPHYR_DP_FAULT_RECOVERY */
+
 #if CONFIG_SOF_USERSPACE_APPLICATION && CONFIG_SOF_USERSPACE_LL
 /* Runs in the LL user thread, see scheduler_dp_ll_post_tick() documentation */
 void scheduler_dp_ll_post_tick(unsigned int core)

@@ -33,6 +33,7 @@
 #include <zephyr/logging/log.h>
 #include <user/trace.h>
 #include <errno.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <ipc4/base_fw.h>
 #include <ipc4/module.h>
@@ -161,7 +162,9 @@ int scheduler_dp_fast_get_del(const struct processing_module *mod, const void *p
  *			  successful .init().
  * @param[out] vreg Region of the module, or NULL. The module still holds a
  *		    reference to it.
- * @return 0 on success, -ENOENT if @p dev has no DP task.
+ * @return 0 on success, also if the DP fault recovery has freed the DP task
+ *	   already and kept its record, which is freed then with the component
+ *	   page, -ENOENT if @p dev has no DP task.
  */
 int scheduler_dp_task_abort(const struct comp_dev *dev, bool free_module,
 			    struct vregion **vreg);
@@ -284,6 +287,39 @@ __syscall int scheduler_dp_vregion_map(struct processing_module *mod, struct vre
  */
 __syscall void scheduler_dp_vregion_unmap(struct processing_module *mod, struct vregion *vreg);
 
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+/**
+ * @brief Get the core of the DP task of a component from its kernel DP task record.
+ *
+ * The core in the IPC configuration of the component is in module memory,
+ * which the DP thread can write, so pipeline_comp_dp_task_free() takes the
+ * DP task freeing lock of the core returned by this. In user mode only the
+ * IPC user thread may call this.
+ *
+ * @param[in] dev Component of the DP module, only compared with the records.
+ * @return Core of the DP task, also from the record that the DP fault recovery
+ *	   keeps for the component page once it has freed the DP task, see
+ *	   scheduler_dp_recovered_free(), or -ENOENT if @p dev has no record.
+ */
+__syscall int scheduler_dp_task_core(const struct comp_dev *dev);
+
+/**
+ * @brief Free what the DP fault recovery kept of the DP task of a component.
+ *
+ * The recovery frees the DP task of a faulted DP thread, but if the component
+ * is in a page of the DP area, the module uses it until the host deletes the
+ * module, so the recovery keeps the kernel DP task record and the page.
+ * pipeline_comp_dp_task_free() calls this when it finds the DP task freed, to
+ * free both, with the DP task freeing lock of the core held. Does nothing if
+ * @p dev has no such record. In user mode only the IPC user thread may call
+ * this.
+ *
+ * @param[in] dev Component of the DP module, only compared with the records.
+ *		  It is freed if it is in a page of the DP area.
+ */
+__syscall void scheduler_dp_recovered_free(const struct comp_dev *dev);
+#endif
+
 #include <zephyr/syscalls/dp_schedule.h>
 #else
 static inline void scheduler_dp_check_deadline(uint16_t core, uint32_t deadline_clock_ticks)
@@ -320,6 +356,72 @@ static inline void scheduler_dp_vregion_unmap(struct processing_module *mod, str
  * @param[in] core Core ID of the calling LL scheduler.
  */
 void scheduler_dp_ll_post_tick(unsigned int core);
+
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+/**
+ * @brief Report that a user thread faulted, if it is a DP thread.
+ *
+ * Called from k_sys_fatal_error_handler() for a user-mode fault, while
+ * @p thread is still the current thread and before z_fatal_error() aborts it.
+ * If @p thread is a DP thread, its DP task is marked as faulted and its
+ * resources are released later by the recovery work queue of its core. Nothing
+ * is freed here, so this is safe to call in exception context.
+ *
+ * @param[in] thread The faulting thread.
+ * @return true if @p thread is a DP thread, false otherwise.
+ */
+bool scheduler_dp_thread_faulted(k_tid_t thread);
+
+/**
+ * @brief Take the per-core lock serializing DP task freeing.
+ *
+ * Held by the DP fault recovery work, by pipeline_comp_dp_task_free() and by
+ * scheduler_dp_task_abort(), so that a DP task is freed exactly once when the
+ * host deletes a module whose DP thread has faulted, or when the creation of
+ * such a module fails. The record that the recovery keeps for the component
+ * page is freed with it held too, see scheduler_dp_recovered_free().
+ *
+ * @param[in] core Core of the DP task.
+ */
+void scheduler_dp_free_lock(uint16_t core);
+
+/**
+ * @brief Release the lock taken by scheduler_dp_free_lock().
+ * @param[in] core Core of the DP task.
+ */
+void scheduler_dp_free_unlock(uint16_t core);
+
+/**
+ * @brief Cancel the DP tick source of a core if no DP task is scheduled on it.
+ *
+ * The DP fault recovery doesn't cancel it when it removes the last DP task of
+ * a core, so pipeline_comp_dp_task_free() calls this when it finds the DP task
+ * already freed. Takes the LL scheduler lock and dp_lock, call without them.
+ *
+ * @param[in] core Core of the DP task.
+ */
+void scheduler_dp_tick_cancel_idle(uint16_t core);
+#else
+/*
+ * Without the DP fault recovery only the module delete path frees DP tasks, so
+ * there is nothing to serialize, and scheduler_dp_task_stop() cancels the DP
+ * tick source when the last DP task of a core goes.
+ */
+static inline void scheduler_dp_free_lock(uint16_t core)
+{
+	(void)core;
+}
+
+static inline void scheduler_dp_free_unlock(uint16_t core)
+{
+	(void)core;
+}
+
+static inline void scheduler_dp_tick_cancel_idle(uint16_t core)
+{
+	(void)core;
+}
+#endif
 
 #if CONFIG_SOF_BOOT_TEST_STANDALONE && CONFIG_SOF_USERSPACE_APPLICATION
 /* Test hooks: add and remove kernel-only DP task records without a DP task */

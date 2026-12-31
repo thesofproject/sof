@@ -12,6 +12,7 @@
 #include <sof/kernel/drivers/interrupt.h>
 #include <sof/lib/dma.h>
 #include <sof/schedule/schedule.h>
+#include <sof/schedule/dp_schedule.h>
 #include <sof/lib/memory.h>
 #include <sof/kernel/platform.h>
 #include <sof/lib/notifier.h>
@@ -21,6 +22,11 @@
 #include <sof/kernel/lib/clk.h>
 #if CONFIG_IPC_MAJOR_4
 #include <ipc4/notification.h>
+#endif
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+/* Zephyr Xtensa arch headers, for fault_from_user_mode() */
+#include <xtensa_stack.h>
+#include <xtensa/corebits.h>
 #endif
 
 /* Zephyr includes */
@@ -155,6 +161,35 @@ static bool sof_boot_test_fault_expected(void)
 }
 #endif
 
+/* Recover from faults of DP threads, see scheduler_dp_thread_faulted() */
+#if CONFIG_ZEPHYR_DP_FAULT_RECOVERY
+#define SOF_DP_FAULT_HOOK 1
+
+/*
+ * Whether the fatal error is a CPU exception of the current user thread in user
+ * mode. Only the RING and EXCM bits of the saved PS are checked, not INTLEVEL:
+ * a Zephyr system call returns to user mode with the INTLEVEL 15 it raised on
+ * entry (zephyr arch/xtensa/core/userspace.S), so user code that faults right
+ * after a system call still has it set.
+ */
+static bool fault_from_user_mode(const struct arch_esf *esf)
+{
+	const _xtensa_irq_stack_frame_raw_t *frame = (const void *)esf;
+#if defined(CONFIG_XTENSA_MMU)
+	const uint32_t user_ring = PS_RING(2);
+#else
+	const uint32_t user_ring = PS_RING(1);
+#endif
+
+	if (!esf || !_current || arch_curr_cpu()->nested != 1U ||
+	    !k_thread_is_user_thread(_current) ||
+	    !xtensa_is_frame_pointer_valid((_xtensa_irq_stack_frame_raw_t *)frame))
+		return false;
+
+	return (frame->ptr_to_bsa->ps & (PS_RING_MASK | PS_EXCM_MASK)) == user_ring;
+}
+#endif
+
 void k_sys_fatal_error_handler(unsigned int reason,
 			       const struct arch_esf *esf)
 {
@@ -163,6 +198,34 @@ void k_sys_fatal_error_handler(unsigned int reason,
 #if CONFIG_SOF_BOOT_TEST
 	if (sof_boot_test_fault_expected()) {
 		LOG_ERR("Expected fatal error as part of boot test");
+		return;
+	}
+#endif
+
+#ifdef SOF_DP_FAULT_HOOK
+	/*
+	 * A kernel oops raised from a syscall verifier (K_OOPS) or k_oops()
+	 * arrives with a syscall stack frame, not an exception frame, so
+	 * fault_from_user_mode() can't validate it. If the faulting thread is a
+	 * DP thread, the oops is its own fault: the DP fault recovery frees its
+	 * DP task, and z_fatal_error() aborts only that thread once we return.
+	 * Faults of other user threads, like the LL and IPC ones, can't be
+	 * recovered from: halt. Check that it's a DP thread last,
+	 * scheduler_dp_thread_faulted() starts the recovery.
+	 */
+	if (reason == K_ERR_KERNEL_OOPS && _current &&
+	    k_thread_is_user_thread(_current) &&
+	    scheduler_dp_thread_faulted(_current)) {
+		LOG_ERR("kernel oops in DP thread %p, aborting only that thread",
+			(void *)_current);
+		return;
+	}
+
+	/* A CPU exception of a DP thread in user mode: the same */
+	if (reason != K_ERR_KERNEL_PANIC && fault_from_user_mode(esf) &&
+	    scheduler_dp_thread_faulted(_current)) {
+		LOG_ERR("fatal error %u of DP thread %p in user mode, aborting only that thread",
+			reason, (void *)_current);
 		return;
 	}
 #endif

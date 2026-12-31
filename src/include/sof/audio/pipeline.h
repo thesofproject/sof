@@ -456,6 +456,21 @@ int pipeline_comp_dp_task_init(const struct scheduler_dp_module *dpm,
 			       const struct module_ext_init_data *ext_init);
 
 /**
+ * \brief Frees the DP task of a component, if it still has one.
+ *
+ * With CONFIG_ZEPHYR_DP_FAULT_RECOVERY this is serialized with the DP fault
+ * recovery by scheduler_dp_free_lock(), for the core in the kernel DP task
+ * record, see scheduler_dp_task_core(): if the DP thread faulted and the
+ * recovery has already freed the task, this frees the record that the
+ * recovery kept for the component page, if any, see
+ * scheduler_dp_recovered_free(), and stops an idle DP tick source of the core.
+ * Without it, only the module delete path frees DP tasks and no lock is taken.
+ * A component in a page of the DP area is freed too: don't use it after this.
+ * \param[in,out] comp Component device whose DP task is freed.
+ */
+void pipeline_comp_dp_task_free(struct comp_dev *comp);
+
+/**
  * \brief Schedules a pipeline copy operation to run after a delay.
  * \param[in,out] p Target pipeline.
  * \param[in] start Pipeline start time in microseconds.
