@@ -28,6 +28,7 @@ target_sources(app PRIVATE
 	crossover_lr4_ztest.c
 	crossover_split_ztest.c
 	crossover_test_mocks.c
+	${SOF_ROOT}/src/audio/crossover/crossover_common.c
 	${SOF_ROOT}/src/audio/crossover/crossover_generic.c
 	${SOF_ROOT}/src/math/iir_df1.c
 	${SOF_ROOT}/src/math/iir_df1_generic.c

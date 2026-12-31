@@ -972,17 +972,138 @@ __cold static int llext_lib_find(const struct llext *llext, struct lib_manager_m
 	return -ENOENT;
 }
 
-/* n can be -1 */
+/**
+ * @brief Deepest chain of auxiliary libraries mapped by one first use, e.g. a
+ *	  module depending on aux1_crossover depending on aux2_iir is depth 1.
+ *	  Limits the stack use of the mapping recursion. A dependency cycle
+ *	  does not recurse endlessly, since an already referenced library is
+ *	  not descended into.
+ */
+#define LLEXT_MANAGER_MAX_DEPEND_DEPTH 4
+
+__cold static void llext_manager_depend_put(struct lib_manager_module *mctx);
+
+/**
+ * @brief Drop a reference of dependencies, unmapping each one, and
+ *	  recursively its own dependencies, when its last dependent is gone.
+ *
+ * The teardown has no depth limit: the chain released here can be longer
+ * than any chain mapped by a single first use, when a library mapped by one
+ * module is released last by another module through a different path.
+ * The recursion descends only into a library whose reference count drops
+ * to zero, which happens once per library, so it terminates and its depth
+ * is bounded by the number of mapped libraries.
+ * @param dep_ctx Dependency contexts, NULL entries are skipped with an error.
+ * @param n Index of the last entry to drop, -1 for none.
+ */
 __cold static void llext_manager_depend_unlink_rollback(struct lib_manager_module *dep_ctx[],
 							int n)
 {
 	assert_can_be_cold();
 
 	for (; n >= 0; n--)
-		if (!dep_ctx[n])
+		if (!dep_ctx[n]) {
 			LOG_ERR("dependency %d NULL", n);
-		else if (!--dep_ctx[n]->n_dependent)
+		} else if (!--dep_ctx[n]->n_dependent) {
+			llext_manager_depend_put(dep_ctx[n]);
 			llext_manager_unload_module(dep_ctx[n]);
+		}
+}
+
+/**
+ * @brief Drop the references that a module holds on its dependencies, when
+ *	  the module is unmapped.
+ * @param mctx Module whose dependencies are released.
+ */
+__cold static void llext_manager_depend_put(struct lib_manager_module *mctx)
+{
+	struct lib_manager_module *dep_ctx[LLEXT_MAX_DEPENDENCIES] = {};
+	int i;	/* signed to match llext_manager_depend_unlink_rollback() */
+
+	assert_can_be_cold();
+
+	for (i = 0; i < ARRAY_SIZE(mctx->llext->dependency); i++)
+		if (llext_lib_find(mctx->llext->dependency[i], &dep_ctx[i]) < 0)
+			break;
+
+	if (i)
+		llext_manager_depend_unlink_rollback(dep_ctx, i - 1);
+}
+
+/**
+ * @brief Take a reference of the dependencies of a module, mapping each one
+ *	  into SRAM on its first use. The dependencies of a dependency, e.g.
+ *	  aux2_iir of aux1_crossover that a crossover module depends on, are
+ *	  mapped before it, recursively.
+ * @param mctx Module whose dependencies are mapped.
+ * @param depth Depth of the dependencies of @p mctx in the dependency chain.
+ * @return 0 on success, a negative error code otherwise. On an error no
+ *	   references are held.
+ */
+__cold static int llext_manager_depend_get(struct lib_manager_module *mctx,
+					   unsigned int depth)
+{
+	/* Pointers to the library contexts of the dependencies, for rollback */
+	struct lib_manager_module *dep_ctx[LLEXT_MAX_DEPENDENCIES] = {};
+	int i, ret;
+
+	assert_can_be_cold();
+
+	if (depth > LLEXT_MANAGER_MAX_DEPEND_DEPTH) {
+		LOG_ERR("%s: dependency chain too deep", mctx->llext->name);
+		return -ELOOP;
+	}
+
+	for (i = 0; i < ARRAY_SIZE(mctx->llext->dependency); i++) {
+		struct lib_manager_module *dep;
+
+		/* Dependencies are filled from the beginning of the array upwards */
+		if (!mctx->llext->dependency[i])
+			break;
+
+		ret = llext_lib_find(mctx->llext->dependency[i], &dep);
+		if (ret < 0) {
+			LOG_ERR(
+			       "Unmet dependency: cannot find dependency %u", i);
+			continue;
+		}
+
+		LOG_DBG("%s depending on %s index %u, %u users",
+		       mctx->llext->name, mctx->llext->dependency[i]->name,
+		       dep->start_idx, dep->n_dependent);
+
+		/*
+		 * Protected by the IPC serialization, but maybe we should protect the
+		 * dependent-count explicitly too. It is incremented when a new dependent
+		 * is identified. If it's non-zero, then some other modules also depend
+		 * on it and have already mapped it.
+		 */
+		if (dep->n_dependent++) {
+			dep_ctx[i] = dep;
+			continue;
+		}
+
+		/* First user of this dependency, map its own dependencies first */
+		ret = llext_manager_depend_get(dep, depth + 1);
+		if (ret < 0) {
+			dep->n_dependent--;
+			llext_manager_depend_unlink_rollback(dep_ctx, i - 1);
+			return ret;
+		}
+
+		/* Then load the dependency into SRAM */
+		ret = llext_manager_load_module(dep);
+		if (ret < 0) {
+			llext_manager_depend_put(dep);
+			dep->n_dependent--;
+			llext_manager_depend_unlink_rollback(dep_ctx, i - 1);
+			return ret;
+		}
+
+		dep_ctx[i] = dep;
+	}
+
+	return 0;
 }
 
 __cold uintptr_t llext_manager_allocate_module(const struct comp_ipc_config *ipc_config,
@@ -1025,58 +1146,20 @@ __cold uintptr_t llext_manager_allocate_module(const struct comp_ipc_config *ipc
 	}
 
 	if (!mctx->mapped) {
-		int i, ret;
+		/* Map the dependencies first, recursively their dependencies too */
+		int ret = llext_manager_depend_get(mctx, 0);
 
-		/*
-		 * Check if any dependencies need to be mapped - collect
-		 * pointers to library contexts
-		 */
-		struct lib_manager_module *dep_ctx[LLEXT_MAX_DEPENDENCIES] = {};
-
-		for (i = 0; i < ARRAY_SIZE(mctx->llext->dependency); i++) {
-			struct lib_manager_module *dep;
-
-			/* Dependencies are filled from the beginning of the array upwards */
-			if (!mctx->llext->dependency[i])
-				break;
-
-			ret = llext_lib_find(mctx->llext->dependency[i], &dep);
-			if (ret < 0) {
-				LOG_ERR(
-				       "Unmet dependency: cannot find dependency %u", i);
-				continue;
-			}
-
-			LOG_DBG("%s depending on %s index %u, %u users",
-			       mctx->llext->name, mctx->llext->dependency[i]->name,
-			       dep->start_idx, dep->n_dependent);
-
-			/*
-			 * Protected by the IPC serialization, but maybe we should protect the
-			 * dependent-count explicitly too. It is incremented when a new dependent
-			 * is identified. If it's non-zero, then some other modules also depend
-			 * on it and have already mapped it.
-			 */
-			if (dep->n_dependent++)
-				continue;
-
-			/* First user of this dependency, load it into SRAM */
-			ret = llext_manager_load_module(dep);
-			if (ret < 0) {
-				dep->n_dependent--;
-				llext_manager_depend_unlink_rollback(dep_ctx, i - 1);
-				return 0;
-			}
-
-			dep_ctx[i] = dep;
-		}
+		if (ret < 0)
+			return 0;
 
 		/* Save module scheduling domain for memory domain management */
 		mctx->domain_dp = ipc_config->proc_domain == COMP_PROCESSING_DOMAIN_DP;
 		/* Map executable code and data */
 		ret = llext_manager_load_module(mctx);
-		if (ret < 0)
+		if (ret < 0) {
+			llext_manager_depend_put(mctx);
 			return 0;
+		}
 	}
 
 	return mod_manifest->module.entry_point;
@@ -1343,16 +1426,8 @@ __cold int llext_manager_free_module(const uint32_t component_id)
 		return 0;
 	}
 
-	struct lib_manager_module *dep_ctx[LLEXT_MAX_DEPENDENCIES] = {};
-	int i;	/* signed to match llext_manager_depend_unlink_rollback() */
-
-	for (i = 0; i < ARRAY_SIZE(mctx->llext->dependency); i++)
-		if (llext_lib_find(mctx->llext->dependency[i], &dep_ctx[i]) < 0)
-			break;
-
-	/* Last user cleaning up, put dependencies */
-	if (i)
-		llext_manager_depend_unlink_rollback(dep_ctx, i - 1);
+	/* Last user cleaning up, put dependencies, recursively their dependencies too */
+	llext_manager_depend_put(mctx);
 
 	/*
 	 * The last instance of the module has been destroyed and it can now be

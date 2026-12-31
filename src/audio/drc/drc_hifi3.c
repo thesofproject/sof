@@ -10,6 +10,7 @@
 #include <sof/math/numbers.h>
 #include <sof/common.h>
 #include <stdint.h>
+#include <zephyr/llext/symbol.h>
 
 #include "drc.h"
 #include "drc_algorithm.h"
@@ -193,6 +194,7 @@ void drc_update_detector_average(struct drc_state *state,
 
 	state->detector_average = detector_average;
 }
+EXPORT_SYMBOL(drc_update_detector_average);
 
 /* Updates the envelope_rate used for the next division */
 void drc_update_envelope(struct drc_state *state, const struct sof_drc_params *p)
@@ -304,6 +306,7 @@ void drc_update_envelope(struct drc_state *state, const struct sof_drc_params *p
 	state->envelope_rate = tmp;
 	state->scaled_desired_gain = scaled_desired_gain;
 }
+EXPORT_SYMBOL(drc_update_envelope);
 
 /* Calculate compress_gain from the envelope and apply total_gain to compress
  * the next output division.
@@ -574,5 +577,6 @@ void drc_compress_output(struct drc_state *state,
 		state->compressor_gain = x[3];
 	}
 }
+EXPORT_SYMBOL(drc_compress_output);
 
 #endif /* DRC_HIFI_3 */

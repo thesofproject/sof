@@ -40,6 +40,7 @@ target_sources(app PRIVATE
 	drc_process_ztest.c
 	drc_test_alloc.c
 	${SOF_ROOT}/src/audio/drc/drc.c
+	${SOF_ROOT}/src/audio/drc/drc_common.c
 	${SOF_ROOT}/src/audio/drc/drc_generic.c
 	${SOF_ROOT}/src/audio/drc/drc_math_generic.c
 	${SOF_ROOT}/src/audio/drc/drc_math_hifi3.c

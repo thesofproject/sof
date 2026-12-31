@@ -9,3 +9,12 @@ config COMP_CROSSOVER
 	  Select for Crossover Filter component. A crossover can be used to
 	  split a signal into two or more frequency ranges, so that the outputs
 	  can be sent to drivers that are designed for those ranges.
+
+config COMP_CROSSOVER_LIB
+	tristate
+	default COMP_CROSSOVER || COMP_MULTIBAND_DRC
+	help
+	  The crossover filter library used by the crossover and multiband
+	  DRC components. It is built into the base firmware if either of
+	  them is, otherwise as the aux1_crossover library module that they
+	  link to.

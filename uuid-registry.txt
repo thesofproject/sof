@@ -58,6 +58,7 @@ D406D134-C3C1-402C-8AEC6821C0C2B0E6 cold
 7c42ce8b-0108-43d0-913756d660478c5f component
 9ba00c83-ca12-4a83-943c1fa2e82f9dda copier
 948c9ad1-806a-4131-ad6cb2bda9e35a9f crossover
+73f61818-4f4d-4684-a1a57a0b0f31840b crossover_lib
 c2b00d27-ffbc-4150-a51a245c79c5e54b dai
 06711c94-d37d-4a76-b302bbf6944fdd2b dai_lib
 b809efaf-5681-42b1-9ed604bb012dd384 dcblock
@@ -70,6 +71,7 @@ bc3526a7-9b86-4ab4-84a52e02ae70cc10 dma
 87858bc2-baa9-40b6-8e4c2c95ba8b1545 dp_sched
 ee755917-96b9-4130-b49e37b9d0501993 dp_task
 b36ee4da-006f-47f9-a06dfecbe2d8b6ce drc
+d96a95ef-e7aa-4604-8fa31a3683706a9e drc_lib
 d95fc34f-370f-4ac7-bc86bfdc5be241e6 dts
 f6d15ad3-b122-458c-ae9b0ab0b5867aa0 dummy_dma
 298873bc-d532-4d93-a54095ee6bcf3456 dw_dma
