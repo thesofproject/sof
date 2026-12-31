@@ -8,7 +8,6 @@
 #include <sof/audio/component.h>
 #include <sof/audio/format.h>
 #include <sof/audio/module_adapter/module/generic.h>
-#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/pipeline.h>
 #include <sof/audio/ipc-config.h>
 #include <sof/common.h>
@@ -435,8 +434,6 @@ static int volume_params(struct processing_module *mod)
 	LOG_DBG_COMP(dev, "entry");
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
-
-	module_set_period_frames(mod, params->rate);
 
 	/*
 	 * volume component will only ever have 1 sink buffer, the caller has

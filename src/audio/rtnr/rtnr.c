@@ -6,7 +6,6 @@
  */
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/buffer.h>
 #include <sof/audio/component.h>
 #include <sof/audio/data_blob.h>
@@ -830,7 +829,6 @@ static void rtnr_params(struct processing_module *mod, struct sof_source *source
 	struct sof_ipc_stream_params *params = mod->stream_params;
 
 	ipc4_base_module_cfg_to_stream_params(&mod->priv.cfg.base_cfg, params);
-	module_set_period_frames(mod, params->rate);
 
 	/* The caller has checked validity of source and sink buffers */
 	ipc4_update_source_format(source, &mod->priv.cfg.base_cfg.audio_fmt);

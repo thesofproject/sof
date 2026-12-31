@@ -5,7 +5,6 @@
 // Author: Pin-chih Lin <johnylin@google.com>
 
 #include <sof/audio/module_adapter/module/generic.h>
-#include <sof/audio/module_adapter/module/period.h>
 #include <sof/audio/module_adapter/module/module_interface.h>
 #include <zephyr/logging/log.h>
 #include <module/module/base.h>
@@ -100,7 +99,6 @@ int multiband_drc_params(struct processing_module *mod)
 	for (i = 0; i < SOF_IPC_MAX_CHANNELS; i++)
 		comp_params.chmap[i] = (mod->priv.cfg.base_cfg.audio_fmt.ch_map >> i * 4) & 0xf;
 
-	module_set_period_frames(mod, comp_params.rate);
 	sinkb = comp_dev_get_first_data_consumer(dev);
 	if (!sinkb) {
 		LOG_ERR_COMP(dev, "no sink buffer");
