@@ -766,7 +766,8 @@ int scheduler_dp_task_init(struct task **task, const struct sof_uuid_entry *uid,
 	 * it into pdata for the DP thread.
 	 */
 	struct task_dp_pdata *pdata = &task_memory->pdata;
-	struct scheduler_dp_task_kobj *kobj = rmalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT,
+	/* zeroed: not every build sets all of mpart[], an unused slot has size 0 */
+	struct scheduler_dp_task_kobj *kobj = rzalloc(SOF_MEM_FLAG_KERNEL | SOF_MEM_FLAG_COHERENT,
 						      sizeof(*kobj));
 
 	if (!kobj) {
