@@ -154,9 +154,9 @@ struct comp_dev *mux_test_comp_new(const struct sof_uuid *uuid,
  * comp_prepare() is an inline function that forwards the call to another core
  * for shared components. The test components are never shared, so the branch
  * is not taken, but builds without optimization (for example with --coverage)
- * still reference idc_send_msg().
+ * still reference idc_send_msg_kernel(), which idc_send_msg() calls.
  */
-int idc_send_msg(struct idc_msg *msg, uint32_t mode)
+int idc_send_msg_kernel(struct idc_msg *msg, uint32_t mode)
 {
 	(void)msg;
 	(void)mode;

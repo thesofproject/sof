@@ -173,9 +173,9 @@ void ipc_user_xcore_release(uint32_t cores)
 /**
  * @brief Pass an IDC message to the user-space IPC thread of another core.
  *
- * Called from user-space threads (IPC or LL) instead of idc_send_msg(),
- * which is kernel-only. Blocks until the target core has processed the
- * message and returns its result.
+ * Called through idc_send_msg() in user-space threads (IPC or LL), which
+ * cannot use IDC, as it is kernel-only. Blocks until the target core has
+ * processed the message and returns its result.
  *
  * @param msg IDC message
  * @return Result from the target core, or negative error code
@@ -297,7 +297,7 @@ void ipc_user_thread_fn(void *p1, void *p2, void *p3)
 
 		LOG_DBG("IPC user wake, mask %u", mask);
 
-		/* idc_cmd_user() is only built with SMP, there are no requests without */
+		/* idc_cmd_comp() is only built with SMP, there are no requests without */
 		if (IS_ENABLED(CONFIG_SMP) && (mask & IPC_USER_EVENT_XCORE)) {
 			struct ipc_user_xcore *xc = &ipc_user->xcore[core];
 			const struct idc_msg msg = {
@@ -306,7 +306,7 @@ void ipc_user_thread_fn(void *p1, void *p2, void *p3)
 				.core = core,
 			};
 
-			xc->result = idc_cmd_user(&msg, xc->payload);
+			xc->result = idc_cmd_comp(&msg, xc->payload);
 			k_sem_give(xc->done);
 		}
 

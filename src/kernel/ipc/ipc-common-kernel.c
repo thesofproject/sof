@@ -114,7 +114,7 @@ int ipc_process_on_core(uint32_t core, bool blocking)
 	}
 
 	/* send IDC message */
-	ret = idc_send_msg(&msg, blocking ? IDC_BLOCKING : IDC_NON_BLOCKING);
+	ret = idc_send_msg_kernel(&msg, blocking ? IDC_BLOCKING : IDC_NON_BLOCKING);
 	if (ret < 0)
 		return ret;
 
