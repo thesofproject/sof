@@ -24,7 +24,7 @@
  */
 
 /** \brief UUID name string max length in bytes, including null termination */
-#define UUID_NAME_MAX_LEN 32
+#define SOF_UUID_NAME_MAX_LEN 32
 
 /**
  * \brief UUID (Universally Unique IDentifier) structure.
@@ -74,7 +74,7 @@ struct sof_uuid {
  */
 struct sof_uuid_entry {
 	struct sof_uuid id;
-	const char name[UUID_NAME_MAX_LEN];
+	const char name[SOF_UUID_NAME_MAX_LEN];
 };
 
 #ifdef __ZEPHYR__

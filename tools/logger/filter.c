@@ -89,7 +89,7 @@ static int filter_parse_log_level(const char *value_start)
 static char *filter_parse_component_name(char *input_str, struct filter_element *out)
 {
 	static char scan_format_string[COMPONENT_NAME_SCAN_STRING_LENGTH] = "";
-	char comp_name[UUID_NAME_MAX_LEN];
+	char comp_name[SOF_UUID_NAME_MAX_LEN];
 	struct sof_uuid_entry *uuid_entry;
 	int ret;
 
@@ -99,12 +99,12 @@ static char *filter_parse_component_name(char *input_str, struct filter_element 
 
 	/*
 	 * Take care about buffer overflows when dealing with input from
-	 * user, so scan no more than UUID_NAME_MAX_LEN bytes to
+	 * user, so scan no more than SOF_UUID_NAME_MAX_LEN bytes to
 	 * `comp_name` variable. Only once initialise scan_format_string.
 	 */
 	if (strlen(scan_format_string) == 0) {
 		ret = snprintf(scan_format_string, sizeof(scan_format_string),
-				"%%%d[^0-9* ]s", UUID_NAME_MAX_LEN - 1);
+				"%%%d[^0-9* ]s", SOF_UUID_NAME_MAX_LEN - 1);
 		if (ret <= 0)
 			return NULL;
 	}
