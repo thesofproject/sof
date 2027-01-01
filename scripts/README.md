@@ -75,72 +75,7 @@ It runs the sof-utils testbench next to `sof` in the west workspace, or the bina
 ./scripts/host-testbench.sh
 ```
 
-### QEMU Check (`qemu-check.sh`)
-
-Automated verifier for executing firmware builds under QEMU emulation.
-
-**Usage:**
-
-```bash
-./scripts/qemu-check.sh [platform(s)]
-```
-
-* Supported platforms are: `imx8`, `imx8x`, `imx8m`.
-* Runs all supported platforms by default if none are provided.
-
-## SDK Support
-
-There is some SDK support in this directory for speeding up or simplifying tasks with multiple steps.
-
-### New Modules (`sdk-create-module.py`)
-
-A new module can be created by running the SDK Create Module script. This python helper copies the SOF template audio module and renames all strings, Cmakefiles, and Kconfigs automatically. It also correctly registers a new DSP UUID and TOML entries.
-
-Please run:
-
-```bash
-./scripts/sdk-create-module.py new_module_name
-```
-
 ## Docker
 
-The docker container provided in `docker_build` sets up a build environment for building Sound Open Firmware. A working docker installation is needed to run the docker build container.
-
-*Note: In order to run docker as non sudo/root user please run:*
-
-```bash
-sudo usermod -aG docker your-user-name
-```
-
-Then logout and login again.
-
-**Quick Start:**
-
-First, build the docker container. This step needs to be done initially and when the toolchain or ALSA dependencies are updated.
-
-```bash
-cd scripts/docker_build
-./docker-build.sh
-```
-
-After the container is built, it can be used to run the host scripts. The
-firmware is built with the Zephyr SDK container instead, see
-`zephyr/docker-run.sh`.
-
-To rebuild the topology and logger:
-
-```bash
-./scripts/docker-run.sh ./scripts/build-tools.sh
-```
-
-An incremental `sof.git` build:
-
-```bash
-./scripts/docker-run.sh make
-```
-
-Or enter a shell:
-
-```bash
-./scripts/docker-run.sh bash
-```
+`scripts/docker_build/zephyr_lite/Dockerfile` defines the `thesofproject/zephyr-lite`
+container image used by GitHub Actions firmware build workflows.

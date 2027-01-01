@@ -18,27 +18,11 @@ manifest:
   # https://github.com/thesofproject/sof/commits/4e1d3ba61abd3/rimage
   # (git log 4e1d3ba61abd3 -- rimage/)
 
-  # WARNING: for backwards compatibility with non-Zephyr platforms,
-  # rimage and toml99 are STILL git submodules! Every time you change
-  # their `revision` revision here you MUST keep their git submodules in
-  # sync. This is as simple as `git add rimage` before committing (+
-  # `git commit --amend` if you forgot and already committed this
-  # west manifest file).
-
-  # When a submodule is out of sync then both `git status` and `git
-  # describe` notice and a "-dirty" suffix appears in the SOF version.
-  # It is generally very bad practice to git push without looking
-  # at "git status"; even without submodules.
-  # rimage and tomlc99 to Zephyr's west manifest discussion:
-  # https://github.com/zephyrproject-rtos/zephyr/issues/58212
-
   projects:
-    # West convenience for Zephyr people who forgot --recursive when
-    # cloning sof.git.  This adds the burden of keeping both tomlc99
-    # SHA1s synchronized but in practice it barely ever moves.
+    # TOML parser required to build rimage
     - name: tomlc99
       repo-path: tomlc99
-      path: sof/tools/rimage/tomlc99
+      path: modules/rimage/tomlc99
       revision: e3a03f5ec7d8d33be705c5ce8a632d998ce9b4d1
 
     # libfvad: pure-C BSD-3 extraction of WebRTC GMM VAD for webrtc_vad
@@ -86,24 +70,22 @@ manifest:
       revision: c823d30ac87a09ab22903b716b22c87de5bfdf9b
 
     # Standalone ALSA topologies and build/packaging tooling.
-    # Imports pinned alsa-lib and alsa-utils revisions from sof-topologies/west.yml.
+    # For ALSA dependencies (alsa-lib, alsa-utils), use sof-topologies/west.yml
+    # or sof-topologies/scripts/build-alsa-tools.sh.
     #
     # Workspace update conventions (when initialized via `west init -l sof`):
     # - Standard sync (updates all pinned projects, not `sof` itself):
     #     git -C sof pull && west update
     # - Developing on a branch inside sof-topologies/ or sof-utils/:
     #     west update --keep-descendants   (avoids detaching local feature branches)
-    # - Firmware-only CI/builds that want to skip sof-utils:
-    #     west config manifest.group-filter -- -tools && west update
+    # - Firmware-only CI/builds that want to skip sof-utils and sof-topologies:
+    #     west config manifest.group-filter -- -tools,-topologies && west update
     - name: sof-topologies
       repo-path: sof-topologies
       path: sof-topologies
       revision: 2f71e226f9f33508b299bedebde64bc1eee11448
-      import:
-        file: west.yml
-        name-allowlist:
-          - alsa-lib
-          - alsa-utils
+      groups:
+        - topologies
 
     # Host utilities, visual tools, remote server, and sof-testbench4.
     # Do NOT import sof-utils/west.yml here: sof-utils/west.yml references `sof`,

@@ -20,9 +20,6 @@ project(SOF NONE)
 set(SOF_ROOT_SOURCE_DIRECTORY "${PROJECT_SOURCE_DIR}")
 set(SOF_ROOT_BINARY_DIRECTORY "${PROJECT_BINARY_DIR}")
 
-# check git hooks
-include(scripts/cmake/git-hooks.cmake)
-
 set(GENERATED_DIRECTORY ${PROJECT_BINARY_DIR}/generated)
 file(MAKE_DIRECTORY ${GENERATED_DIRECTORY}/include)
 set(VERSION_H_PATH ${GENERATED_DIRECTORY}/include/sof_versions.h)

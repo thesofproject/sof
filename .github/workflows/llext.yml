@@ -43,6 +43,7 @@ jobs:
         working-directory: sof
         run: |
           west init -l
+          west config manifest.group-filter -- -tools,-topologies
           west update --narrow --fetch-opt=--depth=5
 
       - name: print all available sdks in /opt/toolchains/
