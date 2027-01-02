@@ -26,9 +26,7 @@ sof-sdca-jack-ref-dai	G001	# module-copier.1.12 of sof-sdca-jack-id0
 sof-hda-generic*uaol	W004
 sof-uaol-id*		W004
 
-# SAI DAI copier lacks UUID and DAI type and is not in a pipeline; SAI is
-# not handled by sof_ipc4_dai_config(); gain.1.1 declares 3 input formats
-# but defines 2
-sof-imx8mp-wm8960	G005
-sof-imx8mp-wm8960	W004
-sof-imx8mp-wm8960	T006
+# The SAI DAI type is not known to the upstream kernel find_dai() table, the
+# support is in https://github.com/thesofproject/linux/pull/6043
+sof-imx8*-wm8960*	W004
+sof-imx95-wm8962*	W004
