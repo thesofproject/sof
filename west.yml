@@ -116,9 +116,8 @@ manifest:
         - tools
 
     - name: zephyr
-      repo-path: zephyr
-      revision: pull/129952/head
-      remote: zephyrproject
+      url: https://github.com/stefanghetu/zephyr
+      revision: eba91b2e470db36462ca242d57e3d3dc82ba9901
 
       # Import some projects listed in zephyr/west.yml@revision
       #
